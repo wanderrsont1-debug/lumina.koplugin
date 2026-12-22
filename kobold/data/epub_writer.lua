@@ -31,10 +31,12 @@
 -- The book is repacked into a temporary file first, that file is checked
 -- (the mimetype comes first, the OPF reads), the old file is copied beside it
 -- (unless no backup was asked for) and only then is the temporary file put in
--- its place. Any failure leaves the book as it was.
+-- its place. Any failure leaves the book as it was. A copy that is already
+-- there is kept: it is the book as it was before the first rewrite.
 
 local _ = require("kobold.i18n")
 local Archiver = require("ffi/archiver")
+local lfs = require("libs/libkoreader-lfs")
 local SLAXML = require("kobold.vendor.slaxdom")
 
 local DC_NS = "http://purl.org/dc/elements/1.1/"
@@ -599,12 +601,21 @@ local function copy_file(src, dst)
         end
     end
     fi:close()
-    fo:close()
-    if not ok then os.remove(dst) end
+    ok = fo:close() and ok   -- a full disk may only show here
+    if not ok or lfs.attributes(src, "size") ~= lfs.attributes(dst, "size") then
+        os.remove(dst)
+        return false
+    end
     return ok
 end
 
 local function validate_epub(path, opf_path)
+    -- Writer:close() reports no error: a full disk shows as a missing zip end record.
+    local f = io.open(path, "rb")
+    if not f then return false end
+    local complete = f:seek("end", -22) and f:read(4) == "PK\5\6"
+    f:close()
+    if not complete then return false end
     local reader = open_reader(path)
     if not reader then return false end
     local first_path, mimetype, opf_xml
@@ -678,8 +689,9 @@ function EpubWriter.rewrite(path, changes, opts)
 
     local wrote_opf = false
     local edit_err
+    local damaged = _("The new file did not pass the check; the book was left as it was.")
     for entry in reader:iterate() do
-        if entry.path ~= "mimetype" and not edit_err then
+        if entry.path ~= "mimetype" and entry.mode ~= "directory" and not edit_err then
             local content = reader:extractToMemory(entry.path)
             if cover_bytes and entry.path == cover_zip_path then
                 content = cover_bytes   -- the old picture is replaced
@@ -697,13 +709,17 @@ function EpubWriter.rewrite(path, changes, opts)
                         content = nil
                     end
                 end
-                if content then writer:addFileFromMemory(entry.path, content) end
+                if content and not writer:addFileFromMemory(entry.path, content) then edit_err = damaged end
+            else
+                edit_err = damaged   -- never leave out a file that could not be read
             end
         end
     end
+    -- the iteration also ends when the zip cannot be read any further
+    if reader.err then edit_err = edit_err or damaged end
     -- a book that had no cover picture gets the new one added
     if cover_bytes and cover_zip_path and cover_plan and cover_plan.new_href and not edit_err then
-        writer:addFileFromMemory(cover_zip_path, cover_bytes)
+        if not writer:addFileFromMemory(cover_zip_path, cover_bytes) then edit_err = damaged end
     end
     writer:close()
     reader:close()
@@ -721,14 +737,16 @@ function EpubWriter.rewrite(path, changes, opts)
     end
     if not validate_epub(tmp, opf_path) then
         os.remove(tmp)
-        return false, _("The new file did not pass the check; the book was left as it was.")
+        return false, damaged
     end
 
     local backup
     if keep_backup then
         backup = EpubWriter.backupPath(path)
-        os.remove(backup)
-        if not copy_file(path, backup) then
+        -- copied under another name first: a copy cut short must never pass for the backup
+        local part = backup .. ".tmp"
+        if not lfs.attributes(backup, "mode") and not (copy_file(path, part) and os.rename(part, backup)) then
+            os.remove(part)
             os.remove(tmp)
             return false, _("Could not keep a copy of the book; it was left as it was.")
         end

@@ -448,7 +448,7 @@ function Editor:bookRow(book, row_w, row_h)
     if self.show_path then
         text[#text + 1] = VerticalSpan:new{ width = U(2) }
         text[#text + 1] = TextWidget:new{
-            text = self:pathOf(book.file), face = KoboldWidgets.face(12),
+            text = self:pathOf(book.file), face = KoboldWidgets.face(13),
             fgcolor = C_PLACEHOLDER, max_width = text_w,
         }
     end

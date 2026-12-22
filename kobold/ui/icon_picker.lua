@@ -284,7 +284,7 @@ function Picker:cell(item, cell_w, tile)
         local count = self:folderCount(item.path)
         if count ~= "" then
             sub = TextWidget:new{
-                text = count, face = KoboldWidgets.secondaryFace(12),
+                text = count, face = KoboldWidgets.secondaryFace(13),
                 fgcolor = KoboldWidgets.subtitleColor(), max_width = cell_w - U(8),
             }
         end

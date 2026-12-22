@@ -52,7 +52,10 @@ local function tileBitmap(file, tw, th, from_bottom)
     if not ok_crop or not crop then return nil end
     local ok, out = pcall(function()
         crop:blitFrom(src, 0, 0, cx, cy, cw, ch)
-        return crop:scale(tw, th)
+        local scaled = crop:scale(tw, th)
+        -- night mode inverts the screen: inverted here first, as ImageWidget does, a cover keeps its colours
+        if Screen.night_mode then scaled:invertRect(0, 0, tw, th) end
+        return scaled
     end)
     -- the crop is released whatever happened (its memory is not Lua's)
     pcall(function() crop:free() end)

@@ -830,18 +830,7 @@ function KoboldSettings:getPageDefinition(page_id)
                         KoboldEditors.confirm(_("Load the missing covers for all books now?"), _("Start"), prepareCovers)
                     end,
                 },
-                {
-                    text = _("Check for updates"), icon = "zap.svg", kind = "action",
-                    value = KoboldMeta.VERSION and ("v" .. tostring(KoboldMeta.VERSION)) or nil,
-                    callback = function()
-                        -- Guarded: a missing or broken updater shows its error
-                        -- instead of taking KOReader down.
-                        local ok, err = pcall(function() require("kobold.updater").check() end)
-                        if not ok then
-                            Toast.error(tostring(err))
-                        end
-                    end,
-                },
+                -- No "Check for updates" row: this copy has its own fixes and an official release would erase them.
             },
         }
     end

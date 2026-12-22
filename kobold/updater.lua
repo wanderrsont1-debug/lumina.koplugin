@@ -48,27 +48,34 @@ local function newer(a, b)
     return false
 end
 
-local function request(url, sink, headers)
+-- `make_sink` is one of socketutil's sinks: they stop at the time limit, which must be set before they are made.
+local function request(url, make_sink, target, headers)
+    local socketutil = require("socketutil")
     local https = require("ssl.https")
     local http = require("socket.http")
     local req = url:match("^https") and https or http
     local h = { ["User-Agent"] = "KOReader-KiKome-Updater" }
     for k, v in pairs(headers or {}) do h[k] = v end
-    return req.request{ url = url, sink = sink, headers = h }
+    socketutil:set_timeout(socketutil.FILE_BLOCK_TIMEOUT, socketutil.FILE_TOTAL_TIMEOUT)
+    local called, ok, code, resp_headers = pcall(function()
+        return req.request{ url = url, sink = make_sink(target), headers = h }
+    end)
+    socketutil:reset_timeout()
+    if not called then return nil, ok end
+    return ok, code, resp_headers
 end
 
 local function httpGet(url)
-    local ltn12 = require("ltn12")
     local out = {}
-    local ok, code = request(url, ltn12.sink.table(out), { ["Accept"] = "application/vnd.github.v3+json" })
+    local ok, code = request(url, require("socketutil").table_sink, out, { ["Accept"] = "application/vnd.github.v3+json" })
     if not ok or code ~= 200 then return nil, tostring(code) end
     return table.concat(out)
 end
 
 -- Los archivos de las releases redirigen al servidor de archivos de GitHub: se sigue un redirect
 local function download(url, dest)
-    local ltn12 = require("ltn12")
-    local ok, code, headers = request(url, ltn12.sink.table({}))
+    local socketutil = require("socketutil")
+    local ok, code, headers = request(url, socketutil.table_sink, {})
     local final = url
     if code == 301 or code == 302 or code == 303 or code == 307 or code == 308 then
         final = headers and (headers.location or headers.Location)
@@ -78,7 +85,7 @@ local function download(url, dest)
     end
     local fh, err = io.open(dest, "wb")
     if not fh then return nil, tostring(err) end
-    local ok2, code2 = request(final, ltn12.sink.file(fh))
+    local ok2, code2 = request(final, socketutil.file_sink, fh)
     if not ok2 or code2 ~= 200 then
         pcall(os.remove, dest)
         return nil, tostring(code2)
@@ -273,12 +280,24 @@ local function install(release)
         -- Copia de seguridad de la versión actual, por si algo sale mal al copiar
         sh(string.format("rm -rf %q", backup))
         lfs.mkdir(backup)
-        local backed_up = sh(string.format("cp -rf %q/. %q/", dir, backup))
+        if not sh(string.format("cp -rf %q/. %q/", dir, backup)) then
+            sh(string.format("rm -rf %q %q", work, backup))
+            logger.err("KiKome: could not back up the installed version")
+            Toast.error(_("Installing the update failed. Please update manually."), { timeout = 6 })
+            return
+        end
 
         local copied = sh(string.format("cp -rf %q/. %q/", inner, dir))
         if not copied then
-            if backed_up then sh(string.format("cp -rf %q/. %q/", backup, dir)) end
-            sh(string.format("rm -rf %q %q", work, backup))
+            local restored = sh(string.format("cp -rf %q/. %q/", backup, dir))
+            sh(string.format("rm -rf %q", work))
+            if not restored then
+                -- the backup is the only whole copy left: it stays
+                logger.err("KiKome: could not restore the previous version, it is in", backup)
+                Toast.error(_("Installing the update failed. Please update manually."), { timeout = 6 })
+                return
+            end
+            sh(string.format("rm -rf %q", backup))
             logger.err("KiKome: update install failed")
             Toast.error(_("Installing the update failed. The previous version was restored."), { timeout = 6 })
             return

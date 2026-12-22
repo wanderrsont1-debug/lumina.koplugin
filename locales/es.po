@@ -2100,7 +2100,7 @@ msgid "Statistics"
 msgstr "Estadísticas"
 
 msgid "Time read"
-msgstr "Tiempo de lectura"
+msgstr "Tiempo leído"
 
 msgid "Pages read"
 msgstr "Páginas leídas"

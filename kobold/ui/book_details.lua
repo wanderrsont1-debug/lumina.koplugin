@@ -215,7 +215,7 @@ local LEVELS = {
       card_pad = 10, row_pad = 6, pill_py = 5, pill_px = 12, chip_h = 28, chip_gap = 6, font = 13,
       bar = 42, row = 40 },
     { pad = 14, gap = 8, top = 32, tile = 52, seg = 30, button = 42, cover = 0.22, info_gap = 5,
-      card_pad = 8, row_pad = 4, pill_py = 3, pill_px = 10, chip_h = 24, chip_gap = 5, font = 12,
+      card_pad = 8, row_pad = 4, pill_py = 3, pill_px = 10, chip_h = 24, chip_gap = 5, font = 13,
       bar = 38, row = 36 },
 }
 
@@ -295,7 +295,7 @@ local function detailsCard(rows, w, max_h, M, two_cols)
             value = valuePill(row.value, value_w, M)
         end
         local label = TextWidget:new{
-            text = row.label, face = KoboldWidgets.secondaryFace(M.font - 1),
+            text = row.label, face = KoboldWidgets.secondaryFace(13),
             fgcolor = KoboldWidgets.subtitleColor(), max_width = label_w,
         }
         built[i] = { value = value, label = label, h = math.max(value:getSize().h, label:getSize().h) + 2 * row_pad }
@@ -502,7 +502,7 @@ local function weekCard(days, w, bar_h, M, sel, footer)
     end
     local dot_h = U(6)
     local label_gap = U(6)
-    local cap_face = KoboldWidgets.secondaryFace(12)
+    local cap_face = KoboldWidgets.secondaryFace(13)
     local probe = TextWidget:new{ text = "M", face = cap_face }
     local label_h = probe:getSize().h
     pcall(function() probe:free() end)
@@ -544,7 +544,7 @@ local function weekCard(days, w, bar_h, M, sel, footer)
         caption_text, value_text = os.date("%a %d %b", day.ts), durationText(day.seconds)
     end
     local caption = TextWidget:new{
-        text = caption_text, face = KoboldWidgets.secondaryFace(M.font - 1),
+        text = caption_text, face = KoboldWidgets.secondaryFace(13),
         fgcolor = KoboldWidgets.subtitleColor(), max_width = math.floor(inner * 0.5),
     }
     local sum = TextWidget:new{
@@ -577,22 +577,29 @@ local function weekCard(days, w, bar_h, M, sel, footer)
         end
         local right = { value = (n > 0 and secs > 0) and perPageText(secs / n) or "-", caption = _("Per page") }
         -- one line per number: "Daily average:  12 min", the caption in grey and
-        -- the value in bold, the two halves with no line between them
+        -- the value in bold, the two halves with no line between them; the value
+        -- over its caption when a line of either does not fit its half
         local cell_w = math.floor(inner / 2)
-        local function cell(c)
+        local gap_w = U(6)
+        local function cell(c, stacked)
             local value = TextWidget:new{
-                text = c.value, face = KoboldWidgets.face(M.font - 1), bold = true,
+                text = c.value, face = KoboldWidgets.face(13), bold = true,
                 max_width = cell_w - U(8),
             }
-            local gap_w = U(6)
             local label = TextWidget:new{
-                text = c.caption .. ":", face = KoboldWidgets.secondaryFace(M.font - 1),
+                text = stacked and c.caption or c.caption .. ":", face = KoboldWidgets.secondaryFace(13),
                 fgcolor = KoboldWidgets.subtitleColor(),
-                max_width = math.max(U(20), cell_w - U(8) - value:getSize().w - gap_w),
+                max_width = stacked and cell_w - U(3) or nil,
             }
+            if stacked then return VerticalGroup:new{ align = "center", value, label } end
             return HorizontalGroup:new{ align = "center", label, HorizontalSpan:new{ width = gap_w }, value }
         end
         local lc, rc = cell(left), cell(right)
+        if math.max(lc:getSize().w, rc:getSize().w) > cell_w - U(8) then
+            lc:free()
+            rc:free()
+            lc, rc = cell(left, true), cell(right, true)
+        end
         local cell_h = math.max(lc:getSize().h, rc:getSize().h)
         local pad = U(math.max(3, M.row_pad - 3))
         local above = U(5)   -- no hairline above the numbers any more: less room taken
@@ -616,7 +623,8 @@ end
 -- cell has its value in bold over a small grey caption, cells of a row are
 -- separated by hairlines and so are the rows. `rowsets` is a list of rows,
 -- each a list of { value, caption }; the rows that do not fit max_h are left
--- out (the last ones first), nil when not even the first one fits.
+-- out (the last ones first), nil when not even the first one fits. Also returns
+-- how many rows are in it.
 local function statsGrid(rowsets, w, max_h, M)
     local card_pad = U(M.card_pad)
     local row_pad = U(math.max(3, M.row_pad - 3))
@@ -624,7 +632,7 @@ local function statsGrid(rowsets, w, max_h, M)
     local line_w = U(1)
     local list = VerticalGroup:new{ align = "left" }
     local used = 2 * card_pad
-    local first = true
+    local first, shown = true, 0
     for _i, cells in ipairs(rowsets) do
         local n = #cells
         local cell_w = math.floor((inner - (n - 1) * line_w) / n)
@@ -634,12 +642,12 @@ local function statsGrid(rowsets, w, max_h, M)
                 align = "center",
                 TextWidget:new{
                     text = c.value, face = KoboldWidgets.face(M.font), bold = true,
-                    max_width = cell_w - U(8),
+                    max_width = cell_w - U(3),
                 },
                 VerticalSpan:new{ width = U(1) },
                 TextWidget:new{
-                    text = c.caption, face = KoboldWidgets.secondaryFace(12),
-                    fgcolor = KoboldWidgets.subtitleColor(), max_width = cell_w - U(8),
+                    text = c.caption, face = KoboldWidgets.secondaryFace(13),
+                    fgcolor = KoboldWidgets.subtitleColor(), max_width = cell_w - U(3),
                 },
             }
         end
@@ -663,13 +671,13 @@ local function statsGrid(rowsets, w, max_h, M)
         list[#list + 1] = row
         list[#list + 1] = VerticalSpan:new{ width = row_pad }
         used = used + sep_h + cell_h + 2 * row_pad
-        first = false
+        first, shown = false, shown + 1
     end
-    if first then return nil end
+    if first then return nil, 0 end
     return FrameContainer:new{
         bordersize = 0, padding = card_pad, radius = U(16), background = SOFT,
         list,
-    }
+    }, shown
 end
 
 -- First read / Last read on ONE line: "First read: 12 Mar 2026 | Last read: 14 Nov 2026",
@@ -711,9 +719,9 @@ local function statsInlineRow(items, w, max_h, M)
     end
 
     local attempts = {
-        { DATE_LONG,  M.font - 1 },
+        { DATE_LONG,  13 },
         { DATE_LONG,  math.max(10, M.font - 2) },
-        { DATE_SHORT, M.font - 1 },
+        { DATE_SHORT, 13 },
         { DATE_SHORT, math.max(10, M.font - 2) },
         { DATE_SHORT, math.max(9,  M.font - 4) },
         { DATE_SHORT, 8 },
@@ -788,17 +796,36 @@ local function statsWide(cells, dates, data, w, body_h, M, sel, x0, body_y)
     end
     local chart_h = chart:getSize().h
 
-    local summary = statsSummary(cells, left_w, M)
-    local summary_h = summary:getSize().h
+    -- two numbers to a row, the dates last: four in a row leave no room for a readable text
+    local rowsets = {}
+    local function put(c)
+        local row = rowsets[#rowsets]
+        if not row or #row == 2 then row = {}; rowsets[#rowsets + 1] = row end
+        row[#row + 1] = c
+    end
+    for _i, c in ipairs(cells) do put(c) end
+    for _i, d in ipairs(dates) do put({ value = os.date(DATE_LONG, d.ts), caption = d.caption }) end
+    local grid, shown = statsGrid(rowsets, left_w, body_h, M)
+    if grid and shown < math.ceil(#cells / 2) then   -- too short for all the numbers: one row, as below
+        pcall(function() grid:free() end)
+        grid = nil
+    end
+
+    local summary = not grid and statsSummary(cells, left_w, M) or nil
+    local summary_h = (grid or summary):getSize().h
     local col_h = math.max(chart_h, summary_h)
-    if col_h > body_h then
+    if grid then
+        dates = {}   -- they are in the grid
+    elseif col_h > body_h then
         pcall(function() summary:free() end)
         pcall(function() chart:free() end)
         return nil
     end
     local dates_card = (#dates > 0) and statsInlineRow(dates, left_w, math.huge, M) or nil
     local left
-    if dates_card and summary_h + gap + dates_card:getSize().h <= col_h then
+    if grid then
+        left = roundBox(left_w, col_h, U(16), SOFT, grid)
+    elseif dates_card and summary_h + gap + dates_card:getSize().h <= col_h then
         -- the numbers take the room that is left, so both columns end together
         pcall(function() summary:free() end)
         summary = statsSummary(cells, left_w, M, col_h - gap - dates_card:getSize().h)
@@ -991,7 +1018,7 @@ function KoboldBookDetails:buildDetails(level)
     local bar_max_w = inner_w - close_d - U(16)
     local top_left
     if props.series then
-        local series = props.series:upper()
+        local series = require("ffi/utf8proc").uppercase_dumb(props.series)   -- string.upper skips accents
         if props.series_index then
             local n = tonumber(props.series_index)
             if n and n == math.floor(n) then n = math.floor(n) end
@@ -1241,7 +1268,7 @@ function KoboldBookDetails:buildDetails(level)
         local function fitLabel(f, max_w)
             local options = f.labels or { f.label }
             for _i, text in ipairs(options) do
-                local probe = TextWidget:new{ text = text, face = KoboldWidgets.secondaryFace(12) }
+                local probe = TextWidget:new{ text = text, face = KoboldWidgets.secondaryFace(13) }
                 local w = probe:getSize().w
                 pcall(function() probe:free() end)
                 if w <= max_w then return text end
@@ -1258,7 +1285,7 @@ function KoboldBookDetails:buildDetails(level)
                 },
                 VerticalSpan:new{ width = -U(3) },
                 TextWidget:new{
-                    text = fitLabel(f, tile_w - U(12)), face = KoboldWidgets.secondaryFace(12),
+                    text = fitLabel(f, tile_w - U(12)), face = KoboldWidgets.secondaryFace(13),
                     fgcolor = KoboldWidgets.subtitleColor(), max_width = tile_w - U(12),
                 },
             })
@@ -2036,7 +2063,7 @@ function KoboldBookDetails:buildEditor()
         -- with only the "Search online" row there is no list to name
         local only_online = st.online and #matches == 1
         sug_caption = TextWidget:new{
-            text = (only_online or not st.suggest_title) and " " or st.suggest_title, face = KoboldWidgets.secondaryFace(12),
+            text = (only_online or not st.suggest_title) and " " or st.suggest_title, face = KoboldWidgets.secondaryFace(13),
             fgcolor = KoboldWidgets.subtitleColor(),
         }
         sug_cap_h = sug_caption:getSize().h + U(4)
@@ -3195,7 +3222,7 @@ function KoboldBookDetails:buildMetadata(level)
         }
         local name_row = HorizontalGroup:new{
             align = "center",
-            TextWidget:new{ text = f.label, face = KoboldWidgets.face(12), fgcolor = KoboldWidgets.subtitleColor() },
+            TextWidget:new{ text = f.label, face = KoboldWidgets.face(13), fgcolor = KoboldWidgets.subtitleColor() },
         }
         if is_custom then
             name_row[#name_row + 1] = HorizontalSpan:new{ width = U(6) }
@@ -3767,7 +3794,7 @@ function KoboldBookDetails:buildCover(level)
         local card_h = #actions * row_h + (#actions - 1) * line_h + 2 * card_pad
         local note = TextBoxWidget:new{
             text = _("The cover you pick is saved for this book only. The book file is not changed."),
-            face = KoboldWidgets.secondaryFace(12), width = inner_w, fgcolor = grey,
+            face = KoboldWidgets.secondaryFace(13), width = inner_w, fgcolor = grey,
         }
         local used = top_h + gap + card_h + gap + note:getSize().h
         if used > inner_h and level < #LEVELS then
@@ -3788,7 +3815,7 @@ function KoboldBookDetails:buildCover(level)
                         align = "left",
                         TextWidget:new{ text = a.title, face = KoboldWidgets.face(16), bold = true, max_width = card_w - U(40) },
                         VerticalSpan:new{ width = U(2) },
-                        TextWidget:new{ text = a.detail, face = KoboldWidgets.secondaryFace(12),
+                        TextWidget:new{ text = a.detail, face = KoboldWidgets.secondaryFace(13),
                             fgcolor = KoboldWidgets.subtitleColor(), max_width = card_w - U(40) },
                     },
                 },
@@ -3862,13 +3889,13 @@ function KoboldBookDetails:buildCover(level)
                         VerticalSpan:new{ width = U(4) },
                         CenterContainer:new{
                             dimen = Geom:new{ w = cell_w, h = U(18) },
-                            TextWidget:new{ text = cand.label or "", face = KoboldWidgets.face(12), bold = true, max_width = cell_w },
+                            TextWidget:new{ text = cand.label or "", face = KoboldWidgets.face(13), bold = true, max_width = cell_w },
                         },
                         CenterContainer:new{
                             dimen = Geom:new{ w = cell_w, h = U(18) },
                             TextWidget:new{
                                 text = string.format("%d × %d", cand.width or 0, cand.height or 0),
-                                face = KoboldWidgets.secondaryFace(11), fgcolor = KoboldWidgets.subtitleColor(), max_width = cell_w,
+                                face = KoboldWidgets.secondaryFace(13), fgcolor = KoboldWidgets.subtitleColor(), max_width = cell_w,
                             },
                         },
                     },
@@ -5132,7 +5159,7 @@ function KoboldBookDetails:buildAnnotations(level)
     -- Rows: as many as fit, the rest on the next pages.
     local main_face = KoboldWidgets.face(M.font + 2)
     -- the line under the quote (chapter, page, "Bookmark") is in the secondary font
-    local meta_face = secondaryFace(M.font - 1)
+    local meta_face = secondaryFace(13)
     local probe_main = TextWidget:new{ text = "Ag", face = main_face }
     local probe_meta = TextWidget:new{ text = "Ag", face = meta_face }
     local main_lh, meta_lh = probe_main:getSize().h, probe_meta:getSize().h
@@ -6140,7 +6167,7 @@ function KoboldBookDetails:buildStable(level)
                     },
                     VerticalSpan:new{ width = U(2) },
                     TextWidget:new{
-                        text = row.detail, face = KoboldWidgets.secondaryFace(12),
+                        text = row.detail, face = KoboldWidgets.secondaryFace(13),
                         fgcolor = row.locked and grey or KoboldWidgets.subtitleColor(), max_width = card_w - U(48),
                     },
                 },

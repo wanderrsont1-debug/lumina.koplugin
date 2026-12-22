@@ -314,7 +314,7 @@ function Recents.metrics(width)
     local cols = math.max(1, math.floor((width + gap) / (base_w + gap) + 0.5))
     local cover_w = math.floor((width - (cols - 1) * gap) / cols)
     local cover_h = math.floor(cover_w * 3 / 2)
-    local probe = TextWidget:new{ text = "Ag", face = KoboldWidgets.face(12) }
+    local probe = TextWidget:new{ text = "Ag", face = KoboldWidgets.face(13) }
     local label_h = probe:getSize().h
     probe:free()
     return {
@@ -348,7 +348,7 @@ function Recents:init()
         meta = (ok_m and type(meta) == "table") and meta or {}
         local title = (not meta.pending and meta.title) or ((tostring(file):match("([^/]+)$") or ""):gsub("%.[^%.]+$", ""))
         local label = TextWidget:new{
-            text = title, face = KoboldWidgets.face(12), max_width = self.cover_w + self.gap - U(4),
+            text = title, face = KoboldWidgets.face(13), max_width = self.cover_w + self.gap - U(4),
             truncate_with_ellipsis = true,
         }
         label_h = math.max(label_h, label:getSize().h)

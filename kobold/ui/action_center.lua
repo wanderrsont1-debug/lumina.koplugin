@@ -153,7 +153,7 @@ function Panel:build()
             label_h = math.max(label_h, cell.label:getSize().h)
             if e.on ~= nil then
                 cell.state = keep(TextWidget:new{
-                    text = e.on and _("On") or _("Off"), face = KoboldWidgets.secondaryFace(12),
+                    text = e.on and _("On") or _("Off"), face = KoboldWidgets.secondaryFace(13),
                     fgcolor = C_SECONDARY, max_width = label_w,
                 })
                 state_h = math.max(state_h, cell.state:getSize().h)

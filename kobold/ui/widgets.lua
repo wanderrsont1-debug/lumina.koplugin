@@ -244,7 +244,7 @@ function KoboldWidgets.titleCover(file, w, h, opts)
     local tag
     if ext ~= "" and ch >= Screen:scaleBySize(110) then
         local label = TextWidget:new{
-            text = ext, face = KoboldWidgets.secondaryFace(9), bold = true,
+            text = ext, face = KoboldWidgets.secondaryFace(13), bold = true,
             fgcolor = Blitbuffer.COLOR_WHITE, max_width = cw - Screen:scaleBySize(12),
         }
         tag = FrameContainer:new{

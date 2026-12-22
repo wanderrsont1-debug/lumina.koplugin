@@ -529,17 +529,20 @@ end
 
 -- Folders --------------------------------------------------------------
 
--- Every book KOReader can open inside `dir`, subfolders included.
-local function booksUnder(dir)
+-- Every book KOReader can open inside `dir`, subfolders included. With
+-- `skip_links`, nothing reached through a symbolic link (`dir` itself too).
+local function booksUnder(dir, skip_links)
     local out = {}
+    local attributes = skip_links and lfs.symlinkattributes or lfs.attributes
     local ok, DocumentRegistry = pcall(require, "document/documentregistry")
     local function walk(d)
+        if attributes(d, "mode") ~= "directory" then return end
         local ok_dir, iter, state = pcall(lfs.dir, d)
         if not ok_dir then return end
         for name in iter, state do
             if name ~= "." and name ~= ".." then
                 local path = joinDir(d, name)
-                local mode = lfs.attributes(path, "mode")
+                local mode = attributes(path, "mode")
                 if mode == "directory" then
                     if not name:match("%.sdr$") then walk(path) end
                 elseif mode == "file" and ok and DocumentRegistry:hasProvider(path) then
@@ -605,7 +608,7 @@ end
 function FileOps.deleteFolder(dir)
     dir = normDir(dir)
     if dir == "/" or lfs.attributes(dir, "mode") ~= "directory" then return false, "bad" end
-    local plan = FileOps.planDelete(booksUnder(dir))
+    local plan = FileOps.planDelete(booksUnder(dir, true))
     if plan.skipped.in_use then return false, "in_use" end
     FileOps.delete(plan)
     -- Whatever is left (sidecar folders with files other plugins keep in

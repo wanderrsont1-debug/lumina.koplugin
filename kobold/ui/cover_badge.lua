@@ -115,7 +115,7 @@ function CoverBadge.make(pct, done, onhold)
             background = BLACK, padding = 0,
             padding_left = Screen:scaleBySize(6), padding_right = Screen:scaleBySize(6),
             padding_top = Screen:scaleBySize(1), padding_bottom = Screen:scaleBySize(1),
-            TextWidget:new{ text = _("Read"), face = KoboldWidgets.face(12), fgcolor = WHITE },
+            TextWidget:new{ text = _("Read"), face = KoboldWidgets.face(13), fgcolor = WHITE },
         }
     elseif pct and pct > 0 then
         return RibbonBadge:new{ text = math.max(1, math.floor(pct * 100)) .. "%" }
@@ -293,7 +293,7 @@ function CoverBadge.titlePill(name, count, cell_w, cell_h, center_x, square)
     local border = 0
     local gap = Screen:scaleBySize(6)
     local num = TextWidget:new{
-        text = tostring(count), face = KoboldWidgets.secondaryFace(12), fgcolor = Blitbuffer.COLOR_LIGHT_GRAY,
+        text = tostring(count), face = KoboldWidgets.secondaryFace(13), fgcolor = Blitbuffer.COLOR_LIGHT_GRAY,
     }
     local max_w = cell_w - 2 * inset
     local label = TextWidget:new{
