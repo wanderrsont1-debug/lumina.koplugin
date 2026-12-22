@@ -28,8 +28,6 @@ local Blitbuffer     = require("ffi/blitbuffer")
 local Device         = require("device")
 local FrameContainer = require("ui/widget/container/framecontainer")
 local Geom           = require("ui/geometry")
-local HorizontalGroup = require("ui/widget/horizontalgroup")
-local HorizontalSpan  = require("ui/widget/horizontalspan")
 local TextWidget     = require("ui/widget/textwidget")
 local UIManager      = require("ui/uimanager")
 local Widget         = require("ui/widget/widget")
@@ -277,44 +275,6 @@ function CoverBadge.Overlay:free()
     if self.badge and self.badge.free then self.badge:free() end
     if self.opening_pill then self.opening_pill:free() end
     seen[self] = nil
-end
-
--- The name of a folder, series, author or collection: a black pill with white
--- letters lying on the foot of a cover or stack (Home's cards and the folders
--- of the Files grid), with the number after the name. It is centred on
--- `center_x` (in the cell); a name too long for that makes it grow to the
--- right, up to the cell's width. The pill carries its own overlap_offset, so
--- it goes into an OverlapGroup of size cell_w x cell_h.
--- `square` (optional) gives the pill square corners (Rounded corners off).
-function CoverBadge.titlePill(name, count, cell_w, cell_h, center_x, square)
-    local Screen = Device.screen
-    local inset = Screen:scaleBySize(6)
-    local pad_x, pad_y = Screen:scaleBySize(12), Screen:scaleBySize(4)
-    local border = 0
-    local gap = Screen:scaleBySize(6)
-    local num = TextWidget:new{
-        text = tostring(count), face = KoboldWidgets.secondaryFace(13), fgcolor = Blitbuffer.COLOR_LIGHT_GRAY,
-    }
-    local max_w = cell_w - 2 * inset
-    local label = TextWidget:new{
-        text = name, face = KoboldWidgets.face(14), bold = true,
-        fgcolor = Blitbuffer.COLOR_WHITE,
-        max_width = math.max(Screen:scaleBySize(20),
-            max_w - 2 * pad_x - 2 * border - gap - num:getSize().w),
-    }
-    local row = HorizontalGroup:new{ align = "center", label, HorizontalSpan:new{ width = gap }, num }
-    local pill = FrameContainer:new{
-        bordersize = border, margin = 0, padding = 0,
-        padding_left = pad_x, padding_right = pad_x, padding_top = pad_y, padding_bottom = pad_y,
-        radius = square and 0 or math.floor((row:getSize().h + 2 * pad_y + 2 * border) / 2),
-        background = Blitbuffer.COLOR_BLACK,
-        row,
-    }
-    local ps = pill:getSize()
-    local x = center_x - math.floor(ps.w / 2)
-    x = math.max(inset, math.min(x, cell_w - ps.w - inset))
-    pill.overlap_offset = { math.max(0, x), math.max(0, cell_h - ps.h - inset) }
-    return pill
 end
 
 return CoverBadge

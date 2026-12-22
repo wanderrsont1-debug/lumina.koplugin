@@ -41,6 +41,7 @@ local FrameContainer  = require("ui/widget/container/framecontainer")
 local Geom            = require("ui/geometry")
 local HorizontalGroup = require("ui/widget/horizontalgroup")
 local HorizontalSpan  = require("ui/widget/horizontalspan")
+local TextBoxWidget   = require("ui/widget/textboxwidget")
 local TextWidget      = require("ui/widget/textwidget")
 local Widget          = require("ui/widget/widget")
 local KoboldWidgets   = require("kobold.ui.widgets")
@@ -79,10 +80,19 @@ function FolderCard:init()
         return
     end
 
+    local name_w = math.max(U(20), w - 2 * self.pad - 2 * self.lw)
     self.name_widget = TextWidget:new{
-        text = self.name, face = KoboldWidgets.face(14), bold = true,
-        max_width = math.max(U(20), w - 2 * self.pad - 2 * self.lw),
+        text = self.name, face = KoboldWidgets.face(14), bold = true, max_width = name_w,
     }
+    self.name_widget:getSize()
+    if self.name_widget:isTruncated() then   -- a long name: up to two lines, a little smaller
+        self.name_widget:free()
+        local face = KoboldWidgets.face(13)
+        self.name_widget = TextBoxWidget:new{
+            text = self.name, face = face, bold = true, width = name_w, line_height = 0.1,
+            height = 2 * math.ceil(1.1 * face.size) + U(2), height_adjust = true, height_overflow_show_ellipsis = true,
+        }
+    end
     local name_h = self.name_widget:getSize().h
     self.header_h = math.max(math.floor(card_h * 0.26), name_h + 2 * U(6))
 

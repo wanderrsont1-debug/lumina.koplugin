@@ -23,7 +23,6 @@
 
 local _ = require("kobold.i18n")
 local Blitbuffer      = require("ffi/blitbuffer")
-local ffi             = require("ffi")
 local Device          = require("device")
 local FrameContainer  = require("ui/widget/container/framecontainer")
 local Geom            = require("ui/geometry")
@@ -50,6 +49,7 @@ local KoboldMetrics   = require("kobold.ui.metrics")
 local KoboldTaps      = require("kobold.ui.taps")
 local KoboldWidgets   = require("kobold.ui.widgets")
 local OptionSheet     = require("kobold.ui.option_sheet")
+local FolderCard      = require("kobold.ui.folder_card")
 local CoverBadge      = require("kobold.ui.cover_badge")
 local Rounded         = require("kobold.ui.rounded")
 local Chips           = require("kobold.data.chips")
@@ -1242,6 +1242,16 @@ function LibraryShelf:buildChipBar()
         for _i, b in ipairs(adjust.buttons) do row[#row + 1] = b.widget end
     end
 
+    -- Inside a folder, series, author or collection: the Back row instead.
+    self.back_w = nil
+    local header = self:buildHeader(avail)
+    if header then
+        self.chip_pages = 1   -- no chips to swipe through
+        local row = HorizontalGroup:new{ header }
+        finish(row, header:getSize().w)
+        return row, {}
+    end
+
     -- Everything in one row, at the big size or else at the small one.
     local all, total = build(15)
     if total > avail then all, total = build(13) end
@@ -1356,9 +1366,11 @@ function LibraryShelf:swipeChips(direction)
     return true
 end
 
--- Back row, shown only inside a series, author or collection: a plain arrow
--- and word (no box), the name of what is open, and a line under it.
-function LibraryShelf:buildHeader()
+-- Back row, shown only inside a series, author, collection or folder: a plain
+-- arrow and word (no box) and the name of what is open. It takes the place of
+-- the chips (`w` is the room they have): a row of its own would leave less
+-- height for the shelf, and the covers changed size on opening a folder.
+function LibraryShelf:buildHeader(w)
     local title, count
     if self.drill then
         title, count = self.drill.name, #self.drill.files
@@ -1373,9 +1385,9 @@ function LibraryShelf:buildHeader()
         TextWidget:new{ text = _("Back"), face = KoboldWidgets.face(17) },
     }
     self.back_w = back:getSize().w + Screen:scaleBySize(28)
-    local name_w = math.max(self.width - self.back_w - Screen:scaleBySize(20), 50)
-    local label = flipArticle(title) .. "  \u{00B7}  " .. count .. (count == 1 and " book" or " books")
-    local row = HorizontalGroup:new{
+    local name_w = math.max(w - self.back_w - Screen:scaleBySize(20), 50)
+    local label = flipArticle(title) .. "  \u{00B7}  " .. (count == 1 and _("1 book") or (count .. _(" books")))
+    return HorizontalGroup:new{
         back,
         HorizontalSpan:new{ width = Screen:scaleBySize(28) },
         TextWidget:new{
@@ -1383,186 +1395,13 @@ function LibraryShelf:buildHeader()
             fgcolor = KoboldWidgets.subtitleColor(), max_width = name_w,
         },
     }
-    return VerticalGroup:new{
-        align = "left",
-        LeftContainer:new{ dimen = Geom:new{ w = self.width, h = self.chip_h }, row },
-        Rule:new{ width = self.width, height = math.max(1, Screen:scaleBySize(1)) },
-    }
 end
 
 
--- An empty book: a plain grey cover. A folder stack always shows two books,
--- and these stand where the folder has fewer, instead of leaving a gap.
--- It follows Settings > Appearance: square corners when Rounded corners is off,
--- no outline when Cover outline is off. `icon` (a name, e.g. "book-marked" for
--- a collection or "folder" for a folder) draws that icon in the middle, as the
--- folder tiles of the Files tab do; it is only given to a stack with no book.
-local EmptyBook = Widget:extend{ width = 0, height = 0, icon = nil }
-
-function EmptyBook:getSize()
-    return Geom:new{ w = self.width, h = self.height }
-end
-
-function EmptyBook:paintTo(bb, x, y)
-    self.dimen = Geom:new{ x = x, y = y, w = self.width, h = self.height }
-    local radius = Rounded.enabled() and math.max(2, U(10)) or 0
-    radius = math.min(radius, math.floor(self.width / 2), math.floor(self.height / 2))
-    local line = KoboldWidgets.outlineWidth({ outline = true })
-    local function box(bx, by, bw, bh, color, r)
-        if r >= 2 then
-            bb:paintRoundedRect(bx, by, bw, bh, color, r)
-        else
-            bb:paintRect(bx, by, bw, bh, color)
-        end
-    end
-    if line > 0 then
-        box(x, y, self.width, self.height, C_OUTLINE, radius)
-        box(x + line, y + line, self.width - 2 * line, self.height - 2 * line,
-            C_TRACK, math.max(0, radius - line))
-    else
-        box(x, y, self.width, self.height, C_TRACK, radius)
-    end
-    if self.icon then
-        if not self.icon_widget then
-            local size = math.floor(math.min(self.width, self.height) * 0.45)
-            self.icon_widget = iconWidget(self.icon, size, BLACK)
-        end
-        local isz = self.icon_widget:getSize()
-        self.icon_widget:paintTo(bb,
-            x + math.floor((self.width - isz.w) / 2),
-            y + math.floor((self.height - isz.h) / 2))
-    end
-end
-
-function EmptyBook:free()
-    if self.icon_widget and self.icon_widget.free then self.icon_widget:free() end
-    self.icon_widget = nil
-end
-
--- A cover lying down: the finished cover turned 90 degrees clockwise, as if
--- the book had fallen to the right. It reports the lying size (w x h).
-local LyingCover = Widget:extend{ child = nil, cw = 0, ch = 0, w = 0, h = 0 }
-
-function LyingCover:getSize()
-    return Geom:new{ w = self.w, h = self.h }
-end
-
-local function turnClockwise(child, cw, ch)
-    local src = Blitbuffer.new(cw, ch, Blitbuffer.TYPE_BBRGB32)
-    src:fill(Blitbuffer.COLOR_WHITE)
-    child:paintTo(src, 0, 0)
-    local dst = Blitbuffer.new(ch, cw, Blitbuffer.TYPE_BBRGB32)
-    local sp, sstride = ffi.cast("uint8_t*", src.data), src.stride
-    local dp, dstride = ffi.cast("uint8_t*", dst.data), dst.stride
-    for y = 0, ch - 1 do
-        local srow = y * sstride
-        local dcol = (ch - 1 - y) * 4
-        for x = 0, cw - 1 do
-            local si, di = srow + x * 4, x * dstride + dcol
-            dp[di], dp[di + 1], dp[di + 2], dp[di + 3] = sp[si], sp[si + 1], sp[si + 2], sp[si + 3]
-        end
-    end
-    src:free()
-    return dst
-end
-
-function LyingCover:paintTo(bb, x, y)
-    self.dimen = Geom:new{ x = x, y = y, w = self.w, h = self.h }
-    if self.turned == nil then
-        local ok, turned = pcall(turnClockwise, self.child, self.cw, self.ch)
-        self.turned = ok and turned or false
-    end
-    if self.turned then
-        bb:blitFrom(self.turned, x, y, 0, 0, self.w, self.h)
-    else
-        -- could not turn it: it stands up, as before
-        self.child:paintTo(bb, x, y + self.h - self.ch)
-    end
-end
-
-function LyingCover:free()
-    if self.turned then self.turned:free(); self.turned = nil end
-    if self.child and self.child.free then self.child:free() end
-end
-
--- The name of a folder, series, author or collection: a black pill with white
--- letters lying on the foot of its stack of covers, with no outline, with the
--- number of books after the name. It is
--- centred on the front cover (center_x, in the card); a name too long for that
--- makes it grow to the right, over the second cover, up to the card's width.
-local function titlePill(name, count, cell_w, cell_h, center_x)
-    return CoverBadge.titlePill(flipArticle(name), count, cell_w, cell_h, center_x)
-end
-
--- The icon an empty stack shows: a folder's own icon, or the collections icon.
-local function cardIcon(group)
-    return group.path and "folder" or "book-marked"
-end
-
--- Paints its child cut off at w x h: whatever lies outside that box is not
--- drawn. The child is painted on a bitmap of its own (white, the page's colour)
--- and that is copied over, so even the corners it rounds stay inside the box.
-local ClipBox = Widget:extend{ w = 0, h = 0, child = nil, dy = 0 }
-
-function ClipBox:getSize()
-    return Geom:new{ w = self.w, h = self.h }
-end
-
-function ClipBox:paintTo(bb, x, y)
-    self.dimen = Geom:new{ x = x, y = y, w = self.w, h = self.h }
-    -- Once freed (the list it belonged to is gone) it paints nothing: a repaint
-    -- that was still waiting must not draw widgets that were already released.
-    if self.freed or self.w < 1 or self.h < 1 then return end
-    -- The bitmap must hold the WHOLE child, not just the part that shows: a
-    -- folder's stack is taller than this box on purpose (the box cuts it), and
-    -- the rounded corners (rounded.lua) read and write single pixels, so with
-    -- a bitmap smaller than the child those pixels landed past its end and
-    -- corrupted memory (a native crash, SIGSEGV in LuaJIT, seconds later).
-    local okc, csz = pcall(function() return self.child:getSize() end)
-    local dy = self.dy or 0   -- the child is painted this far down (the box still cuts it at h)
-    local tw = math.max(self.w, (okc and csz and csz.w) or 0)
-    local th = math.max(self.h, ((okc and csz and csz.h) or 0) + dy)
-    local ok_new, tmp = pcall(Blitbuffer.new, tw, th, bb:getType())
-    if not ok_new or not tmp then return end
-    pcall(function()
-        tmp:fill(Blitbuffer.COLOR_WHITE)
-        self.child:paintTo(tmp, 0, dy)
-        bb:blitFrom(tmp, x, y, 0, 0, self.w, self.h)
-    end)
-    -- Always released, even when painting failed halfway: its memory is not
-    -- Lua's, so a pile of forgotten ones (quick chip changes repaint a lot)
-    -- would run the device out of memory.
-    pcall(function() tmp:free() end)
-end
-
-function ClipBox:free()
-    self.freed = true
-    if self.child and self.child.free then self.child:free() end
-end
-
--- The stack of covers of a folder, series, author or collection, shaped as in
--- Google Play Books' shelves: the front cover is big and the one behind it,
--- a little smaller and standing on the same line, only shows a narrow edge to
--- the right of it.
-local FOLDER_DROP = 0.14   -- list rows: how far down a folder's stack of covers is moved, of the cover's height
-local STACK_PEEK = 0.14   -- how much of the back cover shows, of the front cover's width
-local STACK_BACK = 0.88   -- the size of the back cover, of the front cover's
-local STACK_WIDE = 0.68   -- spread stack (the grid): the front cover's width, of the cell's
-
--- Width the front cover gets in a cell of cell_w x cell_h: as wide as leaves
--- room for the one behind, and no taller than the cell. `wide` (the grid, where
--- there is room to spare) leaves much more room: the back cover opens up to
--- fill the cell, still behind the front one.
-local function frontWidth(cell_w, cell_h, wide)
-    local w = wide and math.floor(cell_w * STACK_WIDE) or math.floor(cell_w / (1 + STACK_PEEK))
-    return math.min(w, math.floor(cell_h / COVER_RATIO))
-end
-
--- Size a cover really takes when asked for in bw x bh (a real cover keeps its shape).
-local function slotSize(file, bw, bh)
-    if not file then return bw, bh end
-    local sw, sh = KoboldWidgets.coverSize(file, bw, bh)
-    return math.min(sw or bw, bw), math.min(sh or bh, bh)
+-- The icon on a card, which tells what kind of group it is.
+local CARD_ICONS = { series = "square-library", authors = "pencil", genres = "palette" }
+local function cardIcon(group, tab)
+    return group.path and "folder" or CARD_ICONS[tab] or "book-marked"
 end
 
 -- The name of the arrow at the end of a folder row: the long arrow when its
@@ -1574,68 +1413,6 @@ local function rowArrow()
         arrow_name = (path and lfs.attributes(path, "mode") == "file") and "arrow-right" or "chevron-right"
     end
     return arrow_name
-end
-
--- `lying`: a folder with one single book shows it lying down, as wide as the
--- stack of covers a folder with several books draws.
--- `title`: the name to show in a pill on the card (grid); nil in the list.
--- `icon`: icon for the front cover when there is no book at all (an empty
--- collection or folder): "book-marked" or "folder".
-local function makeCard(files, cell_w, cell_h, lying, title, icon, wide)
-    -- Two books: one in front and a smaller one behind it, showing only its
-    -- edge to the right (a third one was too small to be of any use).
-    local card = OverlapGroup:new{ dimen = Geom:new{ w = cell_w, h = cell_h } }
-    if lying and #files == 1 then
-        -- The upright cover is as tall as the card is wide, so lying down it
-        -- takes the card's width and sits on the board.
-        local up = Rounded.cover(files[1], math.floor(cell_w / COVER_RATIO), cell_w, { outline = true })
-        local usz = up:getSize()
-        local lie = LyingCover:new{ child = up, cw = usz.w, ch = usz.h, w = usz.h, h = usz.w }
-        lie.overlap_offset = { math.max(0, math.floor((cell_w - usz.h) / 2)), cell_h - usz.w }
-        card[#card + 1] = lie
-        if title then
-            -- the lying cover is centred in the card
-            card[#card + 1] = titlePill(title, #files, cell_w, cell_h,
-                lie.overlap_offset[1] + math.floor(usz.h / 2))
-        end
-        return card
-    end
-    -- The front cover first (the edge of the back one is measured from it).
-    local front_bw = frontWidth(cell_w, cell_h, wide)
-    local front_bh = math.floor(front_bw * COVER_RATIO)
-    local fcw, fch = slotSize(files[1], front_bw, front_bh)
-    local peek = math.max(U(6), math.floor(fcw * STACK_PEEK))
-    local back_bw = math.floor(front_bw * STACK_BACK)
-    local back_bh = math.floor(back_bw * COVER_RATIO)
-    local bcw, bch = slotSize(files[2], back_bw, back_bh)
-    -- The back cover ends `peek` to the right of the front one and stands on the
-    -- same line; the rest of it is hidden behind the front cover.
-    local back_x = math.max(0, math.min(cell_w - bcw, fcw + peek - bcw))
-    local x0 = 0
-    if wide then
-        -- Spread: the back cover goes to the right edge of the cell, but never so
-        -- far that it stops being behind the front one (a quarter of it stays hidden).
-        back_x = math.max(0, math.min(cell_w - bcw, fcw - math.floor(bcw * 0.25)))
-        -- and the pair is centred in the cell
-        x0 = math.max(0, math.floor((cell_w - (back_x + bcw)) / 2))
-    end
-    local front_center = x0 + math.floor(fcw / 2)   -- the middle of the front cover, for the title pill
-    local function add(file, bw, bh, cw, ch, cx, icon)
-        local cover
-        if file then
-            cover = Rounded.cover(file, bw, bh, { outline = true })
-        else
-            cover = EmptyBook:new{ width = bw, height = bh, icon = icon }
-        end
-        cover.overlap_offset = { cx, math.max(0, cell_h - ch) }
-        card[#card + 1] = cover
-    end
-    add(files[2], back_bw, back_bh, bcw, bch, x0 + back_x, nil)
-    add(files[1], front_bw, front_bh, fcw, fch, x0, (#files == 0) and icon or nil)
-    if title then
-        card[#card + 1] = titlePill(title, #files, cell_w, cell_h, front_center)
-    end
-    return card
 end
 
 function LibraryShelf:makeCaption(name, cell_w)
@@ -1653,18 +1430,18 @@ local function emptySlot(w, h)
     return VerticalGroup:new{ HorizontalSpan:new{ width = w }, VerticalSpan:new{ width = h } }
 end
 
--- Sizes of a card (series, author, collection, folder: a stack of covers with
--- its name in a pill on it) and of a book cover.
+-- Sizes of a card (series, author, collection, folder: see folder_card.lua) and
+-- of a book cover: the same.
 -- `scale` (1 or less) shrinks the covers. The width they free is shared out
--- between them, so a row still spans the whole shelf: 4 books, or 3 cards.
+-- between them, so a row still spans the whole shelf.
 -- A row is as tall for cards as for books, so every chip fits the same number
 -- of rows, whatever it holds; the cards stand on the board, with a little more
 -- air above them than the books have.
 function LibraryShelf:shelfMetrics(scale)
     scale = scale or 1
-    -- Columns come from setColumns(): 4 books or 3 cards in portrait on a
-    -- 6" e-reader, more on a wide screen or in landscape.
-    local nb, nc = self.cols_book or 4, self.cols_card or 3
+    -- Columns come from setColumns(): 4 in portrait on a 6" e-reader, more on
+    -- a wide screen or in landscape.
+    local nb = self.cols_book or 4
     local base_gap = self.gap
     local wb = math.floor((self.body_w - base_gap * (nb - 1)) / nb)
     local bw = math.floor(wb * scale)
@@ -1676,17 +1453,15 @@ function LibraryShelf:shelfMetrics(scale)
         local fit = KoboldMetrics.fitRow(self.body_w, base_gap, bw, nb)
         if fit > nb then
             nb = fit
-            nc = math.max(2, math.floor(nb * 3 / 4))
         end
         gap = math.floor((self.body_w - nb * bw) / (nb - 1))
     end
-    local wc = math.floor((self.body_w - gap * (nc - 1)) / nc)
     local book = { w = bw, h = math.floor(bw * COVER_RATIO) }
     return {
         gap = gap,
-        book_cols = nb, card_cols = nc,
-        -- no caption row: the name is a pill on the stack of covers (makeCard)
-        card = { w = wc, h = book.h, cap_h = 0 },
+        book_cols = nb, card_cols = nb,
+        -- no caption row: the name is on the card
+        card = { w = book.w, h = book.h, cap_h = 0 },
         book = book,
     }
 end
@@ -1700,8 +1475,6 @@ function LibraryShelf:setColumns(avail)
     local fixed = self.top_min + self.board_h + 2
     local nb = KoboldMetrics.gridCols(self.width, self.gap, avail, 0, 0, fixed, 1)
     self.cols_book = nb
-    -- 3 cards stand where 4 books do
-    self.cols_card = math.max(2, math.floor(nb * 3 / 4))
 end
 
 -- Grid: how much to shrink the covers so one more row fits on a page, worked
@@ -1872,11 +1645,10 @@ function LibraryShelf:buildShelves(entries, avail)
             if e.kind == "card" then
                 local files = e.data.files
                 slot = slot + 1
-                local bw = frontWidth(w, r.cell_h, true)
-                local h1 = math.floor(bw * COVER_RATIO)
                 self.page_items[slot], self.page_kinds[slot] = e.data, "cards"
-                self.item_rects[slot] = { x = x, y = y + top_gap + r.cell_h - h1, w = w, h = h1 }
-                cells[#cells + 1] = makeCard(files, w, r.cell_h, nil, e.data.name, cardIcon(e.data), true)
+                self.item_rects[slot] = { x = x, y = y + top_gap, w = w, h = r.cell_h }
+                cells[#cells + 1] = FolderCard.build(flipArticle(e.data.name), #files, files[1], w, r.cell_h,
+                    { icon = cardIcon(e.data, self.tab) })
             elseif e.kind == "book" then
                 local sw, sh = KoboldWidgets.coverBox(e.data, w, m.book.h)
                 sw = math.min(sw or w, w)
@@ -1968,7 +1740,7 @@ end
 -- List, built like the reference rows: the cover on the left, a bold title
 -- (two lines at most), the author in grey, then a thin rounded progress bar
 -- with "NN% Read" beside it. Cards (folders, series, authors, collections)
--- put their stack of covers where the cover goes and show the name and how
+-- put their card (folder_card.lua) where the cover goes and show the name and how
 -- many books they hold. Grey lines separate the folder rows only.
 function LibraryShelf:buildList(entries, avail)
     local selecting = self:selecting()
@@ -2056,34 +1828,17 @@ function LibraryShelf:buildList(entries, avail)
         local text_w = cw - col_w - text_gap
         local card_text_w = text_w - arrow_w
         local thumb, texts, thumb_box
-        local cut_bottom = false   -- a folder row: its covers are cut off by the line under it
         if e.kind == "card" then
             local count = #e.data.files
-            -- As on Google Play Books' shelves: the covers are bigger than the row
-            -- and the bottom of the row cuts them off (the line under it), so only
-            -- the top of each one shows. The window is the cover's height plus the
-            -- room under it, which this row gives up.
-            -- (the stack takes 86% of the column: how big the covers are)
-            local stack_cell_w = math.floor(col_w * 0.86)
-            local front_w = frontWidth(stack_cell_w, 100000)
-            local big_h = math.ceil(front_w * COVER_RATIO) + 1
-            thumb = makeCard(e.data.files, stack_cell_w, big_h, nil, nil, cardIcon(e.data))
-            cut_bottom = true
+            thumb = FolderCard.build(e.data.name, count, e.data.files[1], math.floor(thumb_h / COVER_RATIO), thumb_h,
+                { icon = cardIcon(e.data, self.tab), compact = true })
             texts = VerticalGroup:new{
                 align = "left",
                 titleWidget(flipArticle(e.data.name), card_text_w),
                 VerticalSpan:new{ width = gap },
                 grey(count == 1 and _("1 book") or (count .. _(" books")), 14, card_text_w, true),
             }
-            -- the stack fills the column (a single book is centred in it), so the
-            -- text of folders and books starts at the same place
-            -- the stack stands lower in the row: FOLDER_DROP of the cover's height
-            -- (raise it to lower the books more, 0 to put them back at the top)
-            -- The last folder of the page also gets its line (below): its box is
-            -- that much shorter, so the page keeps the height it had.
-            local last_on_page = (pl.slot_i == count_on_page)
-            thumb_box = ClipBox:new{ w = col_w, h = thumb_h + margin - (last_on_page and line_h or 0), child = thumb,
-                dy = math.floor(thumb_h * FOLDER_DROP) }
+            thumb_box = CenterContainer:new{ dimen = Geom:new{ w = col_w, h = thumb_h }, thumb }
             self.page_kinds[r] = "cards"
         elseif e.kind == "tile" then
             -- An action: its tile where the cover goes, the name and what it runs.
@@ -2169,7 +1924,7 @@ function LibraryShelf:buildList(entries, avail)
                 texts[#texts + 1] = VerticalSpan:new{ width = gap }
                 texts[#texts + 1] = status
             end
-            -- A single book is narrower than a folder's stack: centre it in the
+            -- A single book is narrower than the column: centre it in the
             -- same column so the gap before the title is shared on both sides.
             -- With the "Opening" pill over it while the book opens.
             local tw, th = KoboldWidgets.coverBox(file, book_w, thumb_h, { outline = true })
@@ -2189,7 +1944,7 @@ function LibraryShelf:buildList(entries, avail)
         end
         self.page_items[r] = e.data
         local row = HorizontalGroup:new{
-            align = cut_bottom and "top" or "center",
+            align = "center",
             thumb_box,
             HorizontalSpan:new{ width = text_gap },
             LeftContainer:new{
@@ -2220,8 +1975,9 @@ function LibraryShelf:buildList(entries, avail)
             end
             out[#out + 1] = VerticalSpan:new{ width = margin }
             out[#out + 1] = line
-            -- (a folder row gave the room under it to its covers, which end at the line)
-            out[#out + 1] = VerticalSpan:new{ width = cut_bottom and 0 or margin }
+            -- (the last row makes room for the line under it, so the page keeps its height)
+            local last_card = e.kind == "card" and pl.slot_i == count_on_page
+            out[#out + 1] = VerticalSpan:new{ width = last_card and math.max(0, margin - line_h) or margin }
             y_acc = y_acc + row_h
             -- A grey line under every folder row (to set folders apart from each
             -- other and from the books that follow), the last of the page included;
@@ -2244,15 +2000,12 @@ function LibraryShelf:rebuild()
     local t_items = KoboldPerf.start()
     local kind, items = self:computeItems()
     KoboldPerf.log("shelf items", t_items, "tab=%s", tostring(self.tab))
-    local header = self:buildHeader()
-    if not header then self.back_w = nil end
 
     local chips_h  = self.chip_pad + self.chip_h + self.chip_pad
-    local header_h = header and (self.chip_h + math.max(1, Screen:scaleBySize(1)) + self.chip_pad) or 0
     -- The list goes right down to the nav bar (the side bar shows the page);
     -- the small cover of the last book may overlap the last row.
-    local avail    = self.height - chips_h - header_h
-    self.grid_y    = chips_h + header_h
+    local avail    = self.height - chips_h
+    self.grid_y    = chips_h
 
     local entries = toEntries(kind, items)
     local empty = (#entries == 0)
@@ -2316,10 +2069,6 @@ function LibraryShelf:rebuild()
         LeftContainer:new{ dimen = Geom:new{ w = self.width, h = self.chip_h }, chip_row },
         VerticalSpan:new{ width = self.chip_pad },
     }
-    if header then
-        children[#children + 1] = header
-        children[#children + 1] = VerticalSpan:new{ width = self.chip_pad }
-    end
     children[#children + 1] = HorizontalGroup:new{
         align = "top",
         body,
@@ -2733,10 +2482,11 @@ function LibraryShelf:registerTaps()
     park(home, "shelf_more")
     park(home, "shelf_btn_plus")   -- there is no plus button on Home
 
-    -- The whole Back row answers (arrow, word and name), not just its left end.
+    -- The whole Back row answers (arrow, word and name), up to the buttons at
+    -- its right end, not just its left end.
     if self.back_w then
-        local by = self.dimen.y + self.chip_pad + self.chip_h + self.chip_pad
-        KoboldTaps.add(home, "shelf_back", self.dimen.x, by, self.width, self.chip_h,
+        KoboldTaps.add(home, "shelf_back", self.dimen.x, self.dimen.y + self.chip_pad,
+            self.width - self.adjust.width - self.chip_gap, self.chip_h,
             function() self:goBack() end)
     else
         park(home, "shelf_back")
