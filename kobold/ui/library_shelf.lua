@@ -406,6 +406,7 @@ function LibraryShelf:init()
     if self.tab == "recent" then self.tab = "home"; self.views.home = "recent" end  -- older saved state
     self.page = st.page or 1
     self.path = st.path
+    self.back_pages = st.back_pages or {}   -- the page Back returns to, by folder ("" for the groups of a chip)
     if not self:chipOn(self.tab) then
         -- The open chip was turned off in Settings: open the first one on.
         self.tab = self.chips[1] and self.chips[1].id or "home"
@@ -461,7 +462,7 @@ function LibraryShelf:getState()
     return {
         tab = self.tab, views = self.views, alphas = self.alphas, langs = self.langs,
         statuses = self.statuses, kinds = self.kinds,
-        page = self.page, path = self.path,
+        page = self.page, path = self.path, back_pages = self.back_pages,
         drill = self.drill and { kind = self.drill.kind, name = self.drill.name } or nil,
     }
 end
@@ -912,6 +913,7 @@ function LibraryShelf:setTab(id)
     -- The selection survives only a tap on Home (Files) while already on it.
     if id ~= "folders" or self.tab ~= "folders" then Clipboard.exitSelect() end
     self.tab, self.drill, self.page, self.path = id, nil, 1, nil
+    self.back_pages = {}
     self:rebuild()
 end
 
@@ -1030,6 +1032,7 @@ function LibraryShelf:setStatus(id)
 end
 
 function LibraryShelf:openGroup(group)
+    self.back_pages[self.path or ""] = self.page
     if group.path then  -- a folder (the selection goes on inside it)
         self.path, self.page = group.path, 1
     else
@@ -1058,7 +1061,7 @@ function LibraryShelf:goBack()
         if not parent or #parent < #root then parent = root end
         self.path = parent
     end
-    self.page = 1
+    self.page = self.back_pages[self.path or ""] or 1
     self:rebuild()
 end
 
@@ -2262,7 +2265,7 @@ function LibraryShelf:libraryHost(item)
     function host:openCollection(name)
         host:reload()
         local s = shelf:live()
-        s.tab, s.drill, s.path = "collections", nil, nil
+        s.tab, s.drill, s.path, s.page = "collections", nil, nil, 1
         s.groups_cache = {}
         s.stamps = nil
         for _i, g in ipairs(s:computeGroups("collections")) do
@@ -2271,7 +2274,6 @@ function LibraryShelf:libraryHost(item)
                 return
             end
         end
-        s.page = 1
         s:rebuild()
     end
     -- addBookToCollection reads the library's books; they are loaded only then.
