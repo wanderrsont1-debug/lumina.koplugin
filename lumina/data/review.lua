@@ -15,6 +15,7 @@
 --   Review.setNote(file, text)     "" or nil clears it
 --   Review.setStatus(file, id)     "reading", "onhold" or "finished"
 --   Review.setFavorite(file, on)
+--   Review.resume(file)            a book on hold that was opened is being read again
 -- Each setter returns true when it saved.
 
 local Review = {}
@@ -183,6 +184,16 @@ function Review.setStatus(file, id)
         end)
     end
     return saved
+end
+
+-- The book is open in the reader: if it was on hold, it is "reading" again. Any other status stays.
+-- (Only for a book the reader has registered as open: before that, what is written here would be
+-- overwritten by the reader's own copy when the book closes.)
+function Review.resume(file)
+    local ds = file and liveSettings(file)
+    local summary = ds and ds:readSetting("summary")
+    if type(summary) ~= "table" or summary.status ~= "abandoned" then return false end
+    return Review.setStatus(file, "reading")
 end
 
 return Review

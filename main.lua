@@ -370,6 +370,14 @@ function Lumina:onReaderReady()
         Splash.close()
         UIManager:setDirty("all", "full")
     end
+    -- A book that was on hold is being read again. On the next tick: the reader is not registered
+    -- as open yet.
+    do
+        local file = self.ui and self.ui.document and self.ui.document.file
+        UIManager:nextTick(function()
+            pcall(function() require("lumina.data.review").resume(file) end)
+        end)
+    end
     -- A book whose page count was put in Metadata > More details gets KOReader's
     -- stable page numbers made to match it (see lumina/data/stable_pages.lua).
     -- Unless the book was set to KOReader's numbering (Edit > Book settings >

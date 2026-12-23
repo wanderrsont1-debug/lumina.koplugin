@@ -60,6 +60,11 @@ local function inView(rui)
     return found
 end
 
+-- The book was already open, so main.lua (onReaderReady) does not see it being opened again.
+local function resume(file)
+    pcall(function() require("lumina.data.review").resume(file) end)
+end
+
 -- Closes `screen`, then opens the book with KOReader's reader (the same call
 -- SimpleUI uses). The screen is remembered so closing the book returns to it.
 -- A failure is shown on screen instead of being ignored.
@@ -79,6 +84,7 @@ function LuminaReader.open(screen, file, opts)
     local Park = require("lumina.ui.park")
     if Park.isParked() and Park.parkedFile() == file and Park.unpark(screen) then
         LuminaSession.rememberScreen(screen)
+        resume(file)
         if opts.annotation then
             UIManager:nextTick(function() LuminaReader.gotoAnnotation(nil, opts.annotation) end)
         end
@@ -92,6 +98,7 @@ function LuminaReader.open(screen, file, opts)
         if opts.on_ready then opts.on_ready() end
         local End = package.loaded["lumina.ui.end_of_book"]
         if End then End.close() end
+        resume(file)
         if opts.annotation then
             UIManager:nextTick(function() LuminaReader.gotoAnnotation(rui, opts.annotation) end)
         end
