@@ -55,6 +55,22 @@ local C_BODY = Blitbuffer.Color8(0xDD)   -- the body when there is no cover
 
 local function U(n) return Screen:scaleBySize(n) end
 
+-- The biggest size (14 to 10) at which every word of `name` fits in `width`, so a
+-- narrow card never cuts a word in two.
+local function nameSize(name, width)
+    for size = 14, 11, -1 do
+        local fits = true
+        for word in name:gmatch("%S+") do
+            local t = TextWidget:new{ text = word, face = LuminaWidgets.face(size), bold = true }
+            if t:getSize().w > width then fits = false end
+            t:free()
+            if not fits then break end
+        end
+        if fits then return size end
+    end
+    return 10
+end
+
 local FolderCard = Widget:extend{ w = 0, h = 0, name = "", count = 0, file = nil }
 
 function FolderCard:init()
@@ -81,13 +97,14 @@ function FolderCard:init()
     end
 
     local name_w = math.max(U(20), w - 2 * self.pad - 2 * self.lw)
+    local size = nameSize(self.name, name_w)
     self.name_widget = TextWidget:new{
-        text = self.name, face = LuminaWidgets.face(14), bold = true, max_width = name_w,
+        text = self.name, face = LuminaWidgets.face(size), bold = true, max_width = name_w,
     }
     self.name_widget:getSize()
     if self.name_widget:isTruncated() then   -- a long name: up to two lines, a little smaller
         self.name_widget:free()
-        local face = LuminaWidgets.face(13)
+        local face = LuminaWidgets.face(math.min(size, 13))
         self.name_widget = TextBoxWidget:new{
             text = self.name, face = face, bold = true, width = name_w, line_height = 0.1,
             height = 2 * math.ceil(1.1 * face.size) + U(2), height_adjust = true, height_overflow_show_ellipsis = true,

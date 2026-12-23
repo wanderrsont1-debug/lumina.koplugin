@@ -46,6 +46,7 @@ local LuminaLibrary   = require("lumina.data.library")
 local lfs             = require("libs/libkoreader-lfs")
 local LuminaMeta      = require("lumina.meta")
 local LuminaMetrics   = require("lumina.ui.metrics")
+local LuminaPrefs     = require("lumina.data.prefs")
 local LuminaTaps      = require("lumina.ui.taps")
 local LuminaWidgets   = require("lumina.ui.widgets")
 local OptionSheet     = require("lumina.ui.option_sheet")
@@ -1530,6 +1531,27 @@ function LibraryShelf:fitScale(entries, avail)
     return 1
 end
 
+-- The sizes for a page of `cols` x `rows` covers (Settings > Covers per page): as big
+-- as the width and the height let them be. Returns the sizes and the rows, one less
+-- when that many would leave the covers too small.
+function LibraryShelf:fixedMetrics(cols, rows, avail)
+    local wide = math.floor((self.body_w - self.gap * (cols - 1)) / cols)
+    local tall
+    while true do
+        tall = math.floor((math.floor(avail / rows) - self.top_min - self.board_h) / COVER_RATIO)
+        if rows == 1 or tall >= U(56) then break end
+        rows = rows - 1
+    end
+    local w = math.max(1, math.min(wide, tall))
+    local book = { w = w, h = math.floor(w * COVER_RATIO) }
+    return {
+        gap = math.floor((self.body_w - cols * w) / (cols - 1)),
+        book_cols = cols, card_cols = cols,
+        card = { w = book.w, h = book.h, cap_h = 0 },
+        book = book,
+    }, rows
+end
+
 -- The things to show as one flat list: { kind = "card" | "book", data }.
 local function toEntries(kind, items)
     local out = {}
@@ -1568,8 +1590,17 @@ end
 -- out as air above each row.
 function LibraryShelf:buildShelves(entries, avail)
     local selecting = self:selecting()
-    self:setColumns(avail)
-    local m = self:shelfMetrics(self:fitScale(entries, avail))
+    -- The covers per page chosen in Settings, else worked out from the screen. (The
+    -- actions are not covers: their names need the room of the automatic size.)
+    local grid = self.tab ~= "actions" and LuminaPrefs.homeGrid(LuminaMetrics.isLandscape())
+    local m, max_rows
+    if grid then
+        local cols, rows = grid:match("^(%d+)x(%d+)$")
+        m, max_rows = self:fixedMetrics(tonumber(cols), tonumber(rows), avail)
+    else
+        self:setColumns(avail)
+        m = self:shelfMetrics(self:fitScale(entries, avail))
+    end
     local gap = m.gap
     local boards = Chips.shelvesOn(self.tab)   -- false: same layout, boards not drawn
 
@@ -1598,7 +1629,7 @@ function LibraryShelf:buildShelves(entries, avail)
     -- Greedy page breaks
     local pages, pg, used = {}, nil, 0
     for i, r in ipairs(rows) do
-        if not pg or used + r.h > avail then
+        if not pg or used + r.h > avail or (max_rows and i - pg.first >= max_rows) then
             pg = { first = i, last = i }
             pages[#pages + 1] = pg
             used = r.h
@@ -1631,7 +1662,7 @@ function LibraryShelf:buildShelves(entries, avail)
             pad = { items = {}, pad_n = m.book_cols, pad_w = m.book.w, cell_h = m.book.h, cap_h = 0 }
         end
         pad.h = self.top_min + pad.cell_h + self.board_h + pad.cap_h
-        while boards and avail - used >= pad.h do
+        while boards and avail - used >= pad.h and not (max_rows and #page_rows >= max_rows) do
             local copy = {}
             for k, v in pairs(pad) do copy[k] = v end
             page_rows[#page_rows + 1] = copy
@@ -1641,7 +1672,7 @@ function LibraryShelf:buildShelves(entries, avail)
     -- Spare height becomes a little air above each row, never big gaps: what
     -- is left stays empty at the bottom of the page.
     local per = (#page_rows > 0) and math.floor(math.max(0, avail - used) / #page_rows) or 0
-    per = math.min(per, U(10))
+    per = math.min(per, max_rows and U(28) or U(10))
 
     self.page_items, self.page_kinds, self.item_rects = {}, {}, {}
     local slot, y = 0, 0

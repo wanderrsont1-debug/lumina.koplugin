@@ -242,6 +242,10 @@ function LuminaHome:paintTo(bb, x, y)
         self.top_index = 1
         self:build()
     end
+    -- Settings > Covers per page.
+    if self.grid_sig ~= nil and tostring(LuminaPrefs.homeGrid(LuminaMetrics.isLandscape())) ~= self.grid_sig then
+        self:build()
+    end
     -- The Clock card: the font changed in Settings, the minute turned while Home was
     -- covered (a book, a menu), or the tick was lost: catch up.
     if self.clock_holder then
@@ -403,6 +407,7 @@ function LuminaHome:build()
     -- The top: the row of recent books, or (Settings > Home > Top of Home) one
     -- card with the book being read, or the clock. With no book read yet, the row stays.
     self.top_sig = LuminaPrefs.homeTopSignature()
+    self.grid_sig = tostring(LuminaPrefs.homeGrid(LuminaMetrics.isLandscape()))
     self.card_hits, self.card_file = nil, nil
     -- Whatever the clock card had (and its minute tick) goes: it is made again below if it is on.
     self:cancelClock()

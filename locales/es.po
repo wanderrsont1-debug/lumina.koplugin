@@ -1369,6 +1369,18 @@ msgstr "Z-A"
 msgid "Names"
 msgstr "Nombres"
 
+msgid "Covers per page"
+msgstr "Portadas por página"
+
+msgid "How many covers a page of Home's shelves holds in grid view, as columns × rows. Fewer covers are bigger."
+msgstr "Cuántas portadas caben en cada página de Inicio en la vista de cuadrícula, en columnas × filas. Con menos portadas, son más grandes."
+
+msgid "Columns × rows. Fewer covers are bigger. This choice is for the screen held sideways."
+msgstr "Columnas × filas. Con menos portadas, son más grandes. Esta opción es para la pantalla en horizontal."
+
+msgid "Columns × rows. Fewer covers are bigger. This choice is for the screen held upright."
+msgstr "Columnas × filas. Con menos portadas, son más grandes. Esta opción es para la pantalla en vertical."
+
 msgid "Grid"
 msgstr "Cuadrícula"
 

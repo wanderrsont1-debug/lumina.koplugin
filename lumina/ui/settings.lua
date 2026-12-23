@@ -222,6 +222,15 @@ local function radioPage(title, options, current, set)
     return { title = title, items = items }
 end
 
+local function isLandscape()
+    return require("lumina.ui.metrics").isLandscape()
+end
+
+-- "5 × 2" for the grid "5x2" (columns x rows); nil is the automatic one.
+local function gridLabel(id)
+    return id and (id:gsub("x", " × ")) or _("Automatic")
+end
+
 -- The codes of the custom clock pattern, in the order the page lists them:
 -- the code, what it is, and a sample from now on the page itself. (Hold-only
 -- descriptions were too hidden: nobody knew what %K or %a were.)
@@ -323,6 +332,11 @@ function LuminaSettings:getPageDefinition(page_id)
                 {
                     text = _("Shelves"), icon = "square-library.svg", kind = "submenu", target = "shelves",
                     desc = _("The chips along the top of Home: their order, which are on, and folder chips."),
+                },
+                {
+                    text = _("Covers per page"), icon = "grid.svg", kind = "submenu", target = "home_grid",
+                    value = gridLabel(LuminaPrefs.homeGrid(isLandscape())),
+                    desc = _("How many covers a page of Home's shelves holds in grid view, as columns × rows. Fewer covers are bigger."),
                 },
                 { section = _("Library") },
                 {
@@ -1146,6 +1160,19 @@ function LuminaSettings:getPageDefinition(page_id)
             LuminaPrefs.set("battery", id)
             broadcastChange()
         end)
+    elseif page_id == "home_grid" then
+        local landscape = isLandscape()
+        local options = { { id = "auto", label = gridLabel(nil) } }
+        for _i, id in ipairs(LuminaPrefs.HOME_GRIDS[landscape and "landscape" or "portrait"]) do
+            options[#options + 1] = { id = id, label = gridLabel(id) }
+        end
+        local page = radioPage(_("Covers per page"), options, LuminaPrefs.homeGrid(landscape) or "auto", function(id)
+            LuminaPrefs.setHomeGrid(landscape, id ~= "auto" and id or nil)
+        end)
+        table.insert(page.items, 1, { kind = "note", text = landscape
+            and _("Columns × rows. Fewer covers are bigger. This choice is for the screen held sideways.")
+            or _("Columns × rows. Fewer covers are bigger. This choice is for the screen held upright.") })
+        return page
     elseif page_id == "library_list_rows" then
         local options = { { id = "auto", label = _("Automatic") } }
         for n = LuminaPrefs.COVER_ROWS_MIN or 3, LuminaPrefs.COVER_ROWS_MAX or 8 do

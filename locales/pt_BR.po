@@ -1369,6 +1369,18 @@ msgstr "Z-A"
 msgid "Names"
 msgstr "Nomes"
 
+msgid "Covers per page"
+msgstr "Capas por página"
+
+msgid "How many covers a page of Home's shelves holds in grid view, as columns × rows. Fewer covers are bigger."
+msgstr "Quantas capas cabem em cada página do Início no modo grade, em colunas × linhas. Com menos capas, elas ficam maiores."
+
+msgid "Columns × rows. Fewer covers are bigger. This choice is for the screen held sideways."
+msgstr "Colunas × linhas. Com menos capas, elas ficam maiores. Esta escolha vale para o aparelho deitado."
+
+msgid "Columns × rows. Fewer covers are bigger. This choice is for the screen held upright."
+msgstr "Colunas × linhas. Com menos capas, elas ficam maiores. Esta escolha vale para o aparelho em pé."
+
 msgid "Grid"
 msgstr "Grade"
 

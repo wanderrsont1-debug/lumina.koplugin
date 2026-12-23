@@ -218,4 +218,30 @@ function LuminaPrefs.coverRows()
     return math.max(LuminaPrefs.COVER_ROWS_MIN, math.min(LuminaPrefs.COVER_ROWS_MAX, math.floor(n)))
 end
 
+-- Covers on a page of Home's shelves (grid view), as columns x rows. Upright and
+-- sideways have their own list and their own choice: a page is far lower sideways.
+-- Only the ones that look right are offered: with more columns the covers and the
+-- names on the folder cards get too small, and with fewer the page is left half empty.
+LuminaPrefs.HOME_GRIDS = {
+    portrait  = { "3x1", "4x2", "5x2", "5x3" },
+    landscape = { "5x1", "6x1", "7x1" },
+}
+
+local function gridKey(landscape)
+    return landscape and "home_grid_landscape" or "home_grid"
+end
+
+-- The choice for that way of holding the screen, e.g. "5x2"; nil: automatic.
+function LuminaPrefs.homeGrid(landscape)
+    local chosen = LuminaPrefs.get(gridKey(landscape))
+    for _i, id in ipairs(LuminaPrefs.HOME_GRIDS[landscape and "landscape" or "portrait"]) do
+        if id == chosen then return id end
+    end
+    return nil
+end
+
+function LuminaPrefs.setHomeGrid(landscape, id)
+    LuminaPrefs.set(gridKey(landscape), id)
+end
+
 return LuminaPrefs
