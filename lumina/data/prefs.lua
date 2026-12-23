@@ -18,24 +18,11 @@ end
 LuminaPrefs.COVER_ROWS_MIN = 3
 LuminaPrefs.COVER_ROWS_MAX = 8
 
-local DEFAULT_ACTION = "stats_calendar_view"  -- a KOReader action id
-
 local DEFAULTS = {
     cover_rows = 5,
     -- Goals in the statistics (see ui/general_stats.lua): minutes to read a day, books to finish in a year.
     goal_daily_min     = 30,
     goal_year_books    = 12,
-    -- Home reading stats. Each line is a preset stat or custom text, with its
-    -- own tap action. Line 2 shows only when Continue Reading wraps.
-    stats_line1_kind   = "stat",         -- "stat" or "text"
-    stats_line1        = "total_hours",  -- stat id, see LuminaStats.LINES
-    stats_line1_text   = "",
-    stats_line1_action = DEFAULT_ACTION,
-    stats_line2_kind   = "stat",
-    stats_line2        = "week_hours",
-    stats_line2_text   = "",
-    stats_line2_action = DEFAULT_ACTION,
-    stats_label        = nil,            -- nil = "Reading Stats"
     battery            = "fill",         -- "fill" or "percent"
     -- The top of Home (Settings > Home > Top of Home): "recent" is the row of recent
     -- books, "current" one card with the book being read (see ui/home_current.lua),
@@ -57,13 +44,6 @@ local DEFAULTS = {
     -- The plugin's two fonts (see data/fonts.lua): the path of a font file, or nil for KOReader's own font.
     font_primary       = nil,
     font_secondary     = nil,
-}
-
--- The settings behind the reading stats popup, for its reset button.
-LuminaPrefs.STATS_KEYS = {
-    "stats_line1_kind", "stats_line1", "stats_line1_text", "stats_line1_action",
-    "stats_line2_kind", "stats_line2", "stats_line2_text", "stats_line2_action",
-    "stats_label",
 }
 
 local function all()

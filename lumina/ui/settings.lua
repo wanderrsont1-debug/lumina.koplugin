@@ -900,7 +900,7 @@ function LuminaSettings:getPageDefinition(page_id)
         if not chip then return { title = _("Shelves"), items = {} } end
         local items = {
             {
-                text = _("Shelf boards"), icon = "layers.svg", kind = "toggle",
+                text = _("Shelf boards"), icon = "shelving-unit.svg", kind = "toggle",
                 get = function() return LuminaChips.shelvesOn(id) end,
                 set = function(on) LuminaChips.setShelves(id, on) end,
                 desc = _("The boards the books stand on in Grid view. Off: the books show without them."),
@@ -1156,7 +1156,7 @@ function LuminaSettings:getPageDefinition(page_id)
         local items = {
             {
                 kind = "note",
-                text = _("Turn on the views you want and put them in order. The first one is shown when Home opens; swipe or tap the dots in the status bar to switch."),
+                text = _("Turn on the views you want and put them in order. The first one is shown when Home opens; swipe it or tap its arrows to switch."),
             },
             { section = _("Views") },
         }

@@ -157,15 +157,6 @@ msgstr "Não foi possível guardar uma cópia do livro; ele continuou como estav
 msgid "Could not replace the book: %s"
 msgstr "Não foi possível substituir o livro: %s"
 
-msgid "%d BOOKS"
-msgstr "%d LIVROS"
-
-msgid "COLLECTION"
-msgstr "COLEÇÃO"
-
-msgid "More Books"
-msgstr "Mais livros"
-
 msgid "English"
 msgstr "Inglês"
 
@@ -234,69 +225,6 @@ msgstr "O gravador de EPUB não pôde ser carregado."
 
 msgid "Unknown author"
 msgstr "Autor desconhecido"
-
-msgid "Total hours read"
-msgstr "Total de horas lidas"
-
-msgid "%s hours read totally"
-msgstr "%s horas lidas no total"
-
-msgid "Hours this week"
-msgstr "Horas nesta semana"
-
-msgid "Less than 1 hour this week"
-msgstr "Menos de 1 hora nesta semana"
-
-msgid "%d hour this week"
-msgstr "%d hora nesta semana"
-
-msgid "%d hours this week"
-msgstr "%d horas nesta semana"
-
-msgid "Time read today"
-msgstr "Tempo de leitura hoje"
-
-msgid "%d minute today"
-msgstr "%d minuto hoje"
-
-msgid "%d minutes today"
-msgstr "%d minutos hoje"
-
-msgid "Less than 1 hour today"
-msgstr "Menos de 1 hora hoje"
-
-msgid "%d hour today"
-msgstr "%d hora hoje"
-
-msgid "%d hours today"
-msgstr "%d horas hoje"
-
-msgid "Pages read today"
-msgstr "Páginas lidas hoje"
-
-msgid "%d page today"
-msgstr "%d página hoje"
-
-msgid "%d pages today"
-msgstr "%d páginas hoje"
-
-msgid "Pages read this week"
-msgstr "Páginas lidas nesta semana"
-
-msgid "%d page this week"
-msgstr "%d página nesta semana"
-
-msgid "%d pages this week"
-msgstr "%d páginas nesta semana"
-
-msgid "Reading streak"
-msgstr "Sequência de leitura"
-
-msgid "%d day in a row"
-msgstr "%d dia seguido"
-
-msgid "%d days in a row"
-msgstr "%d dias seguidos"
 
 msgid "Nothing"
 msgstr "Nada"
@@ -1909,8 +1837,8 @@ msgstr "Livros recentes"
 msgid "Current book"
 msgstr "Livro atual"
 
-msgid "What Home shows above the shelves: the row of recent books, one card with the book you are reading, or a clock that tells the time with a line from a book."
-msgstr "O que o Início mostra acima das estantes: a fileira de livros recentes, um cartão com o livro que você está lendo, ou um relógio que diz a hora com uma frase de um livro."
+msgid "What Home shows above the shelves: turn on one or more views and put them in the order you like. The first one opens by default."
+msgstr "O que o Início mostra acima das estantes: ative uma ou mais visualizações e coloque-as na ordem que quiser. A primeira é a que abre por padrão."
 
 msgid "Recent books: the latest covers. Current book: only the last one, with shortcuts. Clock: the time, with a line from a book that mentions it."
 msgstr "Livros recentes: as últimas capas. Livro atual: só o último, com atalhos. Relógio: a hora, com uma frase de um livro que a menciona."
@@ -2138,8 +2066,8 @@ msgstr "%d s"
 msgid "Your actions"
 msgstr "Suas ações"
 
-msgid "The actions you made: a name, an icon and what they run. Make new ones and choose where they show."
-msgstr "As ações que você criou: um nome, um ícone e o que elas executam. Crie novas e escolha onde aparecem."
+msgid "The actions you made: a name, an icon and what they run. Make new ones, change or delete them."
+msgstr "As ações que você criou: um nome, um ícone e o que elas executam. Crie novas, altere ou exclua."
 
 msgid "No actions yet. Tap New action to make one."
 msgstr "Ainda não há ações. Toque em Nova ação para criar uma."
@@ -2206,15 +2134,15 @@ msgstr "Ligado"
 msgid "No actions here yet. Choose them in Settings > Actions Manager > Action center."
 msgstr "Ainda não há ações aqui. Escolha-as em Ajustes > Gerenciador de ações > Central de ações."
 
-msgid "A first tab in KOReader's menu, on Home and in books, with the book you are reading and your actions."
-msgstr "Uma primeira aba no menu do KOReader, no Início e dentro dos livros, com o livro que você está lendo e suas ações."
+msgid "A first tab in KOReader's menu, on Home and in books: its switch and its pages (Quick settings, Current book, Recent books), which are on and in what order."
+msgstr "Uma primeira aba no menu do KOReader, no Início e dentro dos livros: ligar ou desligar, quais páginas aparecem (Configurações rápidas, Livro atual, Livros recentes) e em que ordem."
 
 
 msgid "Open KOReader's menu to see it. Actions that switch something on or off show whether it is on."
 msgstr "Abra o menu do KOReader para vê-lo. As ações que ligam ou desligam algo mostram se está ligado."
 
-msgid "Adds a first tab to KOReader's menu, on Home and in books, with your actions as round buttons and the book you are reading. The other tabs stay next to it, unless you tap Hide there."
-msgstr "Adiciona uma primeira aba ao menu do KOReader, no Início e dentro dos livros, com suas ações como botões redondos e o livro que você está lendo. As outras abas ficam ao lado, a menos que você toque em Ocultar ali."
+msgid "Adds a first tab to KOReader's menu, on Home and in books, with quick settings, the book you are reading and your recent books. The other tabs stay next to it, unless you tap Hide there."
+msgstr "Adiciona uma primeira aba ao menu do KOReader, no Início e dentro dos livros, com configurações rápidas, o livro que você está lendo e seus livros recentes. As outras abas ficam ao lado, a menos que você toque em Ocultar ali."
 
 msgid "Hide"
 msgstr "Ocultar"
@@ -2367,7 +2295,7 @@ msgid "Hide KOReader menu"
 msgstr "Ocultar o menu do KOReader"
 
 msgid "The same as the Hide button of Quick settings. It works even with that page off. The menus take it the next time they open."
-msgstr "É o mesmo que o botão Hide das Configurações rápidas. Funciona mesmo com essa página desativada. Os menus o aplicam na próxima vez que abrirem."
+msgstr "É o mesmo que o botão Ocultar das Configurações rápidas. Funciona mesmo com essa página desativada. Os menus o aplicam na próxima vez que abrirem."
 
 msgid "When tapped"
 msgstr "Ao tocar"
@@ -2631,3 +2559,36 @@ msgstr "em relação ao ano passado"
 
 msgid "vs the previous month"
 msgstr "em relação ao mês anterior"
+
+msgid "24-hour clock"
+msgstr "Relógio de 24 horas"
+
+msgid "At least one option must stay on."
+msgstr "Pelo menos uma opção precisa ficar ligada."
+
+msgid "Literary clock (only English)"
+msgstr "Relógio literário (só em inglês)"
+
+msgid "Main menu"
+msgstr "Menu principal"
+
+msgid "Tools"
+msgstr "Ferramentas"
+
+msgid "Typesetting"
+msgstr "Formatação"
+
+msgid "Views"
+msgstr "Visualizações"
+
+msgid "Turn on the views you want and put them in order. The first one is shown when Home opens; swipe it or tap its arrows to switch."
+msgstr "Ative as visualizações que quiser e coloque-as em ordem. A primeira abre com o Início; para trocar, deslize ou toque nas setas."
+
+msgid "The other tabs of KOReader's menu go and only the Action center stays, as with the Hide button."
+msgstr "As outras abas do menu do KOReader somem e só a Central de ações fica, como com o botão Ocultar."
+
+msgid "Which actions the Action center shows, and in what order."
+msgstr "Quais ações a Central de ações mostra, e em que ordem."
+
+msgid "Your actions (a name, an icon and what they run) and where they show: Home and the Action center."
+msgstr "Suas ações (um nome, um ícone e o que elas executam) e onde aparecem: no Início e na Central de ações."

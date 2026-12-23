@@ -17,6 +17,7 @@
 -- Anything else after a % goes to os.date (%H %M %I %p %d %m %y %Y %j ...).
 -- A layout that has the time uses %K, so it follows KOReader's clock setting.
 
+local LuminaDates = require("lumina.data.dates")
 local LuminaPrefs = require("lumina.data.prefs")
 
 local LuminaClock = {}
@@ -42,21 +43,8 @@ function LuminaClock.timeText(t)
     return (os.date("%I:%M %p", t):gsub("^0", ""))
 end
 
--- A weekday or month name as KOReader translates it. `table_name` is one of
--- the translation tables of KOReader's datetime module, keyed by the English
--- name os.date gives. Without the table, or the name, the English name stays.
-local function translated(table_name, english)
-    local ok, datetime = pcall(require, "datetime")
-    local tbl = ok and type(datetime) == "table" and datetime[table_name]
-    return (type(tbl) == "table" and tbl[english]) or english
-end
-
-local NAMES = {
-    a = { "%a", "shortDayOfWeekTranslation" },
-    A = { "%A", "longDayOfWeekTranslation" },
-    b = { "%b", "shortMonthTranslation" },
-    B = { "%B", "longMonthTranslation" },
-}
+-- Weekday and month names, translated by dates.lua.
+local NAMES = { a = true, A = true, b = true, B = true }
 
 ---------------------------------------------------------------------------
 -- Patterns
@@ -81,7 +69,7 @@ function LuminaClock.expand(pattern, t)
             elseif k == "e" then
                 v = tostring(tonumber(os.date("%d", t)) or "")
             elseif NAMES[k] then
-                v = translated(NAMES[k][2], os.date(NAMES[k][1], t))
+                v = LuminaDates.format("%" .. k, t)
             else
                 local ok, r = pcall(os.date, "%" .. k, t)
                 v = (ok and type(r) == "string") and r or ("%" .. k)

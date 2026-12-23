@@ -193,21 +193,6 @@ function LuminaLibrary.sidecarStamp(file)
     return "t" .. os.time()
 end
 
--- Returns up to n random values, skipping any value present in `exclude`.
-function LuminaLibrary.pickRandom(values, n, exclude)
-    local pool = {}
-    for _, v in ipairs(values) do
-        if not (exclude and exclude[v]) then
-            pool[#pool + 1] = v
-        end
-    end
-    local out = {}
-    while #pool > 0 and #out < n do
-        out[#out + 1] = table.remove(pool, math.random(#pool))
-    end
-    return out
-end
-
 -- Title, authors and series from the cover browser's metadata (one batched
 -- read for the whole library, see bookinfo.lua), or nil when it has nothing
 -- for the book.

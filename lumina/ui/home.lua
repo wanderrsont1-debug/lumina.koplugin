@@ -199,17 +199,13 @@ function LuminaHome:loadData()
     self.read_stamp = self:readStamp()
     self.titles = bookTitles()
     
-    -- The whole library, newest file first. data.my_books is only the three
-    -- newest, so the shelf must not use it.
+    -- The whole library, newest file first.
     self.all_books = {}
     local ok, books = pcall(LuminaLibrary.scan)
     if ok and type(books) == "table" then
         for _i, b in ipairs(books) do
             if b.file then self.all_books[#self.all_books + 1] = b.file end
         end
-    end
-    if #self.all_books == 0 then
-        self.all_books = self.data.my_books or {}
     end
 
     LuminaCovers.ensure(self.all_books)

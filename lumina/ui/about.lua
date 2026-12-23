@@ -25,9 +25,6 @@ local _               = require("lumina.i18n")
 local LuminaMeta      = require("lumina.meta")
 local LuminaPopup     = require("lumina.ui.popup")
 local LuminaPrefs     = require("lumina.data.prefs")
--- Optional: when this module is missing the project rows are drawn here.
-local _ok_list, LuminaSettingsList = pcall(require, "lumina.ui.settings_list")
-if not _ok_list then LuminaSettingsList = nil end
 local LuminaTaps      = require("lumina.ui.taps")
 local LuminaWidgets   = require("lumina.ui.widgets")
 
@@ -56,9 +53,7 @@ local function centred(w, widget)
     return CenterContainer:new{ dimen = Geom:new{ w = w, h = widget:getSize().h }, widget }
 end
 
--- Plain project rows (name on the left, value on the right, the detail under
--- the name), used when lumina.ui.settings_list is not available. Returns the
--- group and an empty list of tap zones.
+-- The project rows: name on the left, value on the right, the detail under the name.
 local function plainRows(items, content_w)
     local list = VerticalGroup:new{ align = "left" }
     for _i, item in ipairs(items) do
@@ -93,7 +88,7 @@ local function plainRows(items, content_w)
             list[#list + 1] = VerticalSpan:new{ width = Screen:scaleBySize(6) }
         end
     end
-    return list, {}
+    return list
 end
 
 -- A bordered panel inset from the screen edges, like Lumina Settings.
@@ -156,10 +151,7 @@ function LuminaAbout:build()
     }
     page[#page + 1] = VerticalSpan:new{ width = 2 * gap }
 
-    -- Tap a row's name for its details (tooltip). The group's layout is
-    -- measured here, so it is reset once everything is added (see the end).
-    local list_y = y0 + page:getSize().h
-    local rows = {
+    page[#page + 1] = plainRows({
         { section = _("Project") },
         {
             title = _("License"),
@@ -169,15 +161,7 @@ function LuminaAbout:build()
         { section = _("Based on") },
         { title = "KiKome", desc = "github.com/lautaroelkin/KiKomeScrubber.koplugin", value = "lautaroelkin" },
         { title = "Kobold", desc = "github.com/unitreign/kobold", value = "unitreign" },
-    }
-    local list, hits
-    if LuminaSettingsList then
-        list, hits = LuminaSettingsList.build(rows, x0, list_y, content_w)
-    else
-        list, hits = plainRows(rows, content_w)
-    end
-    self.hits = hits
-    page[#page + 1] = list
+    }, content_w)
     page[#page + 1] = TextBoxWidget:new{
         text = _("Also uses work from") .. " Bookshelf (AndyHazz), Literary Clock (readinpixels), "
             .. "Rebind (Rameez Khan), SLAXML (Gavin Kistner), Lucide. NOTICE.md",
@@ -186,7 +170,6 @@ function LuminaAbout:build()
         width = content_w,
     }
 
-    page:resetLayout()
     local panel = FrameContainer:new{
         bordersize = border, padding = pad,
         radius = LuminaPopup.radius(),
@@ -208,9 +191,6 @@ function LuminaAbout:init()
             self:onClose()
         elseif ges.pos:intersectWith(self.logo_rect) then
             self:onLogoTap()
-        else
-            local on_tap = LuminaSettingsList and LuminaSettingsList.hit(self.hits, ges.pos)
-            if on_tap then on_tap() end
         end
     end)
 end
