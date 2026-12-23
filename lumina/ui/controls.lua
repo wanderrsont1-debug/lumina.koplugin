@@ -1,10 +1,11 @@
 -- lumina/ui/controls.lua — Lumina
--- The "Controls" page of the Action center (menu_tab.lua): the quick settings, in the
+-- What the Action center (menu_tab.lua) shows: the quick settings, in the
 -- spirit of Apple's Control Center and the Kindle's quick settings. Quiet, simple, no
 -- borders: rounded tiles that are black when what they switch is on and grey when it
 -- is off (the same rule as the round buttons of the actions).
 --
---   [Library] [Wi-Fi] [Night mode] [Settings]                the tiles (Library only inside a book)
+--   [Library] [Wi-Fi] [Night mode] [Settings] [Sleep] [Restart]   the tiles (Library only inside a
+--                                                              book), in two rows when they do not fit in one
 --   (sun) - [██████████░░░░░░░░░] +  60%                       brightness (tap the sun: light on / off; the
 --                                                              sun is a black round switch when the light is
 --                                                              on and a grey one when it is off; - and + move
@@ -14,19 +15,24 @@
 --                                                              Strip) and, at the right end, Hide / Show
 --                                                              KOReader menu
 --
+-- Each of these can be turned off and moved in Settings > Action center items
+-- (data/center_items.lua).
+--
 -- This file builds the page and reads what it switches; menu_tab.lua puts it in the
 -- menu, routes the taps and the drag of the sliders to it, and draws it again when
--- something changes. Library, Settings and Hide are not switches: they only say what was
+-- something changes. Library, Settings, Sleep, Restart and Hide are not switches: they only say what was
 -- tapped, and menu_tab.lua does the rest.
 --
 --   Controls.stateSig(ui)        a string that changes when the state of a tile changes
 --   Controls.build(touch_menu, ui, inner, opts)
 --                                the page: returns the widget and its refs (rects of the parts)
 --                                opts = { make_strip = function(width) -> Strip or nil,
---                                         make_hint = function(width) -> widget (when no actions),
---                                         hide_text = "Hide" }
+--                                         hide_text = "Hide" (nil: no such button) }
+--   Controls.available(id)       whether this device has an item of data/center_items.lua
 --   Controls.hit(refs, pos)      what is under a point: { kind = "tile", tile } (a switch),
---                                { kind = "library" }, { kind = "settings" }, { kind = "slider",
+--                                { kind = "library" }, { kind = "settings" }, { kind = "run", tile }
+--                                (Sleep, Restart: tile.run is a KOReader action), { kind = "custom",
+--                                tile } (an action of the reader: tile.c), { kind = "slider",
 --                                slider }, { kind = "light", slider }, { kind = "step", slider,
 --                                dir = -1 | 1 } (the - and +), { kind = "hide" } or nil
 --   Controls.sliderAt(refs, pos) the slider whose track is under a point, or nil
@@ -36,6 +42,7 @@ local Blitbuffer     = require("ffi/blitbuffer")
 local Device         = require("device")
 local Event          = require("ui/event")
 local Geom           = require("ui/geometry")
+local TextBoxWidget  = require("ui/widget/textboxwidget")
 local TextWidget     = require("ui/widget/textwidget")
 local UIManager      = require("ui/uimanager")
 local VerticalGroup  = require("ui/widget/verticalgroup")
@@ -45,6 +52,8 @@ local FrameContainer = require("ui/widget/container/framecontainer")
 local HorizontalGroup = require("ui/widget/horizontalgroup")
 local HorizontalSpan = require("ui/widget/horizontalspan")
 local ActionIcon     = require("lumina.ui.action_icon")
+local CenterItems    = require("lumina.data.center_items")
+local CustomActions  = require("lumina.data.custom_actions")
 local LuminaWidgets  = require("lumina.ui.widgets")
 local OptionSheet    = require("lumina.ui.option_sheet")
 local _              = require("lumina.i18n")
@@ -180,13 +189,32 @@ local function toggleLight()
     saveLight()
 end
 
--- The two sliders: { id, icon, min, max, base, get, set }. Warmth only on a screen that has it.
-local function sliderSpecs()
-    local specs = {}
+local function hasLight()
+    return Device:getPowerDevice() ~= nil and Device.hasFrontlight ~= nil and Device:hasFrontlight() and true or false
+end
+
+local function hasWarmth()
     local powerd = Device:getPowerDevice()
-    if not powerd then return specs end
-    if Device.hasFrontlight and Device:hasFrontlight() then
-        specs[#specs + 1] = {
+    return powerd ~= nil and Device.hasNaturalLight ~= nil and Device:hasNaturalLight()
+        and powerd.fl_warmth_min ~= nil and powerd.fl_warmth_max ~= nil
+end
+
+-- What this device can have, of the items of data/center_items.lua.
+function Controls.available(id)
+    if id == "wifi" then return wifiAvailable() end
+    if id == "sleep" then return Device:canSuspend() and true or false end
+    if id == "restart" then return Device:canRestart() and true or false end
+    if id == "light" then return hasLight() end
+    if id == "warmth" then return hasWarmth() end
+    return true
+end
+
+-- The sliders that are on, in their order: { id, icon, min, max, base, get, set }.
+local function sliderSpecs()
+    local powerd = Device:getPowerDevice()
+    local all = {}
+    if hasLight() then
+        all.light = {
             id = "light", icon = "brightness", fallback = "brightness", has_switch = true,
             -- the lowest level that really lights the screen is one above the "off" one;
             -- the percentage counts from the off level
@@ -208,25 +236,37 @@ local function sliderSpecs()
             end,
         }
     end
-    if Device.hasNaturalLight and Device:hasNaturalLight()
-        and powerd.fl_warmth_min and powerd.fl_warmth_max then
-        specs[#specs + 1] = {
+    if hasWarmth() then
+        all.warmth = {
             id = "warmth", icon = "flame", fallback = "sparkles",
             min = powerd.fl_warmth_min, max = powerd.fl_warmth_max,
             get = function() return powerd:toNativeWarmth(powerd:frontlightWarmth()) end,
             set = function(v) powerd:setWarmth(powerd:fromNativeWarmth(v)) end,
         }
     end
+    local specs = {}
+    for _i, id in ipairs(CenterItems.enabledIds("light")) do specs[#specs + 1] = all[id] end
     return specs
 end
 
--- The tiles this device can have, in order: { id, icon, label, on(), toggle(ui) } for a
--- switch, { id, icon, label, action = "library" | "settings" } for a button that only opens
--- something (it is never black). Library is there only inside a book, as it always was.
+-- One of the reader's own actions as a tile (nil for anything else): black while what it
+-- switches is on, as its round button would be.
+local function actionTile(id)
+    local c = CustomActions.get(id)
+    return c and {
+        id = id, action = "custom", c = c, spec = c.icon,
+        label = function() return c.name end,
+        on = function() return CustomActions.state(c) == true end,
+    } or nil
+end
+
+-- The tiles that are on, in their order: { id, icon, label, on(), toggle(ui) } for a
+-- switch, { id, icon, label, action = "library" | "settings" | "run" } for a button that only opens
+-- something or runs a KOReader action (`run`: its id); it is never black. See actionTile too. Library is there only inside a book.
 local function tileDefs(ui)
-    local tiles = {}
+    local all = {}
     if ui and ui.document then
-        tiles[#tiles + 1] = {
+        all.library = {
             id = "library", action = "library",
             icon = function() return "my-books" end,
             label = function() return _("Library") end,
@@ -234,7 +274,7 @@ local function tileDefs(ui)
         }
     end
     if wifiAvailable() then
-        tiles[#tiles + 1] = {
+        all.wifi = {
             id = "wifi",
             icon = function() return wifiOn() and "wifi" or "wifi-off" end,
             label = function() return wifiName() or _("Wi-Fi") end,
@@ -242,18 +282,38 @@ local function tileDefs(ui)
             toggle = function() wifiToggle() end,
         }
     end
-    tiles[#tiles + 1] = {
+    all.night = {
         id = "night", icon = function() return "contrast" end,
         label = function() return _("Night mode") end,
         on = function() return G_reader_settings:isTrue("night_mode") end,
         toggle = function(ui_) sendEvent(ui_, "ToggleNightMode") end,
     }
-    tiles[#tiles + 1] = {
+    all.settings = {
         id = "settings", action = "settings",
         icon = function() return "settings" end,
         label = function() return _("Settings") end,
         on = function() return false end,
     }
+    if Controls.available("sleep") then
+        all.sleep = {
+            id = "sleep", action = "run", run = "suspend",
+            icon = function() return "moon" end,
+            label = function() return _("Sleep") end,
+            on = function() return false end,
+        }
+    end
+    if Controls.available("restart") then
+        all.restart = {
+            id = "restart", action = "run", run = "restart",
+            icon = function() return "refresh-cw" end,
+            label = function() return _("Restart") end,
+            on = function() return false end,
+        }
+    end
+    local tiles = {}
+    for _i, id in ipairs(CenterItems.enabledIds("tiles", ui and ui.document ~= nil)) do
+        tiles[#tiles + 1] = all[id] or actionTile(id)
+    end
     return tiles
 end
 
@@ -283,10 +343,10 @@ function TileRow:init()
     self.cells = {}
     for i, t in ipairs(self.tiles) do
         local ok_on, on = pcall(t.on)
-        local icon = ActionIcon.widget("lumina:" .. t.icon(), self.isz, "sparkles")
+        local icon = ActionIcon.widget(t.icon and "lumina:" .. t.icon() or t.spec, self.isz, "sparkles")
         local label = TextWidget:new{
             text = t.label(), face = LuminaWidgets.face(13),
-            max_width = self.tile_w - 2 * U(8), truncate_with_ellipsis = true,
+            max_width = self.tile_w - 2 * U(5), truncate_with_ellipsis = true,
         }
         self.widgets[#self.widgets + 1] = icon
         self.widgets[#self.widgets + 1] = label
@@ -338,6 +398,31 @@ function TileRow:free()
         if w.free then pcall(function() w:free() end) end
     end
     self.widgets = {}
+end
+
+-- The tiles in rows, as many in each as let every name fit (3 to 6). The rows are filled evenly,
+-- the longer ones first.
+local function splitTiles(tiles, width)
+    local n = #tiles
+    local widest = 0
+    for _i, t in ipairs(tiles) do
+        -- the name of a network can be long and comes and goes: it is cut instead
+        local label = TextWidget:new{ text = t.id == "wifi" and _("Wi-Fi") or t.label(), face = LuminaWidgets.face(13) }
+        widest = math.max(widest, label:getSize().w)
+        label:free()
+    end
+    local cols = math.min(n, 6)
+    while cols > 3 and math.floor((width - (cols - 1) * U(10)) / cols) - 2 * U(5) < widest do cols = cols - 1 end
+    local rows, count = {}, math.ceil(n / cols)
+    local next_i = 1
+    for r = 1, count do
+        rows[r] = {}
+        for _i = 1, math.ceil((n - next_i + 1) / (count - r + 1)) do
+            rows[r][#rows[r] + 1] = tiles[next_i]
+            next_i = next_i + 1
+        end
+    end
+    return rows
 end
 
 -- ── A slider ───────────────────────────────────────────────────────────────
@@ -523,17 +608,24 @@ end
 
 -- opts.make_strip(width): the row of the custom actions (menu_tab.lua's Strip) as wide as it is
 --   told, or nil when there are none
--- opts.make_hint(width): what is shown in its place when there are none
--- opts.hide_text: "Hide" or "Show"
+-- opts.hide_text: "Hide" or "Show", or nil for no such button
 function Controls.build(touch_menu, ui, inner, opts)
     opts = opts or {}
     local refs = { sliders = {}, ui = ui }
     local group = VerticalGroup:new{ align = "left" }
-
     group[#group + 1] = VerticalSpan:new{ width = U(2) }
-    refs.tiles = TileRow:new{ tiles = tileDefs(ui), width = inner }
-    group[#group + 1] = refs.tiles
-    group[#group + 1] = VerticalSpan:new{ width = U(12) }
+
+    local tiles = tileDefs(ui)
+    refs.tile_rows = {}
+    if #tiles > 0 then
+        for i, row_tiles in ipairs(splitTiles(tiles, inner)) do
+            if i > 1 then group[#group + 1] = VerticalSpan:new{ width = U(10) } end
+            local row = TileRow:new{ tiles = row_tiles, width = inner }
+            refs.tile_rows[i] = row
+            group[#group + 1] = row
+        end
+        group[#group + 1] = VerticalSpan:new{ width = U(12) }
+    end
 
     for _i, spec in ipairs(sliderSpecs()) do
         local slider = Slider:new{ spec = spec, width = inner }
@@ -545,23 +637,29 @@ function Controls.build(touch_menu, ui, inner, opts)
 
     -- The last row: the custom actions and, flush with the right edge, Hide / Show. The actions
     -- give up the room it takes (they scroll when they do not fit).
-    refs.hide = hideButton(opts.hide_text or _("Hide"))
-    local hide_w = refs.hide:getSize().w
-    local gap = U(14)
-    local room = math.max(U(60), inner - hide_w - gap)
-    local left = opts.make_strip and opts.make_strip(room) or nil
-    refs.strip = left
-    if not left and opts.make_hint then left = opts.make_hint(room) end
-    local row = HorizontalGroup:new{ align = "center" }
-    local left_w = 0
-    if left then
-        row[#row + 1] = left
-        left_w = left:getSize().w
+    local hide_w, gap = 0, 0
+    if opts.hide_text then
+        refs.hide = hideButton(opts.hide_text)
+        hide_w, gap = refs.hide:getSize().w, U(14)
     end
-    row[#row + 1] = HorizontalSpan:new{ width = math.max(0, inner - left_w - hide_w) }
-    row[#row + 1] = refs.hide
-    group[#group + 1] = row
-    group[#group + 1] = VerticalSpan:new{ width = U(6) }
+    refs.strip = opts.make_strip and opts.make_strip(math.max(U(60), inner - hide_w - gap)) or nil
+    if refs.strip or refs.hide then
+        local row = HorizontalGroup:new{ align = "center" }
+        if refs.strip then row[#row + 1] = refs.strip end
+        if refs.hide then
+            local strip_w = refs.strip and refs.strip:getSize().w or 0
+            row[#row + 1] = HorizontalSpan:new{ width = math.max(0, inner - strip_w - hide_w) }
+            row[#row + 1] = refs.hide
+        end
+        group[#group + 1] = row
+        group[#group + 1] = VerticalSpan:new{ width = U(6) }
+    elseif #tiles == 0 and #refs.sliders == 0 then
+        group[#group + 1] = TextBoxWidget:new{
+            text = _("Nothing to show here. Choose what goes here in Settings > Action center items."),
+            face = LuminaWidgets.secondaryFace(14), width = inner, fgcolor = LuminaWidgets.subtitleColor(),
+        }
+        group[#group + 1] = VerticalSpan:new{ width = U(6) }
+    end
     return group, refs
 end
 
@@ -579,10 +677,9 @@ end
 
 function Controls.hit(refs, pos)
     if not refs then return nil end
-    local tile = refs.tiles and refs.tiles:hit(pos)
-    if tile then
-        if tile.action then return { kind = tile.action } end
-        return { kind = "tile", tile = tile }
+    for _i, row in ipairs(refs.tile_rows or {}) do
+        local tile = row:hit(pos)
+        if tile then return { kind = tile.action or "tile", tile = tile } end
     end
     for _i, s in ipairs(refs.sliders or {}) do
         if s:hitMinus(pos) then return { kind = "step", slider = s, dir = -1 } end

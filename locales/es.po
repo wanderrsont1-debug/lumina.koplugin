@@ -1828,9 +1828,6 @@ msgstr "Una lista en estas Colecciones, en el Inicio, con los libros que no est�
 msgid "Top of Home"
 msgstr "Parte superior del Inicio"
 
-msgid "Recent books"
-msgstr "Libros recientes"
-
 msgid "Current book"
 msgstr "Libro actual"
 
@@ -2131,15 +2128,9 @@ msgstr "Activado"
 msgid "No actions here yet. Choose them in Settings > Actions Manager > Action center."
 msgstr "Todavía no hay acciones acá. Elegilas en Ajustes > Gestor de acciones > Centro de acciones."
 
-msgid "A first tab in KOReader's menu, on Home and in books: its switch and its pages (Quick settings, Current book, Recent books), which are on and in what order."
-msgstr "Un primer tab en el menú de KOReader, en Inicio y dentro de los libros: activarlo o no, qué páginas aparecen (Ajustes rápidos, Libro actual, Libros recientes) y en qué orden."
-
 
 msgid "Open KOReader's menu to see it. Actions that switch something on or off show whether it is on."
 msgstr "Abrí el menú de KOReader para verlo. Las acciones que activan o desactivan algo muestran si está activado."
-
-msgid "Adds a first tab to KOReader's menu, on Home and in books, with quick settings, the book you are reading and your recent books. The other tabs stay next to it, unless you tap Hide there."
-msgstr "Agrega un primer tab al menú de KOReader, en Inicio y dentro de los libros, con ajustes rápidos, el libro que estás leyendo y tus libros recientes. Los otros tabs quedan al lado, salvo que toques Ocultar ahí."
 
 msgid "Hide"
 msgstr "Ocultar"
@@ -2155,9 +2146,6 @@ msgstr "El Centro de acciones muestra esta acción cuando se abre en Inicio."
 
 msgid "The Action center shows this action when it opens inside a book."
 msgstr "El Centro de acciones muestra esta acción cuando se abre dentro de un libro."
-
-msgid "No other recent books."
-msgstr "No hay otros libros recientes."
 
 msgid "Type"
 msgstr "Tipo"
@@ -2270,29 +2258,8 @@ msgstr "Wi-Fi"
 msgid "Bluetooth"
 msgstr "Bluetooth"
 
-msgid "Quick settings"
-msgstr "Ajustes rápidos"
-
-msgid "At least one page must stay on."
-msgstr "Al menos una página tiene que quedar activada."
-
-msgid "Open KOReader's menu to see it. Swipe to the side to change page."
-msgstr "Abrí el menú de KOReader para verlo. Deslizá hacia el costado para cambiar de página."
-
-msgid "The first page that is on is where the Action center opens. The actions it shows are chosen in Actions Manager."
-msgstr "La primera página activada es donde se abre el Centro de acciones. Las acciones que muestra se eligen en Gestor de acciones."
-
-msgid "Actions that switch something on or off show whether it is on."
-msgstr "Las acciones que prenden o apagan algo muestran si está prendido."
-
-msgid "The Action center is off. Turn it on in Settings > Action center to see these actions."
-msgstr "El Centro de acciones está apagado. Activalo en Ajustes > Centro de acciones para ver estas acciones."
-
 msgid "Hide KOReader menu"
 msgstr "Ocultar el menú de KOReader"
-
-msgid "The same as the Hide button of Quick settings. It works even with that page off. The menus take it the next time they open."
-msgstr "Es lo mismo que el botón Ocultar de Ajustes rápidos. Funciona aunque esa página esté apagada. Los menús lo toman la próxima vez que se abran."
 
 msgid "When tapped"
 msgstr "Al tocar"
@@ -2590,3 +2557,81 @@ msgstr "Tus acciones (un nombre, un ícono y lo que ejecutan) y dónde se muestr
 
 msgid "The books you open show here."
 msgstr "Los libros que abras aparecen acá."
+
+msgid "Action center items"
+msgstr "Elementos del Centro de acciones"
+
+msgid "A first tab in KOReader's menu, on Home and in books, with quick settings and your actions."
+msgstr "Una primera pestaña en el menú de KOReader, en Inicio y dentro de los libros, con ajustes rápidos y tus acciones."
+
+msgid "What the Action center shows and in what order: its buttons, brightness and warmth, and your actions."
+msgstr "Qué muestra el Centro de acciones y en qué orden: los botones, el brillo y la calidez, y tus acciones."
+
+msgid "Adds a first tab to KOReader's menu, on Home and in books, with quick settings and your actions. The other tabs stay next to it, unless you tap Hide there."
+msgstr "Añade una primera pestaña al menú de KOReader, en Inicio y dentro de los libros, con ajustes rápidos y tus acciones. Las otras pestañas quedan al lado, a menos que toques Ocultar ahí."
+
+msgid "Open KOReader's menu to see it. What it shows is chosen in Action center items."
+msgstr "Abre el menú de KOReader para verlo. Lo que muestra se elige en Elementos del Centro de acciones."
+
+msgid "The menus take it the next time they open."
+msgstr "Los menús lo aplican la próxima vez que se abran."
+
+msgid "Turn on what you want in the menu. Hold a row and drag it to change the order."
+msgstr "Activa lo que quieras en el menú. Para cambiar el orden, mantén pulsada una fila y arrástrala."
+
+msgid "The Action center is off. Turn it on in Settings > Action center to see these items."
+msgstr "El Centro de acciones está desactivado. Actívalo en Ajustes > Centro de acciones para ver estos elementos."
+
+msgid "Buttons"
+msgstr "Botones"
+
+msgid "Light"
+msgstr "Luz"
+
+msgid "Warmth"
+msgstr "Calidez"
+
+msgid "Library (inside a book)"
+msgstr "Biblioteca (dentro de un libro)"
+
+msgid "Hide KOReader menu button"
+msgstr "Botón Ocultar menú de KOReader"
+
+msgid "A round button that runs a KOReader action or a plugin. You give it a name and an icon."
+msgstr "Un botón redondo que ejecuta una acción de KOReader o un plugin. Tú eliges el nombre y el icono."
+
+msgid "Nothing to show here. Choose what goes here in Settings > Action center items."
+msgstr "No hay nada que mostrar aquí. Elige qué aparece en Ajustes > Elementos del Centro de acciones."
+
+msgid "Sleep"
+msgstr "Suspender"
+
+msgid "Restart"
+msgstr "Reiniciar"
+
+msgid "Restart KOReader"
+msgstr "Reiniciar KOReader"
+
+msgid "Add a button"
+msgstr "Añadir botón"
+
+msgid "A button like Wi-Fi or Night mode that runs what you choose: a KOReader action, one of its menus or a plugin."
+msgstr "Un botón como Wi-Fi o Modo nocturno que ejecuta lo que elijas: una acción de KOReader, uno de sus menús o un plugin."
+
+msgid "Round buttons"
+msgstr "Botones redondos"
+
+msgid "Add a round button"
+msgstr "Añadir botón redondo"
+
+msgid "Large button"
+msgstr "Botón grande"
+
+msgid "On: at the top, with its name, next to Wi-Fi and Night mode. Off: a round button, only the icon."
+msgstr "Activado: arriba, con su nombre, junto a Wi-Fi y Modo nocturno. Desactivado: un botón redondo, solo con el icono."
+
+msgid "Edit or delete"
+msgstr "Editar o eliminar"
+
+msgid "Maximum of %d buttons on. Turn one off first."
+msgstr "Máximo de %d botones activados. Desactiva uno antes."

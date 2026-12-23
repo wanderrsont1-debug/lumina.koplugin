@@ -26,7 +26,8 @@
 --   CustomActions.moveIn(surface, id, dir, visible_only)
 --                                 dir = -1 (earlier) or 1 (later). With visible_only
 --                                 it swaps with the next one that is on (what a tile
---                                 shows); without it, with the next one in the list.
+--                                 shows); without it, with the next one in the list. A
+--                                 function(id) in its place says which ones it can swap with.
 --   CustomActions.forChip(chip)   the actions a chip shows: for the Actions chip the
 --                                 ones that are on in "actions", in that order. An
 --                                 action can also carry chips = { [chip_id] = true }
@@ -256,7 +257,8 @@ local function storeSurface(surface, entries)
     else
         saved.surfaces[base] = {
             order = order, off = off,
-            off_docs = (type(st) == "table" and type(st.off_docs) == "table") and st.off_docs or nil,
+            -- books keep what they showed (until it is set apart, that is what Home showed)
+            off_docs = type(st) == "table" and (st.off_docs or st.off) or {},
         }
     end
     writeSaved(saved)
@@ -299,10 +301,14 @@ function CustomActions.moveIn(surface, id, dir, visible_only)
     if not idx then return false end
     local target = idx + dir
     if visible_only then
-        while entries[target] and not entries[target].enabled do target = target + dir end
+        local function counts(e)
+            if type(visible_only) == "function" then return visible_only(e.action.id) end
+            return e.enabled
+        end
+        while entries[target] and not counts(entries[target]) do target = target + dir end
     end
     if not entries[target] then return false end
-    entries[idx], entries[target] = entries[target], entries[idx]
+    table.insert(entries, target, table.remove(entries, idx))
     storeSurface(surface, entries)
     return true
 end

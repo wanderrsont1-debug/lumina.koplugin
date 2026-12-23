@@ -599,15 +599,17 @@ local function askIcon(current, none_label, on_finish)
 end
 
 local function saved(c, message, on_change)
-    if CustomActions.save(c) then
+    local id = CustomActions.save(c)
+    if id then
         if message then Toast.show(message) end
     else
         Toast.error(_("The action could not be saved."))
     end
-    call(on_change)
+    call(on_change, id)
 end
 
 -- ── The flows ──────────────────────────────────────────────────────────────
+-- on_change(id): the id of the new action, or nil when it could not be saved.
 function Flow.add(on_change)
     chooseTarget(nil, function(target)
         askName(target.title, _("Next"), function(name)

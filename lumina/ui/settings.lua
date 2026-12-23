@@ -39,10 +39,9 @@
 -- (the Library's tabs: order and on / off) and "library_tab:collections", and the
 -- actions: "actions" (the library of your own actions, with New action), "action:<id>"
 -- (one of them), "actions_home" (which ones the Actions chip of Home shows, and in
--- what order) and "actions_center" (which actions the Action center shows), with
--- "center_action:<id>" (shown on Home, shown in documents). "action_center" is the Action
--- center itself: its switch (off by default) and its pages (Quick settings, Current book,
--- Recent books): which are on and in what order.
+-- what order). "action_center" is the Action center's switch (off by default) and
+-- "center_items" what it shows and in what order: its buttons, its sliders, your actions
+-- (with "center_action:<id>": shown on Home, shown in documents) and the Hide button.
 -- "koreader_menus" lists the tabs of KOReader's menu and "kor:..." are their pages, drawn
 -- from KOReader's own rows (ui/koreader_pages.lua), so all its settings are here too.
 
@@ -68,7 +67,7 @@ local VerticalGroup   = require("ui/widget/verticalgroup")
 local VerticalSpan    = require("ui/widget/verticalspan")
 local _               = require("lumina.i18n")
 local LuminaChips     = require("lumina.data.chips")
-local CenterPages     = require("lumina.data.center_pages")
+local CenterItems     = require("lumina.data.center_items")
 local LuminaClock     = require("lumina.data.clock")
 local CustomActions   = require("lumina.data.custom_actions")
 local LuminaCovers    = require("lumina.data.covers")
@@ -86,6 +85,12 @@ local Screen = Device.screen
 
 local BATTERY_LABELS = { fill = _("Fill"), percent = _("Percentage") }
 local STABLE_LABELS  = { off = _("Off"), koreader = _("KOReader"), metadata = _("Metadata") }
+
+-- "6 of 7": how many things the Action center shows, your actions included.
+local function centerCount()
+    local on, total = CenterItems.count(require("lumina.ui.controls").available)
+    return string.format(_("%d of %d"), on + CustomActions.shownCount("center"), total + #CustomActions.list())
+end
 
 local LuminaSettings = InputContainer:extend{
     -- Not modal: its editors and the stats popup open on top of it.
@@ -368,7 +373,12 @@ function LuminaSettings:getPageDefinition(page_id)
                 {
                     text = _("Action center"), icon = "brightness.svg", kind = "submenu", target = "action_center",
                     value = (LuminaPrefs.get("action_center") == true) and _("On") or _("Off"),
-                    desc = _("A first tab in KOReader's menu, on Home and in books: its switch and its pages (Quick settings, Current book, Recent books), which are on and in what order."),
+                    desc = _("A first tab in KOReader's menu, on Home and in books, with quick settings and your actions."),
+                },
+                {
+                    text = _("Action center items"), icon = "adjust.svg", kind = "submenu", target = "center_items",
+                    value = centerCount(),
+                    desc = _("What the Action center shows and in what order: its buttons, brightness and warmth, and your actions."),
                 },
                 { section = _("App") },
                 {
@@ -545,7 +555,7 @@ function LuminaSettings:getPageDefinition(page_id)
                     desc = _("Which actions the Actions chip of Home shows, and in what order."),
                 },
                 {
-                    text = _("Action center"), icon = "brightness.svg", kind = "submenu", target = "actions_center",
+                    text = _("Action center"), icon = "brightness.svg", kind = "submenu", target = "center_items",
                     value = string.format(_("%d of %d"), CustomActions.shownCount("center"), #list),
                     desc = _("Which actions the Action center shows, and in what order."),
                 },
@@ -622,7 +632,14 @@ function LuminaSettings:getPageDefinition(page_id)
                     text = _("Delete action"), icon = "trash-2.svg", kind = "action",
                     desc = _("Deletes it for good, from every place that shows it."),
                     callback = function()
-                        Flow.confirmDelete(c, function() LuminaPrefs.touch(); self:popView() end)
+                        Flow.confirmDelete(c, function()
+                            LuminaPrefs.touch()
+                            -- not back to another page of the action that is gone
+                            for i = #self.history, 1, -1 do
+                                if self.history[i]:match(":(.*)$") == c.id then table.remove(self.history, i) end
+                            end
+                            self:popView()
+                        end)
                     end,
                 },
             },
@@ -681,11 +698,9 @@ function LuminaSettings:getPageDefinition(page_id)
         return { title = _("Home (Chip)"), items = items }
     end
 
-    -- The Action center: the switch (off by default) and its pages, which are on and in what
-    -- order (the rows are the same as the Library's tabs: a switch, the name, up and down).
+    -- The Action center: its switch (off by default) and the one that hides KOReader's own tabs.
     if page_id == "action_center" then
-        local pages = CenterPages.list()
-        local items = {
+        return { title = _("Action center"), items = {
             {
                 text = _("Action center"), icon = "brightness.svg", kind = "toggle",
                 get = function() return LuminaPrefs.get("action_center") == true end,
@@ -695,56 +710,69 @@ function LuminaSettings:getPageDefinition(page_id)
                     -- The menus take it the next time they open.
                     if not on then LuminaPrefs.set("action_center_hide_menu", false) end
                 end,
-                desc = _("Adds a first tab to KOReader's menu, on Home and in books, with quick settings, the book you are reading and your recent books. The other tabs stay next to it, unless you tap Hide there."),
+                desc = _("Adds a first tab to KOReader's menu, on Home and in books, with quick settings and your actions. The other tabs stay next to it, unless you tap Hide there."),
             },
             {
                 kind = "note",
-                text = _("Open KOReader's menu to see it. Swipe to the side to change page."),
+                text = _("Open KOReader's menu to see it. What it shows is chosen in Action center items."),
             },
-            { section = _("Pages") },
-        }
-        for i, pg in ipairs(pages) do
-            items[#items + 1] = {
-                kind = "chip", source = "center_pages", chip_id = pg.id, text = pg.label,
-                enabled = pg.enabled, has_page = false,
-                can_up = (i > 1), can_down = (i < #pages),
-            }
-        end
-        items[#items + 1] = {
-            kind = "note", lines = 3,
-            text = _("The first page that is on is where the Action center opens. The actions it shows are chosen in Actions Manager."),
-        }
-        -- The same switch as the Hide / Show button of Quick settings, for when that page is off.
-        items[#items + 1] = { section = _("KOReader menu") }
-        items[#items + 1] = {
-            text = _("Hide KOReader menu"), icon = "settings-2.svg", kind = "toggle",
-            disabled = LuminaPrefs.get("action_center") ~= true,
-            get = function() return LuminaPrefs.get("action_center_hide_menu") == true end,
-            set = function(on) LuminaPrefs.set("action_center_hide_menu", on and true or false) end,
-            desc = _("The other tabs of KOReader's menu go and only the Action center stays, as with the Hide button."),
-        }
-        items[#items + 1] = {
-            kind = "note", lines = 3,
-            text = _("The same as the Hide button of Quick settings. It works even with that page off. The menus take it the next time they open."),
-        }
-        return { title = _("Action center"), items = items }
+            -- The same switch as the Hide / Show button, for when that button is off.
+            { section = _("KOReader menu") },
+            {
+                text = _("Hide KOReader menu"), icon = "settings-2.svg", kind = "toggle",
+                disabled = LuminaPrefs.get("action_center") ~= true,
+                get = function() return LuminaPrefs.get("action_center_hide_menu") == true end,
+                set = function(on) LuminaPrefs.set("action_center_hide_menu", on and true or false) end,
+                desc = _("The other tabs of KOReader's menu go and only the Action center stays, as with the Hide button."),
+            },
+            {
+                kind = "note", lines = 3,
+                text = _("The menus take it the next time they open."),
+            },
+        } }
     end
 
-    -- The actions the Action center shows, in what order (its switch is in Action center).
-    if page_id == "actions_center" then
-        local entries = CustomActions.surfaceList("center")
-        local center_on = LuminaPrefs.get("action_center") == true
+    -- What the Action center shows and in what order, in the order it is drawn: the buttons, the
+    -- sliders, your actions and the Hide button.
+    if page_id == "center_items" then
+        local available = require("lumina.ui.controls").available
         local items = {
             {
-                kind = "note",
-                text = center_on and _("Actions that switch something on or off show whether it is on.")
-                    or _("The Action center is off. Turn it on in Settings > Action center to see these actions."),
+                kind = "note", lines = 3,
+                text = (LuminaPrefs.get("action_center") == true)
+                    and _("Turn on what you want in the menu. Hold a row and drag it to change the order.")
+                    or _("The Action center is off. Turn it on in Settings > Action center to see these items."),
             },
         }
-        if #entries == 0 then
-            items[#items + 1] = { text = _("No actions yet."), kind = "action", disabled = true }
-        else
-            items[#items + 1] = { section = _("Actions") }
+        local function addGroup(title, group)
+            local list = CenterItems.list(group, available)
+            if #list == 0 then return end
+            items[#items + 1] = { section = title }
+            for i, e in ipairs(list) do
+                items[#items + 1] = {
+                    kind = "chip", source = "center_items", surface = group, chip_id = e.id, text = e.label,
+                    enabled = e.enabled, has_page = CenterItems.isTile(e.id),
+                    can_up = (i > 1), can_down = (i < #list),
+                }
+            end
+        end
+        addGroup(_("Buttons"), "tiles")
+        items[#items + 1] = {
+            text = _("Add a button"), icon = "plus.svg", kind = "action",
+            desc = _("A button like Wi-Fi or Night mode that runs what you choose: a KOReader action, one of its menus or a plugin."),
+            callback = function()
+                require("lumina.ui.action_flow").add(function(id)
+                    if id then self:setTile(id, true) end
+                    LuminaPrefs.touch()
+                    self:refresh()
+                end)
+            end,
+        }
+        addGroup(_("Light"), "light")
+        items[#items + 1] = { section = _("Round buttons") }
+        local entries = {}
+        for _i, e in ipairs(CustomActions.surfaceList("center")) do
+            if not CenterItems.isTile(e.action.id) then entries[#entries + 1] = e end
         end
         for i, e in ipairs(entries) do
             items[#items + 1] = {
@@ -754,7 +782,15 @@ function LuminaSettings:getPageDefinition(page_id)
                 can_up = (i > 1), can_down = (i < #entries),
             }
         end
-        return { title = _("Action center"), items = items }
+        items[#items + 1] = {
+            text = _("Add a round button"), icon = "plus.svg", kind = "action",
+            desc = _("A round button that runs a KOReader action or a plugin. You give it a name and an icon."),
+            callback = function()
+                require("lumina.ui.action_flow").add(function() LuminaPrefs.touch(); self:refresh() end)
+            end,
+        }
+        addGroup(_("KOReader menu"), "menu")
+        return { title = _("Action center items"), items = items }
     end
 
     -- One action in the Action center: shown when it opens on Home, shown when it opens in a book.
@@ -776,6 +812,15 @@ function LuminaSettings:getPageDefinition(page_id)
                     get = function() return CustomActions.isShown("center_docs", c.id) end,
                     set = function(on) CustomActions.setShown("center_docs", c.id, on); LuminaPrefs.touch() end,
                     desc = _("The Action center shows this action when it opens inside a book."),
+                },
+                {
+                    text = _("Large button"), icon = "square.svg", kind = "toggle",
+                    get = function() return CenterItems.isTile(c.id) end,
+                    set = function(on) self:setTile(c.id, on) end,
+                    desc = _("On: at the top, with its name, next to Wi-Fi and Night mode. Off: a round button, only the icon."),
+                },
+                {
+                    text = _("Edit or delete"), icon = "pencil.svg", kind = "submenu", target = "action:" .. c.id,
                 },
             },
         }
@@ -1386,9 +1431,11 @@ local function buildChipRow(item, w)
         face = Font:getFace("cfont", scale(24)),
         fgcolor = is_on and Blitbuffer.COLOR_BLACK or Blitbuffer.COLOR_DARK_GRAY,
     }
-    -- The grip: six dots. Black while the row is being dragged, gray otherwise.
+    -- The grip: six dots. Black while the row is being dragged, gray otherwise. None on a row
+    -- that is alone in its list: it has nowhere to go.
     local grip_sz = scale(22)
-    local grip = loadSvg("grip-vertical.svg", grip_sz,
+    local movable = item.can_up or item.can_down or item.dragging
+    local grip = not movable and HorizontalSpan:new{ width = 0 } or loadSvg("grip-vertical.svg", grip_sz,
         item.dragging and Blitbuffer.COLOR_BLACK or Blitbuffer.COLOR_DARK_GRAY)
     if not grip then
         grip = TextWidget:new{
@@ -1751,6 +1798,20 @@ function LuminaSettings:onBack()
     return true
 end
 
+function LuminaSettings:noRoomForTile()
+    Toast.error(string.format(_("Maximum of %d buttons on. Turn one off first."), CenterItems.MAX_TILES))
+end
+
+-- An action as a button at the top of the Action center (on) or as a round one.
+function LuminaSettings:setTile(id, on)
+    if not on then
+        CenterItems.removeTile(id)
+        return
+    end
+    local ok, why = CenterItems.addTile(id)
+    if not ok and why == "max" then self:noRoomForTile() end
+end
+
 -- Runs what a tapped row does.
 function LuminaSettings:activate(item, zone)
     local done = function() self:refresh() end
@@ -1763,14 +1824,13 @@ function LuminaSettings:activate(item, zone)
             broadcastChange()
             done()
         end
-    elseif item.kind == "chip" and item.source == "center_pages" then
-        -- The pages of the Action center: the switch turns one on or off (one stays on).
+    elseif item.kind == "chip" and item.source == "center_items" then
         if zone == "toggle" then
-            local ok, why = CenterPages.setEnabled(item.chip_id, not item.enabled)
-            if not ok and why == "last" then
-                Toast.error(_("At least one page must stay on."))
-            end
+            local ok, why = CenterItems.setEnabled(item.chip_id, not item.enabled)
+            if not ok and why == "max" then self:noRoomForTile() end
             done()
+        elseif zone == "text" and item.has_page then
+            self:pushView("center_action:" .. item.chip_id)
         end
     elseif item.kind == "chip" and item.source == "actions" then
         -- Actions of a surface (Home's chip, the Action center): the switch changes
@@ -1845,19 +1905,22 @@ function LuminaSettings:isDragged(item)
     return self.drag ~= nil and sameChip(self.drag.item, item)
 end
 
--- One place earlier (dir -1) or later (dir 1) in the list the row belongs to.
+-- One place earlier (dir -1) or later (dir 1) in the list the row belongs to. False when it
+-- is already at that end.
 function LuminaSettings:moveChip(item, dir)
     if item.source == "home_top" then
-        LuminaPrefs.moveHomeTop(item.chip_id, dir)
+        return LuminaPrefs.moveHomeTop(item.chip_id, dir)
     elseif item.source == "actions" then
-        CustomActions.moveIn(item.surface or "actions", item.chip_id, dir)
+        local moved = CustomActions.moveIn(item.surface or "actions", item.chip_id, dir,
+            -- the actions that are large buttons are not among the round ones
+            item.surface == "center" and function(id) return not CenterItems.isTile(id) end or nil)
         LuminaPrefs.touch()
-    elseif item.source == "center_pages" then
-        CenterPages.move(item.chip_id, dir)
-    else
-        local list = (item.source == "tabs") and LuminaTabs or LuminaChips
-        list.move(item.chip_id, dir)
+        return moved
+    elseif item.source == "center_items" then
+        return CenterItems.move(item.chip_id, dir, require("lumina.ui.controls").available)
     end
+    local list = (item.source == "tabs") and LuminaTabs or LuminaChips
+    return list.move(item.chip_id, dir)
 end
 
 -- Draws the rows again; only that part of the screen is refreshed.
@@ -1916,7 +1979,7 @@ function LuminaSettings:dragTurnPage(dir)
     if not drag then return end
     local target = (self.page or 1) + dir
     if target < 1 or target > (self.pages or 1) then return end
-    self:moveChip(drag.item, dir)
+    if not self:moveChip(drag.item, dir) then return end   -- its list ends on this page
     drag.moved = true
     self.page = target
     self:refreshList()
@@ -1927,7 +1990,11 @@ end
 function LuminaSettings:dragTo(y)
     local drag = self.drag
     if not drag then return end
-    local rows = self.chip_rows or {}
+    -- only among the rows of its own list: a page can have several
+    local rows = {}
+    for _i, r in ipairs(self.chip_rows or {}) do
+        if r.item.source == drag.item.source and r.item.surface == drag.item.surface then rows[#rows + 1] = r end
+    end
     local from
     for i, r in ipairs(rows) do
         if sameChip(r.item, drag.item) then from = i break end

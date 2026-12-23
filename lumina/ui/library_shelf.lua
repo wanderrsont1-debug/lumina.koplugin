@@ -97,6 +97,11 @@ local DEFAULT_LAYOUT = {
 }
 local LAYOUT_KEY = "lumina_shelf_layouts"
 
+-- The order and the filters of each chip (Sort & Filter), kept until they are changed:
+-- { views = { [chip] = id }, alphas = ..., langs = ..., statuses = ..., kinds = ... }
+local FILTERS_KEY = "lumina_shelf_filters"
+local FILTER_FIELDS = { "views", "alphas", "langs", "statuses", "kinds" }
+
 local function layoutFor(tab)
     local ok, saved = pcall(function() return G_reader_settings:readSetting(LAYOUT_KEY) end)
     local v = ok and type(saved) == "table" and saved[tab] or nil
@@ -399,18 +404,11 @@ function LibraryShelf:init()
     -- chip the reader has on in Settings > Shelves, not on a fixed one.
     self.chips = Chips.enabledList()
     self.tab  = st.tab or (self.chips[1] and self.chips[1].id) or "folders"
-    -- The view (Recent, Oldest, Newest added, Oldest added) is kept per chip:
-    -- everything opened inside a chip follows the chip's view.
-    self.views = {}
-    for k, v in pairs(st.views or {}) do self.views[k] = v end
+    -- The view (Recent, Oldest, Newest added, Oldest added), the alphabetical order (az / za) and
+    -- the filters (language, reading status, type) are kept per chip: everything opened inside a
+    -- chip follows them. A shelf that is built again brings them; a fresh one reads the saved ones.
+    self:readFilters(st)
     if st.view and not st.views then self.views[self.tab] = st.view end      -- older saved state
-    -- Alphabetical order (az / za), language and reading status filters, also
-    -- kept per chip.
-    self.alphas, self.langs, self.statuses, self.kinds = {}, {}, {}, {}
-    for k, v in pairs(st.kinds or {}) do self.kinds[k] = v end
-    for k, v in pairs(st.statuses or {}) do self.statuses[k] = v end
-    for k, v in pairs(st.alphas or {}) do self.alphas[k] = v end
-    for k, v in pairs(st.langs or {}) do self.langs[k] = v end
     if self.tab == "recent" then self.tab = "home"; self.views.home = "recent" end  -- older saved state
     self.page = st.page or 1
     self.path = st.path
@@ -457,6 +455,27 @@ function LibraryShelf:init()
     -- fresh Home (a rebuild of the same shelf passes its state and keeps it).
     if not self.state and Clipboard.isSelecting() then Clipboard.exitSelect() end
     self:rebuild()
+end
+
+function LibraryShelf:readFilters(st)
+    local saved = G_reader_settings:readSetting(FILTERS_KEY)
+    saved = type(saved) == "table" and saved or {}
+    for _i, field in ipairs(FILTER_FIELDS) do
+        self[field] = {}
+        local from = st[field] or saved[field]
+        for chip, id in pairs(type(from) == "table" and from or {}) do
+            if type(id) == "string" then self[field][chip] = id end
+        end
+    end
+end
+
+function LibraryShelf:saveFilters()
+    local out = {}
+    for _i, field in ipairs(FILTER_FIELDS) do
+        out[field] = {}
+        for chip, id in pairs(self[field]) do out[field][chip] = id end
+    end
+    G_reader_settings:saveSetting(FILTERS_KEY, out)
 end
 
 function LibraryShelf:getState()
@@ -1019,24 +1038,28 @@ end
 function LibraryShelf:setView(id)
     self.views[self:locKey()] = id   -- nil when the chosen one is tapped again
     self.page = 1
+    self:saveFilters()
     self:rebuild()
 end
 
 function LibraryShelf:setAlpha(id)
     self.alphas[self:locKey()] = id  -- nil when the chosen one is tapped again
     self.page = 1
+    self:saveFilters()
     self:rebuild()
 end
 
 function LibraryShelf:setLang(id)
     self.langs[self:locKey()] = id
     self.page = 1
+    self:saveFilters()
     self:rebuild()
 end
 
 function LibraryShelf:setKind(id)
     self.kinds[self:locKey()] = id  -- nil (the chosen one tapped again): every type
     self.page = 1
+    self:saveFilters()
     self:rebuild()
 end
 
@@ -1047,12 +1070,14 @@ function LibraryShelf:clearSortAndFilters()
     self.statuses[key], self.kinds[key], self.langs[key] = nil, nil, nil
     self.views[key], self.alphas[key] = nil, nil
     self.page = 1
+    self:saveFilters()
     self:rebuild()
 end
 
 function LibraryShelf:setStatus(id)
     self.statuses[self:locKey()] = id  -- nil (the chosen one tapped again): every book
     self.page = 1
+    self:saveFilters()
     self:rebuild()
 end
 
@@ -1236,7 +1261,17 @@ function LibraryShelf:buildAdjustButton()
         add("act", iconWidget("square-arrow-right-enter", U(24), BLACK))
         add("close", LuminaWidgets.icon("close", U(24)))
     else
-        add("adjust", iconWidget("adjust", U(24)))
+        local icon = iconWidget("adjust", U(24))
+        if self.status or self.kind or self.lang then
+            -- a dot: a filter is on, so there are books that do not show
+            local dot = FrameContainer:new{
+                bordersize = U(2), color = WHITE, background = BLACK, margin = 0, padding = U(4), radius = U(6),
+                VerticalSpan:new{ width = 0 },
+            }
+            dot.overlap_offset = { U(24) - U(8), -U(4) }
+            icon = OverlapGroup:new{ dimen = Geom:new{ w = U(24), h = U(24) }, icon, dot }
+        end
+        add("adjust", icon)
         if self:inFiles() and Clipboard.hasBoard() then
             add("more", iconWidget("square-plus", U(24)))
         else
