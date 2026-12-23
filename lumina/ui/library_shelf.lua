@@ -242,8 +242,12 @@ local function memberLess(kind)
 end
 
 -- ── Shelf board ────────────────────────────────────────────────────────────
--- The wooden board the books stand on: a light top lip and a darker front. How far
--- each book is goes on the front, under its cover (see progress_tag.lua).
+-- The wooden board under the books: a light top lip and a darker front. It holds nothing:
+-- how far each book is goes over it, between the cover and the board (see progress_tag.lua).
+local BOARD_DP = 10       -- the board, as in the statistics
+local NO_BOARD_DP = 4     -- what is left in its place when the chip draws no boards
+local TAG_DP = 15         -- the line for how far each book is
+local TOP_DP = 7          -- the least air above a row (the three together decide how big the covers are)
 local ShelfBoard = Widget:extend{ width = 0, height = 0 }
 
 local function boardLip(h) return math.max(2, math.floor(h * 0.21)) end
@@ -425,8 +429,9 @@ function LibraryShelf:init()
     self.chip_pad   = Screen:scaleBySize(8)
     self.chip_gap   = Screen:scaleBySize(8)
     self.gap        = Screen:scaleBySize(14)
-    self.board_h    = Screen:scaleBySize(19)
-    self.top_min    = Screen:scaleBySize(10)
+    self.board_h    = Screen:scaleBySize(BOARD_DP)
+    self.tag_h      = Screen:scaleBySize(TAG_DP)
+    self.top_min    = Screen:scaleBySize(TOP_DP)
     self.cap_gap    = Screen:scaleBySize(4)
     self.cap_name_h = Screen:scaleBySize(26)
     self.body_w      = self.width
@@ -658,6 +663,10 @@ function LibraryShelf:recentsList()
         self.next_file = next_file
     end
     return files
+end
+
+function LibraryShelf:isNext(file)
+    return self.tab == "recents" and self.next_file ~= nil and file == self.next_file
 end
 
 -- Oldest: the whole library, least recently opened first (never opened = first).
@@ -1514,7 +1523,7 @@ end
 -- A shelf needs only one row (landscape has little height under the recent
 -- row and the chips; the page holds more covers across instead).
 function LibraryShelf:setColumns(avail)
-    local fixed = self.top_min + self.board_h + 2
+    local fixed = self.top_min + self.tag_h + self.board_h + 2
     local nb = LuminaMetrics.gridCols(self.width, self.gap, avail, 0, 0, fixed, 1)
     self.cols_book = nb
 end
@@ -1530,7 +1539,7 @@ end
 -- becomes air and empty shelves, as before.
 function LibraryShelf:fitScale(entries, avail)
     local m = self:shelfMetrics(1)
-    local fixed, flex = self.top_min + self.board_h, m.book.h
+    local fixed, flex = self.top_min + self.tag_h + self.board_h, m.book.h
     local rows = math.ceil(avail / (fixed + flex))
     if rows < 1 then return 1 end
     -- 2 px of slack per row, so rounding never pushes the last row off the page
@@ -1546,7 +1555,7 @@ function LibraryShelf:fitScale(entries, avail)
             local wb = math.floor((self.body_w - base_gap * (nb - 1)) / nb)
             local bw = math.floor(wb * sc)
             local gap_now = (self.body_w - nb * bw) / (nb - 1)
-            if gap_now > base_gap * 1.8 then
+            if gap_now > base_gap * 2 then
                 local bw_next = math.floor((self.body_w - base_gap * nb) / (nb + 1))
                 local sn = bw_next / wb
                 if sn >= 0.70 and sn < sc then return sn end
@@ -1564,7 +1573,7 @@ function LibraryShelf:fixedMetrics(cols, rows, avail)
     local wide = math.floor((self.body_w - self.gap * (cols - 1)) / cols)
     local tall
     while true do
-        tall = math.floor((math.floor(avail / rows) - self.top_min - self.board_h) / COVER_RATIO)
+        tall = math.floor((math.floor(avail / rows) - self.top_min - self.tag_h - self.board_h) / COVER_RATIO)
         if rows == 1 or tall >= U(56) then break end
         rows = rows - 1
     end
@@ -1592,7 +1601,7 @@ function LibraryShelf.heightFor(width, grid)
         rows = LuminaMetrics.isLandscape() and 1 or 2
     end
     local cover_h = math.floor(math.floor((width - gap * (cols - 1)) / cols) * COVER_RATIO)
-    return U(41) + 2 * U(8) + rows * (cover_h + U(10) + U(19) + 2)
+    return U(41) + 2 * U(8) + rows * (cover_h + U(TOP_DP) + U(TAG_DP) + U(BOARD_DP) + 2)
 end
 
 -- The things to show as one flat list: { kind = "card" | "book", data }.
@@ -1626,13 +1635,15 @@ local function readState(file)
     return nil, false
 end
 
--- Grid: covers and cards standing on boards. They flow left to right and a
+-- Grid: covers and cards over boards, with how far each book is between the two. They flow left to right and a
 -- row takes whatever fits, so a lone folder shares its shelf with books
 -- instead of leaving the rest of the row empty. Pages are filled row by row,
 -- the space left on a page becomes empty shelves, and what remains is shared
 -- out as air above each row.
 function LibraryShelf:buildShelves(entries, avail)
     local selecting = self:selecting()
+    local boards = Chips.shelvesOn(self.tab)   -- false: the boards are not drawn
+    self.board_h = U(boards and BOARD_DP or NO_BOARD_DP)
     -- The covers per page chosen in Settings, else worked out from the screen. (The
     -- actions are not covers: their names need the room of the automatic size.)
     local grid = self.tab ~= "actions" and LuminaPrefs.homeGrid(LuminaMetrics.isLandscape())
@@ -1645,7 +1656,6 @@ function LibraryShelf:buildShelves(entries, avail)
         m = self:shelfMetrics(self:fitScale(entries, avail))
     end
     local gap = m.gap
-    local boards = Chips.shelvesOn(self.tab)   -- false: same layout, boards not drawn
 
     local rows, cur, curw = {}, nil, 0
     for _i, e in ipairs(entries) do
@@ -1666,7 +1676,7 @@ function LibraryShelf:buildShelves(entries, avail)
         end
         r.cell_h = math.max(has_card and m.card.h or 0, has_book and m.book.h or 0)
         r.cap_h  = has_card and m.card.cap_h or 0
-        r.h      = self.top_min + r.cell_h + self.board_h + r.cap_h
+        r.h      = self.top_min + r.cell_h + self.tag_h + self.board_h + r.cap_h
     end
 
     -- Greedy page breaks
@@ -1704,7 +1714,7 @@ function LibraryShelf:buildShelves(entries, avail)
         else
             pad = { items = {}, pad_n = m.book_cols, pad_w = m.book.w, cell_h = m.book.h, cap_h = 0 }
         end
-        pad.h = self.top_min + pad.cell_h + self.board_h + pad.cap_h
+        pad.h = self.top_min + pad.cell_h + self.tag_h + self.board_h + pad.cap_h
         while boards and avail - used >= pad.h and not (max_rows and #page_rows >= max_rows) do
             local copy = {}
             for k, v in pairs(pad) do copy[k] = v end
@@ -1717,18 +1727,27 @@ function LibraryShelf:buildShelves(entries, avail)
     local per = (#page_rows > 0) and math.floor(math.max(0, avail - used) / #page_rows) or 0
     per = math.min(per, max_rows and U(28) or U(10))
 
+    -- A page where no book has anything to tell (folders, series, books not started) has no
+    -- empty line under its covers: they stand on the board, and that height goes above them.
+    local tag_h = 0
+    for _i, r in ipairs(page_rows) do
+        for _j, e in ipairs(r.items) do
+            if e.kind == "book" and (readState(e.data) or self:isNext(e.data)) then tag_h = self.tag_h end
+        end
+    end
+
     self.page_items, self.page_kinds, self.item_rects = {}, {}, {}
     local slot, y = 0, 0
     local rows_out = {}
     for _i, r in ipairs(page_rows) do
-        local top_gap = self.top_min + per
+        local top_gap = self.top_min + per + (self.tag_h - tag_h)
         local slots = r.items
         if #slots == 0 then
             slots = {}
             for k = 1, r.pad_n do slots[k] = { kind = "empty" } end
         end
         local cells, caps, x = HorizontalGroup:new{}, HorizontalGroup:new{}, 0
-        local tags = {}   -- how far each book of the row is, for the front of the board
+        local tags = {}   -- how far each book of the row is, for the line over the board
         for k, e in ipairs(slots) do
             local w = (e.kind == "card") and m.card.w
                 or (e.kind == "book" or e.kind == "tile") and m.book.w or r.pad_w
@@ -1747,14 +1766,12 @@ function LibraryShelf:buildShelves(entries, avail)
                 self.page_items[slot], self.page_kinds[slot] = e.data, "books"
                 self.item_rects[slot] = { x = x, y = y + top_gap + (r.cell_h - sh), w = sw, h = sh }
                 local pct, done, onhold = readState(e.data)
-                local lip, side = boardLip(self.board_h), U(4)
                 local tag = ProgressTag.make{
-                    w = sw - 2 * side, h = self.board_h - lip, pct = pct, done = done, onhold = onhold,
-                    track = boards and WHITE or C_TRACK,
-                    next = self.tab == "recents" and e.data == self.next_file,
+                    w = sw, h = self.tag_h, pct = pct, done = done, onhold = onhold,
+                    track = C_TRACK, next = self:isNext(e.data),
                 }
                 if tag then
-                    tag.overlap_offset = { x + side, lip }
+                    tag.overlap_offset = { x, 0 }
                     tags[#tags + 1] = tag
                 end
                 cells[#cells + 1] = OverlapGroup:new{
@@ -1827,14 +1844,13 @@ function LibraryShelf:buildShelves(entries, avail)
         end
         rows_out[#rows_out + 1] = VerticalSpan:new{ width = top_gap }
         rows_out[#rows_out + 1] = cells
-        local board = OverlapGroup:new{
-            dimen = Geom:new{ w = self.body_w, h = self.board_h },
-            ShelfBoard:new{ width = self.body_w, height = self.board_h, hidden = not boards },
-        }
-        for _k, t in ipairs(tags) do board[#board + 1] = t end
-        rows_out[#rows_out + 1] = board
+        if tag_h > 0 then
+            tags.dimen = Geom:new{ w = self.body_w, h = tag_h }
+            rows_out[#rows_out + 1] = OverlapGroup:new(tags)
+        end
+        rows_out[#rows_out + 1] = ShelfBoard:new{ width = self.body_w, height = self.board_h, hidden = not boards }
         if r.cap_h > 0 then rows_out[#rows_out + 1] = caps end
-        y = y + top_gap + r.cell_h + self.board_h + r.cap_h
+        y = y + top_gap + r.cell_h + tag_h + self.board_h + r.cap_h
     end
     rows_out.align = "left"
     return VerticalGroup:new(rows_out)
@@ -2032,7 +2048,7 @@ function LibraryShelf:buildList(entries, avail)
                     status[#status + 1] = HorizontalSpan:new{ width = left_gap }
                     status[#status + 1] = left
                 end
-            elseif self.tab == "recents" and file == self.next_file then
+            elseif self:isNext(file) then
                 status = tag(_("Up next"))
             end
             local author = m.authors[1]

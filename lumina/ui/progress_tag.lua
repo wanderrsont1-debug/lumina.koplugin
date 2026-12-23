@@ -1,6 +1,6 @@
 -- lumina/ui/progress_tag.lua — Lumina
--- How far a book is, told under its cover instead of over it: on the front of Home's
--- shelf boards, under the covers of "Your Books" and in the grid of the Library.
+-- How far a book is, told under its cover instead of over it: between the covers and
+-- the boards of Home's shelf, and in the grid of the Library.
 --
 --   being read   a bar and the percentage     [=====-----] 62%
 --   finished     a tick and "Read"
