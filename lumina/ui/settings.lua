@@ -794,13 +794,13 @@ function LuminaSettings:getPageDefinition(page_id)
     if page_id == "advanced" then
         -- The row shows the Lumina logo that About uses; info.svg if missing.
         local about_icon = { "info.svg" }
-        local logo = LuminaMeta.icon("book-marked.svg")
+        local logo = LuminaMeta.icon("lumina.svg")
         if logo then table.insert(about_icon, 1, logo) end
         return {
             title = _("Advanced settings"),
             items = {
                 {
-                    text = _("Based on Kobold"), icon = about_icon, kind = "action",
+                    text = _("About"), icon = about_icon, kind = "action",
                     callback = function()
                         -- Guarded: a missing or broken About module shows its
                         -- error instead of taking KOReader down.

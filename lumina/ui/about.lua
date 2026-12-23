@@ -1,8 +1,8 @@
 -- lumina/ui/about.lua — Lumina
 -- About Lumina, opened from Settings > Advanced settings, in a panel in the style of
 -- Lumina Settings: the Lumina icon centred at the top, name, version and a
--- few words on what it is, the project rows, and a QR code to the project
--- page (an e-reader cannot open links, a phone can scan it).
+-- few words on what it is, the license and the projects it comes from (the
+-- whole list, with the licenses, is in NOTICE.md).
 
 local Blitbuffer      = require("ffi/blitbuffer")
 local CenterContainer = require("ui/widget/container/centercontainer")
@@ -40,7 +40,6 @@ local LuminaAbout = InputContainer:extend{
 
 -- `follow_night` lets the image invert with the page in night mode (the
 -- logo is a black drawing; kept original it would vanish on the black page).
--- The QR code keeps its original colors so it still scans.
 local function image(file, size, follow_night)
     if not file then return nil end
     local ok, widget = pcall(function()
@@ -163,15 +162,13 @@ function LuminaAbout:build()
     local rows = {
         { section = _("Project") },
         {
-            title = _("Source code"),
-            desc = ((LuminaMeta.REPO or ""):gsub("^https?://", "")),
-            value = _("GitHub"),
-        },
-        {
             title = _("License"),
             desc = _("Free and open source software under the GNU General Public License, version 3."),
             value = LuminaMeta.LICENSE or "GPL-3.0",
         },
+        { section = _("Based on") },
+        { title = "KiKome", desc = "github.com/lautaroelkin/KiKomeScrubber.koplugin", value = "lautaroelkin" },
+        { title = "Kobold", desc = "github.com/unitreign/kobold", value = "unitreign" },
     }
     local list, hits
     if LuminaSettingsList then
@@ -181,30 +178,13 @@ function LuminaAbout:build()
     end
     self.hits = hits
     page[#page + 1] = list
-
-    -- QR code to the project page, as large as fits above the bottom margin
-    -- (at most 150 px before scaling), with a caption. Left out when there
-    -- is no room for a scannable size.
-    local caption = TextWidget:new{
-        text = _("Scan to open the project page"),
+    page[#page + 1] = TextBoxWidget:new{
+        text = _("Also uses work from") .. " Bookshelf (AndyHazz), Literary Clock (readinpixels), "
+            .. "Rebind (Rameez Khan), SLAXML (Gavin Kistner), Lucide. NOTICE.md",
         face = LuminaWidgets.secondaryFace(13),
         fgcolor = LuminaWidgets.subtitleColor(),
+        width = content_w,
     }
-    page:resetLayout()
-    local room = inner_h - page:getSize().h - 3 * gap - caption:getSize().h
-    local qr_size = math.min(Screen:scaleBySize(150), room)
-    if qr_size >= Screen:scaleBySize(90) then
-        local qr = image(LuminaMeta.icon("lumina-qr.png"), qr_size)
-        if qr then
-            page[#page + 1] = VerticalSpan:new{ width = 2 * gap }
-            page[#page + 1] = centred(content_w, qr)
-            page[#page + 1] = VerticalSpan:new{ width = gap }
-            page[#page + 1] = centred(content_w, caption)
-            -- page:getSize() above cached the group's layout; drop it so the
-            -- rows just added get laid out too (painting them crashed).
-            page:resetLayout()
-        end
-    end
 
     page:resetLayout()
     local panel = FrameContainer:new{

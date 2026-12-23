@@ -22,7 +22,7 @@
 
 local gettext = require("gettext")   -- KOReader's, used as the last resort
 
--- The plugin folder (…/Lumina.koplugin/), from this file's own path.
+-- The plugin folder (…/lumina.koplugin/), from this file's own path.
 local source = debug.getinfo(1, "S").source or ""
 local PLUGIN_DIR = source:match("^@?(.*)[/\\]lumina[/\\]i18n%.lua$")
 local LOCALES_DIR = PLUGIN_DIR and (PLUGIN_DIR .. "/locales/") or nil

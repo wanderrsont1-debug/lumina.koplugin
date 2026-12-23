@@ -4,8 +4,9 @@
 -- folder, icon paths, debug mode) is used by Lumina itself — About, the
 -- icons — through require("lumina.meta"), which main.lua points
 -- at this file.
--- `name` stays "lumina" so it matches main.lua and any saved enable/disable
--- choice. Change VERSION here when releasing.
+-- `name` is "lumina", as in main.lua. Recent versions of KOReader ignore it and
+-- take the name of the folder, so the folder has to be called lumina.koplugin.
+-- Change VERSION here when releasing.
 
 local _ = require("lumina.i18n")
 
@@ -13,12 +14,11 @@ local LuminaMeta = {
     -- Read by KOReader.
     name        = "lumina",
     fullname    = _("Lumina"),
-    description = _([[A mix of Kindle and Kobo for KOReader: a Home with swipeable recent books, My Books, and page navigation and annotation browsing.]]),
+    description = _([[A calm home screen for KOReader: your recent books, your library, reading statistics and annotations.]]),
 
     -- Used by Lumina.
     NAME    = "Lumina",
-    VERSION = "3.0.0",
-    REPO    = "https://github.com/lautaroelkin/Lumina.koplugin",
+    VERSION = "1.0.0",
     LICENSE = "GPL-3.0",
     -- Developer tools, default state. When on: long-press the clock in the
     -- status bar to save a screenshot (see LuminaWidgets.statusBarFrame).
@@ -27,7 +27,7 @@ local LuminaMeta = {
     DEBUG   = false,
 }
 
--- Plugin folder (…/Lumina.koplugin), from this file's own path.
+-- Plugin folder (…/lumina.koplugin), from this file's own path.
 LuminaMeta.DIR = (debug.getinfo(1, "S").source or ""):match("^@(.*)/_meta%.lua$")
 
 -- True when debug mode is on: the saved toggle, or DEBUG when never toggled.

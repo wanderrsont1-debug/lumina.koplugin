@@ -319,20 +319,11 @@ msgstr "Uma tela inicial para o KOReader que traz de volta o visual calmo e fami
 msgid "Project"
 msgstr "Projeto"
 
-msgid "Source code"
-msgstr "Código-fonte"
-
-msgid "GitHub"
-msgstr "GitHub"
-
 msgid "License"
 msgstr "Licença"
 
 msgid "Free and open source software under the GNU General Public License, version 3."
 msgstr "Software livre e de código aberto sob a Licença Pública Geral da GNU, versão 3."
-
-msgid "Scan to open the project page"
-msgstr "Escaneie para abrir a página do projeto"
 
 msgid "Debug mode on. Long-press the clock to save a screenshot."
 msgstr "Modo de depuração ativado. Mantenha o relógio pressionado para salvar uma captura de tela."
@@ -1260,9 +1251,6 @@ msgstr "Lista a coleção Para ler nas Coleções da Biblioteca. Desativado: fic
 
 msgid "List the Favorites collection in the Library's Collections. Off: it is hidden there. Home has its own switch in Shelves."
 msgstr "Lista a coleção Favoritos nas Coleções da Biblioteca. Desativado: fica oculta lá. O Início tem seu próprio controle em Estantes."
-
-msgid "Based on Kobold"
-msgstr "Baseado em Lumina"
 
 msgid "Reset to defaults"
 msgstr "Restaurar padrões"
@@ -2491,3 +2479,12 @@ msgstr "Você ainda não concluiu nenhum livro em %d."
 
 msgid "%s today"
 msgstr "%s hoje"
+
+msgid "A calm home screen for KOReader: your recent books, your library, reading statistics and annotations."
+msgstr "Uma tela inicial tranquila para o KOReader: seus livros recentes, sua biblioteca, estatísticas de leitura e anotações."
+
+msgid "Based on"
+msgstr "Baseado em"
+
+msgid "Also uses work from"
+msgstr "Também usa trabalho de"
