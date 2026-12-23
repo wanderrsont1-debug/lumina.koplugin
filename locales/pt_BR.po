@@ -2688,3 +2688,144 @@ msgstr "O KOReader volta em instantes."
 
 msgid "Going to sleep…"
 msgstr "Suspendendo…"
+
+msgid "Sleep screen"
+msgstr "Tela de descanso"
+
+msgid "What the screen shows while the device sleeps: the cover of your book, a highlight, your reading, or KOReader's own."
+msgstr "O que a tela mostra enquanto o aparelho dorme: a capa do livro, um grifo, a sua leitura ou a do KOReader."
+
+msgid "The cover of your book and how much is left"
+msgstr "A capa do livro atual e quanto falta"
+
+msgid "A sentence you highlighted"
+msgstr "Uma frase que você grifou"
+
+msgid "The month, the days in a row and your book"
+msgstr "O mês, a sequência e o livro atual"
+
+msgid "A different one each time it sleeps"
+msgstr "Uma diferente a cada vez que dorme"
+
+msgid "As it is now, with KOReader's options"
+msgstr "Como está hoje, com as opções de lá"
+
+msgid "What to show"
+msgstr "O que mostrar"
+
+msgid "Percentage read"
+msgstr "Porcentagem do livro"
+
+msgid "My reading"
+msgstr "Minha leitura"
+
+msgid "Take turns"
+msgstr "Alternar"
+
+msgid "KOReader's own"
+msgstr "A do KOReader"
+
+msgid "Highlighted on %s"
+msgstr "Grifado em %s"
+
+msgid "%s of reading"
+msgstr "%s de leitura"
+
+msgid "days reading in a row"
+msgstr "dias seguidos lendo"
+
+msgid "day with reading this month"
+msgstr "dia com leitura neste mês"
+
+msgid "days with reading this month"
+msgstr "dias com leitura neste mês"
+
+msgid "Featured cover"
+msgstr "Capa em destaque"
+
+msgid "How long is left"
+msgstr "Tempo que falta"
+
+msgid "End of book page"
+msgstr "Página de fim de livro"
+
+msgid "When a book ends: how long it took, stars to rate it and the next volume of its series. Off: what KOReader does. Another action chosen in KOReader (End of document action) is respected."
+msgstr "Quando o livro acaba: quanto tempo levou, estrelas para dar sua nota e o próximo volume da série. Desligada: o que o KOReader faz. Outra ação escolhida no KOReader (ação ao final do documento) é respeitada."
+
+msgid "day"
+msgstr "dia"
+
+msgid "days"
+msgstr "dias"
+
+msgid "of reading"
+msgstr "de leitura"
+
+msgid "a day"
+msgstr "por dia"
+
+msgid "page"
+msgstr "página"
+
+msgid "pages"
+msgstr "páginas"
+
+msgid "%s, book %s"
+msgstr "%s, livro %s"
+
+msgid "You finished"
+msgstr "Você terminou"
+
+msgid "Your rating"
+msgstr "Sua nota"
+
+msgid "Tap to rate it"
+msgstr "Toque para dar sua nota"
+
+msgid "Next in the series"
+msgstr "Próximo da série"
+
+msgid "Back to Home"
+msgstr "Voltar ao Início"
+
+msgid "See highlights"
+msgstr "Ver grifos"
+
+msgid "Mark as finished"
+msgstr "Marcar como concluído"
+
+msgid "Mark as reading"
+msgstr "Marcar como lendo"
+
+msgid "Go to beginning"
+msgstr "Ir para o começo"
+
+msgid "Open next file"
+msgstr "Abrir o próximo arquivo da pasta"
+
+msgid "Delete file"
+msgstr "Excluir arquivo"
+
+msgid "Your year of reading"
+msgstr "Seu ano de leitura"
+
+msgid "book read"
+msgstr "livro lido"
+
+msgid "books read"
+msgstr "livros lidos"
+
+msgid "day with reading"
+msgstr "dia com leitura"
+
+msgid "days with reading"
+msgstr "dias com leitura"
+
+msgid "%s was the month you read the most"
+msgstr "%s foi o mês em que você mais leu"
+
+msgid "No reading in %d."
+msgstr "Nenhuma leitura em %d."
+
+msgid "%s, %s"
+msgstr "%s de %s"

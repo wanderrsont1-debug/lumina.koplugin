@@ -37,6 +37,14 @@ function LuminaDates.format(fmt, ts)
     return os.date(fmt, ts)
 end
 
+-- The day a calendar starts on, as os.date("*t").wday has it: Sunday (1) where calendars are printed
+-- that way (Brazil, the United States), Monday (2) elsewhere.
+function LuminaDates.weekStart()
+    local lang = G_reader_settings and G_reader_settings:readSetting("language")
+    if type(lang) ~= "string" or lang == "" or lang == "C" then lang = "en" end
+    return (lang:match("^pt_BR") or lang == "en" or lang:match("^en_US")) and 1 or 2
+end
+
 -- "5 h 12 min", "42 min", "3 h", "< 1 min"
 function LuminaDates.duration(seconds)
     seconds = math.floor((tonumber(seconds) or 0) + 0.5)

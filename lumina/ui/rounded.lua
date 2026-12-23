@@ -3,6 +3,7 @@
 -- corners and is on by default. Off means every cover keeps square corners.
 --
 --   Rounded.enabled()             the current setting
+--   Rounded.wrap(child, line)      the same around a picture that is there already
 --   Rounded.cover(file, w, h, o)  LuminaWidgets.makeCover, with the corners
 --                                 rounded when the setting is on
 --   Rounded.snapCorners(...)      }  the two halves of the corner clipping,
@@ -338,9 +339,13 @@ function RoundedCover:free()
 end
 
 function M.cover(file, w, h, opts)
-    local child = LuminaWidgets.makeCover(file, w, h, opts)
+    return M.wrap(LuminaWidgets.makeCover(file, w, h, opts), LuminaWidgets.outlineWidth(opts))
+end
+
+-- The same for a picture that is a widget already; `line` is the width of its outline.
+function M.wrap(child, line)
     if not M.enabled() then return child end
-    return RoundedCover:new{ child = child, line = LuminaWidgets.outlineWidth(opts) }
+    return RoundedCover:new{ child = child, line = line or 0 }
 end
 
 return M

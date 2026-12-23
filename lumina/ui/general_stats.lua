@@ -26,7 +26,8 @@
 --
 --   Year (two cards): the summary (the ‹ year › switcher, the time read, how it compares with the year
 --     before, the best streak and the best day) and, in ONE grey card, the 12 monthly pills with the
---     three most read books of the month that is tapped (or of the year) under them
+--     three most read books of the month that is tapped (or of the year) under them; and a black row
+--     that opens "Your year of reading" (year_review.lua)
 --
 --   All time (two cards, so it fits a small screen):
 --     Summary         one card with three parts: a row of grey pills (time read, pages, days
@@ -2342,6 +2343,23 @@ function GeneralStats:cardYearSummary(w, h, x, y)
     return cardFrame(w, h, pad, top_row, true)
 end
 
+-- Year, last card: a black row that opens the year on one screen (year_review.lua).
+function GeneralStats:cardYearReview(w, h, x, y)
+    self.year_review_rect = Geom:new{ x = x, y = y, w = w, h = h }
+    local icon = U(20)
+    local label = text(_("Your year of reading"), 16, { bold = true, color = WHITE, max_width = w - U(48) - icon })
+    return FrameContainer:new{
+        bordersize = 0, padding = 0, margin = 0, radius = U(16), background = BLACK,
+        OverlapGroup:new{
+            dimen = Geom:new{ w = w, h = h },
+            LeftContainer:new{ dimen = Geom:new{ w = w, h = h }, HorizontalGroup:new{ HorizontalSpan:new{ width = U(18) }, label } },
+            RightContainer:new{ dimen = Geom:new{ w = w, h = h }, HorizontalGroup:new{
+                LuminaWidgets.inverted(LuminaWidgets.chevronRight(icon)), HorizontalSpan:new{ width = U(14) },
+            } },
+        },
+    }
+end
+
 -- The height (px) the books of a month need at most (three of them), so that the card does not change
 -- its shape when a month is tapped (a month with fewer books, or none, leaves the room empty).
 local function yearSpotHeight()
@@ -2944,6 +2962,7 @@ local CARD = {
     month        = { id = "month",        min = 250, max = 400, build = GeneralStats.cardMonth, fill = true },
     year_summary = { id = "year_summary", min = SUMMARY_H, max = SUMMARY_H, build = GeneralStats.cardYearSummary },
     year_grid    = { id = "year_grid",    min = 300, max = 380, build = GeneralStats.cardYearGrid, fill = true },
+    year_review  = { id = "year_review",  min = 50, max = 50, build = GeneralStats.cardYearReview },
     goal_day     = { id = "goal_day",     min = 186, max = 220, build = GeneralStats.cardGoalDay },
     goal_books   = { id = "goal_books",   min = 108, max = 124, build = GeneralStats.cardGoalBooks },
     top          = { id = "top",          min = 160, max = 160, build = GeneralStats.cardTop },   -- its height: see topCard
@@ -2981,7 +3000,7 @@ function GeneralStats:cards()
         return { CARD.month, top }
     end
     if self.range == "year" then
-        return { CARD.year_summary, CARD.year_grid }
+        return { CARD.year_summary, CARD.year_grid, CARD.year_review }
     end
     return { CARD.overview, CARD.chart, top }
 end
@@ -3166,7 +3185,7 @@ function GeneralStats:build()
 
     self.seg_rects, self.chart_cols, self.month_cells, self.year_pills, self.dots_rect = {}, {}, {}, {}, nil
     self.month_prev_rect, self.month_next_rect = nil, nil
-    self.year_prev_rect, self.year_next_rect = nil, nil
+    self.year_prev_rect, self.year_next_rect, self.year_review_rect = nil, nil, nil
     self.hours_rect = nil
     self.goal_day_rect, self.goal_books_rect, self.finished = nil, nil, nil
     local npages = 1
@@ -3577,6 +3596,10 @@ function GeneralStats:onTapStats(_ev, ges)
             self:redraw()
             return true
         end
+    end
+    if inside(self.year_review_rect, pos) then
+        require("lumina.ui.year_review").show(self.year_back)
+        return true
     end
     if inside(self.year_prev_rect, pos) then
         self.year_back = (self.year_back or 0) + 1

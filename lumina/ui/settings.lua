@@ -29,12 +29,13 @@
 --     added    = true,                            a small tick after the name: already added (Add a chip)
 --     -- radio:   checked = bool,                a choice inside a choice page: draws a check,
 --     --          on_pick = function() end       tap runs on_pick and goes back one level
+--     --          sub = a second line, small   thumb = function(w, h): a drawing before the name
 --     --          stay = true                    ...unless `stay`: it stays on the page (KOReader's menus)
 --   }
 -- Pages: "root" (the main screen), "general" (opening pill, instant exit, stable pages
 -- and the status bar), "appearance" (fonts, cover outline, rounded corners), "fonts" (the
 -- primary and the secondary font, opened from Appearance), "advanced" and one choice page per setting
--- (home_top, battery, stable_pages, clock_layout, clock_date_format, clock_pattern, library_list_rows, library_grid,
+-- (home_top, sleep_screen, battery, stable_pages, clock_layout, clock_date_format, clock_pattern, library_list_rows, library_grid,
 -- font_primary, font_secondary), "library", "library_tabs"
 -- (the Library's tabs: order and on / off) and "library_tab:collections", and the
 -- actions: "actions" (the library of your own actions, with New action), "action:<id>"
@@ -88,6 +89,10 @@ local BATTERY_LABELS = { fill = _("Fill"), percent = _("Percentage") }
 local HOME_TOP_LABELS = {
     current = _("Current book"), goal = _("Daily goal"), quote = _("Highlight of the day"),
     week = _("Your week"), calendar = _("Reading calendar"), clock = _("Clock"),
+}
+local SLEEP_LABELS = {
+    cover = _("Featured cover"), quote = _("Highlight of the day"), reading = _("My reading"),
+    rotate = _("Take turns"), koreader = _("KOReader's own"),
 }
 local STABLE_LABELS  = { off = _("Off"), koreader = _("KOReader"), metadata = _("Metadata") }
 
@@ -404,6 +409,11 @@ function LuminaSettings:getPageDefinition(page_id)
                     text = _("Appearance"), icon = "palette.svg", kind = "submenu", target = "appearance",
                     desc = _("Fonts, cover outline and rounded corners."),
                 },
+                {
+                    text = _("Sleep screen"), icon = "moon.svg", kind = "submenu", target = "sleep_screen",
+                    value = SLEEP_LABELS[LuminaPrefs.get("sleep_screen")],
+                    desc = _("What the screen shows while the device sleeps: the cover of your book, a highlight, your reading, or KOReader's own."),
+                },
                 { section = _("Home") },
                 {
                     text = _("Top of Home"), icon = "house.svg", kind = "submenu", target = "home_top",
@@ -504,6 +514,11 @@ function LuminaSettings:getPageDefinition(page_id)
                 {
                     text = _("Instant exit from books"), icon = "flame.svg", kind = "toggle",
                     setting = "hot_park", default = true,
+                },
+                {
+                    text = _("End of book page"), icon = "award.svg", kind = "toggle",
+                    setting = "end_of_book", default = true,
+                    desc = _("When a book ends: how long it took, stars to rate it and the next volume of its series. Off: what KOReader does. Another action chosen in KOReader (End of document action) is respected."),
                 },
                 { section = _("Statistics") },
                 {
@@ -1285,6 +1300,34 @@ function LuminaSettings:getPageDefinition(page_id)
             text = _("Beside the clock, a line from a book that mentions the time. The lines are only in English."),
         }
         return { title = _("Top of Home"), items = items }
+    elseif page_id == "sleep_screen" then
+        local items = {}
+        local current = LuminaPrefs.get("sleep_screen")
+        for _i, o in ipairs({
+            { "cover", _("The cover of your book and how much is left") },
+            { "quote", _("A sentence you highlighted") },
+            { "reading", _("The month, the days in a row and your book") },
+            { "rotate", _("A different one each time it sleeps") },
+            { "koreader", _("As it is now, with KOReader's options") },
+        }) do
+            local id = o[1]
+            items[#items + 1] = {
+                text = SLEEP_LABELS[id], sub = o[2], kind = "radio", stay = true, checked = id == current,
+                thumb = function(w, h) return require("lumina.ui.sleep_screen").thumb(id, w, h) end,
+                thumb_w = 52, thumb_h = 62,
+                on_pick = function()
+                    LuminaPrefs.set("sleep_screen", id)
+                    done()
+                end,
+            }
+        end
+        if current ~= "koreader" then
+            items[#items + 1] = { section = _("What to show") }
+            items[#items + 1] = { text = _("Battery"), kind = "toggle", no_icon = true, setting = "sleep_battery", default = true }
+            items[#items + 1] = { text = _("Percentage read"), kind = "toggle", no_icon = true, setting = "sleep_percent", default = true }
+            items[#items + 1] = { text = _("How long is left"), kind = "toggle", no_icon = true, setting = "sleep_time_left", default = true }
+        end
+        return { title = _("Sleep screen"), items = items }
     elseif page_id == "battery" then
         return radioPage(_("Battery"), {
             { id = "fill", label = BATTERY_LABELS.fill },
@@ -1452,6 +1495,7 @@ local function itemHeight(item)
     if item.section then return sectionHeight() end
     if item.kind == "note" then return noteHeight(item) end
     if item.kind == "panel" then return item.h end
+    if item.sub then return scale(76) end
     return rowHeight()
 end
 
@@ -1566,9 +1610,9 @@ local function rowFace(item)
     return face or LuminaWidgets.face(18)
 end
 
--- One row, exactly w x row_h.
+-- One row, exactly w x row_h. With item.sub (a taller row) a second line, small, under the name.
 local function buildRow(item, w)
-    local row_h    = rowHeight()
+    local row_h    = itemHeight(item)
     local icon_sz  = scale(26)
     local icon_gap = scale(18)
     local gap      = scale(12)
@@ -1645,11 +1689,11 @@ local function buildRow(item, w)
         lead_w = icon_sz + icon_gap
     end
     if item.thumb then
-        -- a drawing of what the row stands for (the grids of Covers per page)
-        local thumb = item.thumb(scale(62), scale(48))
-        left[#left + 1] = thumb
+        -- a drawing of what the row stands for (the grids of Covers per page, the sleep screens)
+        local thumb_w, thumb_h = scale(item.thumb_w or 62), scale(item.thumb_h or 48)
+        left[#left + 1] = item.thumb(thumb_w, thumb_h)
         left[#left + 1] = HorizontalSpan:new{ width = icon_gap }
-        lead_w = lead_w + scale(62) + icon_gap
+        lead_w = lead_w + thumb_w + icon_gap
     end
     local text_w = w - lead_w - (right_w > 0 and right_w + gap or 0)
     -- A small grey tick right after the name: that folder / collection
@@ -1663,10 +1707,20 @@ local function buildRow(item, w)
         tick_w = tick:getSize().w + scale(6)
         text_w = text_w - tick_w
     end
-    left[#left + 1] = TextWidget:new{
+    local name = TextWidget:new{
         text = item.text, face = rowFace(item),
         bold = item.bold or false, fgcolor = color, max_width = text_w,
     }
+    if item.sub then
+        name = VerticalGroup:new{
+            align = "left", name,
+            TextWidget:new{
+                text = item.sub, face = LuminaWidgets.secondaryFace(14),
+                fgcolor = LuminaWidgets.subtitleColor(), max_width = text_w,
+            },
+        }
+    end
+    left[#left + 1] = name
     if tick then
         left[#left + 1] = HorizontalSpan:new{ width = scale(6) }
         left[#left + 1] = tick
@@ -1792,7 +1846,7 @@ function LuminaSettings:build()
                 local z = chipZones(list_w)
                 for zone_name, zr in pairs(z) do
                     hits[#hits + 1] = {
-                        rect = Geom:new{ x = margin + zr.x, y = cy, w = zr.w, h = rowHeight() },
+                        rect = Geom:new{ x = margin + zr.x, y = cy, w = zr.w, h = itemHeight(item) },
                         item = item, zone = zone_name,
                     }
                 end
@@ -1801,11 +1855,11 @@ function LuminaSettings:build()
             end
             if item.kind ~= "chip" and not item.disabled then
                 hits[#hits + 1] = {
-                    rect = Geom:new{ x = 0, y = cy, w = margin + list_w, h = rowHeight() },
+                    rect = Geom:new{ x = 0, y = cy, w = margin + list_w, h = itemHeight(item) },
                     item = item,
                 }
             end
-            cy = cy + rowHeight()
+            cy = cy + itemHeight(item)
         end
     end
     self.hits = hits

@@ -45,6 +45,13 @@ local DEFAULTS = {
     -- The plugin's two fonts (see data/fonts.lua): the path of a font file, or nil for KOReader's own font.
     font_primary       = nil,
     font_secondary     = nil,
+    -- The screen while the device sleeps (see ui/sleep_screen.lua): "cover", "quote", "reading",
+    -- "rotate" (one after the other) or "koreader" (KOReader's own), and what they show.
+    sleep_screen       = "cover",
+    sleep_battery      = true,
+    sleep_percent      = true,
+    sleep_time_left    = true,
+    end_of_book        = true,           -- Lumina's page when a book ends (see ui/end_of_book.lua)
 }
 
 local function all()

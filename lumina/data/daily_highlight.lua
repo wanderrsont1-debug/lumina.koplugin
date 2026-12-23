@@ -2,7 +2,7 @@
 -- One of the reader's own highlights for the day, for the Highlight card at the top of Home
 -- (ui/home_quote.lua). Builds no widgets.
 --
---   DailyHighlight.pick()   -> { file, text, page } or nil when no book of the history has a
+--   DailyHighlight.pick()   -> { file, text, page, date } or nil when no book of the history has a
 --                              highlight that reads as a sentence. The same one all day.
 --
 -- The books come from KOReader's history, in an order that changes every day, and are opened one
@@ -67,7 +67,7 @@ local function highlightsOf(file)
     for _i, e in ipairs(ok and list or {}) do
         if e.kind == "highlight" and e.text then
             local text = clean(e.text)
-            if usable(text) then out[#out + 1] = { file = file, text = text, page = e.page } end
+            if usable(text) then out[#out + 1] = { file = file, text = text, page = e.page, date = e.date } end
         end
     end
     return out

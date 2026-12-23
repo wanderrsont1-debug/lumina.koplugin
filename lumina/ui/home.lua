@@ -13,6 +13,7 @@ local Widget          = require("ui/widget/widget")
 local DocSettings     = require("docsettings")
 local ReadHistory     = require("readhistory")
 local lfs             = require("libs/libkoreader-lfs")
+local CurrentBook     = require("lumina.data.current_book")
 local LuminaLibrary   = require("lumina.data.library")
 local LuminaCovers    = require("lumina.data.covers")
 local LuminaHomeData  = require("lumina.data.home")
@@ -552,33 +553,11 @@ function LuminaHome:titleOf(item)
     return (name:gsub("%.[^%.]+$", ""))
 end
 
--- How far a book is, as the shelves read it: a fraction, and whether it is
--- finished (the same rule as library_shelf.lua, so both say the same).
-local function readState(item)
-    local ok, info = pcall(LuminaLibrary.getDocInfoCached, item.file)
-    info = (ok and type(info) == "table") and info or {}
-    local pct = tonumber(info.percent) or tonumber(item.percent)
-    if info.status == "abandoned" then return pct, false, true end   -- On hold
-    if info.status == "complete" or (pct and pct >= 1) then return 1, true end
-    local ReaderUI = package.loaded["apps/reader/readerui"]
-    local rui = ReaderUI and ReaderUI.instance
-    if rui and rui.document and rui.document.file == item.file then
-        pcall(function()
-            local mod = rui.rolling or rui.paging
-            local live = mod and mod.getLastPercent and mod:getLastPercent()
-            if tonumber(live) then pct = tonumber(live) end
-        end)
-        if pct and pct >= 1 then return 1, true end
-    end
-    if pct and pct > 0 then return pct, false end
-    return nil, false
-end
-
 -- The current book card (home_current.lua) for `item`, the most recent book.
 -- L.x, L.y, L.w and L.h say where it goes and how big it is.
 -- Remembers the book and the rects of its cover and pills for the taps.
 function LuminaHome:buildCurrentCard(item, L)
-    local pct, done, onhold = readState(item)
+    local pct, done, onhold = CurrentBook.state(item.file, item.percent)
     local ok, info = pcall(LuminaLibrary.getDocInfoCached, item.file)
     info = (ok and type(info) == "table") and info or {}
     local ok_m, meta = pcall(LibraryShelf.bookMeta, item.file)
@@ -613,19 +592,9 @@ function LuminaHome:buildCurrentCard(item, L)
     end)
     -- The pages of "Page X of Y": the same count as Book details (the Metadata count or KOReader's
     -- stable pages, when the book has them); otherwise the layout's, as before.
-    local card_pages = tonumber(info.pages) or tonumber(item.pages)
-    local ok_p, shown = pcall(function() return require("lumina.data.stable_pages").shown(item.file) end)
-    if ok_p and tonumber(shown) then card_pages = tonumber(shown) end
+    local card_pages = CurrentBook.pages(item.file, item.pages)
     -- the time left in the whole book, from how fast it has been read
-    local seconds_left
-    if info.md5 then
-        local ok_l, left = pcall(function()
-            return require("lumina.data.stats").secondsLeft({
-                { md5 = info.md5, pages = card_pages, percent = pct },
-            })
-        end)
-        seconds_left = ok_l and left[info.md5] or nil
-    end
+    local seconds_left = CurrentBook.secondsLeft(item.file, pct, card_pages)
     -- finished, and its series goes on: the button opens the next volume
     local next_book = done and self.data and self.data.next_book or nil
     local card, hits = require("lumina.ui.home_current").build{

@@ -47,6 +47,19 @@ function LuminaReader.runPendingGoto(rui)
     end
 end
 
+-- True when the reader is on the screen, with no screen of Lumina over it (a sheet may be).
+local function inView(rui)
+    local found = false
+    for _i, entry in ipairs(UIManager._window_stack or {}) do
+        if entry.widget == rui then
+            found = true
+        elseif found and entry.widget and entry.widget.lumina_tab then
+            return false
+        end
+    end
+    return found
+end
+
 -- Closes `screen`, then opens the book with KOReader's reader (the same call
 -- SimpleUI uses). The screen is remembered so closing the book returns to it.
 -- A failure is shown on screen instead of being ignored.
@@ -68,6 +81,19 @@ function LuminaReader.open(screen, file, opts)
         LuminaSession.rememberScreen(screen)
         if opts.annotation then
             UIManager:nextTick(function() LuminaReader.gotoAnnotation(nil, opts.annotation) end)
+        end
+        return
+    end
+    -- The book is on the screen already, under what was opened over it (Book Details from the end of
+    -- book page): it only has to show, at the annotation.
+    local RU = package.loaded["apps/reader/readerui"]
+    local rui = RU and RU.instance
+    if rui and rui.document and rui.document.file == file and not Park.isParked() and inView(rui) then
+        if opts.on_ready then opts.on_ready() end
+        local End = package.loaded["lumina.ui.end_of_book"]
+        if End then End.close() end
+        if opts.annotation then
+            UIManager:nextTick(function() LuminaReader.gotoAnnotation(rui, opts.annotation) end)
         end
         return
     end

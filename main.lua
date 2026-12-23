@@ -143,6 +143,8 @@ function Lumina:init()
     end)
     patchStartWithMenu()
     patchExitMenus()
+    -- Lumina's own screen while the device sleeps and its page at the end of a book.
+    pcall(function() require("lumina.ui.koreader_hooks").install() end)
     self:_extendMenuOrder()
     -- Windows hidden under Lumina must not refresh the screen (see the module).
     pcall(function() require("lumina.ui.repaint_guard").install() end)
@@ -262,6 +264,9 @@ end
 -- In the reader: the book is closing. When it was opened from Lumina (so
 -- Lumina comes back), show the "Closing" pill while KOReader closes it.
 function Lumina:onCloseDocument()
+    -- The page of the end of the book is about this book: it goes with it.
+    local End = package.loaded["lumina.ui.end_of_book"]
+    if End then End.close() end
     local Session = require("lumina.ui.session")
     -- A parked book that is really closing (see park.lua) shows no pill: the
     -- screen is already on show, or another book is opening.
