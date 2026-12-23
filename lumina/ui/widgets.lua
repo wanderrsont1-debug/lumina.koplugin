@@ -248,7 +248,7 @@ function LuminaWidgets.titleCover(file, w, h, opts)
     local pad = math.max(Screen:scaleBySize(2), math.floor(w * 0.045))
     local edge = math.max(LuminaWidgets.outlineWidth(opts), Screen:scaleBySize(1)) + inset + Screen:scaleBySize(1) + pad
     local cw, ch = w - 2 * edge, h - 2 * edge
-    if cw < Screen:scaleBySize(30) or ch < Screen:scaleBySize(30) then
+    if cw < Screen:scaleBySize(24) or ch < Screen:scaleBySize(30) then
         return LuminaWidgets.plainPlate(w, h, opts)
     end
 

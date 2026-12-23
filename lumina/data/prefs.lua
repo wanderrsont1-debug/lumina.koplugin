@@ -223,21 +223,57 @@ local function gridKey(name, landscape)
     return landscape and (name .. "_landscape") or name
 end
 
+-- A grid chosen number by number (Custom, see ui/grid_picker.lua) also has the size of its covers, in %
+-- of the biggest that fits: "6x3@90". The last one is kept (<key>_custom) when another choice is made.
+LuminaPrefs.GRID_COLS_MIN, LuminaPrefs.GRID_ROWS_MAX, LuminaPrefs.GRID_SIZE_MIN = 2, 8, 50
+
+function LuminaPrefs.gridId(cols, rows, size)
+    return string.format("%dx%d@%d", cols, rows, size)
+end
+
+-- The columns, the rows and the size (%) of a grid, and whether it is a custom one. nil when it is not a grid.
+function LuminaPrefs.gridParts(id)
+    local cols, rows, size = tostring(id):match("^(%d+)x(%d+)@?(%d*)$")
+    cols, rows = tonumber(cols), tonumber(rows)
+    if not cols or cols < LuminaPrefs.GRID_COLS_MIN or cols > 20 or rows < 1 or rows > LuminaPrefs.GRID_ROWS_MAX then
+        return nil
+    end
+    local custom = size ~= ""
+    size = math.max(LuminaPrefs.GRID_SIZE_MIN, math.min(100, tonumber(size) or 100))
+    return cols, rows, size, custom
+end
+
+local function customGrid(id)
+    return type(id) == "string" and select(4, LuminaPrefs.gridParts(id)) and id or nil
+end
+
+local function saveGrid(name, landscape, id)
+    local key = gridKey(name, landscape)
+    if customGrid(id) then LuminaPrefs.set(key .. "_custom", id) end
+    LuminaPrefs.set(key, id)
+end
+
 local function chosenGrid(name, grids, landscape)
     local chosen = LuminaPrefs.get(gridKey(name, landscape))
+    if customGrid(chosen) then return chosen end
     for _i, id in ipairs(grids[landscape and "landscape" or "portrait"]) do
         if id == chosen then return id end
     end
     return nil
 end
 
--- The choice for that way of holding the screen, e.g. "5x2"; nil: automatic.
+-- The choice for that way of holding the screen, e.g. "5x2" or "6x3@90" (see gridParts); nil: automatic.
 function LuminaPrefs.homeGrid(landscape)
     return chosenGrid("home_grid", LuminaPrefs.HOME_GRIDS, landscape)
 end
 
 function LuminaPrefs.setHomeGrid(landscape, id)
-    LuminaPrefs.set(gridKey("home_grid", landscape), id)
+    saveGrid("home_grid", landscape, id)
+end
+
+-- The last custom one, in use or not; nil when there was none.
+function LuminaPrefs.homeCustomGrid(landscape)
+    return customGrid(LuminaPrefs.get(gridKey("home_grid", landscape) .. "_custom"))
 end
 
 -- (older versions had only a number of rows, 4 to 6: the nearest there is now)
@@ -249,7 +285,11 @@ end
 
 function LuminaPrefs.setLibraryGrid(landscape, id)
     if not landscape then LuminaPrefs.set("library_grid_rows", nil) end
-    LuminaPrefs.set(gridKey("library_grid", landscape), id)
+    saveGrid("library_grid", landscape, id)
+end
+
+function LuminaPrefs.libraryCustomGrid(landscape)
+    return customGrid(LuminaPrefs.get(gridKey("library_grid", landscape) .. "_custom"))
 end
 
 return LuminaPrefs

@@ -260,15 +260,13 @@ function LuminaHome:refreshCovers()
     UIManager:setDirty(self, "ui")
 end
 
-function LuminaHome:build()
+-- Where the bands of Home are, from the top of the screen down, with the shelf showing `grid`
+-- (Settings > Covers per page; nil: the automatic one).
+local function geometry(grid)
     local W, H = Screen:getWidth(), Screen:getHeight()
-    local data      = self.data
-    -- Margins and status bar come from metrics.lua, the same as Library and
-    -- Settings, so the status bar does not move between them.
     local bar       = LuminaMetrics.statusBar()
-    local margin    = bar.margin
     local gap       = Screen:scaleBySize(16)
-    local content_w = W - 2 * margin
+    local content_w = W - 2 * bar.margin
 
     -- On a short screen the grid shrinks instead (see fitScale in
     -- library_shelf.lua).
@@ -299,10 +297,38 @@ function LuminaHome:build()
     local read_h       = top_h + tight_gap + caption_h
     do
         local both = H - nav_h - (margin_top + status_h + status_gap) - shelf_gap - Screen:scaleBySize(6)
-        local shelf_need = LibraryShelf.heightFor(content_w, LuminaPrefs.homeGrid(LuminaMetrics.isLandscape()))
+        local shelf_need = LibraryShelf.heightFor(content_w, grid)
         local least = read_h + Screen:scaleBySize(LuminaMetrics.isLandscape() and 0 or 14)
         read_h = math.max(least, math.min(both - shelf_need, math.floor(read_h * 1.25)))
     end
+
+    local y_read  = margin_top + status_h + status_gap
+    local y_lib   = y_read + read_h + shelf_gap
+    return {
+        margin_top = margin_top, status_h = status_h, status_gap = status_gap, shelf_gap = shelf_gap, nav_h = nav_h, read_h = read_h, content_w = content_w,
+        y_read = y_read, y_lib = y_lib, shelf_h = H - nav_h - y_lib - Screen:scaleBySize(6),
+    }
+end
+
+-- How a page of covers comes out with that grid (see ui/grid_picker.lua).
+function LuminaHome.measureGrid(grid)
+    local G = geometry(grid)
+    return LibraryShelf.measureGrid(G.content_w, G.shelf_h, grid)
+end
+
+function LuminaHome:build()
+    local W, H = Screen:getWidth(), Screen:getHeight()
+    local data      = self.data
+    -- Margins and status bar come from metrics.lua, the same as Library and
+    -- Settings, so the status bar does not move between them.
+    local bar       = LuminaMetrics.statusBar()
+    local margin    = bar.margin
+    local content_w = W - 2 * margin
+
+    local G = geometry(LuminaPrefs.homeGrid(LuminaMetrics.isLandscape()))
+    local margin_top, status_h, nav_h, read_h = G.margin_top, G.status_h, G.nav_h, G.read_h
+    local status_gap, shelf_gap = G.status_gap, G.shelf_gap
+    local y_read, y_lib, shelf_h = G.y_read, G.y_lib, G.shelf_h
 
     -- All of them stand on a grey block of that height (see Panel). What is inside
     -- keeps clear of its edges by `pad`.
@@ -329,10 +355,6 @@ function LuminaHome:build()
         local ps = pager:getSize()
         pager_w, pager_h = ps.w, ps.h
     end
-
-    local y_read  = margin_top + status_h + status_gap
-    local y_lib   = y_read + read_h + shelf_gap
-    local shelf_h = H - nav_h - y_lib - Screen:scaleBySize(6)
 
     -- Keep the open tab, page and series / author across rebuilds.
     local prev_state = self.library_shelf and self.library_shelf:getState()

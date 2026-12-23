@@ -250,6 +250,7 @@ end
 -- ── Shelf board ────────────────────────────────────────────────────────────
 -- The wooden board under the books: a light top lip and a darker front. It holds nothing:
 -- how far each book is goes over it, between the cover and the board (see progress_tag.lua).
+local CHIP_DP, CHIP_PAD_DP = 41, 8   -- the chips, and the space over and under them
 local BOARD_DP = 10       -- the board, as in the statistics
 local NO_BOARD_DP = 4     -- what is left in its place when the chip draws no boards
 local TAG_DP = 15         -- the line for how far each book is
@@ -419,8 +420,8 @@ function LibraryShelf:init()
         self.path, self.page = nil, 1
     end
 
-    self.chip_h     = Screen:scaleBySize(41)
-    self.chip_pad   = Screen:scaleBySize(8)
+    self.chip_h     = Screen:scaleBySize(CHIP_DP)
+    self.chip_pad   = Screen:scaleBySize(CHIP_PAD_DP)
     self.chip_gap   = Screen:scaleBySize(8)
     self.gap        = Screen:scaleBySize(14)
     self.board_h    = Screen:scaleBySize(BOARD_DP)
@@ -1626,18 +1627,21 @@ function LibraryShelf:fitScale(entries, avail)
     return 1
 end
 
--- The sizes for a page of `cols` x `rows` covers (Settings > Covers per page): as big
--- as the width and the height let them be. Returns the sizes and the rows, one less
--- when that many would leave the covers too small.
-function LibraryShelf:fixedMetrics(cols, rows, avail)
+-- The sizes for a page of covers of `grid` (Settings > Covers per page, see LuminaPrefs.gridParts):
+-- as big as the width and the height let them be, or the part of it that was asked for. Returns the
+-- sizes and the rows, one less when that many would leave the covers too small.
+function LibraryShelf:fixedMetrics(grid, avail)
+    local cols, rows, size, custom = LuminaPrefs.gridParts(grid)
     local wide = math.floor((self.body_w - self.gap * (cols - 1)) / cols)
+    local least = custom and LuminaMetrics.minCoverW() or U(56)
     local tall
     while true do
         tall = math.floor((math.floor(avail / rows) - self.top_min - self.tag_h - self.board_h) / COVER_RATIO)
-        if rows == 1 or tall >= U(56) then break end
+        if rows == 1 or tall >= least then break end
         rows = rows - 1
     end
     local w = math.max(1, math.min(wide, tall))
+    w = math.max(math.min(w, least), math.floor(w * size / 100))
     local book = { w = w, h = math.floor(w * COVER_RATIO) }
     return {
         gap = math.floor((self.body_w - cols * w) / (cols - 1)),
@@ -1647,6 +1651,39 @@ function LibraryShelf:fixedMetrics(cols, rows, avail)
     }, rows
 end
 
+-- What is left of a page goes over its rows as air, up to this much each.
+local function rowAir(spare, rows, chosen)
+    local per = rows > 0 and math.floor(math.max(0, spare) / rows) or 0
+    return math.min(per, chosen and U(28) or U(10))
+end
+
+-- The columns and rows of the automatic grid on a shelf that wide, as a shelf counts on them.
+local function automaticGrid(width, gap)
+    return math.max(3, math.floor((width + gap) / (U(108) + gap))), LuminaMetrics.isLandscape() and 1 or 2
+end
+
+-- How a page of covers of `grid` comes out on a shelf of that size (see ui/grid_picker.lua): the
+-- covers (w, h), the rows and columns, the space between covers, where the first row starts and how
+-- far the next one is, and what is under a cover (tag: how far the book is, then the board).
+function LibraryShelf.measureGrid(width, height, grid)
+    local shelf = {
+        body_w = width, gap = U(14), top_min = U(TOP_DP), tag_h = U(TAG_DP), board_h = U(BOARD_DP),
+    }
+    if not grid then
+        local cols, rows = automaticGrid(width, shelf.gap)
+        grid = LuminaPrefs.gridId(cols, rows, 100)
+    end
+    local avail = height - U(CHIP_DP) - 2 * U(CHIP_PAD_DP)
+    local m, rows = LibraryShelf.fixedMetrics(shelf, grid, avail)
+    local row_h = shelf.top_min + m.book.h + shelf.tag_h + shelf.board_h
+    local air = rowAir(avail - rows * row_h, rows, true)
+    return {
+        width = width, height = avail, cols = m.book_cols, rows = rows,
+        w = m.book.w, h = m.book.h, gap = m.gap,
+        first = air + shelf.top_min, pitch = air + row_h, tag = shelf.tag_h, board = shelf.board_h,
+    }
+end
+
 -- The height a shelf `width` wide needs to show its grid with covers as wide as their
 -- columns let them be: what Home leaves for it before the block above grows.
 -- `grid`: "5x2" (see LuminaPrefs.homeGrid), or nil for the automatic one.
@@ -1654,14 +1691,12 @@ function LibraryShelf.heightFor(width, grid)
     local gap = U(14)
     local cols, rows
     if grid then
-        cols, rows = grid:match("^(%d+)x(%d+)$")
-        cols, rows = tonumber(cols), tonumber(rows)
+        cols, rows = LuminaPrefs.gridParts(grid)
     else
-        cols = math.max(3, math.floor((width + gap) / (U(108) + gap)))
-        rows = LuminaMetrics.isLandscape() and 1 or 2
+        cols, rows = automaticGrid(width, gap)
     end
     local cover_h = math.floor(math.floor((width - gap * (cols - 1)) / cols) * COVER_RATIO)
-    return U(41) + 2 * U(8) + rows * (cover_h + U(TOP_DP) + U(TAG_DP) + U(BOARD_DP) + 2)
+    return U(CHIP_DP) + 2 * U(CHIP_PAD_DP) + rows * (cover_h + U(TOP_DP) + U(TAG_DP) + U(BOARD_DP) + 2)
 end
 
 -- The things to show as one flat list: { kind = "card" | "book", data }.
@@ -1709,8 +1744,7 @@ function LibraryShelf:buildShelves(entries, avail)
     local grid = self.tab ~= "actions" and LuminaPrefs.homeGrid(LuminaMetrics.isLandscape())
     local m, max_rows
     if grid then
-        local cols, rows = grid:match("^(%d+)x(%d+)$")
-        m, max_rows = self:fixedMetrics(tonumber(cols), tonumber(rows), avail)
+        m, max_rows = self:fixedMetrics(grid, avail)
     else
         self:setColumns(avail)
         m = self:shelfMetrics(self:fitScale(entries, avail))
@@ -1784,8 +1818,7 @@ function LibraryShelf:buildShelves(entries, avail)
     end
     -- Spare height becomes a little air above each row, never big gaps: what
     -- is left stays empty at the bottom of the page.
-    local per = (#page_rows > 0) and math.floor(math.max(0, avail - used) / #page_rows) or 0
-    per = math.min(per, max_rows and U(28) or U(10))
+    local per = rowAir(avail - used, #page_rows, max_rows)
 
     -- A page where no book has anything to tell (folders, series, books not started) has no
     -- empty line under its covers: they stand on the board, and that height goes above them.

@@ -2652,3 +2652,21 @@ msgstr "em %d semanas"
 
 msgid "The highlight of the day shows when a book you have opened has a highlighted sentence."
 msgstr "O trecho do dia aparece quando algum livro que você já abriu tem uma frase destacada."
+
+msgid "Custom"
+msgstr "Personalizado"
+
+msgid "Columns"
+msgstr "Colunas"
+
+msgid "Rows"
+msgstr "Linhas"
+
+msgid "%d covers per page"
+msgstr "%d capas por página"
+
+msgid "This choice is for the screen held upright."
+msgstr "Esta escolha vale para o aparelho em pé."
+
+msgid "This choice is for the screen held sideways."
+msgstr "Esta escolha vale para o aparelho deitado."

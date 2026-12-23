@@ -59,6 +59,7 @@ local InputContainer  = require("ui/widget/container/inputcontainer")
 local LeftContainer   = require("ui/widget/container/leftcontainer")
 local LineWidget      = require("ui/widget/linewidget")
 local OverlapGroup    = require("ui/widget/overlapgroup")
+local GridPicker      = require("lumina.ui.grid_picker")
 local RightContainer  = require("ui/widget/container/rightcontainer")
 local TextBoxWidget   = require("ui/widget/textboxwidget")
 local TextWidget      = require("ui/widget/textwidget")
@@ -235,26 +236,87 @@ local function isLandscape()
     return require("lumina.ui.metrics").isLandscape()
 end
 
--- "5 × 2" for the grid "5x2" (columns x rows); nil is the automatic one.
+-- "5 × 2" for the grid "5x2" (columns x rows), "6 × 3 · 90%" for a custom one; nil is the automatic one.
 local function gridLabel(id)
-    return id and (id:gsub("x", " × ")) or _("Automatic")
+    if not id then return _("Automatic") end
+    local cols, rows, size, custom = LuminaPrefs.gridParts(id)
+    return cols .. " × " .. rows .. (custom and (" · " .. size .. "%") or "")
+end
+
+-- The two screens with covers per page to choose (Home's shelves and the Library in grid view).
+local GRIDS = {
+    home_grid = {
+        presets = LuminaPrefs.HOME_GRIDS, get = LuminaPrefs.homeGrid, set = LuminaPrefs.setHomeGrid,
+        custom = LuminaPrefs.homeCustomGrid,
+        measure = function(grid) return require("lumina.ui.home").measureGrid(grid) end,
+    },
+    library_grid = {
+        presets = LuminaPrefs.LIBRARY_GRIDS, get = LuminaPrefs.libraryGrid, set = LuminaPrefs.setLibraryGrid,
+        custom = LuminaPrefs.libraryCustomGrid,
+        measure = function(grid) return require("lumina.ui.mybooks").measureGrid(grid) end,
+    },
+}
+
+-- The custom grid to start from: the last one, else what the screen shows now.
+local function customStart(G, landscape)
+    local id = G.custom(landscape)
+    if id then return id end
+    local cols, rows = LuminaPrefs.gridParts(G.get(landscape))
+    if cols then return LuminaPrefs.gridId(cols, rows, 100) end
+    return GridPicker.start(G.measure)
 end
 
 -- The page that chooses how many covers a page holds, for the way the screen is held
--- now. `grids`: the ones on offer (see LuminaPrefs.HOME_GRIDS).
-local function gridPage(grids, get, set)
+-- now: automatic, custom (a page of its own) or one of those on offer.
+function LuminaSettings:gridPage(page_id)
+    local G = GRIDS[page_id]
     local landscape = isLandscape()
     local options = { { id = "auto", label = gridLabel(nil) } }
-    for _i, id in ipairs(grids[landscape and "landscape" or "portrait"]) do
+    for _i, id in ipairs(G.presets[landscape and "landscape" or "portrait"]) do
         options[#options + 1] = { id = id, label = gridLabel(id) }
     end
-    local page = radioPage(_("Covers per page"), options, get(landscape) or "auto", function(id)
-        set(landscape, id ~= "auto" and id or nil)
+    local current = G.get(landscape)
+    local page = radioPage(_("Covers per page"), options, current or "auto", function(id)
+        G.set(landscape, id ~= "auto" and id or nil)
     end)
+    local last = G.custom(landscape)
+    table.insert(page.items, 2, {
+        text = _("Custom"), kind = "action", chevron = true, no_icon = true,
+        checked = current ~= nil and current == last, value = last and gridLabel(last) or nil,
+        callback = function()
+            G.set(landscape, customStart(G, landscape))
+            self:pushView(page_id .. "_custom")
+        end,
+    })
     table.insert(page.items, 1, { kind = "note", text = landscape
         and _("Columns × rows. Fewer covers are bigger. This choice is for the screen held sideways.")
         or _("Columns × rows. Fewer covers are bigger. This choice is for the screen held upright.") })
     return page
+end
+
+-- The custom one: its columns, rows and size of the covers (ui/grid_picker.lua).
+function LuminaSettings:customGridPage(page_id)
+    local G = GRIDS[page_id]
+    local landscape = isLandscape()
+    return {
+        title = _("Custom"),
+        items = {
+            { kind = "note", text = landscape and _("This choice is for the screen held sideways.")
+                or _("This choice is for the screen held upright.") },
+            {
+                kind = "panel",
+                build = function(w, h)
+                    return GridPicker.build{
+                        w = w, h = h, grid = customStart(G, landscape), measure = G.measure,
+                        on_change = function(id)
+                            G.set(landscape, id)
+                            self:refreshList()
+                        end,
+                    }
+                end,
+            },
+        },
+    }
 end
 
 -- The codes of the custom clock pattern, in the order the page lists them:
@@ -1218,10 +1280,10 @@ function LuminaSettings:getPageDefinition(page_id)
             LuminaPrefs.set("battery", id)
             broadcastChange()
         end)
-    elseif page_id == "home_grid" then
-        return gridPage(LuminaPrefs.HOME_GRIDS, LuminaPrefs.homeGrid, LuminaPrefs.setHomeGrid)
-    elseif page_id == "library_grid" then
-        return gridPage(LuminaPrefs.LIBRARY_GRIDS, LuminaPrefs.libraryGrid, LuminaPrefs.setLibraryGrid)
+    elseif page_id == "home_grid" or page_id == "library_grid" then
+        return self:gridPage(page_id)
+    elseif page_id == "home_grid_custom" or page_id == "library_grid_custom" then
+        return self:customGridPage((page_id:gsub("_custom$", "")))
     elseif page_id == "library_list_rows" then
         local options = { { id = "auto", label = _("Automatic") } }
         for n = LuminaPrefs.COVER_ROWS_MIN or 3, LuminaPrefs.COVER_ROWS_MAX or 8 do
@@ -1376,6 +1438,7 @@ end
 local function itemHeight(item)
     if item.section then return sectionHeight() end
     if item.kind == "note" then return noteHeight(item) end
+    if item.kind == "panel" then return item.h end
     return rowHeight()
 end
 
@@ -1520,6 +1583,12 @@ local function buildRow(item, w)
         }
         addRight(value, value:getSize().w)
     end
+    if item.kind == "action" and item.checked then
+        local check = TextWidget:new{
+            text = "✓", face = Font:getFace("cfont", scale(22)), bold = true, fgcolor = color,
+        }
+        addRight(check, check:getSize().w, true)
+    end
     if item.kind == "submenu" or (item.kind == "action" and item.chevron) then
         local chevron = loadSvg("chevron-right.svg", chev_sz, color)
         if chevron then addRight(chevron, chev_sz, true) end
@@ -1561,7 +1630,7 @@ local function buildRow(item, w)
         left[#left + 1] = aa
         left[#left + 1] = HorizontalSpan:new{ width = icon_gap + math.max(0, icon_sz - aa_w) }
         lead_w = math.max(icon_sz, aa_w) + icon_gap
-    elseif item.kind ~= "radio" then
+    elseif item.kind ~= "radio" and not item.no_icon then
         left[#left + 1] = loadSvg(item.icon, icon_sz, color) or HorizontalSpan:new{ width = icon_sz }
         left[#left + 1] = HorizontalSpan:new{ width = icon_gap }
         lead_w = icon_sz + icon_gap
@@ -1659,7 +1728,14 @@ function LuminaSettings:build()
     local max_h      = H - rows_top - margin
 
     -- Pages. With one page the rows use the full width; with more, the
-    -- page bar takes the right edge.
+    -- page bar takes the right edge. (A panel takes what the rows of its page leave.)
+    local rest = max_h
+    for _i, item in ipairs(items) do
+        if item.kind ~= "panel" then rest = rest - itemHeight(item) end
+    end
+    for _i, item in ipairs(items) do
+        if item.kind == "panel" then item.h = math.max(1, rest) end
+    end
     self.page_starts = paginate(items, max_h)
     local list_w = content_w
     if #self.page_starts > 1 then list_w = content_w - bar_w - bar_gap end
@@ -1681,6 +1757,17 @@ function LuminaSettings:build()
         elseif item.kind == "note" then
             list[#list + 1] = buildNote(item, list_w)
             cy = cy + noteHeight(item)
+        elseif item.kind == "panel" then
+            -- It draws itself and says where its buttons are.
+            local widget, zones = item.build(list_w, item.h)
+            list[#list + 1] = widget
+            for _j, z in ipairs(zones) do
+                hits[#hits + 1] = {
+                    rect = Geom:new{ x = margin + z.x, y = cy + z.y, w = z.w, h = z.h },
+                    item = { kind = "action", callback = z.run },
+                }
+            end
+            cy = cy + item.h
         else
             if item.kind == "chip" then
                 item.dragging = self:isDragged(item)

@@ -312,13 +312,16 @@ function LuminaMyBooks:layoutRows()
         L.grid_text_gap + L.grid_status_h + L.grid_dots_h, 0, nil,
         LuminaMetrics.portraitCoverW(L.W - L.content_w, L.grid_gap_x))
     -- Settings > Library options > Covers per page: the columns and rows chosen there.
-    local chosen_rows
+    -- (measuring: only asking how another choice would come out, see measureGrid)
+    local chosen_rows, chosen_size, custom
     do
-        local grid = LuminaPrefs.libraryGrid(LuminaMetrics.isLandscape())
-        if grid then
-            local cols, rows = grid:match("^(%d+)x(%d+)$")
-            L.grid_cols, chosen_rows = tonumber(cols), tonumber(rows)
+        local grid
+        if self.measuring then
+            grid = self.measuring.grid
+        else
+            grid = LuminaPrefs.libraryGrid(LuminaMetrics.isLandscape())
         end
+        if grid then L.grid_cols, chosen_rows, chosen_size, custom = LuminaPrefs.gridParts(grid) end
         L.grid_chosen = grid ~= nil
     end
     L.grid_cell_w = math.floor((L.grid_w - (L.grid_cols - 1) * L.grid_gap_x) / L.grid_cols)
@@ -333,10 +336,15 @@ function LuminaMyBooks:layoutRows()
             -- The covers are as wide as their column, or as tall as the rows let them be.
             -- With text under them (series, authors...) that can leave them tiny: a row less.
             rows = chosen_rows
+            local least = nat_cover * 0.6
+            if custom then least = math.min(least, math.floor(LuminaMetrics.minCoverW() * COVER_RATIO)) end
             while true do
                 cover_h = math.min(nat_cover, math.floor((L.grid_h - (rows - 1) * gap) / rows) - extra)
-                if rows == 1 or cover_h >= nat_cover * 0.6 then break end
+                if rows == 1 or cover_h >= least then break end
                 rows = rows - 1
+            end
+            if custom then
+                cover_h = math.max(math.min(cover_h, math.floor(least)), math.floor(cover_h * chosen_size / 100))
             end
             -- the height that is left goes between the rows
             if rows > 1 then
@@ -370,7 +378,7 @@ function LuminaMyBooks:layoutRows()
         local min_rows = LuminaMetrics.MIN_ROWS
         local room_h = math.floor((L.grid_h - (min_rows - 1) * gap) / min_rows) - extra
         local floor_h = math.max(1, math.min(math.floor(L.grid_cell_w * 0.5), room_h))
-        cover_h = math.max(floor_h, cover_h)
+        if not custom then cover_h = math.max(floor_h, cover_h) end
         local cell_h = cover_h + extra
         return { cover_h = cover_h, cell_h = cell_h, rows = rows, per_page = L.grid_cols * rows, gap = gap }
     end
@@ -466,13 +474,9 @@ function LuminaMyBooks:init()
     self:ensureCovers()
 end
 
--- Everything that depends on the size of the screen: the bands, the rows or
--- grid, and the tap zones (they sit at fixed places). Runs when the screen is
--- made and again, in place, when the screen is rotated (see relayout).
-function LuminaMyBooks:setupLayout()
+-- The bands of the screen, from its size. layoutRows() adds what depends on the settings.
+local function bands()
     local W, H = Screen:getWidth(), Screen:getHeight()
-    self.dimen.w, self.dimen.h = W, H
-
     -- Fixed layout. Every band has a set height except the list, which takes
     -- what is left between the pills and the bottom nav.
     local bar = LuminaMetrics.statusBar()
@@ -508,8 +512,31 @@ function LuminaMyBooks:setupLayout()
     -- The rows take the whole content width: the page is told and turned from
     -- the row of pills (see pagerItems), not from a bar beside the list.
     L.list_w   = L.content_w
+    return L
+end
 
-    self.L = L
+-- How a page of books comes out in grid view with that grid (Settings > Library options > Covers per
+-- page; nil: the automatic one), see ui/grid_picker.lua.
+function LuminaMyBooks.measureGrid(grid)
+    local screen = setmetatable({ L = bands(), measuring = { grid = grid } }, { __index = LuminaMyBooks })
+    screen:layoutRows()
+    local L, set = screen.L, screen.L.grid_books
+    return {
+        width = L.grid_w, height = L.grid_h, cols = L.grid_cols, rows = set.rows,
+        w = math.min(L.grid_cell_w, math.floor(set.cover_h / COVER_RATIO)), h = set.cover_h, gap = L.grid_gap_x,
+        first = 0, pitch = set.cell_h + set.gap,
+    }
+end
+
+-- Everything that depends on the size of the screen: the bands, the rows or
+-- grid, and the tap zones (they sit at fixed places). Runs when the screen is
+-- made and again, in place, when the screen is rotated (see relayout).
+function LuminaMyBooks:setupLayout()
+    local W, H = Screen:getWidth(), Screen:getHeight()
+    self.dimen.w, self.dimen.h = W, H
+
+    self.L = bands()
+    local L = self.L
     self:layoutRows()
     self.prefs_rev = LuminaPrefs.revision()
 
