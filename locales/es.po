@@ -1,14 +1,14 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: KiKomeScrubber\n"
+"Project-Id-Version: Lumina\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Language: es\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-msgid "KiKome"
-msgstr "KiKome"
+msgid "Lumina"
+msgstr "Lumina"
 
 msgid "January"
 msgstr "Enero"
@@ -310,9 +310,6 @@ msgstr "Archivos"
 msgid "About"
 msgstr "Acerca de"
 
-msgid "Kobold"
-msgstr "Kobold"
-
 msgid "Version "
 msgstr "Versión "
 
@@ -571,8 +568,8 @@ msgstr "Se escribe en el EPUB: %s."
 msgid "The book file itself is rewritten, so Calibre and other apps will see the changes. Its checksum changes: KOReader may treat it as a new book for statistics and sync."
 msgstr "El archivo del libro se reescribe, así que Calibre y otras aplicaciones verán los cambios. Su suma de verificación cambia: KOReader puede tratarlo como un libro nuevo para las estadísticas y la sincronización."
 
-msgid "What you corrected here is cleared from KiKome, since the book holds it now. Only a backup copy lets you undo this."
-msgstr "Lo que corregiste aquí se borra de KiKome, ya que ahora lo guarda el libro. Solo una copia de respaldo permite deshacerlo."
+msgid "What you corrected here is cleared from Lumina, since the book holds it now. Only a backup copy lets you undo this."
+msgstr "Lo que corregiste aquí se borra de Lumina, ya que ahora lo guarda el libro. Solo una copia de respaldo permite deshacerlo."
 
 msgid "The cover is not written."
 msgstr "La portada no se escribe."
@@ -1186,11 +1183,11 @@ msgstr "La biblioteca (Mis libros): sus pestañas (orden, activadas / desactivad
 msgid "App"
 msgstr "Aplicación"
 
-msgid "Restart KiKome"
-msgstr "Reiniciar KiKome"
+msgid "Restart Lumina"
+msgstr "Reiniciar Lumina"
 
-msgid "Exit KiKome"
-msgstr "Salir de KiKome"
+msgid "Exit Lumina"
+msgstr "Salir de Lumina"
 
 msgid "Other"
 msgstr "Otros"
@@ -1207,8 +1204,8 @@ msgstr "Una etiqueta «Abriendo» sobre la portada del libro y una pequeña etiq
 msgid "Instant exit from books"
 msgstr "Salida instantánea de los libros"
 
-msgid "Leaving a book shows KiKome at once; the book is really closed later, when you stop touching the device (or when KOReader's file browser is needed). Reopening the same book is instant too. Off: the book is closed first, as KOReader does."
-msgstr "Al salir de un libro se muestra KiKome de inmediato; el libro se cierra de verdad después, cuando dejas de tocar el dispositivo (o cuando hace falta el explorador de archivos de KOReader). Volver a abrir el mismo libro también es instantáneo. Desactivado: el libro se cierra primero, como hace KOReader."
+msgid "Leaving a book shows Lumina at once; the book is really closed later, when you stop touching the device (or when KOReader's file browser is needed). Reopening the same book is instant too. Off: the book is closed first, as KOReader does."
+msgstr "Al salir de un libro se muestra Lumina de inmediato; el libro se cierra de verdad después, cuando dejas de tocar el dispositivo (o cuando hace falta el explorador de archivos de KOReader). Volver a abrir el mismo libro también es instantáneo. Desactivado: el libro se cierra primero, como hace KOReader."
 
 msgid "Rounded corners"
 msgstr "Esquinas redondeadas"
@@ -1265,16 +1262,16 @@ msgid "List the Favorites collection in the Library's Collections. Off: it is hi
 msgstr "Muestra la colección Favoritos en las Colecciones de la biblioteca. Desactivado: queda oculta allí. El Inicio tiene su propio interruptor en Estantes."
 
 msgid "Based on Kobold"
-msgstr "Basado en Kobold"
+msgstr "Basado en Lumina"
 
 msgid "Reset to defaults"
 msgstr "Restablecer valores predeterminados"
 
-msgid "Put every KiKome setting back as it was when first installed."
-msgstr "Devuelve todos los ajustes de KiKome a como estaban al instalarlo."
+msgid "Put every Lumina setting back as it was when first installed."
+msgstr "Devuelve todos los ajustes de Lumina a como estaban al instalarlo."
 
-msgid "Reset all KiKome settings?"
-msgstr "¿Restablecer todos los ajustes de KiKome?"
+msgid "Reset all Lumina settings?"
+msgstr "¿Restablecer todos los ajustes de Lumina?"
 
 msgid "Load missing covers"
 msgstr "Cargar portadas faltantes"
@@ -1354,8 +1351,8 @@ msgstr "Añade una etiqueta con el nombre de esta carpeta que muestra los libros
 msgid "That folder already has a chip."
 msgstr "Esa carpeta ya tiene una etiqueta."
 
-msgid "Kobold failed to restart."
-msgstr "Kobold no pudo reiniciarse."
+msgid "Lumina failed to restart."
+msgstr "Lumina no pudo reiniciarse."
 
 msgid "At least one tab must stay on."
 msgstr "Al menos una pestaña debe quedar activada."
@@ -1429,14 +1426,14 @@ msgstr "Buscando redes…"
 msgid "Start with"
 msgstr "Iniciar con"
 
-msgid "Open KiKome Home"
-msgstr "Abrir el Inicio de KiKome"
+msgid "Open Lumina Home"
+msgstr "Abrir el Inicio de Lumina"
 
 msgid "Configurations"
 msgstr "Configuraciones"
 
-msgid "KiKome failed to open."
-msgstr "KiKome no pudo abrirse."
+msgid "Lumina failed to open."
+msgstr "Lumina no pudo abrirse."
 
 msgid "Clock"
 msgstr "Reloj"
@@ -1807,8 +1804,8 @@ msgstr "Las páginas cambian con el tamaño de letra"
 msgid "No Pages in Metadata: KOReader's numbering is used"
 msgstr "Sin páginas en Metadatos: se usa la numeración de KOReader"
 
-msgid "Off: stable pages off in every book. KOReader numbering: every book shows stable pages, with KOReader's own count. Metadata page count: books with Pages in Metadata > More details use that number, the others use KOReader's. With no choice made, KiKome follows KOReader's own setting. A book can have its own choice."
-msgstr "Desactivado: sin páginas estables en todos los libros. Numeración de KOReader: todos los libros muestran páginas estables, con el conteo propio de KOReader. Número de páginas de Metadatos: los libros con Páginas en Metadatos > Más detalles usan ese número, los demás usan el de KOReader. Si no elegiste nada, KiKome sigue el ajuste propio de KOReader. Un libro puede tener su propia elección."
+msgid "Off: stable pages off in every book. KOReader numbering: every book shows stable pages, with KOReader's own count. Metadata page count: books with Pages in Metadata > More details use that number, the others use KOReader's. With no choice made, Lumina follows KOReader's own setting. A book can have its own choice."
+msgstr "Desactivado: sin páginas estables en todos los libros. Numeración de KOReader: todos los libros muestran páginas estables, con el conteo propio de KOReader. Número de páginas de Metadatos: los libros con Páginas en Metadatos > Más detalles usan ese número, los demás usan el de KOReader. Si no elegiste nada, Lumina sigue el ajuste propio de KOReader. Un libro puede tener su propia elección."
 
 msgid "Bold: in use now. Dot: your choice, for all books; tap it again to follow KOReader's setting."
 msgstr "Negrita: lo que se usa ahora. Punto: tu elección, para todos los libros; tócala de nuevo para seguir el ajuste de KOReader."
@@ -2011,8 +2008,8 @@ msgstr "No recopilado sale de Colecciones. Para volver a activarlo:\n1. Más > A
 msgid "Uncollected leaves Collections. To turn it back on:\n1. More > Settings\n2. Library options > Tabs > Collections\n3. Under Show in Collections, switch on Uncollected"
 msgstr "No recopilado sale de Colecciones. Para volver a activarlo:\n1. Más > Ajustes\n2. Opciones de la biblioteca > Pestañas > Colecciones\n3. En Mostrar en Colecciones, activa No recopilado"
 
-msgid "Leave KiKome?"
-msgstr "¿Salir de KiKome?"
+msgid "Leave Lumina?"
+msgstr "¿Salir de Lumina?"
 
 msgid "You will go back to KOReader."
 msgstr "Volverás a KOReader."
@@ -2249,8 +2246,8 @@ msgstr "Abrir este menú"
 msgid "%s could not be opened."
 msgstr "No se pudo abrir %s."
 
-msgid "These are KOReader's own menus. What you change in them is KOReader's, not KiKome's."
-msgstr "Estos son los menús propios de KOReader. Lo que cambies aquí es de KOReader, no de KiKome."
+msgid "These are KOReader's own menus. What you change in them is KOReader's, not Lumina's."
+msgstr "Estos son los menús propios de KOReader. Lo que cambies aquí es de KOReader, no de Lumina."
 
 msgid "%s is not available here."
 msgstr "%s no está disponible aquí."
@@ -2456,20 +2453,20 @@ msgstr "Más lectura a las %s"
 msgid "%d%% of your reading"
 msgstr "%d%% de tu lectura"
 
-msgid "KiKome: Statistics"
-msgstr "KiKome: Estadísticas"
+msgid "Lumina: Statistics"
+msgstr "Lumina: Estadísticas"
 
-msgid "KiKome: Home"
-msgstr "KiKome: Inicio"
+msgid "Lumina: Home"
+msgstr "Lumina: Inicio"
 
-msgid "KiKome: Library"
-msgstr "KiKome: Biblioteca"
+msgid "Lumina: Library"
+msgstr "Lumina: Biblioteca"
 
-msgid "KiKome: Book Details"
-msgstr "KiKome: Detalles del libro"
+msgid "Lumina: Book Details"
+msgstr "Lumina: Detalles del libro"
 
-msgid "KiKome: Settings"
-msgstr "KiKome: Ajustes"
+msgid "Lumina: Settings"
+msgstr "Lumina: Ajustes"
 
 msgid "Goals"
 msgstr "Metas"

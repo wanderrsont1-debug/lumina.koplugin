@@ -2,7 +2,7 @@
 -- KOReader's modules are replaced by small fakes; no real book is touched.
 package.path = "./?.lua;" .. package.path
 local function fake(name, value) package.preload[name] = function() return value end end
-fake("kobold.i18n", function(s) return s end)
+fake("lumina.i18n", function(s) return s end)
 fake("logger", { warn = function() end })
 
 local lfs = {
@@ -63,7 +63,7 @@ function Writer:close()
 end
 fake("ffi/archiver", { Reader = Reader, Writer = Writer })
 
-local EpubWriter = require("kobold.data.epub_writer")
+local EpubWriter = require("lumina.data.epub_writer")
 local base = os.tmpname()
 local book = base .. ".epub"
 local function rewrite(name)
@@ -73,7 +73,7 @@ local function rewrite(name)
     f = assert(io.open(book, "rb"))
     local kept = f:read("*a") == "original"
     f:close()
-    assert(not io.open(book .. ".kikome.tmp"), "temporary file left behind")
+    assert(not io.open(book .. ".lumina.tmp"), "temporary file left behind")
     return ok, kept
 end
 local ok, kept = rewrite("good")
@@ -89,12 +89,12 @@ case = "good"
 local f = assert(io.open(book, "wb")) f:write("first") f:close()
 assert(EpubWriter.rewrite(book, { title = "New" }))
 assert(EpubWriter.rewrite(book, { title = "Newer" }))
-assert(read(book .. ".kikome.bak") == "first", "the first backup must be kept")
-os.remove(book .. ".kikome.bak")
+assert(read(book .. ".lumina.bak") == "first", "the first backup must be kept")
+os.remove(book .. ".lumina.bak")
 local before, rename = read(book), os.rename
 os.rename = function(from, to) if not to:match("%.bak$") then return rename(from, to) end end
 assert(not EpubWriter.rewrite(book, { title = "New" }) and read(book) == before, "no backup, no rewrite")
-assert(not read(book .. ".kikome.bak.tmp"), "partial backup left behind")
+assert(not read(book .. ".lumina.bak.tmp"), "partial backup left behind")
 os.rename = rename
 os.remove(book)
 os.remove(base)
@@ -137,7 +137,7 @@ fake("document/documentregistry", { hasProvider = function() return true end })
 G_reader_settings = { readSetting = function() return "hash" end }
 os.remove = remove
 
-local FileOps = require("kobold.data.fileops")
+local FileOps = require("lumina.data.fileops")
 tree = { out = { ["a.epub"] = "book" }, lib = { ["b.epub"] = "book", link = "/out" }, root_link = "/out" }
 assert(FileOps.deleteFolder("/lib") and not tree.lib, "the folder must be deleted")
 assert(tree.out["a.epub"], "a book behind a link was deleted")
