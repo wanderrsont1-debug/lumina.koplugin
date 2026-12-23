@@ -2,7 +2,8 @@
 -- About Lumina, opened from Settings > Advanced settings, in a panel in the style of
 -- Lumina Settings: the Lumina icon centred at the top, name, version and a
 -- few words on what it is, the license and the projects it comes from (the
--- whole list, with the licenses, is in NOTICE.md).
+-- whole list, with the licenses, is in NOTICE.md). Sideways the license and the
+-- projects go in a second column: the panel is too low for one under the other.
 
 local Blitbuffer      = require("ffi/blitbuffer")
 local CenterContainer = require("ui/widget/container/centercontainer")
@@ -11,6 +12,7 @@ local FrameContainer  = require("ui/widget/container/framecontainer")
 local Geom            = require("ui/geometry")
 local ImageWidget     = require("ui/widget/imagewidget")
 local HorizontalGroup = require("ui/widget/horizontalgroup")
+local HorizontalSpan  = require("ui/widget/horizontalspan")
 local InputContainer  = require("ui/widget/container/inputcontainer")
 local LeftContainer   = require("ui/widget/container/leftcontainer")
 local LineWidget      = require("ui/widget/linewidget")
@@ -23,6 +25,7 @@ local VerticalGroup   = require("ui/widget/verticalgroup")
 local VerticalSpan    = require("ui/widget/verticalspan")
 local _               = require("lumina.i18n")
 local LuminaMeta      = require("lumina.meta")
+local LuminaMetrics   = require("lumina.ui.metrics")
 local LuminaPopup     = require("lumina.ui.popup")
 local LuminaPrefs     = require("lumina.data.prefs")
 local LuminaTaps      = require("lumina.ui.taps")
@@ -124,51 +127,75 @@ function LuminaAbout:build()
         },
         VerticalSpan:new{ width = gap },
     }
+    local wide    = LuminaMetrics.isLandscape()
+    local col_gap = 2 * pad
+    local left_w  = wide and math.floor((content_w - col_gap) * 0.45) or content_w
+    local right_w = wide and (content_w - col_gap - left_w) or content_w
+
+    -- Name, version and what it is, under the logo.
+    local intro = VerticalGroup:new{
+        align = "left",
+        centred(left_w, TextWidget:new{
+            text = _("Lumina"), face = LuminaWidgets.face(26), bold = true,
+        }),
+        centred(left_w, TextWidget:new{
+            text = _("Version ") .. tostring(LuminaMeta.VERSION or ""),
+            face = LuminaWidgets.secondaryFace(14),
+            fgcolor = LuminaWidgets.subtitleColor(),
+        }),
+        VerticalSpan:new{ width = gap },
+        TextBoxWidget:new{
+            text = _("A home screen for KOReader that brings back the calm, familiar look of "
+                .. "your e-reader's original software. Made out of love for that look: your "
+                .. "books up front, quiet pages, and everything one tap away."),
+            face = LuminaWidgets.secondaryFace(15),
+            width = left_w,
+            alignment = "center",
+        },
+    }
+
+    -- The license, and the projects it comes from.
+    local credits = VerticalGroup:new{
+        align = "left",
+        plainRows({
+            { section = _("Project") },
+            {
+                title = _("License"),
+                desc = _("Free and open source software under the GNU General Public License, version 3."),
+                value = LuminaMeta.LICENSE or "GPL-3.0",
+            },
+            { section = _("Based on") },
+            { title = "KiKome", desc = "github.com/lautaroelkin/KiKomeScrubber.koplugin", value = "lautaroelkin" },
+            { title = "Kobold", desc = "github.com/unitreign/kobold", value = "unitreign" },
+        }, right_w),
+        TextBoxWidget:new{
+            text = _("Also uses work from") .. " Bookshelf (AndyHazz), Literary Clock (readinpixels), "
+                .. "Rebind (Rameez Khan), SLAXML (Gavin Kistner), Lucide. NOTICE.md",
+            face = LuminaWidgets.secondaryFace(13),
+            fgcolor = LuminaWidgets.subtitleColor(),
+            width = right_w,
+        },
+    }
+
     local icon_size = Screen:scaleBySize(128)
     local icon = image(LuminaMeta.icon("lumina.svg"), icon_size, true)
-    if icon then page[#page + 1] = centred(content_w, icon) end
     -- Tap area of the logo, for the debug mode toggle.
     self.logo_rect = Geom:new{
-        x = x0 + math.floor((content_w - icon_size) / 2), y = y0 + top_h + gap,
+        x = x0 + math.floor((left_w - icon_size) / 2), y = y0 + top_h + gap,
         w = icon_size, h = icon_size,
     }
-    page[#page + 1] = centred(content_w, TextWidget:new{
-        text = _("Lumina"), face = LuminaWidgets.face(26), bold = true,
-    })
-    page[#page + 1] = centred(content_w, TextWidget:new{
-        text = _("Version ") .. tostring(LuminaMeta.VERSION or ""),
-        face = LuminaWidgets.secondaryFace(14),
-        fgcolor = LuminaWidgets.subtitleColor(),
-    })
-    page[#page + 1] = VerticalSpan:new{ width = gap }
-    page[#page + 1] = TextBoxWidget:new{
-        text = _("A home screen for KOReader that brings back the calm, familiar look of "
-            .. "your e-reader's original software. Made out of love for that look: your "
-            .. "books up front, quiet pages, and everything one tap away."),
-        face = LuminaWidgets.secondaryFace(15),
-        width = content_w,
-        alignment = "center",
-    }
-    page[#page + 1] = VerticalSpan:new{ width = 2 * gap }
-
-    page[#page + 1] = plainRows({
-        { section = _("Project") },
-        {
-            title = _("License"),
-            desc = _("Free and open source software under the GNU General Public License, version 3."),
-            value = LuminaMeta.LICENSE or "GPL-3.0",
-        },
-        { section = _("Based on") },
-        { title = "KiKome", desc = "github.com/lautaroelkin/KiKomeScrubber.koplugin", value = "lautaroelkin" },
-        { title = "Kobold", desc = "github.com/unitreign/kobold", value = "unitreign" },
-    }, content_w)
-    page[#page + 1] = TextBoxWidget:new{
-        text = _("Also uses work from") .. " Bookshelf (AndyHazz), Literary Clock (readinpixels), "
-            .. "Rebind (Rameez Khan), SLAXML (Gavin Kistner), Lucide. NOTICE.md",
-        face = LuminaWidgets.secondaryFace(13),
-        fgcolor = LuminaWidgets.subtitleColor(),
-        width = content_w,
-    }
+    local left = VerticalGroup:new{ align = "left" }
+    if icon then left[#left + 1] = centred(left_w, icon) end
+    left[#left + 1] = intro
+    if wide then
+        page[#page + 1] = HorizontalGroup:new{
+            align = "top", left, HorizontalSpan:new{ width = col_gap }, credits,
+        }
+    else
+        page[#page + 1] = left
+        page[#page + 1] = VerticalSpan:new{ width = 2 * gap }
+        page[#page + 1] = credits
+    end
 
     local panel = FrameContainer:new{
         bordersize = border, padding = pad,
