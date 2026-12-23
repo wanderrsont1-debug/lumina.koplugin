@@ -42,6 +42,7 @@ local LeftContainer   = require("ui/widget/container/leftcontainer")
 local LineWidget      = require("ui/widget/linewidget")
 local OverlapGroup    = require("ui/widget/overlapgroup")
 local Alphabet        = require("lumina.data.alphabet")
+local BookLen         = require("lumina.data.booklen")
 local OptionSheet     = require("lumina.ui.option_sheet")
 local ViewSheet       = require("lumina.ui.view_sheet")
 local RightContainer  = require("ui/widget/container/rightcontainer")
@@ -83,11 +84,11 @@ local Screen = Device.screen
 local COVER_RATIO = 1.5  -- height / width of a book cover
 local PAGE_TURNS_PER_FLASH = 10  -- see refreshList
 
--- Status, type, language, sort and A-Z / Z-A belong to the tab they were chosen on:
+-- Status, rating, type, language, sort and A-Z / Z-A belong to the tab they were chosen on:
 -- { books = { filter = "reading", sort = "recent" }, authors = {...} }, kept between
 -- sessions under this key.
 local BY_TAB_KEY = "lumina_mybooks_by_tab"
-local TAB_FIELDS = { filter = true, lang = true, kind = true, sort = true, alpha = true }
+local TAB_FIELDS = { filter = true, lang = true, kind = true, rating = true, sort = true, alpha = true }
 
 -- Older versions had one of each for all the tabs, under these keys. What was
 -- chosen then goes to the Books tab (see loadByTab).
@@ -639,6 +640,7 @@ function LuminaMyBooks:setTab(id)
     self.filter = oneOf(c.filter, LuminaMyBooksData.FILTERS) or "all"
     self.kind   = oneOf(c.kind, BookType.TYPES)
     self.lang   = (type(c.lang) == "string" and c.lang ~= "") and c.lang or nil
+    self.rating = oneOf(c.rating, LuminaMyBooksData.RATINGS)
     self.sort   = oneOf(c.sort, LuminaMyBooksData.VIEW_SORTS)
     self.alpha  = oneOf(c.alpha, { "az", "za" })
     self.pill_page = 1
@@ -648,7 +650,7 @@ end
 function LuminaMyBooks:saveTabChoices()
     self.by_tab[self.tab] = {
         filter = (self.filter ~= "all") and self.filter or nil,
-        kind = self.kind, lang = self.lang, sort = self.sort, alpha = self.alpha,
+        kind = self.kind, lang = self.lang, rating = self.rating, sort = self.sort, alpha = self.alpha,
     }
     saveChoice(BY_TAB_KEY, self.by_tab)
 end
@@ -718,7 +720,7 @@ function LuminaMyBooks:isNames()
     return self.view == "names"
 end
 
--- The filters of the Sort & Filter sheet that are on: { status, lang, kind },
+-- The filters of the Sort & Filter sheet that are on: { status, lang, kind, rating },
 -- each nil when not chosen. They narrow the books of every tab, Files too (there
 -- they narrow the books of the open folder; its folders always stay, see
 -- arrangeFolder).
@@ -732,6 +734,7 @@ function LuminaMyBooks:filters()
         status = (self.filter ~= "all") and self.filter or nil,
         lang = self.lang,
         kind = self.kind,
+        rating = self.rating,
     }
 end
 
@@ -770,6 +773,12 @@ end
 
 -- Recomputes the list for the current view and clamps the page to it.
 function LuminaMyBooks:applyList()
+    -- The first time by length, the books are measured: say so when there are many.
+    local working
+    if (self.sort == "shortest" or self.sort == "longest") and not self:showsGroups()
+        and BookLen.unknown(self.books) > 40 then
+        working = Toast.working(_("Working…"))
+    end
     if self.tab == "files" then
         self.list = self:arrangeFolder(self:listFolder(self:currentFolder()))
     elseif self.tab == "books" then
@@ -792,6 +801,7 @@ function LuminaMyBooks:applyList()
         groups = LuminaMyBooksData.filterGroups(groups, self:filters())
         self.list = LuminaMyBooksData.sortGroups(groups, self.group_sort)
     end
+    if working then Toast.dismiss(working) end
     self.pages = math.max(1, math.ceil(#self.list / self:perPage()))
     self.page = math.max(1, math.min(self.page, self.pages))
 end
@@ -1070,6 +1080,7 @@ function LuminaMyBooks:statusText()
         local labels = {
             recent = _("Recent"), oldest = _("Oldest"),
             added_newest = _("Newest added"), added_oldest = _("Oldest added"),
+            author = _("Author"), rating = _("Best rated"), shortest = _("Shortest"), longest = _("Longest"),
         }
         local parts = {}
         if self.sort and labels[self.sort] then parts[#parts + 1] = labels[self.sort] end
@@ -1134,6 +1145,12 @@ function LuminaMyBooks:filterPills()
             action = function() self:setChoice("filter", "all") end,
         }
     end
+    if self.rating then
+        out[#out + 1] = {
+            label = ViewSheet.ratingLabel(self.rating),
+            action = function() self:setChoice("rating", nil) end,
+        }
+    end
     if self.lang then
         out[#out + 1] = { label = self.lang, action = function() self:setChoice("lang", nil) end }
     end
@@ -1161,7 +1178,7 @@ end
 -- Turns every filter of the open tab off at once (the round X button before the
 -- black pills).
 function LuminaMyBooks:clearFilters()
-    self.filter, self.lang, self.kind = "all", nil, nil
+    self.filter, self.lang, self.kind, self.rating = "all", nil, nil, nil
     self:saveTabChoices()
     self.page = 1
     self.pill_page = 1
@@ -1778,12 +1795,23 @@ end
 
 -- The last line of a row, w px wide: the reading state and, at the right end,
 -- the time left to finish the book. The time is left out when it is not known
--- (see LuminaStats.secondsLeft) or when there is no room for it.
+-- (see LuminaStats.secondsLeft) or when there is no room for it. In the order by
+-- rating or by length, the stars or the pages are there instead.
 function LuminaMyBooks:listStatus(item, w)
     local state = self:listState(item, w)
-    if not item.seconds_left or item.status == "onhold" or item.status == "finished" then return state end
+    local text
+    if self.sort == "rating" then
+        text = item.rating and (math.floor(item.rating) .. " \u{2605}") or _("Not rated")
+    elseif (self.sort == "shortest" or self.sort == "longest") then
+        if item.length then
+            text = string.format(item.length_approx and _("about %d pages") or _("%d pages"), item.length)
+        end
+    elseif item.seconds_left and item.status ~= "onhold" and item.status ~= "finished" then
+        text = string.format(_("%s left"), LuminaDates.duration(item.seconds_left))
+    end
+    if not text then return state end
     local left = TextWidget:new{
-        text = string.format(_("%s left"), LuminaDates.duration(item.seconds_left)),
+        text = text,
         face = LuminaWidgets.secondaryFace(13), fgcolor = LuminaWidgets.subtitleColor(),
     }
     local ss, ls = state:getSize(), left:getSize()
@@ -2557,7 +2585,7 @@ function LuminaMyBooks:setChoice(field, id, key)
     if TAB_FIELDS[field] then self:saveTabChoices() else saveChoice(key, id) end
     self.page = 1
     self.pill_page = 1
-    if self.group and (field == "filter" or field == "lang" or field == "kind") then
+    if self.group and (field == "filter" or field == "lang" or field == "kind" or field == "rating") then
         -- The open author / series / collection shows only what passes the filters.
         self.group = self:findGroup(self.tab, self.group.key) or self.group
     end
@@ -2569,7 +2597,7 @@ end
 -- sort or A-Z / Z-A on Books and Files (the lists of authors, series and so on
 -- always have their A-Z order, which stays). One redraw for all of it.
 function LuminaMyBooks:clearSortAndFilters()
-    self.filter, self.lang, self.kind = "all", nil, nil
+    self.filter, self.lang, self.kind, self.rating = "all", nil, nil, nil
     if self.tab == "books" or self.tab == "files" or self.group then
         self.sort, self.alpha = nil, nil
     end
@@ -2601,6 +2629,7 @@ function LuminaMyBooks:showViewDialog()
             selected = (self.filter ~= "all") and self.filter or nil,
             on_pick = function(id) self:setChoice("filter", id or "all") end,
         }
+        o.rating = { selected = self.rating, on_pick = function(id) self:setChoice("rating", id) end }
         o.kind = {
             list = BookType.available(self.books), selected = self.kind,
             on_pick = function(id) self:setChoice("kind", id) end,
@@ -2611,7 +2640,7 @@ function LuminaMyBooks:showViewDialog()
         }
     end
     if self.tab == "books" or self.tab == "files" or self.group then
-        o.sort  = { selected = self.sort,  on_pick = function(id) self:setChoice("sort", id) end }
+        o.sort  = { selected = self.sort, more = true, on_pick = function(id) self:setChoice("sort", id) end }
         o.alpha = { selected = self.alpha, on_pick = function(id) self:setChoice("alpha", id) end }
     elseif self:showsGroups() then
         -- the lists always have an order: A-Z unless Z-A is chosen

@@ -26,8 +26,17 @@ local function toast(text)
     Toast.show(text)
 end
 
--- Menu of the actions button in selection mode: put the selection on the
--- clipboard to copy or move it, or select every book of this folder.
+-- Mark as: one reading status for every selected book.
+function Methods:markSelectedAs()
+    FileActions.markAs(Clipboard.selected(), function()
+        Clipboard.exitSelect()
+        self:reload()
+    end)
+end
+
+-- Menu of the actions button in selection mode: give the selected books a status, add
+-- them to collections, put them on the clipboard to copy or move them, or select every
+-- book of this folder.
 function Methods:showSelectionMenu(rect)
     if self:inCollection() then return self:showCollectionSelectionMenu(rect) end
     if self:inUncollected() then return self:showUncollectedSelectionMenu(rect) end
@@ -45,7 +54,17 @@ function Methods:showSelectionMenu(rect)
             or string.format(_("%s ready to copy. Open the destination folder, then More > Paste here."), countText(n)))
     end
     local items = {
-            { text = string.format(_("Copy (%d)"), n), icon = { "copy", "square-plus" },
+            { text = string.format(_("Mark as (%d)"), n), icon = { "pencil" },
+              action = function()
+                  if n == 0 then toast(_("Select at least one book first.")) return end
+                  self:markSelectedAs()
+              end },
+            { text = string.format(_("Add to collections (%d)"), n), icon = { "square-plus", "plus" },
+              action = function()
+                  if n == 0 then toast(_("Select at least one book first.")) return end
+                  self:addSelectedToCollections()
+              end },
+            { text = string.format(_("Copy (%d)"), n), icon = { "copy" },
               action = function() put("copy") end },
             { text = string.format(_("Move (%d)"), n), icon = { "scissors", "square-arrow-right-enter" },
               action = function() put("cut") end },

@@ -5,6 +5,7 @@
 
 local lfs             = require("libs/libkoreader-lfs")
 local Alphabet        = require("lumina.data.alphabet")
+local BookLen         = require("lumina.data.booklen")
 local LuminaBookInfo  = require("lumina.data.bookinfo")
 local LuminaLibrary   = require("lumina.data.library")
 local LuminaPerf      = require("lumina.data.perf")
@@ -45,7 +46,14 @@ end
 -- list is newest added first. "recent" is the last time a book was opened,
 -- "oldest" the opposite (never opened books first), "added_*" the file's
 -- modification time.
-LuminaMyBooksData.VIEW_SORTS = { "recent", "oldest", "added_newest", "added_oldest" }
+-- "author" is A-Z by author, "rating" the best rated first, "shortest" / "longest" by the
+-- length of the text (see booklen.lua); the books that lack it come last.
+LuminaMyBooksData.VIEW_SORTS = {
+    "recent", "oldest", "added_newest", "added_oldest", "author", "rating", "shortest", "longest",
+}
+
+-- Rating filter: that many stars or more, or "none" (not rated).
+LuminaMyBooksData.RATINGS = { "5", "4", "3", "none" }
 
 -- Sort ids for the Authors, Series and Collections lists.
 LuminaMyBooksData.GROUP_SORTS = { "name_asc", "name_desc" }
@@ -116,9 +124,9 @@ end
 -- stamp changes (the book was read, its status set, ...).
 local sidecar_memo = {}
 
--- Forgets the remembered sidecar facts (KOReader changed some metadata).
-function LuminaMyBooksData.forget()
-    sidecar_memo = {}
+-- Forgets the remembered sidecar facts (KOReader changed some metadata), of one book or all.
+function LuminaMyBooksData.forget(file)
+    if file then sidecar_memo[file] = nil else sidecar_memo = {} end
 end
 
 local function readSidecar(file)
@@ -136,6 +144,7 @@ local function readSidecar(file)
             m.status = "reading"
         end
         m.percent, m.pages, m.md5 = info.percent, info.pages, info.md5
+        m.rating = info.rating and info.rating >= 1 and info.rating or nil
         m.title, m.authors = nonEmpty(info.title), nonEmpty(info.authors)
         m.series, m.series_index = nonEmpty(info.series), tonumber(info.series_index)
     end
@@ -151,7 +160,7 @@ function LuminaMyBooksData.resolve(entries)
         if e then
             local m = readSidecar(e.file)
             e.status, e.percent = m.status, m.percent
-            e.pages, e.md5 = m.pages, m.md5
+            e.pages, e.md5, e.rating = m.pages, m.md5, m.rating
             if e.title_from_file and m.title then
                 e.title, e.sort_key, e.title_from_file = m.title, Alphabet.key(m.title), false
             end
@@ -247,14 +256,15 @@ function LuminaMyBooksData.filter(books, filter)
     return out
 end
 
--- True when `f` (the filters: status, lang, kind, each optional) narrows
+-- True when `f` (the filters: status, lang, kind, rating, each optional) narrows
 -- anything. A status of "all" is none.
 function LuminaMyBooksData.isFiltering(f)
-    return f ~= nil and ((f.status ~= nil and f.status ~= "all") or f.lang ~= nil or f.kind ~= nil)
+    return f ~= nil and ((f.status ~= nil and f.status ~= "all") or f.lang ~= nil or f.kind ~= nil
+        or f.rating ~= nil)
 end
 
--- Entries of `books` that pass every filter of `f` ({ status, lang, kind }, each
--- optional), in the same order. The cheap checks (type, language) go first, so
+-- Entries of `books` that pass every filter of `f` ({ status, lang, kind, rating },
+-- each optional), in the same order. The cheap checks (type, language) go first, so
 -- the sidecars are only read for the books that are left.
 function LuminaMyBooksData.matching(books, f)
     if not LuminaMyBooksData.isFiltering(f) then return books end
@@ -267,7 +277,15 @@ function LuminaMyBooksData.matching(books, f)
         list = out
     end
     list = LuminaMyBooksData.byLanguage(list, f.lang)
-    return LuminaMyBooksData.filter(list, f.status or "all")
+    list = LuminaMyBooksData.filter(list, f.status or "all")
+    if not f.rating then return list end
+    LuminaMyBooksData.resolve(list)
+    local least = tonumber(f.rating)
+    local out = {}
+    for _i, b in ipairs(list) do
+        if least and (b.rating or 0) >= least or not least and not b.rating then out[#out + 1] = b end
+    end
+    return out
 end
 
 -- `groups` (from getGroups) with the books of each narrowed by `f`. While a
@@ -346,6 +364,32 @@ function LuminaMyBooksData.arrange(books, sort, alpha)
     elseif sort == "added_oldest" then
         cmp = function(a, b)
             if a.mtime ~= b.mtime then return a.mtime < b.mtime end
+            return tie(a, b)
+        end
+    elseif sort == "author" or sort == "rating" or sort == "shortest" or sort == "longest" then
+        local value = {}   -- what each book is compared by; none: it goes last
+        if sort == "author" or sort == "rating" then
+            LuminaMyBooksData.resolve(out)
+        else
+            BookLen.fill(out)
+        end
+        for _i, b in ipairs(out) do
+            if sort == "author" then
+                value[b] = b.authors and Alphabet.key(b.authors) or nil
+            elseif sort == "rating" then
+                value[b] = b.rating
+            else
+                value[b] = b.length
+            end
+        end
+        local up = sort == "author" or sort == "shortest"
+        cmp = function(a, b)
+            local va, vb = value[a], value[b]
+            if va ~= vb then
+                if va == nil or vb == nil then return va ~= nil end
+                if up then return va < vb end
+                return va > vb
+            end
             return tie(a, b)
         end
     else -- added_newest, or nothing chosen

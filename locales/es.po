@@ -1387,6 +1387,39 @@ msgstr "Siguiente"
 msgid "How many covers a page of the Library holds in grid view, as columns × rows. Fewer covers are bigger."
 msgstr "Cuántas portadas caben en cada página de la Biblioteca en la vista de cuadrícula, en columnas × filas. Con menos portadas, son más grandes."
 
+msgid "Mark as"
+msgstr "Marcar como"
+
+msgid "Mark as (%d)"
+msgstr "Marcar como (%d)"
+
+msgid "%s marked as \"%s\"."
+msgstr "%s: estado \"%s\"."
+
+msgid "Not rated"
+msgstr "Sin nota"
+
+msgid "%s ★ or more"
+msgstr "%s ★ o más"
+
+msgid "Best rated"
+msgstr "Mejor nota"
+
+msgid "Shortest"
+msgstr "Más cortos"
+
+msgid "Longest"
+msgstr "Más largos"
+
+msgid "about %d pages"
+msgstr "unas %d páginas"
+
+msgid "Rating"
+msgstr "Nota"
+
+msgid "Author"
+msgstr "Autor"
+
 msgid "Grid"
 msgstr "Cuadrícula"
 

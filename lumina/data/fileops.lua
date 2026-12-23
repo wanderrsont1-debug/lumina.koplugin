@@ -511,6 +511,10 @@ function FileOps.delete(plan)
                 end
             end
             local dirs = sidecarDirsOf(path)
+            -- a finished book goes on counting among the books of the year
+            safe("finished", path, function()
+                require("lumina.data.finished").note(path, require("lumina.data.library").getDocInfoCached(path))
+            end)
             if not os.remove(path) then return false end
             forgetDeleted(path, db, dirs)
             return true

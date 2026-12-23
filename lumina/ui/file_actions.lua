@@ -105,6 +105,31 @@ function FileActions.runDelete(plan, on_done)
     if on_done then on_done(summary) end
 end
 
+-- Gives every book of `files` the same reading status: a small sheet asks which one.
+-- `on_done()` runs once they are saved.
+function FileActions.markAs(files, on_done)
+    if #files == 0 then return end
+    local labels = { reading = _("Reading"), finished = _("Finished"), onhold = _("On hold") }
+    local options = {}
+    for i, id in ipairs({ "finished", "onhold", "reading" }) do options[i] = { id = id, label = labels[id] } end
+    require("lumina.ui.option_sheet").show{
+        title = _("Mark as"),
+        rows = { { label = countText(#files), options = options, close = true, on_pick = function(id)
+            local Review = require("lumina.data.review")
+            local working = #files > 10 and Toast.working(_("Working…")) or nil
+            local done = 0
+            for _i, file in ipairs(files) do
+                if Review.setStatus(file, id) then done = done + 1 end
+            end
+            if working then Toast.dismiss(working) end
+            local text = string.format(_("%s marked as \"%s\"."), countText(done), labels[id])
+            if done < #files then text = text .. "\n" .. string.format(_("%d failed."), #files - done) end
+            Toast.show(text, { timeout = 4 })
+            if on_done then on_done() end
+        end } },
+    }
+end
+
 -- A book that is open in the reader cannot be moved, renamed or reset (the
 -- reader saves its data when it closes, over whatever was done). Leaving a
 -- book for Lumina only parks it, so this closes a parked one first (KOReader

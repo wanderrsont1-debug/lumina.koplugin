@@ -409,7 +409,8 @@ function FileSelector:goToPage(page)
 end
 
 -- ── The Selection menu ─────────────────────────────────────────────────────
--- The same rows as the Selection menu of the Files tab: Copy, Move, Select all
+-- The same rows as the Selection menu of the Files tab: Mark as, Add to collections,
+-- Copy, Move, Select all
 -- and, with books ticked, Delete.
 
 function FileSelector:showSelectionMenu(rect)
@@ -420,7 +421,19 @@ function FileSelector:showSelectionMenu(rect)
         return true
     end
     local items = {
-        { text = string.format(_("Copy (%d)"), n), icon = { "copy", "square-plus" },
+        { text = string.format(_("Mark as (%d)"), n), icon = { "pencil" },
+          action = function()
+              if needBooks() then return end
+              FileActions.markAs(self:selectedFiles(), function() self:afterChange() end)
+          end },
+        { text = string.format(_("Add to collections (%d)"), n), icon = { "square-plus", "plus" },
+          action = function()
+              if needBooks() then return end
+              -- the Library's own screen for it
+              require("lumina.ui.mybooks").addSelectedToCollections(
+                  { reload = function() self:afterChange() end }, self:selectedFiles())
+          end },
+        { text = string.format(_("Copy (%d)"), n), icon = { "copy" },
           action = function()
               if needBooks() then return end
               self:pickFolder("copy")

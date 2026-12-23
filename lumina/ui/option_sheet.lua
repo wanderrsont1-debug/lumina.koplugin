@@ -217,7 +217,9 @@ function Sheet:clearAll()
     UIManager:setDirty(self, "ui", self:region())
 end
 
-function Sheet:build()
+-- `tight`: smaller chips and gaps, for a sheet that would not fit the screen otherwise
+-- (many rows on a screen held sideways).
+function Sheet:build(tight)
     self:release()
     self.widgets, self.chips = {}, {}
     self.labels, self.heads = {}, {}
@@ -227,14 +229,15 @@ function Sheet:build()
     end
     local w = self.width
     local inset = U(45)
-    local chip_h, chip_gap, chip_pad = U(41), U(8), U(17)
+    local chip_h, chip_gap, chip_pad = U(tight and 34 or 41), U(tight and 6 or 8), U(tight and 14 or 17)
+    self.chip_pad = chip_pad
     local icon_size, icon_gap = U(20), U(15)
-    local label_h, row_gap = U(24), U(14)
+    local label_h, row_gap = U(tight and 20 or 24), U(tight and 6 or 14)
 
     local y = U(3)
     self.chevron = keep(iconWidget("chevron-down", self.chevron_size, BLACK))
     self.heading = keep(TextWidget:new{ text = self.title, face = LuminaWidgets.face(17), bold = true })
-    local center = y + U(61)
+    local center = y + U(tight and 48 or 61)
     self.heading_pos = { x = inset, y = center - math.floor(self.heading:getSize().h / 2) }
     -- "Clear all", underlined, at the right end of the title line: only when
     -- the sheet has an on_clear and some choice of a toggle row is on.
@@ -330,7 +333,7 @@ function Sheet:build()
         if row.heading then
             -- a section heading: bold title over a rule, like the sheet's own
             local hw = keep(TextWidget:new{ text = row.heading, face = LuminaWidgets.face(17), bold = true })
-            local hc = y + U(26)
+            local hc = y + U(tight and 18 or 26)
             if row.clear and self.on_clear and self:hasSelection() then
                 self.clear_btn = clearButton(hc)
             end
@@ -364,6 +367,7 @@ function Sheet:build()
         end
     end
     self.height = y + U(5)
+    if not tight and self.height > self.bottom - U(8) then return self:build(true) end
     self.top = self.bottom - self.height
 end
 
@@ -445,7 +449,7 @@ function Sheet:paintTo(bb, x, y)
         end
         if chip.image then
             local isz = chip.image:getSize()
-            local ix, iy = x + r.x + U(17), top + r.y + math.floor((r.h - isz.h) / 2)
+            local ix, iy = x + r.x + self.chip_pad, top + r.y + math.floor((r.h - isz.h) / 2)
             if chip.selected then
                 -- black icon on white, then invert the area: white icon on the black chip
                 bb:paintRect(ix, iy, isz.w, isz.h, WHITE)

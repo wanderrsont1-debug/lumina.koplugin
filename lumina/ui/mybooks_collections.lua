@@ -302,6 +302,11 @@ end
 function Methods:showUncollectedSelectionMenu(rect)
     local n = Clipboard.count()
     local items = {
+        { text = string.format(_("Mark as (%d)"), n), icon = { "pencil" },
+          action = function()
+              if n == 0 then toast(_("Select at least one book first.")) return end
+              self:markSelectedAs()
+          end },
         { text = string.format(_("Add to collections (%d)"), n), icon = { "square-plus", "plus" },
           action = function()
               if n == 0 then
@@ -438,6 +443,11 @@ function Methods:showCollectionSelectionMenu(rect)
                   return
               end
               self:confirmRemoveSelectedFromCollection()
+          end },
+        { text = string.format(_("Mark as (%d)"), n), icon = { "pencil" },
+          action = function()
+              if n == 0 then toast(_("Select at least one book first.")) return end
+              self:markSelectedAs()
           end },
         { text = string.format(_("Add to collections (%d)"), n), icon = { "square-plus", "plus" },
           action = function()

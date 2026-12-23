@@ -1387,6 +1387,39 @@ msgstr "Próximo"
 msgid "How many covers a page of the Library holds in grid view, as columns × rows. Fewer covers are bigger."
 msgstr "Quantas capas cabem em cada página da Biblioteca no modo grade, em colunas × linhas. Com menos capas, elas ficam maiores."
 
+msgid "Mark as"
+msgstr "Marcar como"
+
+msgid "Mark as (%d)"
+msgstr "Marcar como (%d)"
+
+msgid "%s marked as \"%s\"."
+msgstr "%s: status \"%s\"."
+
+msgid "Not rated"
+msgstr "Sem nota"
+
+msgid "%s ★ or more"
+msgstr "%s ★ ou mais"
+
+msgid "Best rated"
+msgstr "Melhor nota"
+
+msgid "Shortest"
+msgstr "Mais curtos"
+
+msgid "Longest"
+msgstr "Mais longos"
+
+msgid "about %d pages"
+msgstr "cerca de %d páginas"
+
+msgid "Rating"
+msgstr "Nota"
+
+msgid "Author"
+msgstr "Autor"
+
 msgid "Grid"
 msgstr "Grade"
 

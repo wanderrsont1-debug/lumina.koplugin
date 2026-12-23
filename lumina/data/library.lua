@@ -248,6 +248,7 @@ function LuminaLibrary.getDocInfo(file)
     return {
         percent = percent,
         status = type(summary) == "table" and summary.status or nil,
+        rating = type(summary) == "table" and tonumber(summary.rating) or nil,
         title = type(props) == "table" and props.title or nil,
         authors = type(props) == "table" and props.authors or nil,
         series = type(props) == "table" and props.series or nil,
@@ -301,7 +302,7 @@ end
 -- The file is written a few seconds after the last new read (not on every one) and never read back
 -- by anything else. An entry whose book no longer exists is dropped the first time it is written.
 local DISK_NAME = "lumina_docinfo_cache.lua"
-local DISK_VERSION = 1       -- goes up when getDocInfo reads other things, so old files are ignored
+local DISK_VERSION = 2       -- goes up when getDocInfo reads other things, so old files are ignored
 local DISK_SAVE_DELAY = 10   -- seconds after the last new read
 
 local disk_store             -- the LuaSettings of the file, once opened
@@ -401,6 +402,18 @@ forgetDisk = function()
     disk_pruned = true
     disk_dirty = true
     diskQueueSave()
+end
+
+-- Forgets what was read of one book: Lumina has just changed its sidecar. (The stamp is in
+-- whole seconds, so it does not tell two changes in the same second apart.)
+function LuminaLibrary.forgetBook(file)
+    docinfo_memo[file] = nil
+    if disk_entries and disk_entries[file] then
+        disk_entries[file] = nil
+        disk_dirty = true
+        diskQueueSave()
+    end
+    require("lumina.data.mybooks").forget(file)
 end
 
 function LuminaLibrary.getDocInfoCached(file)

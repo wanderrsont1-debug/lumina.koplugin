@@ -68,6 +68,7 @@ local function updateSummary(file, fn)
         ds:flush()
     end)
     if own then pcall(function() ds:close() end) end
+    if ok then pcall(function() require("lumina.data.library").forgetBook(file) end) end
     if ok and not had_sidecar then
         pcall(function() require("lumina.data.library").invalidate() end)
     end

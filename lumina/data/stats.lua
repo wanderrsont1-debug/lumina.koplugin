@@ -698,21 +698,25 @@ function LuminaStats.hasData()
 end
 
 -- The books the library marks as finished (the status KOReader keeps), by their md5: { [md5] = file },
--- or nil when the library cannot be read.
+-- and the finished ones that were deleted since (see finished.lua). nil when the library cannot be read.
 local function finishedMd5s()
     local ok, set = pcall(function()
         local Data = require("lumina.data.mybooks")
         local Library = require("lumina.data.library")
         local books = Data.getBooks()
-        if not books or #books == 0 then return nil end
+        if not books then return nil end
         if Data.resolve then pcall(Data.resolve, books) end
-        local out = {}
+        local out, known = {}, {}
         for _i, b in ipairs(books) do
+            if b.md5 then known[b.md5] = true end
             if b.status == "finished" then
                 local info = Library.getDocInfoCached(b.file)
                 if info and info.md5 then out[info.md5] = b.file end
             end
         end
+        local ok_f, gone = pcall(require("lumina.data.finished").merge, out, known)
+        for md5, file in pairs(ok_f and gone or {}) do out[md5] = file end
+        if #books == 0 and next(out) == nil then return nil end
         return out
     end)
     return ok and set or nil

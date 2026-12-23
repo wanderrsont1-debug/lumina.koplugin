@@ -3,6 +3,7 @@
 
 local _ = require("lumina.i18n")
 local lfs             = require("libs/libkoreader-lfs")
+local Finished        = require("lumina.data.finished")
 local LuminaLibrary   = require("lumina.data.library")
 local LuminaPerf      = require("lumina.data.perf")
 local LuminaPrefs     = require("lumina.data.prefs")
@@ -31,6 +32,7 @@ function LuminaHomeData.getCurrentlyReading(n)
             -- Read again only when the sidecar changed (its stamp), so a
             -- return from a book parses the one book that changed, not 12.
             local info = LuminaLibrary.getDocInfoCached(file) or {}
+            Finished.note(file, info)   -- before it can be deleted from a computer
             picked[#picked + 1] = {
                 file = file, percent = info.percent or 0,
                 pages = info.pages, md5 = info.md5,

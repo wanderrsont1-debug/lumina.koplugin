@@ -9,7 +9,9 @@
 --       layout = { selected = "grid", names = true, on_pick = function(id) end },  -- names: offer it too
 --       status = { selected = nil,    on_pick = function(id) end },  -- id or nil
 --       kind   = { list = { "book", "document" }, selected = nil, on_pick = function(id) end },
---       sort   = { selected = nil,    on_pick = function(id) end },  -- id or nil
+--       rating = { selected = nil,    on_pick = function(id) end },  -- "5", "4", "3" (or more), "none" or nil
+--       sort   = { selected = nil, more = true, on_pick = function(id) end },  -- id or nil; more: also
+--                                    by author, rating and length
 --       alpha  = { selected = nil,    on_pick = function(id) end, toggle = true },
 --       lang   = { list = { "EN", "ES" }, selected = nil, on_pick = function(id) end },
 --       on_clear = function() end,   -- optional: "Clear all" (sorts and filters)
@@ -34,13 +36,33 @@ local function statusOptions()
     }
 end
 
-local function sortOptions()
-    return {
+-- What a rating filter says, here and on the black pills of the Library.
+function ViewSheet.ratingLabel(id)
+    if id == "none" then return _("Not rated") end
+    if id == "5" then return "5 \u{2605}" end
+    return string.format(_("%s \u{2605} or more"), id)
+end
+
+local function ratingOptions()
+    local out = {}
+    for _i, id in ipairs({ "5", "4", "3", "none" }) do out[#out + 1] = { id = id, label = ViewSheet.ratingLabel(id) } end
+    return out
+end
+
+local function sortOptions(more)
+    local out = {
         { id = "recent",       label = _("Recent") },
         { id = "oldest",       label = _("Oldest") },
         { id = "added_newest", label = _("Newest added") },
         { id = "added_oldest", label = _("Oldest added") },
     }
+    if more then
+        out[#out + 1] = { id = "author",   label = _("Author") }
+        out[#out + 1] = { id = "rating",   label = _("Best rated") }
+        out[#out + 1] = { id = "shortest", label = _("Shortest") }
+        out[#out + 1] = { id = "longest",  label = _("Longest") }
+    end
+    return out
 end
 
 local function alphaOptions()
@@ -75,6 +97,12 @@ function ViewSheet.show(o)
             selected = o.status.selected, toggle = true, on_pick = o.status.on_pick,
         }
     end
+    if o.rating then
+        rows[#rows + 1] = {
+            label = _("Rating"), options = ratingOptions(),
+            selected = o.rating.selected, toggle = true, on_pick = o.rating.on_pick,
+        }
+    end
     if o.kind then
         local list = {}
         local has_selected = false
@@ -95,7 +123,7 @@ function ViewSheet.show(o)
     end
     if o.sort then
         rows[#rows + 1] = {
-            label = _("Sort"), options = sortOptions(),
+            label = _("Sort"), options = sortOptions(o.sort.more),
             selected = o.sort.selected, toggle = true, on_pick = o.sort.on_pick,
         }
     end

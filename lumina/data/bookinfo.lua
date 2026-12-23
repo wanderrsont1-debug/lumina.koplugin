@@ -13,7 +13,7 @@ local LuminaPerf      = require("lumina.data.perf")
 local LuminaBookInfo = {}
 
 -- 2: the keywords column was added (the Genres tab); old snapshots lack it.
-local SNAPSHOT_VERSION = 2
+local SNAPSHOT_VERSION = 3
 
 local memo = nil  -- { fingerprint = string, map = { [path] = row } }
 
@@ -50,10 +50,10 @@ end
 -- Columns read per book. The later lists are fallbacks in case a cover browser
 -- lacks one of the optional columns.
 local QUERIES = {
-    { sql = "SELECT directory, filename, title, authors, series, series_index, has_cover, cover_fetched, keywords"
+    { sql = "SELECT directory, filename, title, authors, series, series_index, has_cover, cover_fetched, keywords, pages"
         .. " FROM bookinfo WHERE in_progress = 0;",
-      cols = { "title", "authors", "series", "series_index", "has_cover", "cover_fetched", "keywords" } },
-    -- Without keywords, in case a cover browser has no such column.
+      cols = { "title", "authors", "series", "series_index", "has_cover", "cover_fetched", "keywords", "pages" } },
+    -- Without keywords and pages, in case a cover browser has no such columns.
     { sql = "SELECT directory, filename, title, authors, series, series_index, has_cover, cover_fetched"
         .. " FROM bookinfo WHERE in_progress = 0;",
       cols = { "title", "authors", "series", "series_index", "has_cover", "cover_fetched" } },
