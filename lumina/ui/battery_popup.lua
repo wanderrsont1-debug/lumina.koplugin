@@ -37,7 +37,7 @@ function LuminaBatteryPopup:build()
     local fx, fy = LuminaPopup.origin(fw)
 
     local level, charging = LuminaBattery.state()
-    local title = TextWidget:new{ text = _("Battery"), face = LuminaWidgets.face(18) }
+    local title = TextWidget:new{ text = _("Battery"), face = LuminaWidgets.titleFace(18) }
     local state = TextWidget:new{
         text = charging and _("Charging") or _("Not charging"),
         face = LuminaWidgets.face(14),

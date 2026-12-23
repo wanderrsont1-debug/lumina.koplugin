@@ -326,7 +326,7 @@ function Picker:build()
     local cancel = TextWidget:new{ text = _("Cancel"), face = LuminaWidgets.face(17) }
     local side_w = math.max(create_w, cancel:getSize().w) + U(8)
     local title = TextWidget:new{
-        text = self.title or _("Choose an icon"), face = LuminaWidgets.face(18), bold = true,
+        text = self.title or _("Choose an icon"), face = LuminaWidgets.titleFace(18), bold = true,
         max_width = math.max(U(60), content_w - 2 * side_w - gap),
     }
     body[#body + 1] = LuminaWidgets.fixed(content_w, header_h, HorizontalGroup:new{

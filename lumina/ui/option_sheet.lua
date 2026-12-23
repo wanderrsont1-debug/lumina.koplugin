@@ -236,7 +236,7 @@ function Sheet:build(tight)
 
     local y = U(3)
     self.chevron = keep(iconWidget("chevron-down", self.chevron_size, BLACK))
-    self.heading = keep(TextWidget:new{ text = self.title, face = LuminaWidgets.face(17), bold = true })
+    self.heading = keep(TextWidget:new{ text = self.title, face = LuminaWidgets.titleFace(17), bold = true })
     local center = y + U(tight and 48 or 61)
     self.heading_pos = { x = inset, y = center - math.floor(self.heading:getSize().h / 2) }
     -- "Clear all", underlined, at the right end of the title line: only when
@@ -332,7 +332,7 @@ function Sheet:build(tight)
     for _ri, row in ipairs(self.rows) do
         if row.heading then
             -- a section heading: bold title over a rule, like the sheet's own
-            local hw = keep(TextWidget:new{ text = row.heading, face = LuminaWidgets.face(17), bold = true })
+            local hw = keep(TextWidget:new{ text = row.heading, face = LuminaWidgets.titleFace(17), bold = true })
             local hc = y + U(tight and 18 or 26)
             if row.clear and self.on_clear and self:hasSelection() then
                 self.clear_btn = clearButton(hc)

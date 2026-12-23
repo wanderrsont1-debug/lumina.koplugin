@@ -162,7 +162,7 @@ function LuminaBookPicker:build()
     -- Title: heading on the left, how many are ticked on the right.
     local n = self:countSelected()
     local heading = TextWidget:new{
-        text = self.title, face = LuminaWidgets.face(19), bold = true,
+        text = self.title, face = LuminaWidgets.titleFace(19), bold = true,
         max_width = math.floor(inner_w * 0.7),
     }
     local count = TextWidget:new{

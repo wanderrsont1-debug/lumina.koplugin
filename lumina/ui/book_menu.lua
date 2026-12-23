@@ -259,7 +259,7 @@ function LuminaBookMenu:build()
         local text_w = W - text_x - side - (navigates and (U(20) + U(12)) or 0)
         hd.text_x = text_x
         hd.title = keep(TextWidget:new{
-            text = title or "", face = LuminaWidgets.face(18), bold = true, max_width = text_w,
+            text = title or "", face = LuminaWidgets.titleFace(18), bold = true, max_width = text_w,
         })
         if subtitle and subtitle ~= "" then
             hd.subtitle = keep(TextWidget:new{

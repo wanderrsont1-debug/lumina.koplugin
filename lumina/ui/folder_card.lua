@@ -4,17 +4,18 @@
 --
 --     two sheets peeking out behind the card
 --   ┌──────────────┐
---   │ Folder name  │   white header with the name
+--   │ first book's │   the cover of the folder's first book, as tall as the
+--   │ cover        │   card (light grey when there is none)
+--   │              │
 --   ├──────────────┤
---   │ first book's │   the cover of the folder's first book, whole and as tall
---   │ cover        │   as the card: the header lies over its top (light grey
---   │              │   when there is none)
---   │ (📁 12)      │   a pill: the folder icon and how many books are inside
---   └──────────────┘
+--   │ Name    (b)12│   a white band over its foot: the name (up to two lines)
+--   └──────────────┘   and how many books are inside
+--
+-- On a card too narrow for both side by side, the number goes under the name.
 --
 -- The card has an outline all round, always (whatever the cover outline
--- setting says), because its white header would melt into the white page
--- otherwise. Its corners, and those of the sheets and the pill, follow
+-- setting says), because its white band would melt into the white page
+-- otherwise. Its corners, and those of the sheets, follow
 -- Settings > Rounded corners: round with it on, square with it off.
 --
 -- Only ONE cover is used (a folder can hold many books, and decoding a lot of
@@ -23,24 +24,19 @@
 -- away by quick tab changes leave nothing behind.
 --
 -- In a LIST row (opts.compact) the text beside the picture already has the
--- name and the count, so the card keeps its white header but shows the icon
--- at the left of it in the place of the name, and has no pill: nothing is
--- said twice.
+-- name and the count, so there is only the cover and its sheets. With no cover,
+-- the icon tells what it is.
 --
 --   FolderCard.build(name, count, file, w, h, opts)
 --     name   the folder's (or collection's) name
 --     count  how many books it holds
 --     file   path of the first book, or nil (grey body)
---     opts   icon    "folder" (default) or "book-marked" (collections)
---            compact true: the icon in the header instead of the name, no pill
+--     opts   icon    "folder" (default), "book-marked" (collections)...: shown when there is no cover
+--            compact true: no band
 
 local Blitbuffer      = require("ffi/blitbuffer")
 local Device          = require("device")
-local CenterContainer = require("ui/widget/container/centercontainer")
-local FrameContainer  = require("ui/widget/container/framecontainer")
 local Geom            = require("ui/geometry")
-local HorizontalGroup = require("ui/widget/horizontalgroup")
-local HorizontalSpan  = require("ui/widget/horizontalspan")
 local TextBoxWidget   = require("ui/widget/textboxwidget")
 local TextWidget      = require("ui/widget/textwidget")
 local Widget          = require("ui/widget/widget")
@@ -55,99 +51,77 @@ local C_BODY = Blitbuffer.Color8(0xDD)   -- the body when there is no cover
 
 local function U(n) return Screen:scaleBySize(n) end
 
--- The biggest size (14 to 10) at which every word of `name` fits in `width`, so a
--- narrow card never cuts a word in two.
+-- The biggest size (13 to 10) at which every word of `name` fits in `width`, so a
+-- narrow card never cuts a word in two. The second value is false when not even 10 does.
 local function nameSize(name, width)
-    for size = 14, 11, -1 do
+    for size = 13, 10, -1 do
         local fits = true
         for word in name:gmatch("%S+") do
             local t = TextWidget:new{ text = word, face = LuminaWidgets.face(size), bold = true }
-            if t:getSize().w > width then fits = false end
+            if t:getSize().w > width - U(2) then fits = false end   -- (a text box needs a little more)
             t:free()
             if not fits then break end
         end
-        if fits then return size end
+        if fits then return size, true end
     end
-    return 10
+    return 10, false
 end
 
 local FolderCard = Widget:extend{ w = 0, h = 0, name = "", count = 0, file = nil }
 
+-- The name in `width`: one line or, when it is longer than that, up to `lines` no bigger than `max_size`.
+local function nameWidget(name, width, lines, max_size)
+    local size = nameSize(name, width)
+    local one = TextWidget:new{ text = name, face = LuminaWidgets.face(size), bold = true, max_width = width }
+    one:getSize()
+    if lines == 1 or not one:isTruncated() then return one end
+    one:free()
+    local face = LuminaWidgets.face(math.min(size, max_size or 12))
+    return TextBoxWidget:new{
+        text = name, face = face, bold = true, width = width, line_height = 0.1,
+        height = lines * math.ceil(1.1 * face.size) + U(2), height_adjust = true, height_overflow_show_ellipsis = true,
+    }
+end
+
 function FolderCard:init()
-    local w = self.w
     self.lw = math.max(1, U(1))               -- the outline, always there
-    self.compact = self.compact and true or false
     self.step = self.compact and U(3) or U(4) -- how far each sheet peeks out
     self.stack_h = 2 * self.step              -- room of the two sheets above the card
-    self.pad = self.compact and U(5) or U(8)
+    self.pad = U(7)
     self.rounded = Rounded.enabled()
-    self.icon_name = self.icon_name or "folder"
-    local card_h = self.h - self.stack_h
-    local border = self.lw
+    if self.compact then return end
 
-    if self.compact then
-        -- the same white header as the grid's, with the icon at its left
-        -- (iconWidget finds the plugin's own icons/<name>.svg; LuminaWidgets.icon
-        -- only looks in KOReader's folders and drew its file-browser folder
-        -- instead of "book-marked")
-        self.header_h = math.max(math.floor(card_h * 0.26), U(24))
-        self.header_icon_size = math.max(U(12), math.floor(self.header_h * 0.6))
-        self.header_icon = OptionSheet.iconWidget(self.icon_name, self.header_icon_size, Blitbuffer.COLOR_BLACK)
-        return
-    end
-
-    local name_w = math.max(U(20), w - 2 * self.pad - 2 * self.lw)
-    local size = nameSize(self.name, name_w)
-    self.name_widget = TextWidget:new{
-        text = self.name, face = LuminaWidgets.face(size), bold = true, max_width = name_w,
-    }
-    self.name_widget:getSize()
-    if self.name_widget:isTruncated() then   -- a long name: up to two lines, a little smaller
-        self.name_widget:free()
-        local face = LuminaWidgets.face(math.min(size, 13))
-        self.name_widget = TextBoxWidget:new{
-            text = self.name, face = face, bold = true, width = name_w, line_height = 0.1,
-            height = 2 * math.ceil(1.1 * face.size) + U(2), height_adjust = true, height_overflow_show_ellipsis = true,
-        }
-    end
-    local name_h = self.name_widget:getSize().h
-    self.header_h = math.max(math.floor(card_h * 0.26), name_h + 2 * U(6))
-
-    -- the pill: the icon, then the number of books. It must fit inside the
-    -- card with the same margin the name has at the left, so on a narrow card
-    -- (many columns, or a small cover) the icon, the gaps and the number
-    -- shrink until it does, instead of running into the card's right edge.
+    -- the count: a small book and the number
     local count = tonumber(self.count) or 0
-    local label = count > 999 and "999+" or tostring(count)
-    local border = self.lw
-    local max_pill_w = math.max(U(24), w - 2 * self.pad - 2 * self.lw)
-    local function makePill(scale)
-        local function s(n) return math.max(1, math.floor(U(n) * scale)) end
-        local icon = OptionSheet.iconWidget(self.icon_name, math.max(U(10), s(18)), Blitbuffer.COLOR_BLACK)
-        local num = TextWidget:new{
-            text = label, face = LuminaWidgets.face(scale < 0.8 and 11 or 13), bold = true,
-            fgcolor = Blitbuffer.COLOR_BLACK,
-        }
-        local row = HorizontalGroup:new{ align = "center", icon, HorizontalSpan:new{ width = s(5) }, num }
-        local pad_y = s(3)
-        local pill = FrameContainer:new{
-            bordersize = border, color = Blitbuffer.COLOR_DARK_GRAY,
-            margin = 0, padding = 0,
-            padding_left = s(8), padding_right = s(10), padding_top = pad_y, padding_bottom = pad_y,
-            radius = self.rounded and math.floor((row:getSize().h + 2 * pad_y + 2 * border) / 2) or 0,
-            background = Blitbuffer.COLOR_WHITE,
-            row,
-        }
-        return pill, icon, num
+    self.num = TextWidget:new{
+        text = count > 999 and "999+" or tostring(count), face = LuminaWidgets.face(12),
+        fgcolor = Blitbuffer.COLOR_BLACK,
+    }
+    self.icon_size = U(13)
+    self.icon = OptionSheet.iconWidget("book-marked", self.icon_size, Blitbuffer.COLOR_BLACK)
+    self.count_w = self.icon_size + U(3) + self.num:getSize().w
+
+    local full_w = math.max(U(20), self.w - 2 * self.pad - 2 * self.lw)
+    local side_w = full_w - self.count_w - U(6)
+    local _size, fits = nameSize(self.name, side_w)
+    self.stacked = side_w < U(46) or not fits
+    if self.stacked then
+        self.pad = U(4)              -- every bit of width goes to the name
+        full_w = math.max(U(20), self.w - 2 * self.pad - 2 * self.lw)
+        local count_h = math.max(self.icon_size, self.num:getSize().h)
+        local function build(lines)
+            self.name_widget = nameWidget(self.name, full_w, lines, 11)
+            self.band_h = self.name_widget:getSize().h + count_h + 2 * U(3)
+        end
+        build(2)
+        if self.band_h > (self.h - self.stack_h) * 0.68 then   -- the cover must stay in sight
+            self.name_widget:free()
+            build(1)
+        end
+    else
+        self.name_widget = nameWidget(self.name, side_w, 2)
+        self.band_h = self.name_widget:getSize().h + 2 * U(5)
     end
-    local scale = 1
-    local pill, icon, num = makePill(scale)
-    while pill:getSize().w > max_pill_w and scale > 0.45 do
-        pill:free()
-        scale = scale - 0.1
-        pill, icon, num = makePill(scale)
-    end
-    self.pill = pill
 end
 
 function FolderCard:getSize()
@@ -179,6 +153,25 @@ function FolderCard:paintSheets(bb, x, y, cy, rr)
     end
 end
 
+-- The white band over the foot of the cover: the name at the left, the count at the
+-- right (or under the name).
+function FolderCard:paintBand(bb, x, y)
+    local w, h, left = self.w, self.band_h, x + self.pad + self.lw
+    bb:paintRect(x, y, w, h, Blitbuffer.COLOR_WHITE)
+    bb:paintRect(x, y, w, self.lw, Blitbuffer.COLOR_DARK_GRAY)
+    local name_h, num_h = self.name_widget:getSize().h, self.num:getSize().h
+    local cx, mid                 -- where the count starts, and the middle of its line
+    if self.stacked then
+        self.name_widget:paintTo(bb, left, y + U(3))
+        cx, mid = left, y + U(3) + name_h + math.floor(math.max(self.icon_size, num_h) / 2)
+    else
+        self.name_widget:paintTo(bb, left, y + math.floor((h - name_h) / 2))
+        cx, mid = x + w - self.pad - self.lw - self.count_w, y + math.floor(h / 2)
+    end
+    self.icon:paintTo(bb, cx, mid - math.floor(self.icon_size / 2))
+    self.num:paintTo(bb, cx + self.icon_size + U(3), mid - math.floor(num_h / 2))
+end
+
 function FolderCard:paintTo(bb, x, y)
     self.dimen = Geom:new{ x = x, y = y, w = self.w, h = self.h }
     local w, lw = self.w, self.lw
@@ -191,39 +184,20 @@ function FolderCard:paintTo(bb, x, y)
     self:paintSheets(bb, x, y, cy, r)
     local snap = rounded and Rounded.snapCorners(bb, x, cy, w, ch, r) or nil
 
-    -- header, white
-    bb:paintRect(x, cy, w, ch, Blitbuffer.COLOR_WHITE)
-    local body_y = cy + self.header_h
-    local body_h = ch - self.header_h
-
-    -- body: the first book's cover, as if it lay under the header (its top is the
-    -- part that is hidden), or grey
-    local top_off = lw                            -- under the header's line
-    local bm = (not self.freed) and MosaicCover.tileBitmap(self.file, w, body_h - top_off, true) or nil
+    local bm = (not self.freed) and MosaicCover.tileBitmap(self.file, w, ch) or nil
     if bm then
-        pcall(function() bb:blitFrom(bm, x, body_y + top_off, 0, 0, w, body_h - top_off) end)
+        pcall(function() bb:blitFrom(bm, x, cy, 0, 0, w, ch) end)
         pcall(function() bm:free() end)
     else
-        bb:paintRect(x, body_y, w, body_h, C_BODY)
-    end
-    bb:paintRect(x, body_y, w, lw, dark)                        -- header / body line
-
-    if not self.freed then
-        if self.name_widget then
-            -- the folder's name
-            local nh = self.name_widget:getSize().h
-            self.name_widget:paintTo(bb, x + self.pad, cy + math.floor((self.header_h - nh) / 2))
-        elseif self.header_icon then
-            -- list rows: the icon in the name's place
-            local isz = self.header_icon_size
-            self.header_icon:paintTo(bb, x + self.pad + self.lw, cy + math.floor((self.header_h - isz) / 2))
-        end
-        if self.pill then
-            -- the pill, on the body's lower left
-            local ps = self.pill:getSize()
-            self.pill:paintTo(bb, x + self.pad, cy + ch - self.pad - ps.h)
+        bb:paintRect(x, cy, w, ch, C_BODY)
+        if not self.freed then      -- no book, or its cover is not known (yet)
+            local s = math.floor(w * 0.36)
+            self.big_icon = self.big_icon
+                or OptionSheet.iconWidget(self.icon_name or "folder", s, Blitbuffer.COLOR_BLACK)
+            self.big_icon:paintTo(bb, x + math.floor((w - s) / 2), cy + math.floor((ch - (self.band_h or 0) - s) / 2))
         end
     end
+    if self.band_h and not self.freed then self:paintBand(bb, x, cy + ch - self.band_h) end
 
     -- the outline's straight sides, between the corners (the corners are cut
     -- and outlined along the arc by Rounded.finish)
@@ -239,9 +213,9 @@ end
 
 function FolderCard:free()
     self.freed = true   -- a repaint still waiting for a discarded row draws no bitmap
-    if self.name_widget then pcall(function() self.name_widget:free() end) end
-    if self.header_icon then pcall(function() self.header_icon:free() end) end
-    if self.pill then pcall(function() self.pill:free() end) end
+    for _i, key in ipairs({ "name_widget", "num", "icon", "big_icon" }) do
+        if self[key] then pcall(function() self[key]:free() end) end
+    end
 end
 
 local M = {}

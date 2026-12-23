@@ -127,8 +127,7 @@ function LuminaFonts.face(role, size)
     return LuminaFonts.systemFace(size)
 end
 
--- The face for the title of a book in the Library, the book details and the
--- statistics: the serif font that comes with KOReader, so a title reads as a
+-- The face for the title of a book and of a screen, a sheet or a menu: the serif font that comes with KOReader, so a title reads as a
 -- title and not as one more label. With a primary font chosen in Settings, that
 -- font is used here too: the user's choice always wins.
 local TITLE_FONT = "NotoSerif-Regular.ttf"

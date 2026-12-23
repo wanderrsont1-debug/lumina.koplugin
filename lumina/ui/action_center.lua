@@ -111,7 +111,7 @@ function Panel:build()
     local per_page = cols * rows
 
     -- heading and rule, like the sheets
-    self.heading = keep(TextWidget:new{ text = _("Action center"), face = LuminaWidgets.face(17), bold = true })
+    self.heading = keep(TextWidget:new{ text = _("Action center"), face = LuminaWidgets.titleFace(17), bold = true })
     local center_y = U(34)
     self.heading_pos = { x = inset, y = center_y - math.floor(self.heading:getSize().h / 2) }
     self.rule = { x = U(17.5), y = center_y + U(24), w = W - 2 * U(17.5), h = math.max(1, U(2)) }

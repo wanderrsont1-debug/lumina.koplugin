@@ -1,7 +1,8 @@
 -- lumina/ui/nav.lua — Lumina
 -- Bottom navigation bar shared by the Lumina screens: Home and Library.
 -- Settings is not here; it opens from the button beside the shelf chips.
--- Each tab has a bar above it: black for the selected tab, light gray for the rest.
+-- A short bar under its icon marks the selected tab, like the one under the tabs of the Library and of
+-- Home's shelf.
 -- Between the two tabs there is room for the page of Home's shelf (see `opts.middle`).
 -- The selected tab uses the filled version of its icon (home-filled.svg,
 -- my-books-filled.svg).
@@ -15,6 +16,7 @@ local HorizontalGroup = require("ui/widget/horizontalgroup")
 local LineWidget      = require("ui/widget/linewidget")
 local OverlapGroup    = require("ui/widget/overlapgroup")
 local VerticalGroup   = require("ui/widget/verticalgroup")
+local VerticalSpan    = require("ui/widget/verticalspan")
 local lfs             = require("libs/libkoreader-lfs")
 local LuminaMeta      = require("lumina.meta")
 local LuminaRouter    = require("lumina.ui.router")
@@ -48,14 +50,6 @@ function LuminaNav.height()
     return Screen:scaleBySize(50)
 end
 
--- The bar above one tab: black when the tab is selected, light gray otherwise.
-local function tabBar(tab_w, bar_h, selected)
-    return LineWidget:new{
-        dimen = Geom:new{ w = tab_w, h = bar_h },
-        background = selected and Blitbuffer.COLOR_BLACK or Blitbuffer.COLOR_LIGHT_GRAY,
-    }
-end
-
 -- Registers the tab tap zones on `screen` (sized W x H) and returns the nav
 -- widget, pushed to the bottom edge. Use it inside an OverlapGroup.
 -- `opts.middle(ges)` is asked first about every tap on the bar: true when it took it
@@ -63,6 +57,7 @@ end
 function LuminaNav.attach(screen, W, H, active, opts)
     local nav_h = LuminaNav.height()
     local bar_h = Screen:scaleBySize(3)
+    local icon_size = Screen:scaleBySize(26)
     local tab_w = math.floor(W / #TABS)
     local nav_top = H - nav_h
 
@@ -74,13 +69,24 @@ function LuminaNav.attach(screen, W, H, active, opts)
             if opts and opts.middle and opts.middle(ges) then return end
             LuminaRouter.show(id, screen)
         end)
-        row[#row + 1] = VerticalGroup:new{
-            tabBar(tab_w, bar_h, selected),
-            CenterContainer:new{
-                dimen = Geom:new{ w = tab_w, h = nav_h - bar_h },
-                tabIcon(tab, selected, Screen:scaleBySize(26)),
+        local cell = OverlapGroup:new{
+            dimen = Geom:new{ w = tab_w, h = nav_h },
+            VerticalGroup:new{
+                VerticalSpan:new{ width = bar_h },
+                CenterContainer:new{
+                    dimen = Geom:new{ w = tab_w, h = nav_h - bar_h },
+                    tabIcon(tab, selected, icon_size),
+                },
             },
         }
+        if selected then
+            local mark = LineWidget:new{
+                dimen = Geom:new{ w = icon_size, h = bar_h }, background = Blitbuffer.COLOR_BLACK,
+            }
+            mark.overlap_offset = { math.floor((tab_w - icon_size) / 2), nav_h - Screen:scaleBySize(4) - bar_h }
+            cell[#cell + 1] = mark
+        end
+        row[#row + 1] = cell
     end
     row.overlap_offset = { 0, nav_top }
 
@@ -93,7 +99,7 @@ function LuminaNav.attach(screen, W, H, active, opts)
     }
     back.overlap_offset = { 0, nav_top }
     stack[#stack + 1] = back
-    -- A thin white line just above the bars, so a book cut by the edge of the
+    -- A thin white line just above the bar, so a book cut by the edge of the
     -- shelf does not run into them.
     local sep_h = Screen:scaleBySize(3)
     local sep = LineWidget:new{

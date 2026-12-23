@@ -43,7 +43,7 @@ local function statsRow(inner, h)
     local icon_size, gap = Screen:scaleBySize(22), Screen:scaleBySize(12)
     local chevron_size = Screen:scaleBySize(18)
     local label = TextWidget:new{
-        text = _("Statistics"), face = LuminaWidgets.face(19), bold = true,
+        text = _("Statistics"), face = LuminaWidgets.titleFace(19), bold = true,
         max_width = inner - icon_size - chevron_size - 2 * gap,
     }
     local filler = math.max(0, inner - icon_size - gap - label:getSize().w - chevron_size)

@@ -516,7 +516,8 @@ local function text(str, size, opts)
     opts = opts or {}
     size = boosted(size)
     return TextWidget:new{
-        text = str, face = opts.secondary and LuminaWidgets.secondaryFace(size) or LuminaWidgets.face(size),
+        text = str, face = opts.title and LuminaWidgets.titleFace(size)
+            or opts.secondary and LuminaWidgets.secondaryFace(size) or LuminaWidgets.face(size),
         bold = opts.bold, fgcolor = opts.color, max_width = opts.max_width,
     }
 end
@@ -3147,7 +3148,7 @@ function GeneralStats:build()
         dimen = Geom:new{ w = content_w, h = header_h },
         LeftContainer:new{
             dimen = Geom:new{ w = content_w, h = header_h },
-            text(_("Statistics"), 26, { bold = true,
+            text(_("Statistics"), 26, { bold = true, title = true,
                 max_width = content_w - close_size - refresh_size - refresh_gap - goals_w - goals_gap - U(30) }),
         },
         RightContainer:new{

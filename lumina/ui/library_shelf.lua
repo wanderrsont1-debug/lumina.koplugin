@@ -51,6 +51,7 @@ local LuminaPrefs     = require("lumina.data.prefs")
 local LuminaDates     = require("lumina.data.dates")
 local LuminaStats     = require("lumina.data.stats")
 local LuminaTaps      = require("lumina.ui.taps")
+local LuminaFonts     = require("lumina.data.fonts")
 local LuminaWidgets   = require("lumina.ui.widgets")
 local OptionSheet     = require("lumina.ui.option_sheet")
 local FolderCard      = require("lumina.ui.folder_card")
@@ -293,30 +294,25 @@ end
 -- A small arrow pointing right (the "opens" mark on folder rows), drawn as two
 -- strokes meeting at the right edge.
 
--- A pill like the reference chips: thin grey outline, or filled black when
--- it is the one in use.
-local Chip = Widget:extend{ text = "", selected = false, font_size = 15, height = 0 }
+-- A chip: a tab like the ones of the Library, only its name, or in bold with a bar under it
+-- when it is the one in use. `pad_l` and `pad_r` are half the room to the next one, so the
+-- finger has that too.
+local Chip = Widget:extend{ text = "", selected = false, font_size = 15, height = 0, pad_l = 0, pad_r = 0 }
 
 function Chip:init()
-    self.label = TextWidget:new{
-        text = self.text, face = LuminaWidgets.face(self.font_size),
-        fgcolor = self.selected and WHITE or BLACK,
-    }
-    self.pad = self.pad or U(14)
-    self.width = self.label:getSize().w + 2 * self.pad
+    self.label = TextWidget:new{ text = self.text, face = LuminaWidgets.face(self.font_size), bold = self.selected }
+    self.text_w = self.label:getSize().w
+    self.width = self.text_w + self.pad_l + self.pad_r
 end
 
 function Chip:getSize() return Geom:new{ w = self.width, h = self.height } end
 
 function Chip:paintTo(bb, x, y)
     self.dimen = Geom:new{ x = x, y = y, w = self.width, h = self.height }
-    local radius = math.floor(self.height / 2)
-    if self.selected then
-        bb:paintRoundedRect(x, y, self.width, self.height, BLACK, radius)
-    else
-        bb:paintRoundedRect(x, y, self.width, self.height, C_TAG, radius)
-    end
-    self.label:paintTo(bb, x + self.pad, y + math.floor((self.height - self.label:getSize().h) / 2))
+    local lh = self.label:getSize().h
+    local ty = y + math.floor((self.height - lh) / 2)
+    self.label:paintTo(bb, x + self.pad_l, ty)
+    if self.selected then bb:paintRect(x + self.pad_l, ty + lh + U(3), self.text_w, U(3), BLACK) end
 end
 
 function Chip:free() if self.label then self.label:free() end end
@@ -1210,9 +1206,9 @@ function LibraryShelf:bodyRect()
 end
 
 -- ── Widgets ────────────────────────────────────────────────────────────────
-function LibraryShelf:makeChip(label, selected, onClick, font_size, pad)
+function LibraryShelf:makeChip(label, selected, onClick, font_size, pad_l, pad_r)
     local chip = Chip:new{
-        text = label, selected = selected, font_size = font_size or 15, height = self.chip_h, pad = pad,
+        text = label, selected = selected, font_size = font_size or 15, height = self.chip_h, pad_l = pad_l, pad_r = pad_r,
     }
     return { widget = chip, width = chip.width, height = self.chip_h, onClick = onClick }
 end
@@ -1252,8 +1248,31 @@ function LibraryShelf:buildAdjustButton()
     return { buttons = buttons, width = total }
 end
 
+-- How wide the names of `chips` are together at `size`, with the one that grows the most in bold.
+-- (Measured once for each name, size and font.)
+local text_widths = {}
+local function rowTextWidth(chips, size)
+    local font = LuminaFonts.signature()
+    local sum, extra = 0, 0
+    for _i, c in ipairs(chips) do
+        local key = font .. "|" .. size .. "|" .. Screen:scaleBySize(100) .. "|" .. c.label
+        local w = text_widths[key]
+        if not w then
+            w = {}
+            for i, bold in ipairs({ false, true }) do
+                local t = TextWidget:new{ text = c.label, face = LuminaWidgets.face(size), bold = bold }
+                w[i] = t:getSize().w
+                t:free()
+            end
+            text_widths[key] = w
+        end
+        sum, extra = sum + w[1], math.max(extra, w[2] - w[1])
+    end
+    return sum + extra
+end
+
 -- The chips along the top. When they all fit they sit in one row, as before.
--- When they do not (even at the small size, with narrower pills) they are split in pages: a
+-- When they do not (even at the small size, closer together) they are split in pages: a
 -- chevron right after the last chip of a page goes to the next page of
 -- chips, and from the second page on a chevron left at the start goes back.
 function LibraryShelf:buildChipBar()
@@ -1266,12 +1285,15 @@ function LibraryShelf:buildChipBar()
     local right_w = adjust.width
     local avail = self.width - right_w - gap
 
-    local function build(size, pad)
+    -- the chips at one size, `space` apart (the space is part of them: see Chip)
+    local function build(size, space)
         local all, total = {}, 0
+        local half = math.floor(space / 2)
         for i, t in ipairs(self.chips) do
-            local chip = self:makeChip(t.label, (self.tab == t.id), function() self:setTab(t.id) end, size, pad)
+            local chip = self:makeChip(t.label, (self.tab == t.id), function() self:setTab(t.id) end, size,
+                i > 1 and half or 0, i < #self.chips and half or 0)
             all[#all + 1] = chip
-            total = total + chip.width + (i > 1 and gap or 0)
+            total = total + chip.width
         end
         return all, total
     end
@@ -1293,19 +1315,22 @@ function LibraryShelf:buildChipBar()
         return row, {}
     end
 
-    -- Everything in one row, at the big size or else at the small one.
-    local all, total = build(15)
-    if total > avail then all, total = build(13) end
-    -- Still a little too long: narrower pills, closer together, as wide as the row lets them be.
-    if total > avail and #all > 1 then
-        local tight = U(6)
-        local text_w = total - #all * 2 * U(14) - (#all - 1) * gap
-        local pad = math.floor((avail - text_w - (#all - 1) * tight) / (2 * #all))
-        if pad >= U(8) then
-            gap = tight
-            all, total = build(13, pad)
+    -- Everything in one row, at the biggest size that fits. It is worked out for the chip that
+    -- grows the most in bold, so opening another one changes neither the size nor the page.
+    gap = 0
+    local all, total
+    for size = 17, 13, -1 do
+        local least = U(size == 13 and 6 or 11)
+        local space = U(22)
+        if #self.chips > 1 then
+            space = math.min(space, math.floor((avail - rowTextWidth(self.chips, size)) / (#self.chips - 1)))
+        end
+        if space >= least then
+            all, total = build(size, space)
+            break
         end
     end
+    if not all then all, total = build(14, U(14)) end   -- too many for one row
     if total <= avail then
         self.chip_page = 1
         self.chip_pages = 1
@@ -1922,7 +1947,7 @@ function LibraryShelf:buildList(entries, avail)
         end
     end
 
-    local title_face = LuminaWidgets.face(17)
+    local title_face = LuminaWidgets.titleFace(17)
     local tline_h = math.floor((title_face.size or U(17)) * 1.3 + 0.5)
     local function titleWidget(text, w)
         return TextBoxWidget:new{

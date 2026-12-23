@@ -201,7 +201,7 @@ function LuminaBrightness:build()
 
         -- Title row: name (with the frontlight switch beside it on the first
         -- slider) on the left, percentage on the right; all centred in the row.
-        local title = TextWidget:new{ text = s.title, face = LuminaWidgets.face(19), bold = true }
+        local title = TextWidget:new{ text = s.title, face = LuminaWidgets.titleFace(19), bold = true }
         local pct = TextWidget:new{
             text = math.floor(frac * 100 + 0.5) .. "%",
             face = LuminaWidgets.face(16),
@@ -252,7 +252,7 @@ function LuminaBrightness:build()
 
     -- Night mode row: KOReader's inverted display, with the same switch.
     local night = G_reader_settings:isTrue("night_mode")
-    local night_title = TextWidget:new{ text = _("Night mode"), face = LuminaWidgets.face(19), bold = true }
+    local night_title = TextWidget:new{ text = _("Night mode"), face = LuminaWidgets.titleFace(19), bold = true }
     sections[#sections + 1] = CenterContainer:new{
         dimen = Geom:new{ w = inner, h = night_h },
         HorizontalGroup:new{

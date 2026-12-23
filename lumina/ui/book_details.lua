@@ -1033,7 +1033,7 @@ function LuminaBookDetails:buildDetails(level)
         top_left = pill(label:getSize().w + 2 * pad_x, U(32), SOFT, label)
     else
         top_left = TextWidget:new{
-            text = _("Book Details"), face = LuminaWidgets.face(19), bold = true,
+            text = _("Book Details"), face = LuminaWidgets.titleFace(19), bold = true,
             max_width = bar_max_w,
         }
     end

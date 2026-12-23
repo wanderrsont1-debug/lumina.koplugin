@@ -1689,7 +1689,7 @@ function LuminaSettings:build()
         title_room = title_room - scale(32) - scale(14)
     end
     title_group[#title_group + 1] = TextWidget:new{
-        text = data.title or _("Settings"), face = LuminaWidgets.face(24), bold = true,
+        text = data.title or _("Settings"), face = LuminaWidgets.titleFace(24), bold = true,
         max_width = title_room,
     }
     local header = OverlapGroup:new{

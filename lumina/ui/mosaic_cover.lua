@@ -28,7 +28,7 @@ local C_TILE = Blitbuffer.Color8(0xDD)
 
 -- The cover of `file` scaled and cropped (from the middle) to exactly tw x th,
 -- or nil when the book has no cover (yet).
-local function tileBitmap(file, tw, th, from_bottom)
+local function tileBitmap(file, tw, th)
     if not file or tw < 1 or th < 1 then return nil end
     -- ask for a bitmap big enough to fill the slot, not just to fit in it
     local need_w = math.max(tw, math.ceil(th / COVER_RATIO))
@@ -43,10 +43,7 @@ local function tileBitmap(file, tw, th, from_bottom)
         cx = math.floor((sw - cw) / 2)
     else
         ch = math.max(1, math.floor(sw / want + 0.5))
-        -- from_bottom: the whole cover is taken as lying under something that
-        -- hides its top (the folder card's white header), so what shows is its
-        -- bottom part, and only the top is lost; otherwise cut from the middle
-        cy = from_bottom and (sh - ch) or math.floor((sh - ch) / 2)
+        cy = math.floor((sh - ch) / 2)
     end
     local ok_crop, crop = pcall(Blitbuffer.new, cw, ch, src:getType())
     if not ok_crop or not crop then return nil end

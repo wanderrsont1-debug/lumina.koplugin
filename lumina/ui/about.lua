@@ -136,7 +136,7 @@ function LuminaAbout:build()
     local intro = VerticalGroup:new{
         align = "left",
         centred(left_w, TextWidget:new{
-            text = _("Lumina"), face = LuminaWidgets.face(26), bold = true,
+            text = _("Lumina"), face = LuminaWidgets.titleFace(26), bold = true,
         }),
         centred(left_w, TextWidget:new{
             text = _("Version ") .. tostring(LuminaMeta.VERSION or ""),

@@ -115,7 +115,7 @@ function Sheet:build()
     local y
     self.heading, self.rule = nil, nil
     if has_title then
-        local face = LuminaWidgets.face(17)
+        local face = LuminaWidgets.titleFace(17)
         local title = self.title
         if self.title_tail then title = tailText(title, face, inner) end
         self.heading = keep(TextWidget:new{ text = title, face = face, bold = true, max_width = inner })

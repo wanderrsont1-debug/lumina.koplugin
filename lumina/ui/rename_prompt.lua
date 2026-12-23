@@ -313,7 +313,7 @@ function Prompt:rebuild()
     local cancel = TextWidget:new{ text = _("Cancel"), face = LuminaWidgets.face(17) }
     local side_w = math.max(save_w, cancel:getSize().w) + U(8)
     local title = TextWidget:new{
-        text = self.title or "", face = LuminaWidgets.face(18), bold = true,
+        text = self.title or "", face = LuminaWidgets.titleFace(18), bold = true,
         max_width = math.max(U(60), content_w - 2 * side_w - gap),
     }
     local field_h = U(48)

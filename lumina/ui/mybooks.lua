@@ -944,7 +944,7 @@ function LuminaMyBooks:buildGroupHeader()
     }
     local gap = Screen:scaleBySize(12)
     local title = TextWidget:new{
-        text = tostring(self.group.name or ""), face = LuminaWidgets.face(20), bold = true,
+        text = tostring(self.group.name or ""), face = LuminaWidgets.titleFace(20), bold = true,
         max_width = L.content_w - d - gap,
     }
     self.tab_hits = { Geom:new{ x = L.margin, y = L.y_tabs, w = L.content_w, h = L.tabs_h } }

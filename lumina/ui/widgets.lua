@@ -60,8 +60,8 @@ function LuminaWidgets.secondaryFace(size)
     return LuminaFonts.face("secondary", size)
 end
 
--- The title of a book in the Library, the details and the statistics (serif,
--- see LuminaFonts.titleFace).
+-- The title of a book, and of a screen, a sheet or a menu (serif, see
+-- LuminaFonts.titleFace).
 function LuminaWidgets.titleFace(size)
     return LuminaFonts.titleFace(size)
 end
