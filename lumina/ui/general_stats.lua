@@ -17,13 +17,12 @@
 --                     pages, the days with reading and the books as grey buttons at the side
 --     Reading time    one bar per day (week), per five days (month: six bars) or per month
 --                     (year); tap a bar for its time. The week also shows the pages read
---                     (the average a day, or the day that is tapped) next to the time
+--                     (the average a day, or the day that is tapped) next to the time, the time
+--                     over each bar and the daily goal as a dotted line
 --     Most read       the covers of the books of the range, the time on each in a black pill
 --                     (CoverBadge); no bar under them: it would look like the progress of the book.
---                     In Week (weekPodium) it is one grey box with at most three books, the first at
---                     the left, the second at its right and the third at the right of all, each cover
---                     with its information at its right (rank and time read, pages read, part of the
---                     book read); with two books two covers, with one only that one
+--                     In Week (weekList) it is a list in one grey box, at most three books: the cover,
+--                     the title and the author, how much of the book is read, the time and the pages
 --
 --   Year (two cards): the summary (the ‹ year › switcher, the time read, how it compares with the year
 --     before, the best streak and the best day) and, in ONE grey card, the 12 monthly pills with the
@@ -82,6 +81,7 @@ local _               = require("lumina.i18n")
 local CoverBadge      = require("lumina.ui.cover_badge")
 local LuminaClock     = require("lumina.data.clock")
 local LuminaCovers    = require("lumina.data.covers")
+local LuminaDates     = require("lumina.data.dates")
 local LuminaPerf      = require("lumina.data.perf")
 local LuminaPrefs     = require("lumina.data.prefs")
 local LuminaStats     = require("lumina.data.stats")
@@ -290,9 +290,13 @@ local function progressBar(w, h, fraction)
     return group
 end
 
--- Bars side by side, bottom aligned, all painted by one widget: items = { { v, color, zero_color } }.
+-- Bars side by side, bottom aligned, all painted by one widget: items = { { v, color, zero_color, label } }.
 -- The tallest `max_v` is the whole height; a column with nothing is only a small dot.
-local Bars = Widget:extend{ width = 0, height = 0, items = nil, max_v = 0, col_w = 0, bar_w = 0, radius = nil }
+-- `top` is the room kept over the bars for their labels (`label`, a text widget painted right over
+-- its bar); `goal` a value marked with a dotted line behind the bars, from side to side.
+local Bars = Widget:extend{
+    width = 0, height = 0, items = nil, max_v = 0, col_w = 0, bar_w = 0, radius = nil, top = 0, goal = nil,
+}
 
 function Bars:getSize() return Geom:new{ w = self.width, h = self.height } end
 
@@ -301,13 +305,33 @@ function Bars:paintTo(bb, x, y)
     local dot_h = clamp(self.bar_w, U(3), U(6))
     local radius = self.radius or math.floor(self.bar_w / 2)
     local off = math.floor((self.col_w - self.bar_w) / 2)
+    local room = self.height - self.top
+    if self.goal and self.max_v > 0 then
+        local gy = y + self.height - math.floor(room * self.goal / self.max_v)
+        local dash, line_h = U(3), math.max(2, U(1))
+        for dx = 0, self.width - dash, 2 * dash do bb:paintRect(x + dx, gy, dash, line_h, MIDTEXT) end
+    end
     for i, it in ipairs(self.items) do
         local h, color = dot_h, it.zero_color or LINE
         if it.v > 0 and self.max_v > 0 then
-            h = math.max(dot_h, math.floor(self.height * it.v / self.max_v))
+            h = math.max(dot_h, math.floor(room * it.v / self.max_v))
             color = it.color
         end
-        paintFill(bb, x + (i - 1) * self.col_w + off, y + self.height - h, self.bar_w, h, color, radius)
+        local bar_y = y + self.height - h
+        paintFill(bb, x + (i - 1) * self.col_w + off, bar_y, self.bar_w, h, color, radius)
+        if it.label then
+            local ls = it.label:getSize()
+            local lx = x + (i - 1) * self.col_w + math.floor((self.col_w - ls.w) / 2)
+            -- on the grey of the card, so the line of the goal does not cross the number
+            bb:paintRect(lx - U(2), bar_y - ls.h, ls.w + U(4), ls.h, SOFT)
+            it.label:paintTo(bb, lx, bar_y - ls.h)
+        end
+    end
+end
+
+function Bars:free()
+    for _i, it in ipairs(self.items or {}) do
+        if it.label then it.label:free() end
     end
 end
 
@@ -623,7 +647,7 @@ end
 -- The name of a day of the week (1 is Monday ... 7 is Sunday), as the clock of KOReader writes it.
 -- (2001-01-01 was a Monday.)
 local function weekdayName(i, long)
-    return os.date(long and "%A" or "%a", os.time{ year = 2001, month = 1, day = i, hour = 12 })
+    return LuminaDates.format(long and "%A" or "%a", os.time{ year = 2001, month = 1, day = i, hour = 12 })
 end
 
 -- The parts of the day a reader is told apart by.
@@ -728,10 +752,13 @@ local function cellsRow(inner, cells, size, shrink)
             align = "center",
             val,
             VerticalSpan:new{ width = U(1) },
-            grey(c.caption, 12, widths[j] - U(8)),
+            shrink and fitText(c.caption, { 12, 11, 10 }, widths[j] - U(6),
+                { secondary = true, color = LuminaWidgets.subtitleColor() })
+                or grey(c.caption, 12, widths[j] - U(8)),
         }
     end
-    local cell_h = made[1]:getSize().h
+    local cell_h = 0
+    for _j, m in ipairs(made) do cell_h = math.max(cell_h, m:getSize().h) end
     local row = HorizontalGroup:new{ align = "center" }
     for j, m in ipairs(made) do
         if j > 1 then
@@ -761,13 +788,13 @@ end
 
 -- Bars side by side over `inner` px: items = { { v, color, zero_color } }, the tallest `max_v`
 -- being `bar_h` tall. Returns the widget, the width of a column and the width of a bar.
-local function barsRow(inner, bar_h, items, max_v, max_bar_w, ratio, radius)
+local function barsRow(inner, bar_h, items, max_v, max_bar_w, ratio, radius, top, goal)
     local n = #items
     local col_w = math.floor(inner / n)
     local bar_w = clamp(math.floor(col_w * (ratio or 0.55)), U(3), max_bar_w)
     return Bars:new{
         width = col_w * n, height = bar_h, items = items, max_v = max_v, col_w = col_w, bar_w = bar_w,
-        radius = radius,
+        radius = radius, top = top or 0, goal = goal,
     }, col_w, bar_w
 end
 
@@ -1170,7 +1197,7 @@ function GeneralStats:cardOverview(w, h)
     -- how it compares with the range before (or since when, for all time)
     local note = ""
     if all then
-        if d.first then note = string.format(_("Since %s"), os.date("%b %Y", d.first)) end
+        if d.first then note = string.format(_("Since %s"), LuminaDates.format("%b %Y", d.first)) end
     elseif d.prev_seconds and d.prev_seconds > 0 then
         local pct = math.floor((d.seconds - d.prev_seconds) / d.prev_seconds * 100 + 0.5)
         note = (pct >= 0 and "+" or "-") .. math.abs(pct) .. "% " .. VS_TEXT[self.range]()
@@ -1203,11 +1230,11 @@ function GeneralStats:cardChart(w, h, x, y)
     local caption, value
     if b then
         if self.range == "year" then
-            caption = os.date("%B %Y", b.ts)
+            caption = LuminaDates.format("%B %Y", b.ts)
         elseif grouped then
-            caption = string.format("%s – %s", os.date("%d %b", b.ts), os.date("%d %b", b.ts_end))
+            caption = string.format("%s – %s", LuminaDates.format("%d %b", b.ts), LuminaDates.format("%d %b", b.ts_end))
         else
-            caption = os.date("%a %d %b", b.ts)
+            caption = LuminaDates.format("%a %d %b", b.ts)
         end
         value = durationText(b.seconds)
     else
@@ -1505,7 +1532,7 @@ function GeneralStats:cardAllSummary(w, h)
         { tostring(d.pages or 0), _("Pages") },
         { tostring(d.days or 0),  _("Days") },
     }
-    if d.first then items[#items + 1] = { os.date("%b %Y", d.first), sinceWord(), 1.35 } end
+    if d.first then items[#items + 1] = { LuminaDates.format("%b %Y", d.first), sinceWord(), 1.35 } end
     local pills_h = U(46)
     local pills = statPillsRow(inner, pills_h, items)
 
@@ -1966,13 +1993,13 @@ function GeneralStats:cardMonth(w, h, x, y)
     local icon_sz = U(14)
     local prev_w, next_w, m_lbl_w = 0, 0, 0
     if b then
-        cap = grey(os.date("%a %d %b", b.ts), 13, left_w)
+        cap = grey(LuminaDates.format("%a %d %b", b.ts), 13, left_w)
         big_str = durationText(b.seconds)
         note = _("Tap again for month total")
     else
         local m_ts = d.month_ts or os.time()
         local fmt = (d.month_year and d.current_year and d.month_year ~= d.current_year) and "%B %Y" or "%B"
-        local mname = os.date(fmt, m_ts):gsub("^%l", string.upper)
+        local mname = LuminaDates.format(fmt, m_ts):gsub("^%l", string.upper)
         can_prev = (d.month_ym ~= nil and d.min_month_ym ~= nil and d.min_month_ym ~= "" and d.month_ym > d.min_month_ym)
         can_next = (back > 0)
         if can_prev or can_next then
@@ -2052,7 +2079,7 @@ function GeneralStats:cardMonth(w, h, x, y)
     -- 2026-12-07 is a Monday
     local mon_ts = os.time{ year = 2026, month = 12, day = 7, hour = 12 }
     for col = 1, 7 do
-        local lbl = os.date("%a", mon_ts + (col - 1) * 86400)
+        local lbl = LuminaDates.format("%a", mon_ts + (col - 1) * 86400)
         local c = lbl:match("^[%z\1-\127\194-\244][\128-\191]*") or ""
         wday_labels[col] = { text = c:upper() }
     end
@@ -2113,18 +2140,18 @@ function GeneralStats:cardMonth(w, h, x, y)
 end
 
 -- Combined Week card: daily bars on top + covers below (weekly most read, or books read on the tapped day).
--- Where things go in the box of the books of the week, for a box `w` px wide: the books are in three
--- columns that share the width (a cover with its information at the right), and the cover is as big as
--- its column allows while the information keeps room. Also gives the height of the box.
-local function weekBooksGeom(w)
-    local g = { pad = U(8), gap = U(8), side_gap = U(8) }
-    local iw = w - 2 * g.pad
-    g.iw = iw
-    g.col_w = math.floor((iw - 2 * g.gap) / 3)
-    local cw = math.min(math.floor(g.col_w * 0.46), U(80), g.col_w - g.side_gap - U(56))
-    g.cw = math.max(U(30), cw)
-    g.ch = math.floor(g.cw * 1.5)
-    g.h = g.ch + 2 * g.pad
+-- Where things go in the box of the books of the week: a list of `n` rows in a box `w` px wide, no
+-- taller than `room` (the rows get lower first, and then there are fewer of them, never less than one).
+-- The size depends only on these, not on the day that is tapped, so the card does not jump.
+local function weekListGeom(w, room, n)
+    local g = { pad = U(10), gap = U(8), side_gap = U(12), n = n }
+    local function rowH() return math.floor((room - 2 * g.pad - (g.n - 1) * g.gap) / g.n) end
+    while g.n > 1 and rowH() < U(42) do g.n = g.n - 1 end
+    g.row_h = clamp(rowH(), U(42), U(56))
+    g.iw = w - 2 * g.pad
+    g.ch = g.row_h
+    g.cw = math.floor(g.ch / 1.5)
+    g.h = g.n * g.row_h + (g.n - 1) * g.gap + 2 * g.pad
     return g
 end
 
@@ -2137,88 +2164,70 @@ local function greyPanel(w, h, pad, child)
     }
 end
 
--- The books of the week (or of the day that is tapped), w px wide, in one grey box under "Most read".
--- At most three books, from left to right: the first one at the left, the second at its right and
--- the third at the right of all. Each is its cover with, at its right, all its information: a black
--- pill with the rank and the time read ("#1  55m"), the pages read of that book in the period and
--- how much of the book is read now (a finished book is 100%). A line is left out when it is not
--- known. With fewer than three books the first columns are used; the box has the same height whatever
--- the books are, so the card never jumps (weekBooksGeom). `pending`: the books are not known yet (grey
--- placeholders and the ranks).
-function GeneralStats:weekPodium(w, list, pending)
-    local g = weekBooksGeom(w)
-    local n = pending and 3 or math.min(3, #list)
-    local info_w = g.col_w - g.cw - g.side_gap
+-- The books of the week (or of the day that is tapped) as a list in one grey box under "Most read", the
+-- most read first. Each row: the cover, the title and, under it, the author and how much of the book is
+-- read now (a finished book is 100%); at the right the time read and, under it, the pages read of that
+-- book in the period. What is not known is left out. `g` is weekListGeom. `pending`: the books are not
+-- known yet (grey placeholders where the covers and the texts will be).
+function GeneralStats:weekList(w, g, list, pending)
     local Library
     pcall(function() Library = require("lumina.data.library") end)
+    local text_w = g.iw - g.cw - g.side_gap
+    local rows = VerticalGroup:new{ align = "left" }
 
-    local row = HorizontalGroup:new{ align = "center" }
-    for i = 1, n do
-        local it = pending and { pending = true } or list[i]
-        local cover = self:coverOrPlaceholder(it.file, g.cw, g.ch)
-
-        -- the rank (and the time) in a black pill, then the pages and the part of the book read
-        local block = VerticalGroup:new{ align = "left" }
-        local room = info_w - U(12)
-        local label = it.pending and text("#" .. i .. "  ...", 12, { bold = true, color = WHITE })
-            or fitText("#" .. i .. "  " .. compactTime(it.seconds), { 12, 11, 10, 9 }, room,
-                { bold = true, color = WHITE })
-        block[#block + 1] = FrameContainer:new{
-            bordersize = 0, margin = 0, padding = 0,
-            padding_left = U(6), padding_right = U(6), padding_top = U(2), padding_bottom = U(2),
-            radius = U(6), background = BLACK,
-            label,
+    -- two texts at the ends of one line; the left one is cut when they do not fit
+    local function line(right, makeLeft)
+        local rw = right and right:getSize().w + U(12) or 0
+        local left = makeLeft(math.max(U(40), text_w - rw))
+        local h = math.max(left:getSize().h, right and right:getSize().h or 0)
+        local row = OverlapGroup:new{
+            dimen = Geom:new{ w = text_w, h = h },
+            LeftContainer:new{ dimen = Geom:new{ w = text_w, h = h }, left },
         }
-        if it.pending then
-            -- loading: grey bars where the two lines of text will be, the same height as those lines, so
-            -- the pill is already where it will stay
-            local function bar(size, bold, share)
-                local probe = text("Ag", size, { bold = bold })
-                local lh = probe:getSize().h
-                pcall(function() probe:free() end)
-                return LeftContainer:new{
-                    dimen = Geom:new{ w = info_w, h = lh },
-                    rect(math.floor(info_w * share), math.max(U(6), lh - U(8)), PLACEHOLDER, U(4)),
-                }
-            end
-            block[#block + 1] = VerticalSpan:new{ width = U(5) }
-            block[#block + 1] = bar(12, true, 0.78)
-            block[#block + 1] = VerticalSpan:new{ width = U(2) }
-            block[#block + 1] = bar(11, false, 0.56)
+        if right then row[2] = RightContainer:new{ dimen = Geom:new{ w = text_w, h = h }, right } end
+        return row
+    end
+
+    for i = 1, pending and g.n or math.min(g.n, #list) do
+        local it = pending and {} or list[i]
+        local cover = self:coverOrPlaceholder(it.file, g.cw, g.ch, U(3))
+        local block = VerticalGroup:new{ align = "left" }
+        if pending then
+            block[1] = rect(math.floor(text_w * 0.5), U(12), PLACEHOLDER, U(4))
+            block[2] = VerticalSpan:new{ width = U(8) }
+            block[3] = rect(math.floor(text_w * 0.32), U(9), PLACEHOLDER, U(4))
         else
-            if it.pages then
-                block[#block + 1] = VerticalSpan:new{ width = U(5) }
-                block[#block + 1] = fitText(pagesText(it.pages), { 12, 11, 10 }, info_w, { bold = true })
-            end
             local info
             if Library and it.file then
                 local ok, got = pcall(Library.getDocInfoCached, it.file)
                 if ok then info = got end
             end
-            local pct
-            if info and info.status == "complete" then
-                pct = 100
-            elseif info and tonumber(info.percent) then
-                pct = math.floor(info.percent * 100)
+            local parts = {}
+            if info and type(info.authors) == "string" and info.authors ~= "" then
+                parts[1] = (info.authors:gsub("\n", ", "))
             end
-            if pct then
-                block[#block + 1] = VerticalSpan:new{ width = U(2) }
-                block[#block + 1] = text(string.format(_("%d%% read"), pct), 11, {
-                    secondary = true, color = LuminaWidgets.subtitleColor(), max_width = info_w,
-                })
+            local pct = info and ((info.status == "complete") and 100
+                or (tonumber(info.percent) and math.floor(info.percent * 100 + 0.5))) or nil
+            if pct then parts[#parts + 1] = string.format(_("%d%% read"), pct) end
+            block[1] = line(text(durationText(it.seconds), 14, { bold = true }), function(room)
+                return TextWidget:new{
+                    text = it.title, face = LuminaWidgets.titleFace(boosted(15)), bold = true, max_width = room,
+                }
+            end)
+            local pages = it.pages and grey(pagesText(it.pages), 12) or nil
+            if #parts > 0 or pages then
+                block[2] = line(pages, function(room) return grey(table.concat(parts, "  ·  "), 12, room) end)
             end
         end
-
-        if i > 1 then row[#row + 1] = HorizontalSpan:new{ width = g.gap } end
-        row[#row + 1] = HorizontalGroup:new{
+        if i > 1 then rows[#rows + 1] = VerticalSpan:new{ width = g.gap } end
+        rows[#rows + 1] = HorizontalGroup:new{
             align = "center",
             CenterContainer:new{ dimen = Geom:new{ w = g.cw, h = g.ch }, cover },
             HorizontalSpan:new{ width = g.side_gap },
-            -- the information is centred on the height of its cover
-            LeftContainer:new{ dimen = Geom:new{ w = info_w, h = g.ch }, block },
+            LeftContainer:new{ dimen = Geom:new{ w = text_w, h = g.ch }, block },
         }
     end
-    return greyPanel(w, g.h, g.pad, LeftContainer:new{ dimen = Geom:new{ w = g.iw, h = g.ch }, row })
+    return greyPanel(w, g.h, g.pad, rows)
 end
 
 function GeneralStats:cardWeek(w, h, x, y)
@@ -2232,7 +2241,7 @@ function GeneralStats:cardWeek(w, h, x, y)
 
     -- the time and, beside it, the pages: the average of a day, or the day that is tapped. The pages of
     -- each day come with the slow query of the range (see data/stats.lua): until then "…" is shown.
-    local caption = b and os.date("%a %d %b", b.ts) or _("Reading time")
+    local caption = b and LuminaDates.format("%a %d %b", b.ts) or _("Reading time")
     local pages_by_day = (d.buckets[1] and d.buckets[1].pages ~= nil)
     local value
     if b then
@@ -2263,6 +2272,9 @@ function GeneralStats:cardWeek(w, h, x, y)
             v = bk.seconds,
             color = black and BLACK or MID,
             zero_color = black and BLACK or LINE,
+            label = bk.seconds > 0 and text(compactTime(bk.seconds), 11, {
+                secondary = true, bold = black, color = black and BLACK or LuminaWidgets.subtitleColor(),
+            }) or nil,
         }
         labels[i] = {
             text = bk.label,
@@ -2271,10 +2283,6 @@ function GeneralStats:cardWeek(w, h, x, y)
         }
     end
 
-    -- The books under "Most read" (kept at a fixed height so tapping bars never causes layout jumps): at most three
-    local slots = 3
-    local cov_h = weekBooksGeom(inner).h
-
     local top, pending = self:topData()
     local books_list = top
     local sub_caption = _("Most read")
@@ -2282,7 +2290,7 @@ function GeneralStats:cardWeek(w, h, x, y)
     if b then
         sub_caption = _("Books read")
         books_list = (self.cache.week_days and self.cache.week_days[b.key]) or nil
-        if books_list and #books_list > slots then
+        if books_list and #books_list > 3 then
             sub_right = string.format(_("%d books"), #books_list)
         end
     end
@@ -2296,9 +2304,34 @@ function GeneralStats:cardWeek(w, h, x, y)
     local label_h = probe:getSize().h
     pcall(function() probe:free() end)
 
-    local fixed_h = 2 * pad + head_h + gap + label_gap + label_h + div_gap + sub_head_h + cov_gap + cov_h
-    local bar_h = math.max(U(40), h - fixed_h)
-    local bars, col_w = barsRow(inner, bar_h, items, most, U(26), 0.55)
+    -- The list takes at most a little over half of the height there is for it and the bars. Its rows are
+    -- as many as the books of the week (three at most), so tapping a day never moves anything.
+    local fixed_h = 2 * pad + head_h + gap + label_gap + label_h + div_gap + sub_head_h + cov_gap
+    local geom = weekListGeom(inner, math.floor((h - fixed_h) * 0.55), pending and 3 or clamp(#(top or {}), 1, 3))
+    local cov_h = geom.h
+    local bar_h = math.max(U(40), h - fixed_h - cov_h)
+
+    -- The daily goal: a dotted line across the bars and, at its right end, how much it is.
+    local goal_s = (tonumber(LuminaPrefs.get("goal_daily_min")) or 0) * 60
+    local goal_tag, tag_w = nil, 0
+    if goal_s > 0 then
+        goal_tag = VerticalGroup:new{
+            align = "right", grey(_("Goal"), 11), text(compactTime(goal_s), 11, { secondary = true, bold = true }),
+        }
+        tag_w = goal_tag:getSize().w + U(8)
+    end
+    local scale = math.max(most, goal_s)
+    local bars, col_w = barsRow(inner - tag_w, bar_h, items, scale, U(26), 0.55, nil, label_h,
+        goal_s > 0 and goal_s or nil)
+    local chart = bars
+    if goal_tag then
+        local th = goal_tag:getSize().h
+        local line_y = bar_h - math.floor((bar_h - label_h) * goal_s / scale)
+        goal_tag.overlap_offset = {
+            inner - goal_tag:getSize().w, clamp(line_y - math.floor(th / 2), 0, math.max(0, bar_h - th)),
+        }
+        chart = OverlapGroup:new{ dimen = Geom:new{ w = inner, h = bar_h }, bars, goal_tag }
+    end
     local marks = labelRow(inner, col_w, labels, 12)
 
     local bottom_box
@@ -2309,14 +2342,14 @@ function GeneralStats:cardWeek(w, h, x, y)
         })
     else
         -- the books are not known yet: the places of the covers are grey placeholders
-        bottom_box = self:weekPodium(inner, books_list, pending)
+        bottom_box = self:weekList(inner, geom, books_list, pending)
     end
 
     local group = VerticalGroup:new{
         align = "left",
         head,
         VerticalSpan:new{ width = gap },
-        bars,
+        chart,
         VerticalSpan:new{ width = label_gap },
         marks,
         VerticalSpan:new{ width = div_gap },
@@ -2380,7 +2413,7 @@ function GeneralStats:cardYearSummary(w, h, x, y)
     local inner = w - 2 * pad
     local back = self.year_back or 0
 
-    local metrics_w = math.floor(inner * 0.58)   -- three numbers: Finished, Best streak, Best day
+    local metrics_w = math.floor(inner * 0.6)   -- three numbers: Finished, Best streak, Best day
     local gap_top = U(10)
     local left_w = inner - metrics_w - gap_top
 
@@ -2388,13 +2421,13 @@ function GeneralStats:cardYearSummary(w, h, x, y)
     local has_best = (d.best_day_secs and d.best_day_secs > 0)
     local record_str = has_best and compactTime(d.best_day_secs) or "–"
     local record_cap = (has_best and d.best_day_ts)
-        and string.format(_("Best · %s"), os.date("%d %b", d.best_day_ts))
+        and string.format(_("Best · %s"), LuminaDates.format("%d %b", d.best_day_ts))
         or _("Best day")
 
     local metrics, metrics_h = cellsRow(metrics_w, {
-        { value = d.finished ~= nil and tostring(d.finished) or "–", caption = _("Finished") },
-        { value = streak_str, caption = _("Best streak") },
-        { value = record_str, caption = record_cap },
+        { value = d.finished ~= nil and tostring(d.finished) or "–", caption = _("Finished"), weight = 0.75 },
+        { value = streak_str, caption = _("Best streak"), weight = 1.15 },
+        { value = record_str, caption = record_cap, weight = 1.1 },
     }, 16, true)
 
     local yr = d.year or tonumber(os.date("%Y"))
@@ -2495,7 +2528,7 @@ function GeneralStats:yearSpot(d, inner, spot_h)
     local title_str, right_str, books, empty_msg
     local bk = sel and d.buckets[sel]
     if bk then
-        title_str = os.date("%B %Y", bk.ts):gsub("^%l", string.upper)
+        title_str = LuminaDates.format("%B %Y", bk.ts):gsub("^%l", string.upper)
         if bk.seconds > 0 then
             right_str = string.format("%s · %s", durationText(bk.seconds), daysText(bk.days or 0))
         end

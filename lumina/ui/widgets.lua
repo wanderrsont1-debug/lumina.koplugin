@@ -60,6 +60,12 @@ function LuminaWidgets.secondaryFace(size)
     return LuminaFonts.face("secondary", size)
 end
 
+-- The title of a book in the Library, the details and the statistics (serif,
+-- see LuminaFonts.titleFace).
+function LuminaWidgets.titleFace(size)
+    return LuminaFonts.titleFace(size)
+end
+
 function LuminaWidgets.bookTitle(file)
     local t = file:match("([^/]+)%.[^%.]+$") or file
     if #t > 40 then t = t:sub(1, 37) .. "..." end
@@ -274,6 +280,21 @@ function LuminaWidgets.titleCover(file, w, h, opts)
     local max_title_h = math.max(Screen:scaleBySize(24), ch - reserve - gap - rule_h)
     local floor_size = small and 8 or 11
     local start = math.max(floor_size + 1, math.min(24, math.floor(cw / unit / (small and 6 or 7))))
+    -- A word wider than the cover would be broken in the middle ("Fluminense-s"),
+    -- so the size also goes down until the longest word fits; for that alone it
+    -- can go a little under the floor.
+    local function wordsFit(size)
+        local face = LuminaWidgets.face(size)
+        for word in title:gmatch("%S+") do
+            local t = TextWidget:new{ text = word, face = face, bold = true }
+            local word_w = t:getSize().w
+            t:free()
+            if word_w > cw then return false end
+        end
+        return true
+    end
+    while floor_size > 6 and not wordsFit(floor_size) do floor_size = floor_size - 1 end
+    while start > floor_size and not wordsFit(start) do start = start - 1 end
     local title_box
     for size = start, floor_size, -1 do
         local tb = TextBoxWidget:new{

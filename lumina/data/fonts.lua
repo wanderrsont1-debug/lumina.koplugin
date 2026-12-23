@@ -127,6 +127,20 @@ function LuminaFonts.face(role, size)
     return LuminaFonts.systemFace(size)
 end
 
+-- The face for the title of a book in the Library, the book details and the
+-- statistics: the serif font that comes with KOReader, so a title reads as a
+-- title and not as one more label. With a primary font chosen in Settings, that
+-- font is used here too: the user's choice always wins.
+local TITLE_FONT = "NotoSerif-Regular.ttf"
+
+function LuminaFonts.titleFace(size)
+    if not LuminaFonts.chosen("primary") then
+        local face = LuminaFonts.faceForPath(TITLE_FONT, size)
+        if face then return face end
+    end
+    return LuminaFonts.face("primary", size)
+end
+
 -- The italic of the font chosen for a role (the same family, italic, same
 -- weight), as a face, or nil when that font has none: the caller then keeps
 -- the font as it is. Never another family: it is always the user's font (or

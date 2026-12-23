@@ -2488,3 +2488,89 @@ msgstr "Baseado em"
 
 msgid "Also uses work from"
 msgstr "Também usa trabalho de"
+
+#, c-format
+msgid "%s left"
+msgstr "faltam %s"
+
+msgid "Goal"
+msgstr "Meta"
+
+msgid "Streak"
+msgstr "Sequência"
+
+msgid "Days"
+msgstr "Dias"
+
+msgid "Afternoon reader"
+msgstr "Leitura à tarde"
+
+msgid "Best day"
+msgstr "Melhor dia"
+
+#, c-format
+msgid "Best · %s"
+msgstr "Melhor · %s"
+
+msgid "Best streak"
+msgstr "Melhor sequência"
+
+msgid "Books read"
+msgstr "Livros lidos"
+
+#, c-format
+msgid "%d page"
+msgstr "%d página"
+
+#, c-format
+msgid "%d pages"
+msgstr "%d páginas"
+
+msgid "Early bird"
+msgstr "Madrugador"
+
+msgid "Evening reader"
+msgstr "Leitura à noite"
+
+msgid "Favorite day"
+msgstr "Dia favorito"
+
+msgid "Future month."
+msgstr "Mês futuro."
+
+msgid "Morning reader"
+msgstr "Leitura de manhã"
+
+msgid "Night owl"
+msgstr "Coruja da noite"
+
+msgid "No authors yet"
+msgstr "Nenhum autor ainda"
+
+msgid "No reading in this month."
+msgstr "Nenhuma leitura neste mês."
+
+msgid "No reading in this year yet."
+msgstr "Nenhuma leitura neste ano ainda."
+
+msgid "No reading on this day."
+msgstr "Nenhuma leitura neste dia."
+
+#, c-format
+msgid "%s · Most read"
+msgstr "%s · Mais lidos"
+
+msgid "Tap again for month total"
+msgstr "Toque de novo para o total do mês"
+
+msgid "Top authors"
+msgstr "Autores mais lidos"
+
+msgid "Total time"
+msgstr "Tempo total"
+
+msgid "vs last year"
+msgstr "em relação ao ano passado"
+
+msgid "vs the previous month"
+msgstr "em relação ao mês anterior"

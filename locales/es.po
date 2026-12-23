@@ -2518,3 +2518,57 @@ msgstr "Basado en"
 
 msgid "Also uses work from"
 msgstr "También usa trabajo de"
+
+#, c-format
+msgid "%s left"
+msgstr "quedan %s"
+
+msgid "Goal"
+msgstr "Meta"
+
+msgid "Streak"
+msgstr "Racha"
+
+msgid "Days"
+msgstr "Días"
+
+msgid "Best day"
+msgstr "Mejor día"
+
+#, c-format
+msgid "Best · %s"
+msgstr "Mejor · %s"
+
+msgid "Best streak"
+msgstr "Mejor racha"
+
+msgid "Books read"
+msgstr "Libros leídos"
+
+msgid "Future month."
+msgstr "Mes futuro."
+
+msgid "No reading in this month."
+msgstr "Sin lecturas en este mes."
+
+msgid "No reading in this year yet."
+msgstr "Aún no hay lecturas en este año."
+
+msgid "No reading on this day."
+msgstr "Sin lecturas en este día."
+
+#, c-format
+msgid "%s · Most read"
+msgstr "%s · Más leídos"
+
+msgid "Tap again for month total"
+msgstr "Toca de nuevo para el total del mes"
+
+msgid "Total time"
+msgstr "Tiempo total"
+
+msgid "vs last year"
+msgstr "respecto al año pasado"
+
+msgid "vs the previous month"
+msgstr "respecto al mes anterior"

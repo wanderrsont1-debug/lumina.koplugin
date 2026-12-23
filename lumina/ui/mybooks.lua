@@ -4,7 +4,7 @@
 -- are on, and in what order, is set in Settings > Library options > Tabs; see
 -- data/tabs.lua) over a light rule, a row of
 -- pills, then a page of rows (a thin separator under each folder row). Swipe the list
--- up or down, or use the side bar, to move through the list. Bottom nav is shared with the other
+-- up or down, or tap the arrows beside the page number, to move through the list. Bottom nav is shared with the other
 -- screens.
 --
 -- Views:
@@ -55,6 +55,8 @@ local lfs             = require("libs/libkoreader-lfs")
 local Clipboard       = require("lumina.data.clipboard")
 local LuminaCovers    = require("lumina.data.covers")
 local LuminaFonts     = require("lumina.data.fonts")
+local LuminaStats     = require("lumina.data.stats")
+local LuminaDates     = require("lumina.data.dates")
 local LuminaPrefs     = require("lumina.data.prefs")
 local LuminaLibrary   = require("lumina.data.library")
 local LuminaMyBooksData = require("lumina.data.mybooks")
@@ -191,7 +193,7 @@ function LuminaMyBooks:listRowsCount(L)
     if n then return math.min(n, self:maxListRows(L)) end
     -- (from the short side of the screen: a row is as tall held either way,
     -- and the width of a landscape screen would make the rows far too tall)
-    local natural = math.floor(math.min(L.W, L.H) * 0.25)
+    local natural = math.floor(math.min(L.W, L.H) * 0.165)
     local total = L.list_h + L.line_h
     local up = math.max(1, math.ceil(total / (natural + L.line_h)))
     local n = up
@@ -202,7 +204,7 @@ function LuminaMyBooks:listRowsCount(L)
 end
 
 -- The most book rows a page can hold without their text running into each
--- other: a row has to be as tall as its lines (one-line title, series, author
+-- other: a row has to be as tall as its lines (one-line title, author and series
 -- and reading state) plus its padding. A count chosen in Settings can ask for
 -- more than a short screen (landscape) has room for; the rows would then be
 -- squeezed and the lines would be drawn on top of one another.
@@ -213,10 +215,9 @@ function LuminaMyBooks:maxListRows(L)
         t:free()
         return th
     end
-    local content = h(LuminaWidgets.face(17), true)                              -- title, one line
-        + h(LuminaWidgets.secondaryFace(14)) + Screen:scaleBySize(4)             -- author
-        + h(LuminaWidgets.secondaryFace(13)) + Screen:scaleBySize(2)             -- series
-        + h(LuminaWidgets.face(13)) + 2 * Screen:scaleBySize(3) + Screen:scaleBySize(5)  -- state
+    local content = h(LuminaWidgets.titleFace(17), true)                           -- title, one line
+        + h(LuminaWidgets.secondaryFace(14)) + Screen:scaleBySize(1)             -- author
+        + h(LuminaWidgets.face(13)) + 2 * Screen:scaleBySize(1) + Screen:scaleBySize(5)  -- state
     local min_row_h = content + 2 * L.row_pad
     return math.max(1, math.floor((L.list_h + L.line_h) / (min_row_h + L.line_h)))
 end
@@ -259,8 +260,7 @@ function LuminaMyBooks:layoutRows()
     L.grid_status_h = TextWidget:new{ text = "Ag", face = LuminaWidgets.face(14) }:getSize().h
     L.grid_dots_h = TextWidget:new{ text = "…", face = LuminaWidgets.face(18), bold = true }:getSize().h
     L.grid_h      = L.list_h - L.grid_bottom_gap
-    -- The grid is as wide as the list rows: the side bar takes the strip on the
-    -- right (L.list_w = content width - gap - bar).
+    -- The grid is as wide as the list rows.
     L.grid_w      = L.list_w
     -- Columns: as many covers as the width allows, but with the height of the
     -- tallest cell (a group card, with its name and count under the cover) in
@@ -272,8 +272,6 @@ function LuminaMyBooks:layoutRows()
     L.grid_cols   = LuminaMetrics.gridCols(L.content_w, L.grid_gap_x, L.grid_h, L.grid_gap_y,
         L.grid_text_gap + L.grid_status_h + L.grid_dots_h, 0, nil,
         LuminaMetrics.portraitCoverW(L.W - L.content_w, L.grid_gap_x))
-    -- (the columns come from the whole width, so the same covers fit across as
-    -- before the bar; they are a little narrower)
     L.grid_cell_w = math.floor((L.grid_w - (L.grid_cols - 1) * L.grid_gap_x) / L.grid_cols)
     -- Cover height, cell height, rows and cells per page for a cell with
     -- `text_h` of text under its cover (0: just the cover).
@@ -367,27 +365,19 @@ function LuminaMyBooks:layoutRows()
 
     L.thumb_h  = L.row_h - 2 * L.row_pad
     L.thumb_w  = math.floor(L.thumb_h / COVER_RATIO)
-    -- Right column (Kindle style): three short rows centred in the row: the
-    -- "…", the file type and the size. Only as wide as the widest of them, so
-    -- the text column keeps the room.
-    local fmt_face = LuminaWidgets.secondaryFace(13)
-    L.right_w = 0
-    for _i, sample in ipairs({ "999.9 MB", "KEPUB", "…" }) do
-        L.right_w = math.max(L.right_w, TextWidget:new{ text = sample, face = fmt_face }:getSize().w)
-    end
+    -- Right column: only the "…" (or the box of selection mode).
+    L.right_w  = Screen:scaleBySize(26)
     L.text_w   = L.list_w - L.thumb_w - 2 * L.col_gap - L.right_w
-    -- Lines of a row, top to bottom: series (only for books in a series),
-    -- title (two lines at most, or one when the rows are too short), author,
-    -- and the reading state. This is their height (without the title).
-    local face_title = LuminaWidgets.face(17)
+    -- Lines of a row, top to bottom: title (two lines at most, or one when the
+    -- rows are too short), author (and series), and the reading state with the
+    -- time left. This is their height (without the title).
+    local face_title = LuminaWidgets.titleFace(17)
     local two = TextBoxWidget:new{ text = "A\nA", face = face_title, bold = true, width = L.text_w }
     local one = TextBoxWidget:new{ text = "A", face = face_title, bold = true, width = L.text_w }
     local rest_h = TextWidget:new{ text = "Ag", face = LuminaWidgets.secondaryFace(14) }:getSize().h
-        + Screen:scaleBySize(4)                                                -- author
-    rest_h = rest_h + TextWidget:new{ text = "AG", face = LuminaWidgets.secondaryFace(13) }:getSize().h
-        + Screen:scaleBySize(2)                                                -- series
+        + Screen:scaleBySize(1)                                                -- author, series
     rest_h = rest_h + TextWidget:new{ text = "Ag", face = LuminaWidgets.face(13) }:getSize().h
-        + 2 * Screen:scaleBySize(3) + Screen:scaleBySize(5)                    -- state (tag / bar)
+        + 2 * Screen:scaleBySize(1) + Screen:scaleBySize(5)                    -- state (tag / bar)
     L.title_max_h = two:getSize().h
     if L.title_max_h + rest_h > L.row_h - 2 * L.row_pad then
         L.title_max_h = one:getSize().h
@@ -461,13 +451,8 @@ function LuminaMyBooks:setupLayout()
         list_gap   = Screen:scaleBySize(10),
         line_h     = Screen:scaleBySize(1),
         list_bottom_gap = 0,  -- the last row's own padding is the gap to the nav
-        bar_w      = Screen:scaleBySize(28),  -- side bar column
-        bar_gap    = Screen:scaleBySize(10),  -- between the rows and the bar
-        bar_shift  = Screen:scaleBySize(10),  -- how far the bar and the buttons above go into the right margin
-        track_line_w = Screen:scaleBySize(2),
-        thumb_bar_w  = Screen:scaleBySize(8),
-        thumb_min_h  = Screen:scaleBySize(24),
-        row_pad    = Screen:scaleBySize(10),
+        icons_shift = Screen:scaleBySize(10),  -- how far the buttons over the list go into the right margin
+        row_pad    = Screen:scaleBySize(6),
         col_gap    = Screen:scaleBySize(16),
         dots_w     = Screen:scaleBySize(64),  -- tap width of a row's "…"
         chevron    = Screen:scaleBySize(24),
@@ -476,13 +461,9 @@ function LuminaMyBooks:setupLayout()
     L.y_pills  = L.y_tabs + L.tabs_h + L.pills_gap
     L.y_list   = L.y_pills + L.pills_h + L.list_gap
     L.list_h   = H - LuminaNav.height() - L.list_bottom_gap - L.y_list
-    -- Rows take the content width minus the side bar on the right.
-    L.list_w   = L.content_w - L.bar_gap - L.bar_w
-    L.x_bar    = margin + L.list_w + L.bar_gap
-    -- The side bar is a little shorter than the list, centred on it. Only
-    -- its look: the pages are the same.
-    L.bar_inset = Screen:scaleBySize(20)
-    L.bar_h     = L.list_h - 2 * L.bar_inset
+    -- The rows take the whole content width: the page is told and turned from
+    -- the row of pills (see pagerItems), not from a bar beside the list.
+    L.list_w   = L.content_w
 
     self.L = L
     self:layoutRows()
@@ -505,14 +486,9 @@ function LuminaMyBooks:setupLayout()
         local i = hitIndex(self.pill_hits, ges.pos)
         if i then self.pill_actions[i](self.pill_hits[i]) end
     end)
-    local split_x = L.x_bar - math.floor(L.bar_gap / 2)
-    LuminaTaps.add(self, "LuminaList", 0, L.y_list, split_x, L.list_h, function(ges)
+    LuminaTaps.add(self, "LuminaList", 0, L.y_list, W, L.list_h, function(ges)
         self:onListTap(ges.pos)
     end)
-    LuminaTaps.add(self, "LuminaSideBar", split_x, L.y_list, W - split_x, L.list_h, function(ges)
-        self:onBarTap(ges.pos)
-    end)
-    -- Full width: the hold on the side bar strip is dropped in onListHold.
     LuminaTaps.hold(self, "LuminaListHold", 0, L.y_list, W, L.list_h, function(ges)
         self:onListHold(ges.pos)
     end)
@@ -572,16 +548,6 @@ function LuminaMyBooks:setupLayout()
         { id = "LuminaPillsSwipe",      ges = "swipe",            screen_zone = pills_zone, handler = pillsSwipe },
         { id = "LuminaPillsMultiswipe", ges = "multiswipe",       screen_zone = pills_zone, handler = pillsSwipe },
         { id = "LuminaPillsTwoFinger",  ges = "two_finger_swipe", screen_zone = pills_zone, handler = pillsSwipe },
-    })
-    -- Touch the side bar and slide the finger: the bar and the page follow it.
-    -- Registered after the list hold and swipe zones so it is asked first.
-    LuminaWidgets.registerBarDrag(self, {
-        rect = function()
-            return Geom:new{ x = split_x, y = L.y_list, w = W - split_x, h = L.list_h }
-        end,
-        bar  = function() return self:barOpts() end,
-        top  = function() return L.y_list + L.bar_inset end,
-        goTo = function(page) self:goToPage(page) end,
     })
 end
 
@@ -774,6 +740,11 @@ function LuminaMyBooks:build()
             if not item.is_dir then books[#books + 1] = item end
         end
         LuminaMyBooksData.resolve(books)
+        -- the time left is shown in the list only
+        if not self:isGrid() then
+            local left = LuminaStats.secondsLeft(books)
+            for _i, item in ipairs(books) do item.seconds_left = item.md5 and left[item.md5] or nil end
+        end
     end
 
     local body = FrameContainer:new{
@@ -793,12 +764,7 @@ function LuminaMyBooks:build()
                 self:buildPills(),
             },
             VerticalSpan:new{ width = L.list_gap },
-            HorizontalGroup:new{
-                align = "top",
-                self:isGrid() and self:buildGrid() or self:buildList(),
-                HorizontalSpan:new{ width = L.bar_gap + L.bar_shift },
-                self:buildSidebar(),
-            },
+            self:isGrid() and self:buildGrid() or self:buildList(),
         },
     }
 
@@ -822,8 +788,8 @@ function LuminaMyBooks:refresh()
     self:ensureCovers()
 end
 
--- Redraws for a new page: only the list and side bar change, so only that
--- band of the screen is refreshed.
+-- Redraws for a new page: the row of pills (it has the page number)
+-- and the list change, so only that band of the screen is refreshed.
 --
 -- Page turns use the quiet "ui" refresh, which slowly leaves ghosting on
 -- e-ink. Every 10th one flashes ("flashui") to clear it.
@@ -836,7 +802,7 @@ function LuminaMyBooks:refreshList()
         self.quiet_turns = 0
         mode = "flashui"
     end
-    local dirty_y = L.y_list
+    local dirty_y = L.y_pills
     UIManager:setDirty(self, function()
         return mode, Geom:new{ x = 0, y = dirty_y, w = L.W, h = L.H - dirty_y }
     end)
@@ -1154,6 +1120,32 @@ end
 -- chips of Home are: a chevron right after the last button of a page goes to
 -- the next page and, from the second page on, a chevron left goes back (a swipe
 -- along the row does the same, see turnPillPage).
+-- The page of the list, "‹ 1 of 3 ›", as buttons for the right end of the row of
+-- pills: { widget, width, action, gap }, and the width they take together. A tap
+-- on an arrow turns the page (as a swipe up or down on the list does); the arrow
+-- with nowhere to go is light grey. Empty with a single page.
+function LuminaMyBooks:pagerItems()
+    if (self.pages or 1) <= 1 then return {}, 0 end
+    local size, gap = Screen:scaleBySize(24), Screen:scaleBySize(2)
+    local function arrow(name, target)
+        local on = target >= 1 and target <= self.pages
+        return {
+            widget = OptionSheet.iconWidget(name, size, on and Blitbuffer.COLOR_BLACK or Blitbuffer.Color8(0xAA)),
+            width = size, gap = gap,
+            action = function() self:goToPage(target) end,
+        }
+    end
+    local label = TextWidget:new{
+        text = string.format(_("%d of %d"), self.page, self.pages), face = LuminaWidgets.face(14),
+    }
+    local w = label:getSize().w
+    return {
+        arrow("chevron-left", self.page - 1),
+        { widget = label, width = w, gap = gap, action = function() end },
+        arrow("chevron-right", self.page + 1),
+    }, 2 * size + w + 2 * gap
+end
+
 function LuminaMyBooks:buildPills()
     local L = self.L
     local icon_size = Screen:scaleBySize(18)
@@ -1166,9 +1158,10 @@ function LuminaMyBooks:buildPills()
     if filtering and not beside then specs = {} end
     -- Room the icons on the right take (adjust, more, a plus, the page
     -- indicator), so the pills stop before them.
+    local pager, pager_w = self:pagerItems()
     local right_icons = 2 + ((self:inCollection() or self.tab == "files") and 1 or 0)
     local reserved = right_icons * (Screen:scaleBySize(26) + Screen:scaleBySize(14))
-        + Screen:scaleBySize(6) + Screen:scaleBySize(70)
+        + Screen:scaleBySize(6) + (pager_w > 0 and pager_w + Screen:scaleBySize(14) or 0)
     local limit = L.margin + L.content_w - reserved
     -- Beside filters, the grey pill leaves room for them: at most this wide.
     local grey_cap = beside and math.floor((limit - L.margin) * 0.4) or nil
@@ -1325,7 +1318,7 @@ function LuminaMyBooks:buildPills()
     -- (three dots) always comes last: on Files it opens a small menu (Select,
     -- Paste here, Settings); elsewhere it goes straight to Lumina Settings.
     -- In selection mode both are replaced by the actions button and a close X.
-    local items = {}
+    local items = pager
     local selecting = self:selecting()
     if selecting then
         -- Selection mode: the actions menu and the way out.
@@ -1378,20 +1371,20 @@ function LuminaMyBooks:buildPills()
         -- The last button sits close to the right edge.
         local inset = Screen:scaleBySize(6)
         local between = Screen:scaleBySize(14)
-        local total = between * (#items - 1)
-        for _i, it in ipairs(items) do total = total + it.width end
+        local total = 0
+        for i, it in ipairs(items) do total = total + it.width + (i > 1 and (it.gap or between) or 0) end
         -- Width of the pills so far, from the loop above. Not row:getSize():
         -- that would fix the group's layout before the icons are added, and
         -- painting the unlaid-out icons crashes KOReader.
         local used = (#entries > 0) and (x - L.margin - L.pill_gap) or 0
-        -- (the buttons go a little into the right margin, like the side bar)
-        row[#row + 1] = HorizontalSpan:new{ width = math.max(0, L.content_w - used - total - inset + L.bar_shift) }
-        local cx = L.margin + L.content_w - inset - total + L.bar_shift
+        -- (the buttons go a little into the right margin)
+        row[#row + 1] = HorizontalSpan:new{ width = math.max(0, L.content_w - used - total - inset + L.icons_shift) }
+        local cx = L.margin + L.content_w - inset - total + L.icons_shift
         local half = math.floor(between / 2)
         for i, it in ipairs(items) do
             if i > 1 then
-                row[#row + 1] = HorizontalSpan:new{ width = between }
-                cx = cx + between
+                row[#row + 1] = HorizontalSpan:new{ width = it.gap or between }
+                cx = cx + (it.gap or between)
             end
             row[#row + 1] = it.widget
             -- Tap area a little wider than the icon; the last one reaches the edge.
@@ -1415,7 +1408,6 @@ end
 
 -- Long-press on the Collections list: that collection's options.
 function LuminaMyBooks:onListHold(pos)
-    if pos.x >= self.L.x_bar - math.floor(self.L.bar_gap / 2) then return end  -- the side bar
     if self:isGrid() then return self:onGridHold(pos) end
     local item = self:itemAt(pos)
     if not item then return end
@@ -1557,12 +1549,11 @@ function LuminaMyBooks:openMoreMenu(rect)
     require("lumina.ui.book_menu").show{ screen = self, anchor = rect, align = "right", items = items }
 end
 
--- One book row, laid out like the Kindle's list: the cover, then a column
--- with the series (black, italic, only for books in a series), the title
--- (bold), the author and the reading state (the same one Home's list shows: a tag for
--- Read / On hold, or a bar with its percentage). At the right end the "…"
--- menu button, the file type and the size, in three rows centred in the row.
--- Exactly row_h tall.
+-- One book row: the cover, then a column with the title (bold, serif), the
+-- author (with the series in italics after it, only for books in a series) and
+-- the reading state (a tag for Read / On hold, or a bar with its percentage)
+-- with the time left at its right end. At the right of the row, the "…" menu
+-- button. The file type and the size are in the book details. Exactly row_h tall.
 local C_TRACK, C_FILL, C_TAG = Blitbuffer.Color8(0xCC), Blitbuffer.Color8(0x33), Blitbuffer.Color8(0xDD)
 
 -- Rounded progress bar (same as Home's list).
@@ -1617,8 +1608,8 @@ local function seriesLine(item, face, max_w)
 end
 
 -- The reading state, as in Home's list: a tag (On hold with its percentage,
--- or Read), a bar with "NN% Read", or nothing for a book not started.
-function LuminaMyBooks:listStatus(item, w)
+-- or Read), a bar with its percentage, or "Unread" for a book not started.
+function LuminaMyBooks:listState(item, w)
     local function grey(text)
         return TextWidget:new{ text = text, face = LuminaWidgets.secondaryFace(13),
             fgcolor = LuminaWidgets.subtitleColor(), max_width = w }
@@ -1627,7 +1618,7 @@ function LuminaMyBooks:listStatus(item, w)
         return FrameContainer:new{
             bordersize = 0, margin = 0, radius = Screen:scaleBySize(7), background = C_TAG,
             padding_left = Screen:scaleBySize(12), padding_right = Screen:scaleBySize(12),
-            padding_top = Screen:scaleBySize(3), padding_bottom = Screen:scaleBySize(3),
+            padding_top = Screen:scaleBySize(1), padding_bottom = Screen:scaleBySize(1),
             TextWidget:new{ text = text, face = LuminaWidgets.face(13), fgcolor = Blitbuffer.COLOR_BLACK },
         }
     end
@@ -1642,7 +1633,7 @@ function LuminaMyBooks:listStatus(item, w)
     elseif item.status == "finished" or (pct and pct >= 1) then
         return tag(_("Read"))
     elseif pct and pct > 0 then
-        local label = grey(string.format(_("%d%% Read"), math.floor(pct * 100 + 0.5)))
+        local label = grey(math.floor(pct * 100 + 0.5) .. "%")
         local space = Screen:scaleBySize(14)
         local bar_w = math.min(Screen:scaleBySize(110), w - label:getSize().w - space)
         return HorizontalGroup:new{
@@ -1653,12 +1644,66 @@ function LuminaMyBooks:listStatus(item, w)
             label,
         }
     end
-    return nil
+    return grey(_("Unread"))
+end
+
+-- The last line of a row, w px wide: the reading state and, at the right end,
+-- the time left to finish the book. The time is left out when it is not known
+-- (see LuminaStats.secondsLeft) or when there is no room for it.
+function LuminaMyBooks:listStatus(item, w)
+    local state = self:listState(item, w)
+    if not item.seconds_left or item.status == "onhold" or item.status == "finished" then return state end
+    local left = TextWidget:new{
+        text = string.format(_("%s left"), LuminaDates.duration(item.seconds_left)),
+        face = LuminaWidgets.secondaryFace(13), fgcolor = LuminaWidgets.subtitleColor(),
+    }
+    local ss, ls = state:getSize(), left:getSize()
+    if ss.w + Screen:scaleBySize(12) + ls.w > w then
+        left:free()
+        return state
+    end
+    local h = math.max(ss.h, ls.h)
+    return OverlapGroup:new{
+        dimen = Geom:new{ w = w, h = h },
+        LeftContainer:new{ dimen = Geom:new{ w = w, h = h }, state },
+        RightContainer:new{ dimen = Geom:new{ w = w, h = h }, left },
+    }
+end
+
+-- The author and, after it, the series in italics ("Author  ·  Series · 3"). An
+-- author's name longer than a little over half the line is cut when there is a
+-- series too. nil when the book has neither.
+function LuminaMyBooks:authorLine(item, w)
+    local author, used
+    if item.authors then
+        author = TextWidget:new{
+            text = item.authors, face = LuminaWidgets.secondaryFace(14),
+            fgcolor = LuminaWidgets.subtitleColor(),
+            max_width = item.series and math.floor(w * 0.55) or w,
+        }
+        if not item.series then return author end
+        used = author:getSize().w
+    elseif not item.series then
+        return nil
+    end
+    local face = seriesFace(14)
+    local row = HorizontalGroup:new{ align = "center" }
+    if author then
+        local dot = TextWidget:new{ text = "  \u{00B7}  ", face = LuminaWidgets.secondaryFace(14),
+            fgcolor = LuminaWidgets.subtitleColor() }
+        row[1], row[2] = author, dot
+        used = used + dot:getSize().w
+    end
+    local room = w - (used or 0)
+    row[#row + 1] = TextWidget:new{
+        text = seriesLine(item, face, room), face = face, fgcolor = Blitbuffer.COLOR_BLACK, max_width = room,
+    }
+    return row
 end
 
 function LuminaMyBooks:buildBookRow(item)
     local L = self.L
-    local face_title = LuminaWidgets.face(17)
+    local face_title = LuminaWidgets.titleFace(17)
     local title = TextBoxWidget:new{
         text = item.title, face = face_title, bold = true, width = L.text_w, alignment = "left",
     }
@@ -1671,28 +1716,11 @@ function LuminaMyBooks:buildBookRow(item)
     end
 
     local middle = VerticalGroup:new{ align = "left" }
-    -- Series first, above the title, in black and italic (the italic of the
-    -- secondary font, see seriesFace). A book with no series starts with its
-    -- title.
-    if item.series then
-        local series_face = seriesFace(13)
-        middle[#middle + 1] = TextWidget:new{
-            text = seriesLine(item, series_face, L.text_w),
-            face = series_face,
-            fgcolor = Blitbuffer.COLOR_BLACK,
-            max_width = L.text_w,
-        }
-        middle[#middle + 1] = VerticalSpan:new{ width = Screen:scaleBySize(2) }
-    end
     middle[#middle + 1] = title
-    if item.authors then
-        middle[#middle + 1] = VerticalSpan:new{ width = Screen:scaleBySize(4) }
-        middle[#middle + 1] = TextWidget:new{
-            text = item.authors,
-            face = LuminaWidgets.secondaryFace(14),
-            fgcolor = LuminaWidgets.subtitleColor(),
-            max_width = L.text_w,
-        }
+    local author = self:authorLine(item, L.text_w)
+    if author then
+        middle[#middle + 1] = VerticalSpan:new{ width = Screen:scaleBySize(1) }
+        middle[#middle + 1] = author
     end
     local status = self:listStatus(item, L.text_w)
     if status then
@@ -1700,10 +1728,7 @@ function LuminaMyBooks:buildBookRow(item)
         middle[#middle + 1] = status
     end
 
-    -- Right column: three rows, centred vertically in the row: the "…", the
-    -- file type and the size (EPUB / 1.2 MB), right aligned.
-    local size = LuminaMyBooksData.formatSize(item.size)
-    local format = item.ext ~= "" and item.ext:upper() or nil
+    -- Right column: the "…", centred in the row.
     local dots
     if self:selecting() then
         -- Selection mode: a box that is ticked when the book is selected.
@@ -1712,22 +1737,9 @@ function LuminaMyBooks:buildBookRow(item)
     else
         dots = TextWidget:new{ text = "…", face = LuminaWidgets.face(18), bold = true }
     end
-    local dots_h = dots:getSize().h
-    local right = VerticalGroup:new{ align = "right", dots }
-    for _i, line in ipairs({ format or false, size or false }) do
-        if line then
-            right[#right + 1] = VerticalSpan:new{ width = Screen:scaleBySize(3) }
-            right[#right + 1] = TextWidget:new{
-                text = line,
-                face = LuminaWidgets.secondaryFace(13),
-                fgcolor = LuminaWidgets.subtitleColor(),
-                max_width = L.right_w,
-            }
-        end
-    end
     -- Where the "..." sits in the row (its middle, from the row's top), for
     -- the book menu's arrow.
-    item.dots_y = math.floor((L.row_h - right:getSize().h) / 2) + math.floor(dots_h / 2)
+    item.dots_y = math.floor(L.row_h / 2)
 
     -- The thumbnail, with the "Opening" pill over it while the book opens.
     local tw, th = LuminaWidgets.coverBox(item.file, L.thumb_w, L.thumb_h)
@@ -1756,7 +1768,7 @@ function LuminaMyBooks:buildBookRow(item)
         HorizontalSpan:new{ width = L.col_gap },
         RightContainer:new{
             dimen = Geom:new{ w = L.right_w, h = L.row_h },
-            right,
+            dots,
         },
     }
 end
@@ -1858,7 +1870,7 @@ function LuminaMyBooks:buildSeriesRow(group)
 
     -- Exactly the list's width: rows sized by their text made the list
     -- narrower on a page with a single series (no separator lines to set
-    -- the width), and the side bar moved toward the middle with it.
+    -- the width).
     return LuminaWidgets.fixed(L.list_w, row_h, HorizontalGroup:new{
         CenterContainer:new{ dimen = Geom:new{ w = L.thumb_w, h = row_h }, thumb },
         HorizontalSpan:new{ width = L.col_gap },
@@ -1897,7 +1909,7 @@ end
 -- The rows of the current page. A folder row (an author, series or collection,
 -- or a folder in Files) has a thin grey separator under it; a book row has none,
 -- only the same space, so the rows keep their sizes. Always list_w x list_h, so
--- the side bar stays put on a short last page.
+-- nothing moves on a short last page.
 function LuminaMyBooks:buildList()
     local L = self.L
     self.folder_info, self.folder_books = {}, nil   -- fresh data for the folder cards
@@ -1939,23 +1951,6 @@ function LuminaMyBooks:buildList()
     end
     list[#list + 1] = VerticalSpan:new{ width = math.max(0, L.list_h - used) }
     return list
-end
-
--- Side bar that makes the pages read like one scrolling list: an up arrow,
--- a track with a thumb showing where this page sits, and a down arrow. With
--- a single page only a faint track is drawn. Exactly list_h tall.
-function LuminaMyBooks:buildSidebar()
-    local L = self.L
-    return VerticalGroup:new{
-        VerticalSpan:new{ width = L.bar_inset },
-        LuminaWidgets.pageBar(self:barOpts()),
-    }
-end
-
--- Size and position of the side bar, for pageBar and pageBarTarget.
-function LuminaMyBooks:barOpts()
-    local L = self.L
-    return { w = L.bar_w, h = L.bar_h, page = self.page, pages = self.pages, arrow = L.chevron }
 end
 
 -- Things drawn on top of a book cover in grid view (the badge is shared with
@@ -2272,14 +2267,6 @@ function LuminaMyBooks:onGridHold(pos)
     self:openGridMenu(item, col, cell_x, cell_y)
 end
 
--- A tap on the side bar: the arrows turn one page, a tap on the track jumps
--- to the page at that height.
-function LuminaMyBooks:onBarTap(pos)
-    LuminaWidgets.pageBarTap(pos.y - self.L.y_list - self.L.bar_inset, self:barOpts(), function(p) self:goToPage(p) end)
-end
-
--- A tap in the list: opens the group or book under it. On a book row, the
--- right edge (the "…") opens the book menu instead.
 function LuminaMyBooks:onListTap(pos)
     if self:isGrid() then return self:onGridTap(pos) end
     local L = self.L

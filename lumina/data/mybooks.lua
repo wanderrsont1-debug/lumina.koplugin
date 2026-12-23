@@ -82,7 +82,7 @@ end
 --   file, mtime, title, sort_key (lowercase title), authors ("A, B" or nil),
 --   author_list ({ "A", "B" }), series (or nil), series_index (or nil),
 --   status ("unread"|"reading"|"onhold"|"finished", nil until resolved),
---   percent (0..1, or nil), ext ("EPUB"), size (bytes, or nil)
+--   percent (0..1, or nil), pages and md5 (from the sidecar, or nil), ext ("EPUB"), size (bytes, or nil)
 -- `book` is { file, mtime, size } from the scan, `props` the cover browser's
 -- row for it (or nil). Built from those two alone, with no file reads, so the
 -- whole library is cheap to list. Reading status comes later, from the
@@ -134,7 +134,7 @@ local function readSidecar(file)
         elseif (info.percent and info.percent > 0) or info.status == "reading" then
             m.status = "reading"
         end
-        m.percent = info.percent
+        m.percent, m.pages, m.md5 = info.percent, info.pages, info.md5
         m.title, m.authors = nonEmpty(info.title), nonEmpty(info.authors)
         m.series, m.series_index = nonEmpty(info.series), tonumber(info.series_index)
     end
@@ -150,6 +150,7 @@ function LuminaMyBooksData.resolve(entries)
         if e then
             local m = readSidecar(e.file)
             e.status, e.percent = m.status, m.percent
+            e.pages, e.md5 = m.pages, m.md5
             if e.title_from_file and m.title then
                 e.title, e.sort_key, e.title_from_file = m.title, m.title:lower(), false
             end

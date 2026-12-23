@@ -37,6 +37,7 @@ local Widget          = require("ui/widget/widget")
 local lfs             = require("libs/libkoreader-lfs")
 local _               = require("lumina.i18n")
 local Annotations     = require("lumina.data.annotations")
+local LuminaDates     = require("lumina.data.dates")
 local LuminaLibrary   = require("lumina.data.library")
 local LuminaMyBooksData = require("lumina.data.mybooks")
 local LuminaPopup     = require("lumina.ui.popup")
@@ -541,7 +542,7 @@ local function weekCard(days, w, bar_h, M, sel, footer)
     local caption_text, value_text = _("Last 7 days"), durationText(total)
     local day = sel and days[sel]
     if day then
-        caption_text, value_text = os.date("%a %d %b", day.ts), durationText(day.seconds)
+        caption_text, value_text = LuminaDates.format("%a %d %b", day.ts), durationText(day.seconds)
     end
     local caption = TextWidget:new{
         text = caption_text, face = LuminaWidgets.secondaryFace(13),
@@ -699,7 +700,7 @@ local function statsInlineRow(items, w, max_h, M)
         local made, fits = {}, true
         for i, it in ipairs(items) do
             local value = TextWidget:new{
-                text = os.date(fmt, it.ts), face = LuminaWidgets.face(size), bold = true,
+                text = LuminaDates.format(fmt, it.ts), face = LuminaWidgets.face(size), bold = true,
             }
             local label = TextWidget:new{
                 text = it.caption .. ":", face = LuminaWidgets.secondaryFace(size),
@@ -804,7 +805,7 @@ local function statsWide(cells, dates, data, w, body_h, M, sel, x0, body_y)
         row[#row + 1] = c
     end
     for _i, c in ipairs(cells) do put(c) end
-    for _i, d in ipairs(dates) do put({ value = os.date(DATE_LONG, d.ts), caption = d.caption }) end
+    for _i, d in ipairs(dates) do put({ value = LuminaDates.format(DATE_LONG, d.ts), caption = d.caption }) end
     local grid, shown = statsGrid(rowsets, left_w, body_h, M)
     if grid and shown < math.ceil(#cells / 2) then   -- too short for all the numbers: one row, as below
         pcall(function() grid:free() end)
@@ -889,7 +890,8 @@ local function statsBody(data, o, w, body_h, M, last_level, sel, x0, body_y)
     }
     if rate and o.status ~= "complete" and o.frac > 0 and o.frac < 1 and book_pages and book_pages > 0 then
         cells[#cells + 1] = {
-            value = "~" .. durationText(rate * book_pages * (1 - o.frac)), caption = _("Time left"),
+            -- (the same number as under the progress bar, when that one is known)
+            value = "~" .. durationText(o.seconds_left or rate * book_pages * (1 - o.frac)), caption = _("Time left"),
         }
     end
     cells[#cells + 1] = { value = tostring(data.pages), caption = _("Pages read") }
@@ -1073,8 +1075,9 @@ function LuminaBookDetails:buildDetails(level)
     local csw, csh = LuminaWidgets.coverBox(file, cover_w, cover_h)
     csw, csh = math.min(csw or cover_w, cover_w), math.min(csh or cover_h, cover_h)
 
-    -- Progress: a bar, then "42% read" (or "On hold") on the left and the
-    -- pages on the right.
+    -- Progress: a bar, then "42% read" (or "On hold") on the left and the time
+    -- left on the right (the pages while there is no time to tell; with it, the
+    -- page goes to the Pages tile below).
     local frac = fraction(info)
     local label_h = TextWidget:new{ text = "0", face = LuminaWidgets.secondaryFace(14) }:getSize().h
     local progress_note
@@ -1082,9 +1085,25 @@ function LuminaBookDetails:buildDetails(level)
     if page_count and frac > 0 and frac < 1 then
         progress_note = string.format(_("%d of %d pages"), math.floor(frac * page_count + 0.5), page_count)
     end
+    local seconds_left
+    if info.md5 and info.status ~= "complete" then
+        local ok_l, left = pcall(function()
+            return require("lumina.data.stats").secondsLeft({
+                { md5 = info.md5, pages = info.pages or page_count, percent = info.percent },
+            })
+        end)
+        seconds_left = ok_l and left[info.md5] or nil
+    end
+    local page_text = page_count and tostring(page_count)
+    if seconds_left then
+        if progress_note then
+            page_text = string.format(_("%d of %d"), math.floor(frac * page_count + 0.5), page_count)
+        end
+        progress_note = string.format(_("%s left"), durationText(seconds_left))
+    end
 
     -- The text column for one variant v = { title_lines, authors, bar, note }.
-    local title_face = LuminaWidgets.face(24)
+    local title_face = LuminaWidgets.titleFace(24)
     local function buildInfo(v)
         local col = VerticalGroup:new{ align = "left" }
         if v.title_lines then
@@ -1225,7 +1244,7 @@ function LuminaBookDetails:buildDetails(level)
         elseif page_kind == "stable" then
             labels = { _("Stable pages"), _("Stable pgs") }
         end
-        facts[#facts + 1] = { value = tostring(page_count), label = labels[1], labels = labels }
+        facts[#facts + 1] = { value = page_text, label = labels[1], labels = labels }
     end
     local lang = nonEmpty(props.language)
     if lang then facts[#facts + 1] = { value = (lang:match("^(%a+)") or lang):upper(), label = _("Language") } end
@@ -1249,7 +1268,7 @@ function LuminaBookDetails:buildDetails(level)
     local words = splitKeywords(props.keywords)
     if #words > 0 then rows[#rows + 1] = { label = _("Keywords"), chips = words } end
     local added = lfs.attributes(file, "modification")
-    if added then rows[#rows + 1] = { label = _("Added"), value = os.date("%d %b %Y", added) } end
+    if added then rows[#rows + 1] = { label = _("Added"), value = LuminaDates.format("%d %b %Y", added) } end
     rows[#rows + 1] = { label = _("File name"), value = file:match("([^/]+)$") or file }
     local dir = file:match("^(.*)/[^/]+$")
     if dir then rows[#rows + 1] = { label = _("Path"), value = dir } end
@@ -1334,7 +1353,7 @@ function LuminaBookDetails:buildDetails(level)
         local body_y = y0 + top_h + gap + header_h + gap
             + (show_tiles and (tile_h + gap) or 0) + seg_total + gap
         local cols, chart_rect
-        body, cols, chart_rect = statsBody(data, { frac = frac, status = info.status, page_count = page_count },
+        body, cols, chart_rect = statsBody(data, { frac = frac, status = info.status, page_count = page_count, seconds_left = seconds_left },
             inner_w, body_h, M, level >= #LEVELS, self.stats_day, x0, body_y)
         -- too tall for this level: the whole sheet again, one level tighter
         if not body then return self:buildDetails(level + 1) end
@@ -2837,7 +2856,7 @@ end
 -- above / under the knob, or hold the knob and slide it, and the whole text
 -- changes. `x0`, `body_y` are where the body starts on the screen.
 function LuminaBookDetails:buildSynopsis(text, inner_w, body_h, x0, body_y)
-    local face = LuminaWidgets.face(16)
+    local face = LuminaWidgets.titleFace(16)
     if not (self.syn and self.syn.key == text) then
         self.syn = { key = text, page = 1, cache = {} }
     end

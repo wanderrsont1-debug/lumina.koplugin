@@ -3,6 +3,7 @@
 
 local lfs             = require("libs/libkoreader-lfs")
 local _               = require("lumina.i18n")
+local LuminaDates     = require("lumina.data.dates")
 
 local LuminaStats = {}
 
@@ -303,6 +304,27 @@ function LuminaStats.secondsPerPage(md5s)
     return rates
 end
 
+-- Seconds left to finish each book, keyed by partial md5: the pages not read yet
+-- times the seconds a page of that book has taken. `books` is a list of
+-- { md5, pages, percent }. Books not started, finished, or with no reading behind
+-- them are left out: there is nothing to tell the time from.
+function LuminaStats.secondsLeft(books)
+    local ask, md5s = {}, {}
+    for _i, b in ipairs(books) do
+        local pct, pages = tonumber(b.percent), tonumber(b.pages)
+        if type(b.md5) == "string" and pct and pages and pages > 0 and pct > 0 and pct < 1 then
+            ask[#ask + 1] = { md5 = b.md5, pages_left = pages * (1 - pct) }
+            md5s[#md5s + 1] = b.md5
+        end
+    end
+    local left = {}
+    local rates = LuminaStats.secondsPerPage(md5s)
+    for _i, b in ipairs(ask) do
+        if rates[b.md5] then left[b.md5] = b.pages_left * rates[b.md5] end
+    end
+    return left
+end
+
 -- Reading statistics of one book, by its partial md5. Returns nil when the
 -- statistics database is unavailable; otherwise a table with:
 --   seconds, pages (distinct), days (with reading), first and last (os.time or nil),
@@ -339,7 +361,7 @@ function LuminaStats.bookStats(md5)
         for offset = 6, 0, -1 do
             local ts = os.time{ year = now.year, month = now.month, day = now.day - offset, hour = 12 }
             out.week[#out.week + 1] = {
-                label = os.date("%a", ts):sub(1, 1):upper(),
+                label = LuminaDates.format("%a", ts):match("^[%z\1-\127\194-\244][\128-\191]*"):upper(),
                 seconds = per_day[os.date("%Y-%m-%d", ts)] or 0,
                 pages = pages_day[os.date("%Y-%m-%d", ts)] or 0,
                 ts = ts,
@@ -821,7 +843,7 @@ function LuminaStats.general(range, wait, offset)
         for m = 1, 12 do
             local ts = os.time{ year = target_year, month = m, day = 15, hour = 12 }
             local key = os.date("%Y-%m", ts)
-            local short_m = os.date("%b", ts):gsub("%.$", ""):upper()
+            local short_m = LuminaDates.format("%b", ts):gsub("%.$", ""):upper()
             buckets[m] = {
                 key = key, label = short_m, ts = ts, ts_end = ts,
                 current = (is_current_year and m == now.month),
@@ -857,7 +879,7 @@ function LuminaStats.general(range, wait, offset)
             local last_back = r.n - g * group              -- the newest one
             local ts, ts_end = noon(first_back), noon(last_back)
             buckets[g] = {
-                key = os.date("%Y-%m-%d", ts), label = initial(os.date("%a", ts_end)),
+                key = os.date("%Y-%m-%d", ts), label = initial(LuminaDates.format("%a", ts_end)),
                 ts = ts, ts_end = ts_end, current = (g == count), seconds = 0,
                 day = tonumber(os.date("%d", ts)) or 1, day_end = tonumber(os.date("%d", ts_end)) or 1,
             }
@@ -868,7 +890,7 @@ function LuminaStats.general(range, wait, offset)
             local ts = os.time{ year = now.year, month = now.month - i, day = 15, hour = 12 }
             local key = os.date("%Y-%m", ts)
             buckets[#buckets + 1] = {
-                key = key, label = initial(os.date("%b", ts)), ts = ts, ts_end = ts, current = (i == 0),
+                key = key, label = initial(LuminaDates.format("%b", ts)), ts = ts, ts_end = ts, current = (i == 0),
                 day = tonumber(os.date("%d", ts)) or 1, day_end = tonumber(os.date("%d", ts)) or 1, seconds = 0,
             }
             index[key] = #buckets
