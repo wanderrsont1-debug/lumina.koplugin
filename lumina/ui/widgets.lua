@@ -176,24 +176,36 @@ function LuminaWidgets.makeCover(file, w, h, opts)
     return LuminaWidgets.plainPlate(w, h, opts)
 end
 
--- The plate of a cover with no picture and no text (a thumbnail too small for
--- a title): white with a black spine down the left, so even a tiny one reads as
--- a book. Exactly w x h. The grey frame stays when the cover outline is off, or
--- the plate would vanish into the page.
-function LuminaWidgets.plainPlate(w, h, opts)
+-- The outline and the thin inner frame of a cover with no picture, around `box`
+-- (nil: nothing in it). Exactly w x h. The grey outline stays when the cover outline
+-- is off, or the cover would vanish into the page.
+local function plateFrame(w, h, opts, inset, box)
     local border = math.max(LuminaWidgets.outlineWidth(opts), Screen:scaleBySize(1))
-    local inner_w, inner_h = math.max(2, w - 2 * border), math.max(2, h - 2 * border)
-    local spine_w = math.min(math.floor(inner_w / 3), math.max(Screen:scaleBySize(3), math.floor(w * 0.08)))
+    local line = Screen:scaleBySize(1)
+    local fw, fh = w - 2 * (border + inset), h - 2 * (border + inset)
+    local inner = HorizontalSpan:new{ width = 0 }
+    if fw > 2 * line and fh > 2 * line then
+        inner = FrameContainer:new{
+            bordersize = line, padding = 0, margin = 0, color = Blitbuffer.Color8(0xBB),
+            radius = Screen:scaleBySize(3),
+            CenterContainer:new{
+                dimen = Geom:new{ w = fw - 2 * line, h = fh - 2 * line },
+                box or HorizontalSpan:new{ width = 0 },
+            },
+        }
+    end
     return LuminaWidgets.fixed(w, h, FrameContainer:new{
         bordersize = border,
         color = (LuminaWidgets.outlineWidth(opts) > 0) and Blitbuffer.COLOR_DARK_GRAY or Blitbuffer.COLOR_GRAY,
         background = Blitbuffer.COLOR_WHITE, padding = 0,
-        HorizontalGroup:new{
-            align = "top",
-            LineWidget:new{ dimen = Geom:new{ w = spine_w, h = inner_h }, background = Blitbuffer.COLOR_BLACK },
-            LuminaWidgets.fixed(inner_w - spine_w, inner_h, HorizontalSpan:new{ width = 0 }),
-        },
+        CenterContainer:new{ dimen = Geom:new{ w = w - 2 * border, h = h - 2 * border }, inner },
     })
+end
+
+-- The plate of a cover with no picture and no text (a thumbnail too small for
+-- a title): white with the thin inner frame. Exactly w x h.
+function LuminaWidgets.plainPlate(w, h, opts)
+    return plateFrame(w, h, opts, math.max(Screen:scaleBySize(2), math.floor(w * 0.06)))
 end
 
 -- The author and title of a book with no cover, as the cover shows them: the
@@ -224,20 +236,18 @@ local function plateText(file)
     return title, author, ext
 end
 
--- The cover of a book that has none, drawn like a real one: white, with a black
--- spine down the left; the format (EPUB, MD...) in a small black tag at the
--- top; the title in bold, as large as fits, with a short thick rule under it
--- in the middle; the author in grey at the foot. The text sizes follow the
--- cover's size. A small cover (Home's list thumbnails) keeps the spine and the
--- title; one too small for text is the plain plate. Exactly w x h.
+-- The cover of a book that has none, drawn like a plain printed one: white with a
+-- thin inner frame, the author small at the top, the title in the middle in the serif
+-- font, as large as fits, with a short thick rule under it, and the format (EPUB,
+-- MD...) small at the foot. The text sizes follow the cover's size. A small cover
+-- (Home's list thumbnails) has only the title; one too small for text is the plain
+-- plate. Exactly w x h.
 function LuminaWidgets.titleCover(file, w, h, opts)
-    local border = LuminaWidgets.outlineWidth(opts)
     local small = w < Screen:scaleBySize(95)
-    local inner_w, inner_h = w - 2 * border, h - 2 * border
-    local spine_w = math.max(Screen:scaleBySize(small and 3 or 5), math.floor(w * 0.07))
-    local pad = math.max(Screen:scaleBySize(small and 4 or 8), math.floor(w * 0.08))
-    local cw = inner_w - spine_w - 2 * pad
-    local ch = inner_h - 2 * pad
+    local inset = math.max(Screen:scaleBySize(small and 3 or 5), math.floor(w * 0.05))
+    local pad = math.max(Screen:scaleBySize(2), math.floor(w * 0.045))
+    local edge = math.max(LuminaWidgets.outlineWidth(opts), Screen:scaleBySize(1)) + inset + Screen:scaleBySize(1) + pad
+    local cw, ch = w - 2 * edge, h - 2 * edge
     if cw < Screen:scaleBySize(30) or ch < Screen:scaleBySize(30) then
         return LuminaWidgets.plainPlate(w, h, opts)
     end
@@ -245,46 +255,37 @@ function LuminaWidgets.titleCover(file, w, h, opts)
     local title, author, ext = plateText(file)
     local gap = Screen:scaleBySize(small and 3 or 7)
     local unit = math.max(0.5, Screen:scaleBySize(1000) / 1000)  -- pixels of one design unit
+    local grey = Blitbuffer.Color8(0x44)
+    local small_size = math.max(9, math.min(13, math.floor(cw / unit / 9)))
 
-    -- Format tag, top left.
-    local tag
+    -- The format, at the foot, and the author, at the top, up to two lines.
+    local ext_t, author_box
     if ext ~= "" and ch >= Screen:scaleBySize(110) then
-        local label = TextWidget:new{
-            text = ext, face = LuminaWidgets.secondaryFace(13), bold = true,
-            fgcolor = Blitbuffer.COLOR_WHITE, max_width = cw - Screen:scaleBySize(12),
-        }
-        tag = FrameContainer:new{
-            bordersize = 0, margin = 0, radius = Screen:scaleBySize(3),
-            background = Blitbuffer.COLOR_BLACK,
-            padding_left = Screen:scaleBySize(5), padding_right = Screen:scaleBySize(5),
-            padding_top = Screen:scaleBySize(1), padding_bottom = Screen:scaleBySize(1),
-            label,
+        ext_t = TextWidget:new{
+            text = ext, face = LuminaWidgets.secondaryFace(small_size), fgcolor = grey, max_width = cw,
         }
     end
-    -- Author, at the foot, up to two lines.
-    local author_box
     if author and ch >= Screen:scaleBySize(100) then
         author_box = TextBoxWidget:new{
-            text = author, face = LuminaWidgets.secondaryFace(math.max(10, math.min(13, math.floor(cw / unit / 9)))),
-            fgcolor = Blitbuffer.COLOR_DARK_GRAY, width = cw, alignment = "left",
+            text = author, face = LuminaWidgets.secondaryFace(small_size),
+            fgcolor = grey, width = cw, alignment = "center",
             height = math.floor(ch * 0.2), height_adjust = true, height_overflow_show_ellipsis = true,
         }
     end
-    local top_h = tag and (tag:getSize().h + gap) or 0
-    local foot_h = author_box and (author_box:getSize().h + gap) or 0
+    local top_h = author_box and (author_box:getSize().h + gap) or 0
+    local foot_h = ext_t and (ext_t:getSize().h + gap) or 0
 
-    -- The title block is centred in what the tag and the author leave: the
+    -- The title block is centred on the cover, clear of what is above and below: the
     -- largest title size that fits, down to a floor (past it, cut with "...").
     local rule_h = Screen:scaleBySize(small and 2 or 3)
-    local reserve = 2 * math.max(top_h, foot_h)
-    local max_title_h = math.max(Screen:scaleBySize(24), ch - reserve - gap - rule_h)
+    local max_title_h = math.max(Screen:scaleBySize(24), ch - 2 * math.max(top_h, foot_h) - gap - rule_h)
     local floor_size = small and 8 or 11
-    local start = math.max(floor_size + 1, math.min(24, math.floor(cw / unit / (small and 6 or 7))))
+    local start = math.max(floor_size + 1, math.min(24, math.floor(cw / unit / (small and 5 or 5.5))))
     -- A word wider than the cover would be broken in the middle ("Fluminense-s"),
     -- so the size also goes down until the longest word fits; for that alone it
     -- can go a little under the floor.
     local function wordsFit(size)
-        local face = LuminaWidgets.face(size)
+        local face = LuminaWidgets.titleFace(size)
         for word in title:gmatch("%S+") do
             local t = TextWidget:new{ text = word, face = face, bold = true }
             local word_w = t:getSize().w
@@ -295,62 +296,49 @@ function LuminaWidgets.titleCover(file, w, h, opts)
     end
     while floor_size > 6 and not wordsFit(floor_size) do floor_size = floor_size - 1 end
     while start > floor_size and not wordsFit(start) do start = start - 1 end
+    local function titleBox(size, height)
+        return TextBoxWidget:new{
+            text = title, face = LuminaWidgets.titleFace(size), bold = true,
+            width = cw, alignment = "center",
+            height = height, height_adjust = height and true or nil,
+            height_overflow_show_ellipsis = height and true or nil,
+        }
+    end
     local title_box
     for size = start, floor_size, -1 do
-        local tb = TextBoxWidget:new{
-            text = title, face = LuminaWidgets.face(size), bold = true,
-            width = cw, alignment = "left",
-        }
-        if tb:getSize().h <= max_title_h or size == floor_size then
-            if tb:getSize().h > max_title_h then
-                tb:free()
-                tb = TextBoxWidget:new{
-                    text = title, face = LuminaWidgets.face(floor_size), bold = true,
-                    width = cw, alignment = "left",
-                    height = max_title_h, height_adjust = true,
-                    height_overflow_show_ellipsis = true,
-                }
-            end
-            title_box = tb
-            break
-        end
-        tb:free()
+        title_box = titleBox(size)
+        if title_box:getSize().h <= max_title_h then break end
+        title_box:free()
+        title_box = nil
     end
+    title_box = title_box or titleBox(floor_size, max_title_h)
 
-    local stack = VerticalGroup:new{
-        align = "left",
-        title_box,
-        VerticalSpan:new{ width = gap },
-        LineWidget:new{
-            dimen = Geom:new{ w = math.max(Screen:scaleBySize(16), math.floor(cw * 0.22)), h = rule_h },
-            background = Blitbuffer.COLOR_BLACK,
-        },
-    }
+    local full = Geom:new{ w = cw, h = ch }
     local box = OverlapGroup:new{
-        dimen = Geom:new{ w = cw, h = ch },
-        CenterContainer:new{ dimen = Geom:new{ w = cw, h = ch }, stack },
-    }
-    if tag then
-        tag.overlap_offset = { 0, 0 }
-        box[#box + 1] = tag
-    end
-    if author_box then
-        author_box.overlap_offset = { 0, ch - author_box:getSize().h }
-        box[#box + 1] = author_box
-    end
-
-    return FrameContainer:new{
-        bordersize = border, color = Blitbuffer.COLOR_DARK_GRAY,  -- the grey of every cover's outline
-        padding = 0, background = Blitbuffer.COLOR_WHITE,
-        HorizontalGroup:new{
-            align = "top",
-            LineWidget:new{ dimen = Geom:new{ w = spine_w, h = inner_h }, background = Blitbuffer.COLOR_BLACK },
-            FrameContainer:new{
-                bordersize = 0, margin = 0, padding = pad, background = Blitbuffer.COLOR_WHITE,
-                box,
+        dimen = full,
+        CenterContainer:new{
+            dimen = full:copy(),
+            VerticalGroup:new{
+                align = "center",
+                title_box,
+                VerticalSpan:new{ width = gap },
+                LineWidget:new{
+                    dimen = Geom:new{ w = math.max(Screen:scaleBySize(16), math.floor(cw * 0.24)), h = rule_h },
+                    background = Blitbuffer.COLOR_BLACK,
+                },
             },
         },
     }
+    if author_box then
+        author_box.overlap_offset = { 0, 0 }
+        box[#box + 1] = author_box
+    end
+    if ext_t then
+        local es = ext_t:getSize()
+        ext_t.overlap_offset = { math.floor((cw - es.w) / 2), ch - es.h }
+        box[#box + 1] = ext_t
+    end
+    return plateFrame(w, h, opts, inset, box)
 end
 
 -- Row of n covers taken from `files`, separated by `gap`.
@@ -537,6 +525,24 @@ end
 
 function LuminaWidgets.inverted(child)
     return InvertedIcon:new{ child = child }
+end
+
+-- An icon that does nothing right now (the arrow at the last page), drawn light grey
+-- on white. Lumina's icons are drawings with a black of their own, so asking for them
+-- in another colour changes nothing: the finished icon is lightened instead. `inset`:
+-- how much of the icon's top and bottom is empty and must be left as it is, when it
+-- lies over something else.
+local FadedIcon = InvertedIcon:extend{ inset = 0 }
+
+function FadedIcon:paintTo(bb, x, y)
+    local s = self.child:getSize()
+    self.dimen = Geom:new{ x = x, y = y, w = s.w, h = s.h }
+    self.child:paintTo(bb, x, y)
+    bb:lightenRect(x, y + self.inset, s.w, s.h - 2 * self.inset, 0.67)
+end
+
+function LuminaWidgets.faded(child, inset)
+    return FadedIcon:new{ child = child, inset = inset }
 end
 
 -- Down chevron: KOReader has no chevron.down, so chevron.up is turned over.

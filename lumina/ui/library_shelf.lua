@@ -51,6 +51,7 @@ local LuminaWidgets   = require("lumina.ui.widgets")
 local OptionSheet     = require("lumina.ui.option_sheet")
 local FolderCard      = require("lumina.ui.folder_card")
 local CoverBadge      = require("lumina.ui.cover_badge")
+local ProgressTag     = require("lumina.ui.progress_tag")
 local Rounded         = require("lumina.ui.rounded")
 local Chips           = require("lumina.data.chips")
 local CustomActions   = require("lumina.data.custom_actions")
@@ -237,8 +238,11 @@ local function memberLess(kind)
 end
 
 -- ── Shelf board ────────────────────────────────────────────────────────────
--- The wooden board the books stand on: a light top lip and a darker front.
+-- The wooden board the books stand on: a light top lip and a darker front. How far
+-- each book is goes on the front, under its cover (see progress_tag.lua).
 local ShelfBoard = Widget:extend{ width = 0, height = 0 }
+
+local function boardLip(h) return math.max(2, math.floor(h * 0.21)) end
 
 function ShelfBoard:getSize()
     return Geom:new{ w = self.width, h = self.height }
@@ -247,7 +251,7 @@ end
 function ShelfBoard:paintTo(bb, x, y)
     self.dimen = Geom:new{ x = x, y = y, w = self.width, h = self.height }
     if self.hidden then return end   -- Settings > Shelves: this chip has no boards
-    local lip = math.max(2, math.floor(self.height * 0.4))
+    local lip = boardLip(self.height)
     bb:paintRect(x, y, self.width, lip, Blitbuffer.COLOR_LIGHT_GRAY)
     bb:paintRect(x, y + lip, self.width, self.height - lip, Blitbuffer.COLOR_GRAY)
 end
@@ -417,22 +421,18 @@ function LibraryShelf:init()
     self.chip_pad   = Screen:scaleBySize(8)
     self.chip_gap   = Screen:scaleBySize(8)
     self.gap        = Screen:scaleBySize(14)
-    self.board_h    = Screen:scaleBySize(12)
+    self.board_h    = Screen:scaleBySize(19)
     self.top_min    = Screen:scaleBySize(10)
     self.cap_gap    = Screen:scaleBySize(4)
     self.cap_name_h = Screen:scaleBySize(26)
-    self.indicator_h = Screen:scaleBySize(30)
-    -- Side bar on the right of the books (the pages read like one scrolling
-    -- list: swipe up / down, or touch the bar and slide). The books and the
-    -- boards get body_w; the chips and the Back row keep the whole width.
-    self.bar_w       = Screen:scaleBySize(28)
-    self.bar_gap     = Screen:scaleBySize(10)
-    self.bar_inset   = Screen:scaleBySize(20)
-    self.bar_arrow   = Screen:scaleBySize(24)
-    -- the bar and the buttons at the end of the chips go a little into the
-    -- right margin of the screen
-    self.bar_shift   = Screen:scaleBySize(10)
-    self.body_w      = self.width - self.bar_gap - self.bar_w
+    -- The page ("1 of 2" between two arrows) goes in a row of its own under the
+    -- books, which take the whole width. Its room is kept even with a single page,
+    -- so the covers are the same size whatever a chip holds.
+    self.pager_h     = Screen:scaleBySize(16)
+    self.body_w      = self.width
+    -- the buttons at the end of the chips go a little into the right margin of
+    -- the screen
+    self.edge_shift  = Screen:scaleBySize(4)
 
     self.groups_cache = {}
     self.stamps       = nil
@@ -1126,41 +1126,53 @@ function LibraryShelf:goToPage(page)
     self:rebuild()
 end
 
--- ── Side bar ───────────────────────────────────────────────────────────────
--- Size of the bar, for LuminaWidgets.pageBar / pageBarTarget. It is a little
--- shorter than the books' area, centred on it (only its look: the pages are
--- the same).
-function LibraryShelf:barOpts()
-    return {
-        w = self.bar_w, h = self.bar_h or self.bar_w * 4,
-        page = self.page or 1, pages = self.total_pages or 1, arrow = self.bar_arrow,
+-- ── Pages ──────────────────────────────────────────────────────────────────
+-- "< 1 of 2 >" at the right end of the row under the books; nothing with a single
+-- page. The arrow with nowhere to go is light grey. A swipe up or down on the books
+-- turns the page too (see home.lua).
+function LibraryShelf:buildPager()
+    self.pager_w = nil
+    -- (a little lower than its row, in the space over the bottom bar)
+    local dimen = Geom:new{ w = self.width, h = self.pager_h + U(4) }
+    local pages = self.total_pages or 1
+    if pages <= 1 then return LeftContainer:new{ dimen = dimen, HorizontalSpan:new{ width = 0 } } end
+    local function arrow(name, on)
+        local icon = iconWidget(name, U(22), BLACK)
+        return on and icon or LuminaWidgets.faded(icon, U(5))
+    end
+    local row = HorizontalGroup:new{
+        align = "center",
+        arrow("chevron-left", self.page > 1),
+        HorizontalSpan:new{ width = U(4) },
+        TextWidget:new{ text = string.format(_("%d of %d"), self.page, pages), face = LuminaWidgets.face(14) },
+        HorizontalSpan:new{ width = U(4) },
+        arrow("chevron-right", self.page < pages),
     }
+    self.pager_w = row:getSize().w
+    return RightContainer:new{ dimen = dimen, row }
 end
 
-function LibraryShelf:buildBar(avail)
-    self.bar_h = math.max(avail - 2 * self.bar_inset, 4 * self.bar_arrow)
-    return VerticalGroup:new{
-        align = "left",
-        VerticalSpan:new{ width = self.bar_inset },
-        LuminaWidgets.pageBar(self:barOpts()),
-    }
-end
-
--- Where the bar's top edge is on screen (nil before the first draw).
-function LibraryShelf:barTop()
-    if not self.dimen then return nil end
-    return self.dimen.y + self.grid_y + self.bar_inset
-end
-
--- The strip a finger can touch to use the bar, in screen coordinates (a bit
--- wider than the bar itself, into the gap on its left).
-function LibraryShelf:barRect()
-    if not self.dimen then return nil end
-    local x = self.dimen.x + self.body_w + math.floor(self.bar_gap / 2)
+-- The area a finger can touch to turn the page, in screen coordinates: wider and
+-- taller than the arrows, over the board above them and down to the bottom bar.
+-- nil with a single page (or before the first draw).
+function LibraryShelf:pagerRect()
+    if not (self.dimen and self.pager_w) then return nil end
+    local over, side = U(14), U(20)
     return Geom:new{
-        x = x, y = self.dimen.y + self.grid_y,
-        w = self.dimen.x + self.width + self.bar_shift - x, h = self.height - self.grid_y,
+        x = self.dimen.x + self.width - self.pager_w - side,
+        y = self.dimen.y + self.height - self.pager_h - over,
+        w = self.pager_w + 2 * side, h = self.pager_h + over + U(8),
     }
+end
+
+-- A tap there: the left half goes back a page, the right half forward. False when
+-- the tap was somewhere else. The zones of the books ask it first: in the list the
+-- last row runs under it.
+function LibraryShelf:pagerTap(ges)
+    local r = self:pagerRect()
+    if not (r and ges and ges.pos and ges.pos:intersectWith(r)) then return false end
+    self:goToPage(self.page + (ges.pos.x < r.x + r.w / 2 and -1 or 1))
+    return true
 end
 
 -- The area the books are in (below the chips and the Back row), in screen
@@ -1240,7 +1252,7 @@ function LibraryShelf:buildChipBar()
 
     local function finish(row, used)
         -- the action buttons sit at the right edge
-        local fill = math.max(gap, self.width + self.bar_shift - used - adjust.width)
+        local fill = math.max(gap, self.width + self.edge_shift - used - adjust.width)
         row[#row + 1] = HorizontalSpan:new{ width = fill }
         for _i, b in ipairs(adjust.buttons) do row[#row + 1] = b.widget end
     end
@@ -1642,6 +1654,7 @@ function LibraryShelf:buildShelves(entries, avail)
             for k = 1, r.pad_n do slots[k] = { kind = "empty" } end
         end
         local cells, caps, x = HorizontalGroup:new{}, HorizontalGroup:new{}, 0
+        local tags = {}   -- how far each book of the row is, for the front of the board
         for k, e in ipairs(slots) do
             local w = (e.kind == "card") and m.card.w
                 or (e.kind == "book" or e.kind == "tile") and m.book.w or r.pad_w
@@ -1660,6 +1673,15 @@ function LibraryShelf:buildShelves(entries, avail)
                 self.page_items[slot], self.page_kinds[slot] = e.data, "books"
                 self.item_rects[slot] = { x = x, y = y + top_gap + (r.cell_h - sh), w = sw, h = sh }
                 local pct, done, onhold = readState(e.data)
+                local lip, side = boardLip(self.board_h), U(4)
+                local tag = ProgressTag.make{
+                    w = sw - 2 * side, h = self.board_h - lip, pct = pct, done = done, onhold = onhold,
+                    track = boards and WHITE or C_TRACK,
+                }
+                if tag then
+                    tag.overlap_offset = { x + side, lip }
+                    tags[#tags + 1] = tag
+                end
                 cells[#cells + 1] = OverlapGroup:new{
                     dimen = Geom:new{ w = w, h = r.cell_h },
                     VerticalGroup:new{
@@ -1670,11 +1692,9 @@ function LibraryShelf:buildShelves(entries, avail)
                             Rounded.cover(e.data, w, m.book.h, { outline = true }),
                         },
                     },
-                    -- the same badge as Library: percentage read, or "Read"
                     CoverBadge.Overlay:new{
                         w = w, h = r.cell_h,
                         rect = { x = 0, y = r.cell_h - sh, w = sw, h = sh },
-                        badge = CoverBadge.make(pct, done, onhold),
                         -- selection mode: a square in the corner (ticked when
                         -- the book is selected). Home's covers have no "..."
                         -- button: holding the book opens its menu.
@@ -1732,7 +1752,12 @@ function LibraryShelf:buildShelves(entries, avail)
         end
         rows_out[#rows_out + 1] = VerticalSpan:new{ width = top_gap }
         rows_out[#rows_out + 1] = cells
-        rows_out[#rows_out + 1] = ShelfBoard:new{ width = self.body_w, height = self.board_h, hidden = not boards }
+        local board = OverlapGroup:new{
+            dimen = Geom:new{ w = self.body_w, h = self.board_h },
+            ShelfBoard:new{ width = self.body_w, height = self.board_h, hidden = not boards },
+        }
+        for _k, t in ipairs(tags) do board[#board + 1] = t end
+        rows_out[#rows_out + 1] = board
         if r.cap_h > 0 then rows_out[#rows_out + 1] = caps end
         y = y + top_gap + r.cell_h + self.board_h + r.cap_h
     end
@@ -1911,7 +1936,7 @@ function LibraryShelf:buildList(entries, avail)
                 -- author is cut with "..." if the line is too short for both).
                 local side = U(16)
                 local room = tw_text - status:getSize().w - side
-                if room >= U(90) then
+                if room >= U(78) then
                     texts[#texts + 1] = VerticalSpan:new{ width = gap }
                     texts[#texts + 1] = HorizontalGroup:new{
                         align = "center", grey(author, 14, room, true), HorizontalSpan:new{ width = side }, status,
@@ -2005,9 +2030,7 @@ function LibraryShelf:rebuild()
     LuminaPerf.log("shelf items", t_items, "tab=%s", tostring(self.tab))
 
     local chips_h  = self.chip_pad + self.chip_h + self.chip_pad
-    -- The list goes right down to the nav bar (the side bar shows the page);
-    -- the small cover of the last book may overlap the last row.
-    local avail    = self.height - chips_h
+    local avail    = self.height - chips_h - self.pager_h
     self.grid_y    = chips_h
 
     local entries = toEntries(kind, items)
@@ -2051,15 +2074,8 @@ function LibraryShelf:rebuild()
     end
     LuminaPerf.log("shelf body", t_body, "entries=%d", #entries)
 
-    -- The side bar is laid out right after the body, so the body must always be
-    -- exactly body_w wide. Without this its width is that of its widest row: with a
-    -- single book in landscape (the books go two per row, so one book is half the
-    -- width) or with the "nothing here" message (just the text's width), the bar
-    -- ended up in the middle of the screen instead of at the right edge.
-    do
-        local bsz = body:getSize()
-        body = LuminaWidgets.fixed(self.body_w, bsz.h, body)
-    end
+    -- Always the same height, so the page row under it stays at the foot of the shelf.
+    body = LuminaWidgets.fixed(self.body_w, avail, body)
 
     local t_chips = LuminaPerf.start()
     local chip_row, main_chips = self:buildChipBar()
@@ -2072,12 +2088,8 @@ function LibraryShelf:rebuild()
         LeftContainer:new{ dimen = Geom:new{ w = self.width, h = self.chip_h }, chip_row },
         VerticalSpan:new{ width = self.chip_pad },
     }
-    children[#children + 1] = HorizontalGroup:new{
-        align = "top",
-        body,
-        HorizontalSpan:new{ width = self.bar_gap + self.bar_shift },
-        self:buildBar(avail),
-    }
+    children[#children + 1] = body
+    children[#children + 1] = self:buildPager()
     self.child = VerticalGroup:new(children)
 
     LuminaPerf.log("shelf rebuild", t_all, "tab=%s", tostring(self.tab))
@@ -2494,26 +2506,12 @@ function LibraryShelf:registerTaps()
         park(home, "shelf_back")
     end
 
-    -- The side bar: the arrows turn one page, a tap on the track jumps to the
-    -- page at that height.
-    do
-        local r = self:barRect()
-        LuminaTaps.add(home, "shelf_bar", r.x, r.y, r.w, r.h, function(ges)
-            LuminaWidgets.pageBarTap(ges.pos.y - self:barTop(), self:barOpts(), function(p) self:goToPage(p) end)
-        end)
-    end
-    -- Touch the bar and slide the finger: the thumb and the page follow it.
-    -- Registered once for the screen (a shelf is made again on every rebuild,
-    -- so it asks for the current one); a page change must not restart a drag.
-    if not home._lumina_shelf_bar_drag then
-        home._lumina_shelf_bar_drag = true
-        local function shelf() return home.library_shelf end
-        LuminaWidgets.registerBarDrag(home, {
-            rect = function() local s = shelf(); return s and s:barRect() end,
-            bar  = function() local s = shelf(); return s and s:barOpts() end,
-            top  = function() local s = shelf(); return s and s:barTop() or 0 end,
-            goTo = function(page) local s = shelf(); if s then s:goToPage(page) end end,
-        })
+    -- The page row under the books.
+    local pager = self:pagerRect()
+    if pager then
+        LuminaTaps.add(home, "shelf_pager", pager.x, pager.y, pager.w, pager.h, function(ges) self:pagerTap(ges) end)
+    else
+        park(home, "shelf_pager")
     end
 
     -- Books and cards: rectangles worked out while building, relative to the
@@ -2527,7 +2525,9 @@ function LibraryShelf:registerTaps()
         if rc and item then
             local x, y, w, h = ox + rc.x, oy + rc.y, rc.w, rc.h
             if kind == "cards" then
-                LuminaTaps.add(home, "shelf_grid_" .. i, x, y, w, h, function() self:openGroup(item) end)
+                LuminaTaps.add(home, "shelf_grid_" .. i, x, y, w, h, function(ges)
+                    if not self:pagerTap(ges) then self:openGroup(item) end
+                end)
                 if self:cardHasMenu(item) and not self:selecting() then
                     LuminaTaps.hold(home, "shelf_grid_hold_" .. i, x, y, w, h, function()
                         self:holdCard(item, Geom:new{ x = x, y = y, w = w, h = h })
@@ -2536,7 +2536,9 @@ function LibraryShelf:registerTaps()
                     parkHold(home, "shelf_grid_hold_" .. i)
                 end
             elseif kind == "actions" then
-                LuminaTaps.add(home, "shelf_grid_" .. i, x, y, w, h, function() self:tapAction(item) end)
+                LuminaTaps.add(home, "shelf_grid_" .. i, x, y, w, h, function(ges)
+                    if not self:pagerTap(ges) then self:tapAction(item) end
+                end)
                 if item.add then
                     parkHold(home, "shelf_grid_hold_" .. i)
                 else
@@ -2545,7 +2547,8 @@ function LibraryShelf:registerTaps()
                     end)
                 end
             else
-                LuminaTaps.add(home, "shelf_grid_" .. i, x, y, w, h, function()
+                LuminaTaps.add(home, "shelf_grid_" .. i, x, y, w, h, function(ges)
+                    if self:pagerTap(ges) then return end
                     -- selection mode: a tap anywhere on a book ticks it
                     if self:selecting() then self:toggleSelect(item) return end
                     if self.onTapFile then self.onTapFile(item) end

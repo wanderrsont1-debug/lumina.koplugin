@@ -1,6 +1,6 @@
 -- lumina/ui/cover_badge.lua — Lumina
--- What is drawn on top of a book cover, shared by My Books (Library) and the
--- Home shelves so both look the same:
+-- What is drawn on top of a book cover, in My Books (Library) and on Home (which has
+-- no badge: there how far a book is goes under the cover, see progress_tag.lua):
 --   * a badge in the cover's top right corner: the percentage read, as the
 --     Kindle shows it (a black ribbon with white text, no outline, its bottom cut to a
 --     point), or "Read" in a small black pill once the book is finished;

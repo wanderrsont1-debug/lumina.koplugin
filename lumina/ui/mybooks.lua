@@ -1129,8 +1129,9 @@ function LuminaMyBooks:pagerItems()
     local size, gap = Screen:scaleBySize(24), Screen:scaleBySize(2)
     local function arrow(name, target)
         local on = target >= 1 and target <= self.pages
+        local icon = OptionSheet.iconWidget(name, size, Blitbuffer.COLOR_BLACK)
         return {
-            widget = OptionSheet.iconWidget(name, size, on and Blitbuffer.COLOR_BLACK or Blitbuffer.Color8(0xAA)),
+            widget = on and icon or LuminaWidgets.faded(icon),
             width = size, gap = gap,
             action = function() self:goToPage(target) end,
         }

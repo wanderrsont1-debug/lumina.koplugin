@@ -24,7 +24,6 @@
 local Blitbuffer      = require("ffi/blitbuffer")
 local CenterContainer = require("ui/widget/container/centercontainer")
 local Device          = require("device")
-local FrameContainer  = require("ui/widget/container/framecontainer")
 local Geom            = require("ui/geometry")
 local HorizontalGroup = require("ui/widget/horizontalgroup")
 local HorizontalSpan  = require("ui/widget/horizontalspan")
@@ -42,11 +41,9 @@ local LuminaPrefs     = require("lumina.data.prefs")
 local LuminaStats     = require("lumina.data.stats")
 local LuminaWidgets   = require("lumina.ui.widgets")
 local OptionSheet     = require("lumina.ui.option_sheet")
-local Rounded         = require("lumina.ui.rounded")
 
 local Screen = Device.screen
 local BLACK, WHITE = Blitbuffer.COLOR_BLACK, Blitbuffer.COLOR_WHITE
-local SOFT = Blitbuffer.COLOR_GRAY_E or Blitbuffer.COLOR_LIGHT_GRAY   -- the card (as the Clock card)
 local LINE = Blitbuffer.COLOR_LIGHT_GRAY                              -- the empty part of the ring
 
 local HomeGoal = {}
@@ -134,11 +131,7 @@ end
 -- The card with only a message in the middle (no reading statistics yet, or an error).
 local function messageCard(w, h, message)
     local t = grey(message, 14, w - 2 * U(24))
-    return LuminaWidgets.fixed(w, h, FrameContainer:new{
-        width = w, height = h, bordersize = 0, padding = 0,
-        radius = Rounded.enabled() and U(12) or 0, background = SOFT,
-        CenterContainer:new{ dimen = Geom:new{ w = w, h = h }, t },
-    })
+    return CenterContainer:new{ dimen = Geom:new{ w = w, h = h }, t }
 end
 
 -- What the card shows depends on: the day (today's reading, the streak), the two goals and the statistics

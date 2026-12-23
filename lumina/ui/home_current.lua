@@ -10,7 +10,19 @@
 --            [=====----]  42% · Page 120 of 300   (or Finished, On hold, Unread)
 --            [(play) 12 minutes left in chapter] (bookmark) (pencil)
 --
--- The first pill is as wide as its text. It says how long is left in the
+-- That is the plain layout, the one of KOReader's menu. On Home the card stands on
+-- a grey block (o.on_panel) and is drawn a little differently:
+--
+--   [cover]  Series name · 2
+--            Title in the serif font, as large as fits
+--            Author
+--            [===============--------------]
+--            62% · page 124 of 200        2 h 7 min left
+--            [      (play) Read now       ] (bookmark) (pencil)
+--
+-- There the first pill is black and as wide as the round ones leave it.
+--
+-- In the plain layout the first pill is as wide as its text. It says how long is left in the
 -- chapter (from what the reader kept in the sidecar, see data/chapter_left.lua)
 -- and, with no such figure, "Read now"; it opens the book, like the cover. The
 -- bookmark opens the annotations and the pencil the Edit screen (both inside
@@ -47,11 +59,15 @@ local LuminaWidgets   = require("lumina.ui.widgets")
 local OptionSheet     = require("lumina.ui.option_sheet")
 local Rounded         = require("lumina.ui.rounded")
 local CoverColor      = require("lumina.data.cover_color")
+local LuminaDates     = require("lumina.data.dates")
 
 local Screen = Device.screen
 local BLACK = Blitbuffer.COLOR_BLACK
 local SOFT = Blitbuffer.COLOR_GRAY_E or Blitbuffer.COLOR_LIGHT_GRAY   -- the grey of Book Details' pills
 local LINE = Blitbuffer.COLOR_LIGHT_GRAY                              -- the empty part of the bar
+local WHITE = Blitbuffer.COLOR_WHITE
+local PILL = Blitbuffer.Color8(0xD6)                                  -- the round pills on the grey block
+local TRACK = Blitbuffer.Color8(0xC4)                                 -- the empty part of the bar on it
 
 local HomeCurrent = {}
 
@@ -70,9 +86,9 @@ local function pill(w, h, color, child)
 end
 
 -- A thin rounded progress bar: a grey track and a black fill.
-local function progressBar(w, h, frac)
+local function progressBar(w, h, frac, color)
     local track = FrameContainer:new{
-        bordersize = 0, padding = 0, radius = math.floor(h / 2), background = LINE, block(w, h),
+        bordersize = 0, padding = 0, radius = math.floor(h / 2), background = color or LINE, block(w, h),
     }
     if frac <= 0 then return track end
     local fill_w = math.max(h, math.floor(w * frac))
@@ -82,12 +98,13 @@ local function progressBar(w, h, frac)
     return OverlapGroup:new{ dimen = Geom:new{ w = w, h = h }, track, fill }
 end
 
--- "Page 120 of 300" when the book has been started and its page count is known.
-local function pageText(o)
+-- "Page 120 of 300" when the book has been started and its page count is known
+-- (`fmt`: the same words in another form).
+local function pageText(o, fmt)
     local frac = tonumber(o.pct) or 0
     if o.pages and o.pages > 0 and frac > 0 and not o.done then
         local page = math.max(1, math.min(o.pages, math.floor(frac * o.pages + 0.5)))
-        return string.format(_("Page %d of %d"), page, o.pages)
+        return string.format(fmt or _("Page %d of %d"), page, o.pages)
     end
     return nil
 end
@@ -108,6 +125,43 @@ local function statusText(o, frac)
         return page and (text .. " · " .. page) or text
     end
     return _("Unread")
+end
+
+-- The line under the bar on the grey block: the state in bold, the page, and at the
+-- right end the time left in the book. When they do not fit the page goes first.
+local function statusLine(o, frac, w)
+    local pct = math.floor(frac * 100 + 0.5)
+    local state = (o.onhold and _("On hold")) or (o.done and _("Finished"))
+        or (pct > 0 and string.format("%d%%", pct)) or _("Unread")
+    local page = pageText(o, _("page %d of %d"))
+    if o.onhold and not page and pct > 0 then page = string.format("%d%%", pct) end
+    local left
+    if o.seconds_left and not (o.done or o.onhold) then
+        left = string.format(_("%s left"), LuminaDates.duration(o.seconds_left))
+    end
+    local face, grey = LuminaWidgets.face(14), LuminaWidgets.subtitleColor()
+    local function text(str, bold)
+        return TextWidget:new{ text = str, face = face, bold = bold, fgcolor = bold and BLACK or grey }
+    end
+    local state_t = text(state, true)
+    local page_t = page and text("  ·  " .. page)
+    local left_t = left and text(left)
+    local function width(t) return t and t:getSize().w or 0 end
+    if page_t and width(state_t) + width(page_t) + width(left_t) + (left_t and U(12) or 0) > w then
+        page_t:free()
+        page_t = nil
+    end
+    if left_t and width(state_t) + width(left_t) + U(12) > w then
+        left_t:free()
+        left_t = nil
+    end
+    local row = HorizontalGroup:new{ align = "center", state_t }
+    if page_t then row[#row + 1] = page_t end
+    if left_t then
+        row[#row + 1] = HorizontalSpan:new{ width = w - width(state_t) - width(page_t) - width(left_t) }
+        row[#row + 1] = left_t
+    end
+    return row
 end
 
 -- The text of the first pill: the time left in the chapter, or "Read now".
@@ -134,6 +188,8 @@ end
 --   title, authors (a list), series, series_index
 --   pct (0..1), done, onhold, pages, minutes_left (nil when not known), left_text
 --   (the time left as the reader wrote it, used when minutes_left is nil)
+--   on_panel            the card stands on Home's grey block (see the top of this file)
+--   seconds_left        time left in the whole book, or nil (only used on the block)
 function HomeCurrent.build(o)
     local file, W, H = o.file, o.w, o.h
     local gap_h = U(18)   -- cover to text
@@ -160,15 +216,21 @@ function HomeCurrent.build(o)
     local authors = (type(o.authors) == "table" and #o.authors > 0) and table.concat(o.authors, ", ") or nil
     local title = o.title or ""
 
+    local on_panel = o.on_panel
+    local text_bg = on_panel and SOFT or WHITE   -- TextBoxWidget paints its own background
     local title_face = LuminaWidgets.face(20)
-    local info_gap = U(4)
+    -- on the block, when a text would not fit: everything closer together
+    local tight = false
     -- The pager of the Top of Home modes (o.pager_w) sits at the top right
     -- corner, level with the first row of text: that row (the series, or the
     -- title when there is none) stops before it.
     local first_w = text_w - ((o.pager_w and o.pager_w > 0) and (o.pager_w + U(12)) or 0)
 
-    -- The text column for one variant v = { series, title_lines, authors }.
+    -- The text column for one variant v = { series, title_lines, authors, size }, and
+    -- whether the title had to be cut. `size` is the title's, on the grey block.
     local function buildInfo(v)
+        if on_panel then title_face = LuminaWidgets.titleFace(v.size) end
+        local cut = false
         local col = VerticalGroup:new{ align = "left" }
         if v.series and series then
             -- the series: plain text above the title, in the secondary font
@@ -176,7 +238,7 @@ function HomeCurrent.build(o)
                 text = series, face = LuminaWidgets.secondaryFace(15),
                 fgcolor = LuminaWidgets.subtitleColor(), max_width = first_w,
             }
-            col[#col + 1] = VerticalSpan:new{ width = U(4) }
+            col[#col + 1] = VerticalSpan:new{ width = U(tight and 1 or 4) }
         end
         -- the title, cut to that many lines with "..." at the end
         local tw = (v.series and series) and text_w or first_w  -- no series: the title is the first row
@@ -185,21 +247,29 @@ function HomeCurrent.build(o)
         }
         local max_h = probe:getSize().h
         probe:free()
-        local tb = TextBoxWidget:new{ text = title, face = title_face, bold = true, width = tw }
+        local tb = TextBoxWidget:new{ text = title, face = title_face, bold = true, width = tw, bgcolor = text_bg }
         if tb:getSize().h > max_h then
+            cut = true
             tb:free()
             tb = TextBoxWidget:new{
-                text = title, face = title_face, bold = true, width = tw,
+                text = title, face = title_face, bold = true, width = tw, bgcolor = text_bg,
                 height = max_h, height_overflow_show_ellipsis = true,
             }
         end
         col[#col + 1] = tb
         if authors and v.authors then
-            col[#col + 1] = VerticalSpan:new{ width = info_gap }
+            col[#col + 1] = VerticalSpan:new{ width = U(tight and 1 or 4) }
             col[#col + 1] = TextWidget:new{
                 text = authors, face = LuminaWidgets.face(16),
                 fgcolor = LuminaWidgets.subtitleColor(), max_width = text_w,
             }
+        end
+        if on_panel then
+            col[#col + 1] = VerticalSpan:new{ width = U(tight and 5 or 9) }
+            col[#col + 1] = progressBar(text_w, U(7), frac, TRACK)
+            col[#col + 1] = VerticalSpan:new{ width = U(tight and 3 or 5) }
+            col[#col + 1] = statusLine(o, frac, text_w)
+            return col, cut
         end
         -- the bar with its percentage (or Finished, On hold...) beside it
         local label = TextWidget:new{
@@ -215,12 +285,12 @@ function HomeCurrent.build(o)
             HorizontalSpan:new{ width = bar_gap },
             label,
         }
-        return col
+        return col, cut
     end
 
     -- The pills: the time left in the chapter, annotations and edit.
-    local button_h = U(40)
-    local button_gap = U(8)
+    local button_h = U(on_panel and 42 or 40)
+    local button_gap = U(on_panel and 9 or 8)
     local info_btn_gap = U(10)
     -- the row under the text: the first pill (or, inside the book, its plain line) and the extra pill
     local has_row = (not o.info_only) or (o.extra ~= nil) or (o.details ~= nil)
@@ -231,12 +301,33 @@ function HomeCurrent.build(o)
         { series = false, title_lines = 1, authors = true },
         { series = false, title_lines = 1, authors = false },
     }
-    local info_col, chosen
+    if on_panel then
+        -- The largest title that fits whole, with the series and the author; closer
+        -- together if need be; then without the series. Only when no size does, the title
+        -- is cut with "...", and the author goes last.
+        VARIANTS = {
+            { series = true,  title_lines = 2, authors = true, size = 24, whole = true },
+            { series = true,  title_lines = 2, authors = true, size = 21, whole = true },
+            { series = true,  title_lines = 2, authors = true, size = 18, whole = true },
+            { series = true,  title_lines = 2, authors = true, size = 19, whole = true, tight = true },
+            { series = true,  title_lines = 2, authors = true, size = 17, whole = true, tight = true },
+            { series = false, title_lines = 2, authors = true, size = 21, whole = true, tight = true },
+            { series = false, title_lines = 2, authors = true, size = 18, whole = true, tight = true },
+            { series = false, title_lines = 2, authors = true, size = 17, tight = true },
+            { series = false, title_lines = 1, authors = true, size = 17, tight = true },
+            { series = false, title_lines = 1, authors = false, size = 17, tight = true },
+        }
+    end
+    local info_col, cut
     for _i, v in ipairs(VARIANTS) do
         if info_col and info_col.free then pcall(function() info_col:free() end) end
-        info_col = buildInfo(v)
-        chosen = v
-        if info_col:getSize().h <= avail then break end
+        if v.tight and not tight then
+            tight = true
+            button_h, info_btn_gap = U(36), U(7)
+            avail = H - (button_h + info_btn_gap)
+        end
+        info_col, cut = buildInfo(v)
+        if info_col:getSize().h <= avail and not (v.whole and cut) then break end
     end
     local info_h = info_col:getSize().h
 
@@ -246,9 +337,9 @@ function HomeCurrent.build(o)
     -- padding), never wider than what is left once the extra pill (and, if there, the two
     -- round buttons) have theirs.
     local icon_sz = U(18)
-    local read_pad = U(14)
+    local read_pad = U(on_panel and 10 or 14)
     -- On a colour screen the pills take a pale shade of the cover's colour.
-    local pill_color = CoverColor.pill(file) or SOFT
+    local pill_color = CoverColor.pill(file) or (on_panel and PILL or SOFT)
 
     -- the item at the right end of the row: italic text and a small icon, no pill
     local extra_button, extra_w
@@ -271,14 +362,32 @@ function HomeCurrent.build(o)
 
     local read_button, read_w
     if not o.info_only then
-        local read_label = TextWidget:new{
-            text = leftText(o), face = LuminaWidgets.face(17), fgcolor = BLACK,
-            max_width = math.max(U(40), max_read_w - 2 * read_pad - icon_sz - U(8)),
-        }
+        local label_w = math.max(U(40), max_read_w - 2 * read_pad - icon_sz - U(8))
+        local function readLabel(size, max_width)
+            return TextWidget:new{
+                text = leftText(o), face = LuminaWidgets.face(size), bold = on_panel or nil,
+                fgcolor = on_panel and WHITE or BLACK, max_width = max_width,
+            }
+        end
+        local read_label
+        if on_panel then
+            -- a long time left in the chapter gets smaller before it is cut
+            for size = 16, 12, -1 do
+                read_label = readLabel(size)
+                if read_label:getSize().w <= label_w then break end
+                read_label:free()
+                read_label = nil
+            end
+            read_label = read_label or readLabel(12, label_w)
+        else
+            read_label = readLabel(17, label_w)
+        end
         read_w = math.min(max_read_w, read_label:getSize().w + icon_sz + U(8) + 2 * read_pad)
-        read_button = pill(read_w, button_h, pill_color, HorizontalGroup:new{
+        if on_panel then read_w = max_read_w end
+        read_button = pill(read_w, button_h, on_panel and BLACK or pill_color, HorizontalGroup:new{
             align = "center",
-            OptionSheet.iconWidget("play", icon_sz, BLACK),
+            on_panel and LuminaWidgets.inverted(OptionSheet.iconWidget("play", icon_sz, BLACK))
+                or OptionSheet.iconWidget("play", icon_sz, BLACK),
             HorizontalSpan:new{ width = U(8) },
             read_label,
         })
@@ -376,17 +485,7 @@ function HomeCurrent.build(o)
         HorizontalSpan:new{ width = gap_h },
         right,
     })
-    -- Where the first row of text is (relative to the card), for the pager of the
-    -- Top of Home modes to be level with it: the series when there is one.
-    local first_h
-    if chosen and chosen.series and series then
-        first_h = info_col[1]:getSize().h
-    else
-        local line = TextWidget:new{ text = "Ag", face = title_face, bold = true }
-        first_h = line:getSize().h
-        line:free()
-    end
-    return card, hits, { y = top_off, h = first_h }
+    return card, hits
 end
 
 return HomeCurrent

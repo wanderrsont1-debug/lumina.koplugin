@@ -24,6 +24,7 @@ local LuminaFonts     = require("lumina.data.fonts")
 local LuminaPrefs     = require("lumina.data.prefs")
 local Rounded        = require("lumina.ui.rounded")
 local CoverBadge     = require("lumina.ui.cover_badge")
+local ProgressTag    = require("lumina.ui.progress_tag")
 local Chips          = require("lumina.data.chips")
 local CustomActions  = require("lumina.data.custom_actions")
 local LuminaNav       = require("lumina.ui.nav")
@@ -56,6 +57,28 @@ local function spacedRow(cells, gap)
     return row
 end
 
+-- The grey block behind the top of Home, whatever it shows. Its child is painted on
+-- it and cut at its rounded corners (the covers of "Your Books" slide under them).
+local PANEL_COLOR = Blitbuffer.COLOR_GRAY_E or Blitbuffer.COLOR_LIGHT_GRAY
+local Panel = Widget:extend{ width = 0, height = 0, child = nil }
+
+function Panel:getSize() return Geom:new{ w = self.width, h = self.height } end
+
+function Panel:paintTo(bb, x, y)
+    self.dimen = Geom:new{ x = x, y = y, w = self.width, h = self.height }
+    local r = Screen:scaleBySize(16)
+    local snap = Rounded.snapCorners(bb, x, y, self.width, self.height, r)
+    bb:paintRect(x, y, self.width, self.height, PANEL_COLOR)
+    self.child:paintTo(bb, x, y)
+    Rounded.finish(bb, x, y, self.width, self.height, r, 0, snap)
+end
+
+function Panel:free()
+    if self.child and self.child.free then self.child:free() end
+end
+
+-- The row of recent books: `child`, longer than the screen, seen through a window.
+-- It is only painted on the grey block.
 local ClipRow = Widget:extend{
     width = 0, height = 0, offset = 0, child = nil,
     rounded = nil, radius = 0, outline = 1,
@@ -63,10 +86,10 @@ local ClipRow = Widget:extend{
 
 local function roundRect(bb, x, y, w, h, r, outline)
     local pad = Screen:scaleBySize(3)
-    bb:paintRect(x + w, y, pad, h + pad, Blitbuffer.COLOR_WHITE)
-    bb:paintRect(x, y + h, w, pad, Blitbuffer.COLOR_WHITE)
-    -- the row is painted on a white buffer, so what is outside the arc is white
-    pcall(Rounded.finish, bb, x, y, w, h, r, outline, nil, Blitbuffer.COLOR_WHITE)
+    bb:paintRect(x + w, y, pad, h + pad, PANEL_COLOR)
+    bb:paintRect(x, y + h, w, pad, PANEL_COLOR)
+    -- the row is painted on a buffer of the block's grey, so that is what is outside the arc
+    pcall(Rounded.finish, bb, x, y, w, h, r, outline, nil, PANEL_COLOR)
 end
 
 function ClipRow:getSize() return Geom:new{ w = self.width, h = self.height } end
@@ -75,7 +98,7 @@ function ClipRow:paintTo(bb, x, y)
     self.dimen = Geom:new{ x = x, y = y, w = self.width, h = self.height }
     local full_w = math.max(self.child:getSize().w, self.width)
     local off = Blitbuffer.new(full_w, self.height, bb:getType())
-    off:fill(Blitbuffer.COLOR_WHITE)
+    off:fill(PANEL_COLOR)
     self.child:paintTo(off, 0, 0)
     for _i, rc in ipairs(self.rounded or {}) do
         roundRect(off, rc.x, rc.y, rc.w, rc.h, self.radius, self.outline)
@@ -274,7 +297,7 @@ function LuminaHome:build()
     local shelf_gap     = Screen:scaleBySize(10)   -- recent row to the shelf
     local tight_gap     = Screen:scaleBySize(4)    -- cover to its title
     -- One line under each cover, the book's title: as tall as the text itself,
-    -- at any screen density. (The percentage read is the badge on the cover.)
+    -- at any screen density. (What is read of it goes under the cover.)
     local line_h        = TextWidget:new{ text = "Ag", face = LuminaWidgets.face(16) }:getSize().h
     local caption_h     = line_h + Screen:scaleBySize(2)
     local nav_h         = LuminaNav.height()
@@ -293,22 +316,28 @@ function LuminaHome:build()
     -- move when switching modes. It is the same value as always.
     local read_h       = top_h + tight_gap + caption_h
 
+    -- All of them stand on a grey block of that height (see Panel). What is inside
+    -- keeps clear of its edges by `pad`.
+    local pad     = Screen:scaleBySize(13)
+    local inner_w = content_w - 2 * pad
+
     -- The row of recent books, Kindle style: a "Your Books >" header (it opens
-    -- Library) and the covers under it. The badge on each cover (the percentage
-    -- read, "Read", On hold) says how far the book is, so nothing goes under them
-    -- and the covers get that height. Header + gap + covers = read_h.
+    -- Library), the covers, and under each one how far the book is.
+    -- Space + header + gap + covers + progress + a little space = read_h.
     local hdr_text_h = TextWidget:new{ text = "Ag", face = LuminaWidgets.face(18), bold = true }:getSize().h
     local hdr_h      = hdr_text_h + Screen:scaleBySize(2)
-    local hdr_gap    = Screen:scaleBySize(6)
-    local cov_h      = math.max(read_h - hdr_h - hdr_gap, 20)
+    local hdr_gap    = Screen:scaleBySize(4)
+    local hdr_top    = Screen:scaleBySize(8)
+    local tag_h      = Screen:scaleBySize(20)
+    local cov_h      = math.max(read_h - hdr_top - hdr_h - hdr_gap - tag_h - Screen:scaleBySize(2), 20)
     local cov_w      = math.floor(cov_h / COVER_RATIO)
 
     local n_cover    = math.max(#(data.reading or {}), 4)
     local step       = cov_w + gap
     -- A swipe moves the covers that were fully showing.
-    local per_view   = math.max(1, math.floor((content_w + gap) / step))
+    local per_view   = math.max(1, math.floor((inner_w + gap) / step))
     local page_step  = per_view * step
-    local max_offset = math.max(0, n_cover * step - gap - content_w)
+    local max_offset = math.max(0, n_cover * step - gap - inner_w)
     local pages      = max_offset > 0 and (math.ceil(max_offset / page_step) + 1) or 1
     self.reading_pages = pages
     self.reading_page  = math.min(math.max(self.reading_page or 1, 1), pages)
@@ -357,8 +386,8 @@ function LuminaHome:build()
         tight_gap = tight_gap, caption_h = caption_h,
         content_w = content_w,
         pager_w = pager_w,
-        cov_w = cov_w, cov_h = cov_h, margin = margin,
-        hdr_h = hdr_h, hdr_gap = hdr_gap, hdr_text_h = hdr_text_h,
+        cov_w = cov_w, cov_h = cov_h, tag_h = tag_h, pad = pad, inner_w = inner_w,
+        hdr_top = hdr_top, hdr_h = hdr_h, hdr_gap = hdr_gap, hdr_text_h = hdr_text_h,
     }
 
     self.corners_on = Rounded.enabled()
@@ -371,37 +400,41 @@ function LuminaHome:build()
     -- The top: the row of recent books, or (Settings > Home > Top of Home) one
     -- card with the book being read, or the clock. With no book read yet, the row stays.
     self.top_sig = LuminaPrefs.homeTopSignature()
-    self.card_hits, self.card_file, self.card_first_row = nil, nil, nil
+    self.card_hits, self.card_file = nil, nil
     -- Whatever the clock card had (and its minute tick) goes: it is made again below if it is on.
     self:cancelClock()
     self.clock_holder, self.clock_args, self.clock_sig = nil, nil, nil
     self.goal_sig = nil   -- set again by buildGoalCard when the Daily goal card is the top
     local top_widget
+    -- where the inside of the block starts, and its size (the clock keeps its own
+    -- space above and below)
+    L.x, L.w = margin + pad, inner_w
+    -- (a short block, in landscape, has less space above and below)
+    local pad_y = (read_h < Screen:scaleBySize(170)) and Screen:scaleBySize(8) or pad
+    L.y, L.h = y_read + pad_y, read_h - 2 * pad_y
     if clock_mode then
-        L.x, L.y = margin, y_read
+        L.y, L.h = y_read, read_h
         top_widget = self:buildClockCard(L)
     elseif goal_mode then
-        L.x, L.y = margin, y_read
         top_widget = self:buildGoalCard(L)
     elseif card_mode then
-        L.x, L.y = margin, y_read
         top_widget = self:buildCurrentCard(current, L)
     else
+        L.x, L.y = margin, y_read
         top_widget = self:buildReadingSection(data.reading, L)
     end
+    top_widget.overlap_offset = { L.x - margin, L.y - y_read }
+    local inside = OverlapGroup:new{ dimen = Geom:new{ w = content_w, h = read_h }, top_widget }
     -- The pager is in the same place in every mode (so it does not move when
     -- the mode changes): level with the header "Your Books" of the row of
-    -- recent books, at the top right corner.
+    -- recent books, at the top right corner of the block.
     local pager_y = 0
     if pager then
-        pager_y = math.max(0, math.floor((hdr_h - pager_h) / 2))
-        pager.overlap_offset = { content_w - pager_w, pager_y }
-        top_widget = OverlapGroup:new{
-            dimen = Geom:new{ w = content_w, h = read_h },
-            top_widget,
-            pager,
-        }
+        pager_y = hdr_top + math.max(0, math.floor((hdr_h - pager_h) / 2))
+        pager.overlap_offset = { content_w - pad - pager_w, pager_y }
+        inside[#inside + 1] = pager
     end
+    top_widget = Panel:new{ width = content_w, height = read_h, child = inside }
 
     local body = FrameContainer:new{
         width = W, bordersize = 0, padding = margin, padding_top = margin_top, padding_bottom = 0,
@@ -421,11 +454,11 @@ function LuminaHome:build()
     -- half goes to the previous mode, the right half to the next one. The
     -- zones of the top row run under it, so they ask pagerTap() first: which
     -- zone KOReader asks first is not something to count on.
-    local pad = Screen:scaleBySize(18)
+    local reach = Screen:scaleBySize(18)
     local zx, zy, zw, zh, mid
     if pager then
-        zx = margin + content_w - pager_w - pad
-        zw = pager_w + pad + math.floor(margin / 2)
+        zx = margin + content_w - pad - pager_w - reach
+        zw = pager_w + 2 * reach
         zy = y_read + math.max(0, pager_y - Screen:scaleBySize(14))
         zh = pager_h + Screen:scaleBySize(28)
         mid = zx + math.floor(zw / 2)
@@ -489,31 +522,33 @@ function LuminaHome:build()
             if self.card_file then self:openBookMenu(self.card_file) end
         end)
     else
-        self.reading_rect = Geom:new{ x = 0, y = y_read, w = content_w + 2 * margin, h = read_h }
+        self.reading_rect = Geom:new{ x = margin, y = y_read, w = content_w, h = read_h }
+        local x0 = margin + pad   -- the first cover
         local function coverAt(ges)
-            local rel = ges.pos.x - margin + read_offset
+            local rel = ges.pos.x - x0 + read_offset
             local i = math.floor(rel / step) + 1
-            local inside = rel - (i - 1) * step
+            local in_cell = rel - (i - 1) * step
             local item = data.reading and data.reading[i]
-            if item and item.file and inside <= cov_w then
-                return item, margin + (i - 1) * step - read_offset
+            if item and item.file and in_cell <= cov_w then
+                return item
             end
         end
         -- "Your Books >" opens Library. Only the words and the arrow are the
         -- button (a little wider than they are, for the finger): the rest of
         -- the header's row is empty.
-        local y_cov = y_read + hdr_h + hdr_gap
-        local hit_w = math.min((self.hdr_w or 0) + Screen:scaleBySize(24), content_w)
-        LuminaTaps.add(self, "LuminaTopHeader", margin, y_read, hit_w, hdr_h + hdr_gap, function()
+        local y_cov = y_read + hdr_top + hdr_h + hdr_gap
+        local cov_zone_h = read_h - (y_cov - y_read)   -- the covers and what is under them
+        local hit_w = math.min(pad + (self.hdr_w or 0) + Screen:scaleBySize(24), content_w)
+        LuminaTaps.add(self, "LuminaTopHeader", margin, y_read, hit_w, y_cov - y_read, function()
             LuminaRouter.show("books", self)
         end)
-        -- (the row runs from edge to edge of the screen: the covers are cut there)
-        LuminaTaps.add(self, "LuminaTopRow", 0, y_cov, content_w + 2 * margin, cov_h, function(ges)
+        -- (the row runs from edge to edge of the block: the covers are cut there)
+        LuminaTaps.add(self, "LuminaTopRow", margin, y_cov, content_w, cov_zone_h, function(ges)
             if pagerTap(ges) then return end
             local item = coverAt(ges)
             if item then LuminaReader.tapOpen(self, item.file) end
         end)
-        LuminaTaps.hold(self, "LuminaTopRowHold", 0, y_cov, content_w + 2 * margin, cov_h, function(ges)
+        LuminaTaps.hold(self, "LuminaTopRowHold", margin, y_cov, content_w, cov_zone_h, function(ges)
             if inPager(ges) then return end
             local item = coverAt(ges)
             if not item then return end
@@ -537,10 +572,12 @@ function LuminaHome:build()
         OverlapGroup:new{
             dimen = Geom:new{ w = W, h = H },
             body,
-            -- The mini cover of the last book is always there, whatever the top of Home
-            -- shows (with the current book card it is the same book twice, but it does not
-            -- come and go while the top is changed).
-            LuminaNav.attach(self, W, H, "home"),
+            -- The mini cover of the last book is left out when the top of Home already
+            -- shows it (the current book, or the first of the recent ones); with the clock
+            -- and the goal it is the way back to the book, so it stays.
+            LuminaNav.attach(self, W, H, "home", {
+                no_cover = not (clock_mode or goal_mode), low_cover = true,
+            }),
         },
     }
 end
@@ -556,7 +593,7 @@ function LuminaHome:titleOf(item)
 end
 
 -- How far a book is, as the shelves read it: a fraction, and whether it is
--- finished (the same rule as library_shelf.lua, so both show the same badge).
+-- finished (the same rule as library_shelf.lua, so both say the same).
 local function readState(item)
     local ok, info = pcall(LuminaLibrary.getDocInfoCached, item.file)
     info = (ok and type(info) == "table") and info or {}
@@ -578,7 +615,7 @@ local function readState(item)
 end
 
 -- The current book card (home_current.lua) for `item`, the most recent book.
--- L.x, L.y, L.content_w and L.read_h say where it goes and how big it is.
+-- L.x, L.y, L.w and L.h say where it goes and how big it is.
 -- Remembers the book and the rects of its cover and pills for the taps.
 function LuminaHome:buildCurrentCard(item, L)
     local pct, done, onhold = readState(item)
@@ -619,15 +656,25 @@ function LuminaHome:buildCurrentCard(item, L)
     local card_pages = tonumber(info.pages) or tonumber(item.pages)
     local ok_p, shown = pcall(function() return require("lumina.data.stable_pages").shown(item.file) end)
     if ok_p and tonumber(shown) then card_pages = tonumber(shown) end
-    local card, hits, first_row = require("lumina.ui.home_current").build{
-        file = item.file, x = L.x, y = L.y, w = L.content_w, h = L.read_h,
+    -- the time left in the whole book, from how fast it has been read
+    local seconds_left
+    if info.md5 then
+        local ok_l, left = pcall(function()
+            return require("lumina.data.stats").secondsLeft({
+                { md5 = info.md5, pages = card_pages, percent = pct },
+            })
+        end)
+        seconds_left = ok_l and left[info.md5] or nil
+    end
+    local card, hits = require("lumina.ui.home_current").build{
+        file = item.file, x = L.x, y = L.y, w = L.w, h = L.h, on_panel = true,
         title = (not meta.pending and meta.title) or self:titleOf(item),
         authors = meta.authors, series = meta.series, series_index = meta.series_index,
         pct = pct, done = done, onhold = onhold,
-        pages = card_pages, minutes_left = minutes, left_text = left_text,
+        pages = card_pages, minutes_left = minutes, left_text = left_text, seconds_left = seconds_left,
         pager_w = L.pager_w,
     }
-    self.card_file, self.card_hits, self.card_first_row = item.file, hits, first_row
+    self.card_file, self.card_hits = item.file, hits
     return card
 end
 
@@ -635,10 +682,10 @@ end
 -- needs to be drawn again each minute (clock_args) and sits in a holder whose
 -- only child is swapped, so a new minute does not build the whole of Home.
 function LuminaHome:buildClockCard(L)
-    self.clock_args = { x = L.x, y = L.y, w = L.content_w, h = L.read_h }
-    local args = { w = L.content_w, h = L.read_h, now = os.time() }
+    self.clock_args = { x = L.x, y = L.y, w = L.w, h = L.h }
+    local args = { w = L.w, h = L.h, now = os.time() }
     local card = require("lumina.ui.home_clock").build(args)
-    self.clock_holder = LuminaWidgets.fixed(L.content_w, L.read_h, card)
+    self.clock_holder = LuminaWidgets.fixed(L.w, L.h, card)
     self.clock_minute = math.floor(args.now / 60)
     self.clock_sig = self:clockSig()
     self:scheduleClock()
@@ -660,15 +707,15 @@ function LuminaHome:openBookMenu(file)
 end
 
 function LuminaHome:buildGoalCard(L)
-    local args = { w = L.content_w, h = L.read_h }
+    local args = { w = L.w, h = L.h }
     -- what the card was drawn from: paintTo draws it again when it is not the same (see HomeGoal.signature)
     local ok_sig, sig = pcall(require("lumina.ui.home_goal").signature)
     self.goal_sig = ok_sig and sig or nil
     local ok, card = pcall(require("lumina.ui.home_goal").build, args)
     if not ok or not card then
-        card = LuminaWidgets.fixed(L.content_w, L.read_h, VerticalSpan:new{ width = 0 })
+        card = LuminaWidgets.fixed(L.w, L.h, VerticalSpan:new{ width = 0 })
     end
-    return LuminaWidgets.fixed(L.content_w, L.read_h, card)
+    return LuminaWidgets.fixed(L.w, L.h, card)
 end
 
 -- What the card depends on besides the minute, to notice a change in Settings.
@@ -760,16 +807,18 @@ function LuminaHome:buildReadingSection(reading, L)
         sw = math.min(sw or L.cov_w, L.cov_w)
         sh = math.min(sh or L.cov_h, L.cov_h)
         rounded[#rounded + 1] = {
-            x = L.margin + (i - 1) * (L.cov_w + L.top_gap), y = L.cov_h - sh, w = sw, h = sh,
+            x = L.pad + (i - 1) * (L.cov_w + L.top_gap), y = L.cov_h - sh, w = sw, h = sh,
         }
-        -- The badge in the cover's corner: the percentage read, or "Read".
-        local badge
+        -- How far the book is, under its cover.
+        local tag
         if item and item.file then
             local pct, done, onhold = readState(item)
-            badge = CoverBadge.make(pct, done, onhold)
+            tag = ProgressTag.make{
+                w = sw, h = L.tag_h, pct = pct, done = done, onhold = onhold, track = Blitbuffer.Color8(0xC4),
+            }
         end
         cells[i] = OverlapGroup:new{
-            dimen = Geom:new{ w = L.cov_w, h = L.cov_h },
+            dimen = Geom:new{ w = L.cov_w, h = L.cov_h + L.tag_h },
             VerticalGroup:new{
                 align = "left",
                 VerticalSpan:new{ width = L.cov_h - sh },
@@ -778,30 +827,31 @@ function LuminaHome:buildReadingSection(reading, L)
             CoverBadge.Overlay:new{
                 w = L.cov_w, h = L.cov_h,
                 rect = { x = 0, y = L.cov_h - sh, w = sw, h = sh },
-                badge = badge,
                 path = item and item.file,
             },
         }
+        if tag then
+            tag.overlap_offset = { 0, L.cov_h }
+            cells[i][#cells[i] + 1] = tag
+        end
     end
-    -- The row runs from the left edge of the screen to the right one: the cover that
+    -- The row runs from the left edge of the block to the right one: the cover that
     -- is cut at the end reaches the edge on the right, and when the row has been
     -- scrolled, a bit of the previous book shows cut at the edge on the left.
-    -- Its content starts with a space the size of the margin, so the first cover
-    -- still sits where it always did.
+    -- Its content starts with a space, level with the header.
     local row = ClipRow:new{
-        width = L.content_w + 2 * L.margin, height = L.cov_h,
+        width = L.content_w, height = L.cov_h + L.tag_h,
         offset = L.read_offset,
         rounded = Rounded.enabled() and rounded or nil,
         radius = Screen:scaleBySize(10),
         outline = LuminaWidgets.outlineWidth(),
         child = HorizontalGroup:new{
             align = "top",
-            HorizontalSpan:new{ width = L.margin },
+            HorizontalSpan:new{ width = L.pad },
             spacedRow(cells, L.top_gap),
         },
     }
-    -- back out to the edge of the screen, under the header
-    row.overlap_offset = { -L.margin, L.hdr_h + L.hdr_gap }
+    row.overlap_offset = { 0, L.hdr_top + L.hdr_h + L.hdr_gap }
 
     -- "Your Books >" on the left; the right of the row is left empty.
     local title = TextWidget:new{ text = _("Your Books"), face = LuminaWidgets.face(18), bold = true }
@@ -815,7 +865,7 @@ function LuminaHome:buildReadingSection(reading, L)
     end
     self.hdr_w = title:getSize().w + Screen:scaleBySize(2) + chev_size
     local header = LeftContainer:new{
-        dimen = Geom:new{ w = L.content_w, h = L.hdr_h },
+        dimen = Geom:new{ w = L.inner_w, h = L.hdr_h },
         HorizontalGroup:new{
             align = "center",
             title,
@@ -824,7 +874,9 @@ function LuminaHome:buildReadingSection(reading, L)
         },
     }
 
-    -- Header + covers fill the top exactly (read_h), like the other modes.
+    header.overlap_offset = { L.pad, L.hdr_top }
+
+    -- Header + covers fill the block, like the other modes.
     return OverlapGroup:new{
         dimen = Geom:new{ w = L.content_w, h = L.read_h },
         header,
@@ -875,7 +927,7 @@ function LuminaHome:onSwipeShelf(_, ges)
         return true
     end
     -- Like scrolling: swipe up for the next page, down for the previous one
-    -- (the side bar of the shelf shows where you are). Sideways swipes do not
+    -- (the row under the shelf shows where you are). Sideways swipes do not
     -- turn pages, and neither does a swipe that starts on the chips or the
     -- Back row: those are left to whatever else answers them.
     local body = self.library_shelf:bodyRect()
