@@ -3647,7 +3647,7 @@ end
 
 -- opts (optional): { goals = true } opens it on the Goals screen (the Daily goal card of Home does).
 function Module.show(opts)
-    local screen = GeneralStats:new{ goals = opts and opts.goals or nil }
+    local screen = GeneralStats:new{ goals = opts and opts.goals or nil, range = opts and opts.range or nil }
     screen.shown = screen:target()
     UIManager:show(screen, "ui")
     if screen.lazy then screen:load(screen:view()) end

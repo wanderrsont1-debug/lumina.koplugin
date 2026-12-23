@@ -84,6 +84,10 @@ local LuminaWidgets   = require("lumina.ui.widgets")
 local Screen = Device.screen
 
 local BATTERY_LABELS = { fill = _("Fill"), percent = _("Percentage") }
+local HOME_TOP_LABELS = {
+    current = _("Current book"), goal = _("Daily goal"), quote = _("Highlight of the day"),
+    week = _("Your week"), calendar = _("Reading calendar"), clock = _("Literary clock (only English)"),
+}
 local STABLE_LABELS  = { off = _("Off"), koreader = _("KOReader"), metadata = _("Metadata") }
 
 -- "6 of 7": how many things the Action center shows, your actions included.
@@ -337,14 +341,9 @@ function LuminaSettings:getPageDefinition(page_id)
                 {
                     text = _("Top of Home"), icon = "house.svg", kind = "submenu", target = "home_top",
                     value = (function()
-                        local labels = {
-                            current = _("Current book"),
-                            clock = _("Literary clock (only English)"),
-                            goal = _("Daily goal"),
-                        }
                         local out = {}
                         for _i, id in ipairs(LuminaPrefs.homeTopEnabled()) do
-                            if labels[id] then out[#out + 1] = labels[id] end
+                            if HOME_TOP_LABELS[id] then out[#out + 1] = HOME_TOP_LABELS[id] end
                         end
                         return #out > 0 and table.concat(out, ", ") or _("Current book")
                     end)(),
@@ -1190,11 +1189,6 @@ function LuminaSettings:getPageDefinition(page_id)
         end
         return { title = _("Stable pages"), items = items }
     elseif page_id == "home_top" then
-        local labels = {
-            current = _("Current book"),
-            clock = _("Literary clock (only English)"),
-            goal = _("Daily goal"),
-        }
         local list = LuminaPrefs.homeTopList()
         local items = {
             {
@@ -1206,11 +1200,15 @@ function LuminaSettings:getPageDefinition(page_id)
         for i, entry in ipairs(list) do
             items[#items + 1] = {
                 kind = "chip", source = "home_top", chip_id = entry.id,
-                text = labels[entry.id] or entry.id,
+                text = HOME_TOP_LABELS[entry.id] or entry.id,
                 enabled = entry.enabled, has_page = false,
                 can_up = (i > 1), can_down = (i < #list),
             }
         end
+        items[#items + 1] = {
+            kind = "note", lines = 3,
+            text = _("The highlight of the day shows when a book you have opened has a highlighted sentence."),
+        }
         return { title = _("Top of Home"), items = items }
     elseif page_id == "battery" then
         return radioPage(_("Battery"), {

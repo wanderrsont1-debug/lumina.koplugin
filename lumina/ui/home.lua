@@ -28,6 +28,7 @@ local LuminaTaps      = require("lumina.ui.taps")
 local LuminaWidgets   = require("lumina.ui.widgets")
 local LibraryShelf    = require("lumina.ui.library_shelf")
 local _               = require("lumina.i18n")
+local logger          = require("logger")
 
 local Screen = Device.screen
 local COVER_RATIO = 1.5
@@ -72,12 +73,33 @@ function Panel:free()
     if self.child and self.child.free then self.child:free() end
 end
 
+-- The views of the top of Home that are drawn from the day and the statistics, by their id: each
+-- module has build{ w, h, clear, ... } and signature(), a text that changes when the card is not
+-- up to date any more.
+local TOP_CARDS = {
+    goal = "lumina.ui.home_goal", week = "lumina.ui.home_week",
+    calendar = "lumina.ui.home_calendar", quote = "lumina.ui.home_quote",
+}
+
+-- The highlight of the day, or nil when there is none to show.
+local function dailyHighlight()
+    local ok, res = pcall(function() return require("lumina.data.daily_highlight").pick() end)
+    if not ok then logger.warn("Lumina: the highlight of the day failed:", tostring(res)) end
+    return ok and res or nil
+end
+
 function LuminaHome:activeTopModes()
     local enabled = LuminaPrefs.homeTopEnabled()
     local current = self.data and self.data.reading and self.data.reading[1]
     local modes = {}
     for _i, id in ipairs(enabled) do
-        if id ~= "current" or (current and current.file) then
+        local has = true
+        if id == "current" then
+            has = current and current.file
+        elseif id == "quote" then
+            has = dailyHighlight()
+        end
+        if has then
             modes[#modes + 1] = id
         end
     end
@@ -211,11 +233,11 @@ function LuminaHome:paintTo(bb, x, y)
         end
         if self.clock_holder and not self.clock_tick then self:scheduleClock() end
     end
-    -- The Daily goal card: the day turned while Home was covered or asleep, a goal was changed in the Goals
-    -- screen that its tap opens, or the statistics changed since it was drawn: draw it again.
-    if self.goal_sig ~= nil then
-        local ok_sig, sig = pcall(require("lumina.ui.home_goal").signature)
-        if ok_sig and sig ~= self.goal_sig then self:build() end
+    -- The other cards (TOP_CARDS): the day turned while Home was covered or asleep, a goal was changed in
+    -- the Goals screen, the statistics changed since it was drawn...: draw it again.
+    if self.top_card_sig ~= nil then
+        local ok_sig, sig = pcall(require(TOP_CARDS[self.top_card]).signature)
+        if ok_sig and sig ~= self.top_card_sig then self:build() end
     end
     -- The time in the status bar: whatever makes Home repaint (a swipe, a tap, coming
     -- back from a book) also brings it up to date. Nothing is refreshed for it alone.
@@ -297,7 +319,6 @@ function LuminaHome:build()
     self.top_index = math.min(math.max(self.top_index or 1, 1), #modes)
     local top_mode = modes[self.top_index]
     local clock_mode = top_mode == "clock"
-    local goal_mode = top_mode == "goal"
     -- The marks of the Top of Home modes (one per mode) sit inside the top of
     -- Home, at its top right corner; the status bar has nothing of them. With
     -- a single mode there are none and nothing is left free for them.
@@ -347,7 +368,7 @@ function LuminaHome:build()
     -- Whatever the clock card had (and its minute tick) goes: it is made again below if it is on.
     self:cancelClock()
     self.clock_holder, self.clock_args, self.clock_sig = nil, nil, nil
-    self.goal_sig = nil   -- set again by buildGoalCard when the Daily goal card is the top
+    self.top_card, self.top_card_sig = nil, nil   -- set again by buildTopCard when one of those is the top
     local top_widget
     -- where the inside of the block starts, and its size (the clock keeps its own
     -- space above and below)
@@ -358,8 +379,10 @@ function LuminaHome:build()
     if clock_mode then
         L.y, L.h = y_read, read_h
         top_widget = self:buildClockCard(L)
-    elseif goal_mode then
-        top_widget = self:buildGoalCard(L)
+    elseif TOP_CARDS[top_mode] then
+        -- how far down the marks of the views come, inside the block
+        L.clear = pager and math.max(0, hdr_top + math.floor((hdr_h + pager_h) / 2) - (L.y - y_read)) or 0
+        top_widget = self:buildTopCard(top_mode, L)
     else
         top_widget = self:buildCurrentCard(current, L)
     end
@@ -420,15 +443,30 @@ function LuminaHome:build()
             pagerTap(ges)
         end)
         LuminaTaps.hold(self, "LuminaTopRowHold", margin, y_read, content_w, read_h, function() end)
-    elseif goal_mode then
-        -- The Daily goal card: a tap anywhere on it opens the Goals screen of the statistics.
+    elseif TOP_CARDS[top_mode] then
+        -- A tap anywhere on them opens what they are taken from: a screen of the statistics or, for
+        -- the highlight, the annotations of its book.
+        local quote_file = top_mode == "quote" and self.top_highlight and self.top_highlight.file
         LuminaTaps.add(self, "LuminaTopRow", margin, y_read, content_w, read_h, function(ges)
             if pagerTap(ges) then return end
+            if quote_file then
+                require("lumina.ui.book_details").show(quote_file, self, function()
+                    if self.onLuminaReturn then self:onLuminaReturn() end
+                end, nil, "annotations")
+                return
+            end
             UIManager:nextTick(function()
-                pcall(function() require("lumina.ui.general_stats").show{ goals = true } end)
+                pcall(function()
+                    require("lumina.ui.general_stats").show{
+                        goals = top_mode == "goal" or nil,
+                        range = top_mode == "calendar" and "year" or nil,
+                    }
+                end)
             end)
         end)
-        LuminaTaps.hold(self, "LuminaTopRowHold", margin, y_read, content_w, read_h, function() end)
+        LuminaTaps.hold(self, "LuminaTopRowHold", margin, y_read, content_w, read_h, function(ges)
+            if quote_file and not inPager(ges) then self:openBookMenu(quote_file) end
+        end)
     else
         -- One zone for the whole card.
         local function openDetails(start_view)
@@ -596,8 +634,6 @@ function LuminaHome:buildClockCard(L)
     return self.clock_holder
 end
 
--- The Daily goal card (home_goal.lua) at the top of Home: today against the goal and the streak, on the
--- whole height of the top of Home. It needs no book.
 -- The menu of holding a book anywhere on Home (the current book card, the shelf): View Details,
 -- View Annotations, Collection and Edit. After it changed something Home loads
 -- its data again.
@@ -610,16 +646,42 @@ function LuminaHome:openBookMenu(file)
     }
 end
 
-function LuminaHome:buildGoalCard(L)
-    local args = { w = L.w, h = L.h }
-    -- what the card was drawn from: paintTo draws it again when it is not the same (see HomeGoal.signature)
-    local ok_sig, sig = pcall(require("lumina.ui.home_goal").signature)
-    self.goal_sig = ok_sig and sig or nil
-    local ok, card = pcall(require("lumina.ui.home_goal").build, args)
+-- One of TOP_CARDS, on the whole height of the top of Home.
+function LuminaHome:buildTopCard(mode, L)
+    local Card = require(TOP_CARDS[mode])
+    -- what the card was drawn from: paintTo draws it again when it is not the same
+    local ok_sig, sig = pcall(Card.signature)
+    self.top_card, self.top_card_sig = mode, ok_sig and sig or nil
+    self.top_highlight = mode == "quote" and dailyHighlight() or nil
+    local ok, card, pending = pcall(Card.build, { w = L.w, h = L.h, clear = L.clear, highlight = self.top_highlight })
     if not ok or not card then
-        card = LuminaWidgets.fixed(L.w, L.h, VerticalSpan:new{ width = 0 })
+        logger.warn("Lumina: the", mode, "card of Home failed:", tostring(card))
+        card = VerticalSpan:new{ width = 0 }
+    elseif pending then
+        self:loadTopCard(mode)
     end
     return LuminaWidgets.fixed(L.w, L.h, card)
+end
+
+local function inWindowStack(widget)
+    for _i, entry in ipairs(UIManager._window_stack or {}) do
+        if entry.widget == widget then return true end
+    end
+    return false
+end
+
+-- A card was drawn without its slow numbers: they are read once Home is on the screen, and it is
+-- drawn again with them.
+function LuminaHome:loadTopCard(mode)
+    if self.top_card_loading then return end
+    self.top_card_loading = true
+    UIManager:scheduleIn(0.5, function()
+        self.top_card_loading = nil
+        if self.top_card ~= mode or not inWindowStack(self) then return end
+        pcall(require(TOP_CARDS[mode]).load)
+        self:build()
+        UIManager:setDirty(self, "ui", self.top_rect)
+    end)
 end
 
 -- What the card depends on besides the minute, to notice a change in Settings.
@@ -654,13 +716,6 @@ function LuminaHome:refreshStatusClock()
         local ok, bar = pcall(LuminaWidgets.statusBar, s.dimen.w, self._lumina_top_dots)
         if ok and bar then s.frame[1] = bar end
     end
-end
-
-local function inWindowStack(widget)
-    for _i, entry in ipairs(UIManager._window_stack or {}) do
-        if entry.widget == widget then return true end
-    end
-    return false
 end
 
 -- The card changes at the start of each minute, only while Home is what the

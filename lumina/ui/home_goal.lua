@@ -23,32 +23,30 @@
 
 local Blitbuffer      = require("ffi/blitbuffer")
 local CenterContainer = require("ui/widget/container/centercontainer")
-local Device          = require("device")
 local Geom            = require("ui/geometry")
 local HorizontalGroup = require("ui/widget/horizontalgroup")
 local HorizontalSpan  = require("ui/widget/horizontalspan")
 local LeftContainer   = require("ui/widget/container/leftcontainer")
 local OverlapGroup    = require("ui/widget/overlapgroup")
 local RightContainer  = require("ui/widget/container/rightcontainer")
-local TextWidget      = require("ui/widget/textwidget")
 local VerticalGroup   = require("ui/widget/verticalgroup")
 local VerticalSpan    = require("ui/widget/verticalspan")
 local Widget          = require("ui/widget/widget")
-local lfs             = require("libs/libkoreader-lfs")
 local logger          = require("logger")
 local _               = require("lumina.i18n")
 local LuminaPrefs     = require("lumina.data.prefs")
 local LuminaStats     = require("lumina.data.stats")
 local LuminaWidgets   = require("lumina.ui.widgets")
 local OptionSheet     = require("lumina.ui.option_sheet")
+local Kit             = require("lumina.ui.home_kit")
 
-local Screen = Device.screen
 local BLACK, WHITE = Blitbuffer.COLOR_BLACK, Blitbuffer.COLOR_WHITE
 local LINE = Blitbuffer.COLOR_LIGHT_GRAY                              -- the empty part of the ring
 
 local HomeGoal = {}
 
-local function U(n) return Screen:scaleBySize(n) end
+local U, grey, fitText, durationText, daysText, messageCard =
+    Kit.U, Kit.grey, Kit.fit, Kit.duration, Kit.days, Kit.message
 local function clamp(v, lo, hi) return math.max(lo, math.min(hi, v)) end
 
 -- ── Small shapes (the same as in ui/general_stats.lua, which keeps its own copies) ──
@@ -82,72 +80,9 @@ function Ring:paintTo(bb, x, y)
     end)
 end
 
--- ── Texts ──
-
-local function text(str, size, opts)
-    opts = opts or {}
-    return TextWidget:new{
-        text = str, face = opts.secondary and LuminaWidgets.secondaryFace(size) or LuminaWidgets.face(size),
-        bold = opts.bold, fgcolor = opts.color, max_width = opts.max_width,
-    }
-end
-
-local function grey(str, size, max_w)
-    return text(str, size, { secondary = true, color = LuminaWidgets.subtitleColor(), max_width = max_w })
-end
-
--- A text at the biggest of `sizes` (big to small) that fits `max_w`; cut at the smallest.
-local function fitText(str, sizes, max_w, opts)
-    opts = opts or {}
-    local t
-    for _i, size in ipairs(sizes) do
-        if t then pcall(function() t:free() end) end
-        t = text(str, size, opts)
-        if t:getSize().w <= max_w then return t end
-    end
-    if t then pcall(function() t:free() end) end
-    return text(str, sizes[#sizes], { secondary = opts.secondary, bold = opts.bold, color = opts.color, max_width = max_w })
-end
-
--- Same texts as the statistics and book details, so they are translated already.
-local function durationText(seconds)
-    seconds = math.floor((tonumber(seconds) or 0) + 0.5)
-    if seconds <= 0 then return string.format(_("%d min"), 0) end
-    if seconds < 60 then return _("< 1 min") end
-    local h = math.floor(seconds / 3600)
-    local m = math.floor((seconds % 3600) / 60 + 0.5)
-    if m == 60 then h, m = h + 1, 0 end
-    if h == 0 then return string.format(_("%d min"), m) end
-    if m == 0 then return string.format(_("%d h"), h) end
-    return string.format(_("%d h %d min"), h, m)
-end
-
-local function daysText(n)
-    return string.format(n == 1 and _("%d day") or _("%d days"), n)
-end
-
 -- ── The card ──
 
--- The card with only a message in the middle (no reading statistics yet, or an error).
-local function messageCard(w, h, message)
-    local t = grey(message, 14, w - 2 * U(24))
-    return CenterContainer:new{ dimen = Geom:new{ w = w, h = h }, t }
-end
-
--- What the card shows depends on: the day (today's reading, the streak), the two goals and the statistics
--- database (it changes every time a reading session is saved). Home keeps this text from the build and
--- builds the card again when it is not the same (the day turned while Home was open, a goal was changed in
--- the Goals screen that a tap on the card opens, the statistics were refreshed there...).
-function HomeGoal.signature()
-    local db = ""
-    pcall(function()
-        local attr = lfs.attributes(require("datastorage"):getSettingsDir() .. "/statistics.sqlite3")
-        if attr and attr.mode == "file" then db = (attr.size or 0) .. ":" .. (attr.modification or 0) end
-    end)
-    return table.concat({
-        os.date("%Y-%m-%d"), tostring(LuminaPrefs.get("goal_daily_min")), tostring(LuminaPrefs.get("goal_year_books")), db,
-    }, "|")
-end
+HomeGoal.signature = Kit.statsSignature
 
 -- The books of the year are kept while nothing they depend on changes (the signature above) and for two
 -- minutes at most: finding the books marked as finished goes over the whole library, which is too much to

@@ -88,11 +88,11 @@ function LuminaPrefs.resetAll()
     revision = revision + 1
 end
 
--- Top of Home views: ordered list of { id = "current"|"goal"|"clock", enabled = bool }.
+-- Top of Home views: ordered list of { id = "current"|"goal"|"quote"|"week"|"calendar"|"clock", enabled = bool }.
 -- A view that is not in the saved list yet (a new one) is added at the end, turned off.
 -- (There was a "recent" view, the row of recent books: it is the Recent chip of the shelf now.)
-local HOME_TOP_ORDER = { "current", "goal", "clock" }
-local HOME_TOP_VALID = { current = true, clock = true, goal = true }
+local HOME_TOP_ORDER = { "current", "goal", "quote", "week", "calendar", "clock" }
+local HOME_TOP_VALID = { current = true, goal = true, quote = true, week = true, calendar = true, clock = true }
 
 function LuminaPrefs.homeTopList()
     local t = all()

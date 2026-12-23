@@ -2637,3 +2637,18 @@ msgstr "Editar ou apagar"
 
 msgid "Maximum of %d buttons on. Turn one off first."
 msgstr "Máximo de %d botões ligados. Desligue um antes."
+
+msgid "Highlight of the day"
+msgstr "Trecho do dia"
+
+msgid "Your week"
+msgstr "Sua semana"
+
+msgid "Reading calendar"
+msgstr "Calendário de leitura"
+
+msgid "in %d weeks"
+msgstr "em %d semanas"
+
+msgid "The highlight of the day shows when a book you have opened has a highlighted sentence."
+msgstr "O trecho do dia aparece quando algum livro que você já abriu tem uma frase destacada."
