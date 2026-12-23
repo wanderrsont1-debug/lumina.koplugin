@@ -281,15 +281,16 @@ function LuminaMyBooks:layoutRows()
 
     -- Grid (Books tab, grid view): 4 covers a row, as many rows as fit down to
     -- the nav bar. A book cell is its cover and, under it, how far
-    -- the book is (see progress_tag.lua). A series cell has its name and book count
-    -- under the cover.
+    -- the book is (see progress_tag.lua). A series cell has its name under the
+    -- cover, and on it how many books it has.
     L.grid_gap_x  = Screen:scaleBySize(18)
     L.grid_tag_h  = Screen:scaleBySize(18)
     -- Room kept free under the grid, so it does not sit right on the nav bar.
     L.grid_bottom_gap = Screen:scaleBySize(10)
+    -- ...and over it (taken from the room under it, see gridLead).
+    L.grid_top = Screen:scaleBySize(FolderCard.ABOVE_DP)
     L.grid_text_gap = Screen:scaleBySize(6)
     L.grid_status_h = TextWidget:new{ text = "Ag", face = LuminaWidgets.face(14) }:getSize().h
-    L.grid_dots_h = TextWidget:new{ text = "…", face = LuminaWidgets.face(18), bold = true }:getSize().h
     L.grid_h      = L.list_h - L.grid_bottom_gap
     -- Names: rows as low as a finger can still hit, down to the same place.
     do
@@ -301,15 +302,15 @@ function LuminaMyBooks:layoutRows()
     -- The grid is as wide as the list rows.
     L.grid_w      = L.list_w
     -- Columns: as many covers as the width allows, but with the height of the
-    -- tallest cell (a group card, with its name and count under the cover) in
+    -- tallest cell (a group, with its name under the cover, and a line to spare) in
     -- mind, so that at least two rows always fit. Portrait e-readers get 4, a
     -- big screen or landscape gets more. The same columns serve books and
     -- groups, so the grid does not jump when you change tab.
     -- (aiming for the width a cover has held upright, so landscape does not
     -- fit twice the columns with covers half the size)
-    local group_gap_y = Screen:scaleBySize(14)
+    local group_gap_y = Screen:scaleBySize(10)   -- (the name is under the cover: it already sets the rows apart)
     L.grid_cols   = LuminaMetrics.gridCols(L.content_w, L.grid_gap_x, L.grid_h, group_gap_y,
-        L.grid_text_gap + L.grid_status_h + L.grid_dots_h, 0, nil,
+        L.grid_text_gap + 2 * L.grid_status_h, 0, nil,
         LuminaMetrics.portraitCoverW(L.W - L.content_w, L.grid_gap_x))
     -- Settings > Library options > Covers per page: the columns and rows chosen there.
     -- (measuring: only asking how another choice would come out, see measureGrid)
@@ -384,7 +385,7 @@ function LuminaMyBooks:layoutRows()
     end
     -- (what is under a book's cover already sets the rows apart)
     local function bookSet() return gridSet(L.grid_tag_h, Screen:scaleBySize(5)) end
-    local function groupSet() return gridSet(L.grid_text_gap + L.grid_status_h + L.grid_dots_h, group_gap_y) end
+    local function groupSet() return gridSet(L.grid_text_gap + L.grid_status_h, group_gap_y) end
     L.grid_books  = bookSet()
     L.grid_groups = groupSet()
     -- The covers are often narrower than their cell: the rows have to fit the
@@ -417,7 +418,7 @@ function LuminaMyBooks:layoutRows()
     L.grid_cover_h, L.grid_cell_h = L.grid_books.cover_h, L.grid_books.cell_h
     L.grid_rows, L.grid_per_page = L.grid_books.rows, L.grid_books.per_page
     L.grid_gap_y  = L.grid_books.gap
-    L.y_grid_end  = L.y_list + L.grid_h
+    L.y_grid_end  = L.y_list + L.grid_top + L.grid_h
 
     L.thumb_h  = L.row_h - 2 * L.row_pad
     L.thumb_w  = math.floor(L.thumb_h / COVER_RATIO)
@@ -515,6 +516,14 @@ local function bands()
     return L
 end
 
+-- The space over the first row of the grid: with the covers per page chosen in Settings, what few rows
+-- leave is half over them and half under. (Automatic fills the page as far as it can.) Always
+-- L.grid_top at least, for the sheets that peek out over the card of a folder.
+local function gridLead(L, rows, cell_h, gap)
+    if not L.grid_chosen then return L.grid_top end
+    return L.grid_top + math.max(0, math.floor((L.grid_h - rows * cell_h - (rows - 1) * gap) / 2))
+end
+
 -- How a page of books comes out in grid view with that grid (Settings > Library options > Covers per
 -- page; nil: the automatic one), see ui/grid_picker.lua.
 function LuminaMyBooks.measureGrid(grid)
@@ -522,9 +531,9 @@ function LuminaMyBooks.measureGrid(grid)
     screen:layoutRows()
     local L, set = screen.L, screen.L.grid_books
     return {
-        width = L.grid_w, height = L.grid_h, cols = L.grid_cols, rows = set.rows,
+        width = L.grid_w, height = L.grid_top + L.grid_h, cols = L.grid_cols, rows = set.rows,
         w = math.min(L.grid_cell_w, math.floor(set.cover_h / COVER_RATIO)), h = set.cover_h, gap = L.grid_gap_x,
-        first = 0, pitch = set.cell_h + set.gap,
+        first = gridLead(L, set.rows, set.cell_h, set.gap), pitch = set.cell_h + set.gap,
     }
 end
 
@@ -705,7 +714,7 @@ function LuminaMyBooks:perPage()
 end
 
 -- The grid measures for what is shown: book cells (cover and progress) or series
--- cells (cover, name and count).
+-- cells (cover and name).
 function LuminaMyBooks:useGridSet()
     local L = self.L
     -- Collections are cards with their name and count on them (like a folder
@@ -732,6 +741,7 @@ function LuminaMyBooks:useGridSet()
             end
         end
     end
+    L.grid_lead = gridLead(L, L.grid_rows, L.grid_cell_h, L.grid_gap_y)
 end
 
 -- True when grid view is chosen (on every tab, Files too). On Authors, Series
@@ -1926,13 +1936,12 @@ function LuminaMyBooks:buildBookRow(item)
     item.dots_y = math.floor(L.row_h / 2)
 
     -- The thumbnail, with the "Opening" pill over it while the book opens.
-    local tw, th = LuminaWidgets.coverBox(item.file, L.thumb_w, L.thumb_h)
-    tw, th = math.min(tw or L.thumb_w, L.thumb_w), math.min(th or L.thumb_h, L.thumb_h)
+    local tw, th = L.thumb_w, L.thumb_h
     local thumb = OverlapGroup:new{
         dimen = Geom:new{ w = L.thumb_w, h = L.row_h },
         CenterContainer:new{
             dimen = Geom:new{ w = L.thumb_w, h = L.row_h },
-            Rounded.cover(item.file, L.thumb_w, L.thumb_h),
+            Rounded.cover(item.file, L.thumb_w, L.thumb_h, { fill = true }),
         },
         CoverBadge.Overlay:new{
             w = L.thumb_w, h = L.row_h, path = item.file,
@@ -2017,13 +2026,13 @@ function LuminaMyBooks:buildSeriesRow(group)
         -- the folders' card with the collections icon in its header in the
         -- name's place (the text beside has the name and the count)
         thumb = FolderCard.build(group.name, #group.books, first and first.file, box_w, L.thumb_h,
-            { icon = "book-marked", compact = true })
+            { icon = "book-marked", compact = true, above = true })
     elseif first and first.file and second and second.file then
         local files = { first.file, second.file }
         if group.books[3] and group.books[3].file then files[3] = group.books[3].file end
         thumb = MosaicCover.build(files, box_w, L.thumb_h)
     elseif first and first.file then
-        thumb = Rounded.cover(first.file, box_w, L.thumb_h)
+        thumb = Rounded.cover(first.file, box_w, L.thumb_h, { fill = true })
     else
         thumb = emptyCollectionTile(box_w, L.thumb_h)
     end
@@ -2252,7 +2261,7 @@ end
 function LuminaMyBooks:buildFolderTile(item)
     local L = self.L
     local info = self:folderInfo(item.path)
-    return FolderCard.build(item.name, info.count, info.file, L.grid_cell_w, L.grid_cover_h)
+    return FolderCard.build(item.name, info.count, info.file, L.grid_cell_w, L.grid_cover_h, { above = true })
 end
 
 -- A collection in grid view: the same card as a folder (name on the header,
@@ -2263,22 +2272,19 @@ function LuminaMyBooks:buildCollectionTile(item)
     local L = self.L
     local first = item.books[1] and item.books[1].file
     return FolderCard.build(item.name, #item.books, first, L.grid_cell_w, L.grid_cover_h,
-        { icon = "book-marked" })
+        { icon = "book-marked", above = true })
 end
 
--- Where the cover really is inside a cell whose top left is (x, y): covers
--- keep their shape, so it can be smaller than the cell; it sits on the bottom.
-function LuminaMyBooks:coverRect(file, x, y)
+-- Where the cover is inside a cell whose top left is (x, y): it fills the top of it, as all the
+-- covers are the same size.
+function LuminaMyBooks:coverRect(x, y)
     local L = self.L
-    local sw, sh = LuminaWidgets.coverBox(file, L.grid_cell_w, L.grid_cover_h)
-    sw = math.min(sw or L.grid_cell_w, L.grid_cell_w)
-    sh = math.min(sh or L.grid_cover_h, L.grid_cover_h)
-    return { x = x, y = y + L.grid_cover_h - sh, w = sw, h = sh }
+    return { x = x, y = y, w = L.grid_cell_w, h = L.grid_cover_h }
 end
 
 -- Grid view: rows of covers. A book is its cover, with nothing on it, and how far
 -- it is under it; an author, series or collection (all alike) has the
--- stack lines above its first cover and its name and count under it.
+-- stack lines above its first cover, its count on it and its name under it.
 -- Covers stand on a common bottom line. Exactly grid_h tall.
 function LuminaMyBooks:buildGrid()
     local L = self.L
@@ -2292,8 +2298,8 @@ function LuminaMyBooks:buildGrid()
             },
         }
     end
-    local grid = VerticalGroup:new{ align = "left" }
-    local used = 0
+    local grid = VerticalGroup:new{ align = "left", VerticalSpan:new{ width = L.grid_lead } }
+    local used = L.grid_lead
     for r = 1, L.grid_rows do
         local row = HorizontalGroup:new{ align = "top" }
         local any = false
@@ -2302,7 +2308,7 @@ function LuminaMyBooks:buildGrid()
             if c > 1 then row[#row + 1] = HorizontalSpan:new{ width = L.grid_gap_x } end
             if item then
                 any = true
-                -- A series shows its first book's cover, its name and count;
+                -- A series shows its first books' covers, its count on them and its name;
                 -- a book its cover and its progress.
                 local is_group = item.books ~= nil
                 local file = is_group and item.books[1] and item.books[1].file or item.file
@@ -2319,12 +2325,8 @@ function LuminaMyBooks:buildGrid()
                     cover = LuminaWidgets.fixed(L.grid_cell_w, L.grid_cover_h,
                         MosaicCover.build(files, L.grid_cell_w, L.grid_cover_h))
                 elseif file then
-                    local _sw, sh = LuminaWidgets.coverBox(file, L.grid_cell_w, L.grid_cover_h)
-                    cover = LuminaWidgets.fixed(L.grid_cell_w, L.grid_cover_h, VerticalGroup:new{
-                        align = "left",
-                        VerticalSpan:new{ width = (sh and L.grid_cover_h - sh) or 0 },
-                        Rounded.cover(file, L.grid_cell_w, L.grid_cover_h),
-                    })
+                    cover = LuminaWidgets.fixed(L.grid_cell_w, L.grid_cover_h,
+                        Rounded.cover(file, L.grid_cell_w, L.grid_cover_h, { fill = true }))
                 else
                     -- a collection with no books yet: the grey tile with its icon
                     cover = emptyCollectionTile(L.grid_cell_w, L.grid_cover_h, L.grid_cover_h)
@@ -2336,16 +2338,12 @@ function LuminaMyBooks:buildGrid()
                 elseif is_group then
                     row[#row + 1] = VerticalGroup:new{
                         align = "left",
-                        cover,
+                        CoverBadge.withCount(cover, #item.books, L.grid_cell_w, L.grid_cover_h),
                         VerticalSpan:new{ width = L.grid_text_gap },
                         TextWidget:new{ text = item.name, face = LuminaWidgets.face(14), max_width = L.grid_cell_w },
-                        TextWidget:new{
-                            text = countText(#item.books), face = LuminaWidgets.secondaryFace(13),
-                            fgcolor = LuminaWidgets.subtitleColor(), max_width = L.grid_cell_w,
-                        },
                     }
                 else
-                    local rect = self:coverRect(file, 0, 0)
+                    local rect = self:coverRect(0, 0)
                     local cell = OverlapGroup:new{
                         dimen = Geom:new{ w = L.grid_cell_w, h = L.grid_cell_h },
                         cover,
@@ -2380,7 +2378,7 @@ function LuminaMyBooks:buildGrid()
         grid[#grid + 1] = LuminaWidgets.fixed(L.grid_w, L.grid_cell_h, row)
         used = used + L.grid_cell_h
     end
-    grid[#grid + 1] = VerticalSpan:new{ width = math.max(0, L.grid_h - used) }
+    grid[#grid + 1] = VerticalSpan:new{ width = math.max(0, L.grid_top + L.grid_h - used) }
     return grid
 end
 
@@ -2389,13 +2387,13 @@ end
 function LuminaMyBooks:gridCellAt(pos)
     local L = self.L
     if pos.y >= L.y_grid_end then return nil end
-    local rel_x, rel_y = pos.x - L.margin, pos.y - L.y_list
+    local rel_x, rel_y = pos.x - L.margin, pos.y - L.y_list - L.grid_lead
     if rel_x < 0 or rel_y < 0 then return nil end
     local col = math.floor(rel_x / (L.grid_cell_w + L.grid_gap_x))
     local row = math.floor(rel_y / (L.grid_cell_h + L.grid_gap_y))
     if col >= L.grid_cols or row >= L.grid_rows then return nil end
     local cell_x = L.margin + col * (L.grid_cell_w + L.grid_gap_x)
-    local cell_y = L.y_list + row * (L.grid_cell_h + L.grid_gap_y)
+    local cell_y = L.y_list + L.grid_lead + row * (L.grid_cell_h + L.grid_gap_y)
     if pos.x - cell_x > L.grid_cell_w or pos.y - cell_y > L.grid_cell_h then return nil end
     local item = self.page_items[row * L.grid_cols + col + 1]
     if not item then return nil end
@@ -2414,7 +2412,7 @@ end
 -- right corner of the cover.
 function LuminaMyBooks:openGridMenu(item, col, cell_x, cell_y)
     local L = self.L
-    local z = menuCorner(self:coverRect(item.file, cell_x, cell_y))
+    local z = menuCorner(self:coverRect(cell_x, cell_y))
     self:openBookMenu(item.file, Geom:new{ x = z.x, y = z.y, w = z.w, h = z.h },
         col < L.grid_cols / 2 and "left" or "right", item)
 end
@@ -2525,7 +2523,7 @@ function LuminaMyBooks:buildFolderRow(item)
     -- place (the text beside has the name and the count)
     local info = self:folderInfo(item.path)
     local thumb = FolderCard.build(item.name, info.count, info.file, L.thumb_w, L.thumb_h,
-        { compact = true })
+        { compact = true, above = true })
     local text_w = L.list_w - L.thumb_w - 3 * L.col_gap - L.chevron
     return HorizontalGroup:new{
         CenterContainer:new{

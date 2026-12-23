@@ -33,6 +33,9 @@
 --     file   path of the first book, or nil (grey body)
 --     opts   icon    "folder" (default), "book-marked" (collections)...: shown when there is no cover
 --            compact true: no band
+--            above   true: the card itself is w x h, as tall as the cover of a book beside it, and the
+--                    sheets peek out over it (the caller leaves ABOVE_DP of air there); else they
+--                    are inside w x h
 
 local Blitbuffer      = require("ffi/blitbuffer")
 local Device          = require("device")
@@ -85,8 +88,10 @@ end
 
 function FolderCard:init()
     self.lw = math.max(1, U(1))               -- the outline, always there
-    self.step = self.compact and U(3) or U(4) -- how far each sheet peeks out
+    self.step = (self.compact or self.above) and U(3) or U(4) -- how far each sheet peeks out
     self.stack_h = 2 * self.step              -- room of the two sheets above the card
+    self.card_y = self.above and 0 or self.stack_h   -- where the card starts, and how tall it is
+    self.card_h = self.h - self.card_y
     self.pad = U(7)
     self.rounded = Rounded.enabled()
     if self.compact then return end
@@ -114,7 +119,7 @@ function FolderCard:init()
             self.band_h = self.name_widget:getSize().h + count_h + 2 * U(3)
         end
         build(2)
-        if self.band_h > (self.h - self.stack_h) * 0.68 then   -- the cover must stay in sight
+        if self.band_h > self.card_h * 0.68 then   -- the cover must stay in sight
             self.name_widget:free()
             build(1)
         end
@@ -178,10 +183,10 @@ function FolderCard:paintTo(bb, x, y)
     local dark = Blitbuffer.COLOR_DARK_GRAY
     local rounded = self.rounded
 
-    local cy, ch = y + self.stack_h, self.h - self.stack_h      -- the card itself
+    local cy, ch = y + self.card_y, self.card_h      -- the card itself
     local r = rounded and Rounded.radiusFor(w, ch) or 0
 
-    self:paintSheets(bb, x, y, cy, r)
+    self:paintSheets(bb, x, cy - self.stack_h, cy, r)
     local snap = rounded and Rounded.snapCorners(bb, x, cy, w, ch, r) or nil
 
     local bm = (not self.freed) and MosaicCover.tileBitmap(self.file, w, ch) or nil
@@ -218,13 +223,13 @@ function FolderCard:free()
     end
 end
 
-local M = {}
+local M = { ABOVE_DP = 6 }
 
 function M.build(name, count, file, w, h, opts)
     opts = opts or {}
     return FolderCard:new{
         w = w, h = h, name = name, count = count, file = file,
-        icon_name = opts.icon, compact = opts.compact,
+        icon_name = opts.icon, compact = opts.compact, above = opts.above,
     }
 end
 

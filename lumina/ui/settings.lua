@@ -87,7 +87,7 @@ local Screen = Device.screen
 local BATTERY_LABELS = { fill = _("Fill"), percent = _("Percentage") }
 local HOME_TOP_LABELS = {
     current = _("Current book"), goal = _("Daily goal"), quote = _("Highlight of the day"),
-    week = _("Your week"), calendar = _("Reading calendar"), clock = _("Literary clock (only English)"),
+    week = _("Your week"), calendar = _("Reading calendar"), clock = _("Clock"),
 }
 local STABLE_LABELS  = { off = _("Off"), koreader = _("KOReader"), metadata = _("Metadata") }
 
@@ -279,9 +279,14 @@ function LuminaSettings:gridPage(page_id)
     local page = radioPage(_("Covers per page"), options, current or "auto", function(id)
         G.set(landscape, id ~= "auto" and id or nil)
     end)
+    local function thumbOf(id)
+        return function(w, h) return GridPicker.thumb(G.measure(id), w, h) end
+    end
+    for i, opt in ipairs(options) do page.items[i].thumb = thumbOf(opt.id ~= "auto" and opt.id or nil) end
     local last = G.custom(landscape)
     table.insert(page.items, 2, {
         text = _("Custom"), kind = "action", chevron = true, no_icon = true,
+        thumb = thumbOf(last or customStart(G, landscape)),
         checked = current ~= nil and current == last, value = last and gridLabel(last) or nil,
         callback = function()
             G.set(landscape, customStart(G, landscape))
@@ -1271,6 +1276,14 @@ function LuminaSettings:getPageDefinition(page_id)
             kind = "note", lines = 3,
             text = _("The highlight of the day shows when a book you have opened has a highlighted sentence."),
         }
+        items[#items + 1] = { section = _("Clock") }
+        items[#items + 1] = {
+            text = _("Line from a book"), icon = "book-open-text.svg", kind = "toggle", setting = "clock_quote", default = false,
+        }
+        items[#items + 1] = {
+            kind = "note",
+            text = _("Beside the clock, a line from a book that mentions the time. The lines are only in English."),
+        }
         return { title = _("Top of Home"), items = items }
     elseif page_id == "battery" then
         return radioPage(_("Battery"), {
@@ -1584,10 +1597,8 @@ local function buildRow(item, w)
         addRight(value, value:getSize().w)
     end
     if item.kind == "action" and item.checked then
-        local check = TextWidget:new{
-            text = "✓", face = Font:getFace("cfont", scale(22)), bold = true, fgcolor = color,
-        }
-        addRight(check, check:getSize().w, true)
+        local check = loadSvg("check.svg", chev_sz, color)
+        if check then addRight(check, chev_sz, true) end
     end
     if item.kind == "submenu" or (item.kind == "action" and item.chevron) then
         local chevron = loadSvg("chevron-right.svg", chev_sz, color)
@@ -1613,10 +1624,8 @@ local function buildRow(item, w)
         local mark = loadSvg(item.dot and "square-dot.svg" or "square.svg", chev_sz, color)
         if mark then addRight(mark, chev_sz, true) end
     elseif item.kind == "radio" and item.checked then
-        local check = TextWidget:new{
-            text = "✓", face = Font:getFace("cfont", scale(22)), bold = true, fgcolor = color,
-        }
-        addRight(check, check:getSize().w, true)
+        local check = loadSvg("check.svg", chev_sz, color)
+        if check then addRight(check, chev_sz, true) end
     end
 
     -- Left side: icon (blank space when the file is missing, so the labels
@@ -1634,6 +1643,13 @@ local function buildRow(item, w)
         left[#left + 1] = loadSvg(item.icon, icon_sz, color) or HorizontalSpan:new{ width = icon_sz }
         left[#left + 1] = HorizontalSpan:new{ width = icon_gap }
         lead_w = icon_sz + icon_gap
+    end
+    if item.thumb then
+        -- a drawing of what the row stands for (the grids of Covers per page)
+        local thumb = item.thumb(scale(62), scale(48))
+        left[#left + 1] = thumb
+        left[#left + 1] = HorizontalSpan:new{ width = icon_gap }
+        lead_w = lead_w + scale(62) + icon_gap
     end
     local text_w = w - lead_w - (right_w > 0 and right_w + gap or 0)
     -- A small grey tick right after the name: that folder / collection

@@ -1651,10 +1651,11 @@ function LibraryShelf:fixedMetrics(grid, avail)
     }, rows
 end
 
--- What is left of a page goes over its rows as air, up to this much each.
-local function rowAir(spare, rows, chosen)
-    local per = rows > 0 and math.floor(math.max(0, spare) / rows) or 0
-    return math.min(per, chosen and U(28) or U(10))
+-- What `rows` rows of `row_h` leave of a page goes over each of them as air, up to this much, and what
+-- is still left half over all of them and half under. Returns the two.
+local function rowAir(avail, rows, row_h)
+    local air = math.min(math.floor(math.max(0, avail - rows * row_h) / rows), U(28))
+    return air, math.max(0, math.floor((avail - rows * (row_h + air)) / 2))
 end
 
 -- The columns and rows of the automatic grid on a shelf that wide, as a shelf counts on them.
@@ -1676,11 +1677,11 @@ function LibraryShelf.measureGrid(width, height, grid)
     local avail = height - U(CHIP_DP) - 2 * U(CHIP_PAD_DP)
     local m, rows = LibraryShelf.fixedMetrics(shelf, grid, avail)
     local row_h = shelf.top_min + m.book.h + shelf.tag_h + shelf.board_h
-    local air = rowAir(avail - rows * row_h, rows, true)
+    local air, lead = rowAir(avail, rows, row_h)
     return {
         width = width, height = avail, cols = m.book_cols, rows = rows,
         w = m.book.w, h = m.book.h, gap = m.gap,
-        first = air + shelf.top_min, pitch = air + row_h, tag = shelf.tag_h, board = shelf.board_h,
+        first = lead + air + shelf.top_min, pitch = air + row_h, tag = shelf.tag_h, board = shelf.board_h,
     }
 end
 
@@ -1817,8 +1818,14 @@ function LibraryShelf:buildShelves(entries, avail)
         end
     end
     -- Spare height becomes a little air above each row, never big gaps: what
-    -- is left stays empty at the bottom of the page.
-    local per = rowAir(avail - used, #page_rows, max_rows)
+    -- is left stays empty at the bottom of the page. With the covers per page chosen in Settings the
+    -- rows are where a full page has them, also on the last one (see rowAir).
+    local per, lead = 0, 0
+    if max_rows then
+        per, lead = rowAir(avail, max_rows, self.top_min + m.book.h + self.tag_h + self.board_h)
+    elseif #page_rows > 0 then
+        per = math.min(math.floor(math.max(0, avail - used) / #page_rows), U(10))
+    end
 
     -- A page where no book has anything to tell (folders, series, books not started) has no
     -- empty line under its covers: they stand on the board, and that height goes above them.
@@ -1830,8 +1837,8 @@ function LibraryShelf:buildShelves(entries, avail)
     end
 
     self.page_items, self.page_kinds, self.item_rects = {}, {}, {}
-    local slot, y = 0, 0
-    local rows_out = {}
+    local slot, y = 0, lead
+    local rows_out = { VerticalSpan:new{ width = lead } }
     for _i, r in ipairs(page_rows) do
         local top_gap = self.top_min + per + (self.tag_h - tag_h)
         local slots = r.items
@@ -1850,11 +1857,9 @@ function LibraryShelf:buildShelves(entries, avail)
                 self.page_items[slot], self.page_kinds[slot] = e.data, "cards"
                 self.item_rects[slot] = { x = x, y = y + top_gap, w = w, h = r.cell_h }
                 cells[#cells + 1] = FolderCard.build(flipArticle(e.data.name), #files, files[1], w, r.cell_h,
-                    { icon = cardIcon(e.data, self.tab) })
+                    { icon = cardIcon(e.data, self.tab), above = true })
             elseif e.kind == "book" then
-                local sw, sh = LuminaWidgets.coverBox(e.data, w, m.book.h)
-                sw = math.min(sw or w, w)
-                sh = math.min(sh or m.book.h, m.book.h)
+                local sw, sh = w, m.book.h      -- all the covers are the same size
                 slot = slot + 1
                 self.page_items[slot], self.page_kinds[slot] = e.data, "books"
                 self.item_rects[slot] = { x = x, y = y + top_gap + (r.cell_h - sh), w = sw, h = sh }
@@ -1874,7 +1879,7 @@ function LibraryShelf:buildShelves(entries, avail)
                         VerticalSpan:new{ width = r.cell_h - sh },
                         LeftContainer:new{
                             dimen = Geom:new{ w = w, h = sh },
-                            Rounded.cover(e.data, w, m.book.h, { outline = true }),
+                            Rounded.cover(e.data, w, m.book.h, { fill = true }),
                         },
                     },
                     CoverBadge.Overlay:new{
@@ -2059,7 +2064,7 @@ function LibraryShelf:buildList(entries, avail)
         if e.kind == "card" then
             local count = #e.data.files
             thumb = FolderCard.build(e.data.name, count, e.data.files[1], math.floor(thumb_h / COVER_RATIO), thumb_h,
-                { icon = cardIcon(e.data, self.tab), compact = true })
+                { icon = cardIcon(e.data, self.tab), compact = true, above = true })
             texts = VerticalGroup:new{
                 align = "left",
                 titleWidget(flipArticle(e.data.name), card_text_w),
@@ -2096,7 +2101,7 @@ function LibraryShelf:buildList(entries, avail)
             local m = readMeta(file)
             -- in selection mode the box on the right takes the room of the arrow
             local tw_text = selecting and card_text_w or text_w
-            thumb = Rounded.cover(file, book_w, thumb_h, { outline = true })
+            thumb = Rounded.cover(file, book_w, thumb_h, { fill = true })
             texts = VerticalGroup:new{ align = "left", titleWidget(m.title, tw_text) }
             local pct, done, onhold = readState(file)
             local function tag(text)
@@ -2171,8 +2176,7 @@ function LibraryShelf:buildList(entries, avail)
             -- A single book is narrower than the column: centre it in the
             -- same column so the gap before the title is shared on both sides.
             -- With the "Opening" pill over it while the book opens.
-            local tw, th = LuminaWidgets.coverBox(file, book_w, thumb_h, { outline = true })
-            tw, th = math.min(tw or book_w, book_w), math.min(th or thumb_h, thumb_h)
+            local tw, th = book_w, thumb_h
             thumb_box = OverlapGroup:new{
                 dimen = Geom:new{ w = col_w, h = thumb_h },
                 CenterContainer:new{ dimen = Geom:new{ w = col_w, h = thumb_h }, thumb },

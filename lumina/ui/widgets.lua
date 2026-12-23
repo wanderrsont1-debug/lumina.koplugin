@@ -93,7 +93,9 @@ end
 -- Size makeCover really gives a cover asked for in w x h: the image is fitted
 -- inside the outline, so the whole thing can be a pixel or two smaller than
 -- coverSize says. Anything laid over a cover (badges, buttons) must use this.
+-- With opts.fill it is always w x h (see fillImage).
 function LuminaWidgets.coverBox(file, w, h, opts)
+    if opts and opts.fill then return w, h end
     local line = LuminaWidgets.outlineWidth(opts)
     local sw, sh = LuminaCovers.fittedSize(file, w - 2 * line, h - 2 * line)
     if not sw then return w, h end
@@ -132,6 +134,34 @@ function EdgeTrim:free()
     if self.child and self.child.free then self.child:free() end
 end
 
+-- The cover `bb` made to fill w x h exactly, so that all the covers of a page are the same size as
+-- each other and as the cards of the folders, whatever the shape of each picture is. What is missing
+-- is shared so that it hardly shows: up to 3% is cut from each side, then the picture is stretched by
+-- up to 10%, and only what is still left (a square cover) is cut too.
+local FILL_CUT, FILL_STRETCH = 0.06, 1.10
+
+local function fillImage(file, bb, w, h)
+    local bw, bh = bb:getWidth(), bb:getHeight()
+    -- a picture far from the shape of the box was kept too small to fill it
+    local grow = math.max(w / bw, h / bh)
+    if grow > FILL_STRETCH then
+        bb = LuminaCovers.get(file, math.ceil(w * grow), math.ceil(h * grow)) or bb
+        bw, bh = bb:getWidth(), bb:getHeight()
+    end
+    local off = (bw / bh) / (w / h)                  -- over 1: too wide, under 1: too tall
+    local excess = math.max(off, 1 / off)
+    local keep = math.max(1 / excess, math.min(1 - FILL_CUT, FILL_STRETCH / excess))
+    local cw, ch = bw, bh
+    if off > 1 then cw = math.max(1, math.floor(bw * keep + 0.5)) else ch = math.max(1, math.floor(bh * keep + 0.5)) end
+    local part = bb
+    if cw < bw or ch < bh then      -- (a window on the same picture, nothing is copied)
+        part = bb:viewport(math.floor((bw - cw) / 2), math.floor((bh - ch) / 2), cw, ch)
+    end
+    local image = ImageWidget:new{ image = part, image_disposable = false, width = w, height = h }
+    image.whole = bb                -- the window needs it alive
+    return image
+end
+
 -- Real cover when KOReader has one, otherwise a bordered title placeholder.
 -- A nil file yields a blank slot of the same w x h so rows stay aligned.
 -- Covers come from the shared memory cache (data/covers.lua), so drawing the
@@ -139,6 +169,7 @@ end
 -- opts.outline draws a thin dark line around the cover (Home), as the
 -- e-reader's own home screen does; the cover shrinks to keep the outline
 -- inside w x h.
+-- opts.fill makes the cover exactly w x h (the grids and lists of books).
 function LuminaWidgets.makeCover(file, w, h, opts)
     if not file then
         return LuminaWidgets.fixed(w, h, HorizontalSpan:new{ width = w })
@@ -151,13 +182,14 @@ function LuminaWidgets.makeCover(file, w, h, opts)
         -- exactly that (it already has the cover's shape), so the outline
         -- fits it. Letting ImageWidget fit it again rounded differently and
         -- left a pixel or two of white inside the outline.
-        local sw, sh = LuminaCovers.fittedSize(file, w - 2 * line, h - 2 * line)
-        local image = ImageWidget:new{
-            image = bb,
-            image_disposable = false,
-            width = sw,
-            height = sh,
-        }
+        local sw, sh, image
+        if opts and opts.fill then
+            sw, sh = w - 2 * line, h - 2 * line
+            image = fillImage(file, bb, sw, sh)
+        else
+            sw, sh = LuminaCovers.fittedSize(file, w - 2 * line, h - 2 * line)
+            image = ImageWidget:new{ image = bb, image_disposable = false, width = sw, height = sh }
+        end
         if line == 0 then
             -- about 1 px per 120 px of width, which is what such frames measure
             return EdgeTrim:new{ child = image, k = math.max(1, math.floor(sw / 120 + 0.5)) }

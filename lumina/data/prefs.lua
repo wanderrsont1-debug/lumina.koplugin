@@ -26,7 +26,8 @@ local DEFAULTS = {
     battery            = "fill",         -- "fill" or "percent"
     -- The top of Home (Settings > Home > Top of Home): "current" is one card with the
     -- book being read (see ui/home_current.lua),
-    -- "clock" the time with a line from a book that mentions it (see ui/home_clock.lua),
+    -- "clock" the time and the day (see ui/home_clock.lua), with "clock_quote" also a line from a book
+    -- that mentions the time (off by default),
     -- "goal" the daily goal with the last 7 days and the streak (see ui/home_goal.lua; off by default).
     home_top           = "current",
     -- Status bar clock (see data/clock.lua). The 12 / 24-hour choice is not

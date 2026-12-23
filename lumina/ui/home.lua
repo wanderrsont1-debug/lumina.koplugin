@@ -223,7 +223,7 @@ function LuminaHome:paintTo(bb, x, y)
     if self.grid_sig ~= nil and tostring(LuminaPrefs.homeGrid(LuminaMetrics.isLandscape())) ~= self.grid_sig then
         self:build()
     end
-    -- The Clock card: the font changed in Settings, the minute turned while Home was
+    -- The Clock card: the font, its line from a book or the 24 hours changed in Settings, the minute turned while Home was
     -- covered (a book, a menu), or the tick was lost: catch up.
     if self.clock_holder then
         if self.clock_sig ~= self:clockSig() then
@@ -708,7 +708,7 @@ end
 
 -- What the card depends on besides the minute, to notice a change in Settings.
 function LuminaHome:clockSig()
-    return LuminaFonts.signature()
+    return require("lumina.ui.home_clock").signature()
 end
 
 -- Draws the card again for the current minute, in place. False when it cannot.

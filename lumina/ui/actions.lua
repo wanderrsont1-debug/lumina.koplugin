@@ -299,6 +299,8 @@ function LuminaActions.run(id, ui, value)
         require("lumina.ui.toast").error(_("This action needs a value: ") .. tostring(id))
         return false
     end
+    -- Restart and Sleep take a while and KOReader says nothing meanwhile.
+    pcall(function() require("lumina.ui.power_notice").show(def.event) end)
     local ok, err
     if valued then
         ok, err = runWithValue(id, value, fm)
@@ -306,6 +308,7 @@ function LuminaActions.run(id, ui, value)
         ok, err = pcall(function() fm:handleEvent(Event:new(def.event, def.arg)) end)
     end
     if not ok then
+        require("lumina.ui.power_notice").close()
         require("lumina.ui.toast").error(_("The action failed: ") .. tostring(err))
     end
     return ok

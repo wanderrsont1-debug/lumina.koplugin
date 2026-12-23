@@ -1,22 +1,27 @@
 -- lumina/ui/home_clock.lua — Lumina
--- The "Clock" card: what the top of Home shows when Settings > Home > Top of
--- Home is set to Clock. It tells the time with a line from a book that mentions
--- it (see data/literary.lua, based on the Literary Clock plugin). The book the
--- line comes from is always under it (title and author, no switch for that).
--- There is no box and no buttons: the quote sits on the page, centred in the
--- height of the top of Home, with a margin above and below that keeps it clear
--- of the marks of the top of Home at the top right corner.
+-- The "Clock" card: a view of the top of Home (Settings > Home > Top of Home), off by default. The
+-- time, big, in the serif of the titles, and the day under it. home.lua draws it again every minute.
 --
---      ...and at ten past two the telephone rang...        (secondary font, the time
---                                                            words in the primary font)
---                      Book title, Author                  (title primary, author secondary)
+--                 17:11
+--       Wednesday, December 23
 --
--- HomeClock.build{ w, h, now } returns the widget (w x h).
+-- With "Line from a book" on (the setting `clock_quote`, on the same page) the time goes to the left
+-- and beside it is a line from a book that mentions it, with its title and author (data/literary.lua,
+-- based on the Literary Clock plugin; the lines are only in English).
+--
+-- HomeClock.build{ w, h, now } returns the widget (w x h); HomeClock.signature() changes when a
+-- setting it depends on does.
 
 local Blitbuffer      = require("ffi/blitbuffer")
 local Device          = require("device")
-local FrameContainer  = require("ui/widget/container/framecontainer")
+local Geom            = require("ui/geometry")
+local LineWidget      = require("ui/widget/linewidget")
+local OverlapGroup    = require("ui/widget/overlapgroup")
+local TextWidget      = require("ui/widget/textwidget")
+local _               = require("lumina.i18n")
+local LuminaClock     = require("lumina.data.clock")
 local LuminaFonts     = require("lumina.data.fonts")
+local LuminaPrefs     = require("lumina.data.prefs")
 local LuminaWidgets   = require("lumina.ui.widgets")
 local Literary        = require("lumina.data.literary")
 local QuoteLayout     = require("lumina.ui.quote_layout")
@@ -27,7 +32,7 @@ local BLACK = Blitbuffer.COLOR_BLACK
 local HomeClock = {}
 
 local MIN_QUOTE = 9    -- smallest quote font size (dp)
-local MAX_QUOTE = 22   -- largest quote font size (dp)
+local MAX_QUOTE = 17   -- largest quote font size (dp)
 
 local function U(n) return Screen:scaleBySize(n) end
 
@@ -67,32 +72,93 @@ local function fontSet()
     }
 end
 
--- Options (o): w, h (the size of the card), now (default: now).
-function HomeClock.build(o)
-    local W, H = o.w, o.h
-    local text, title, author = Literary.pick(o.now or os.time())
-    local show_attr = (title or "") ~= "" or (author or "") ~= ""
+-- The month has no capital inside a date in Portuguese and Spanish ("23 de dezembro"): KOReader has it with one.
+local function dateText(pattern, t)
+    return (LuminaClock.expand(pattern, t):gsub(" de (%u)", function(c) return " de " .. c:lower() end))
+end
 
-    -- The same margin above and below, so the quote is centred in the card; it is big enough for the
-    -- marks of the top of Home (top right corner) not to touch a long quote.
-    local pad_y   = U(20)
-    local inner_h = math.max(U(24), H - 2 * pad_y)
+local function free(...)
+    for _i, w in ipairs({ ... }) do w:free() end
+end
 
+-- The time at the biggest size that fits `max_w`. Its line has a lot of empty height over and under the
+-- digits: also returns how much is over them and how tall they are.
+local function timeWidget(t, size, max_w)
+    local text, w = LuminaClock.timeText(t), nil
+    while true do
+        w = TextWidget:new{ text = text, face = LuminaWidgets.titleFace(size) }
+        if w:getSize().w <= max_w or size <= 20 then break end
+        free(w)
+        size = size - 4
+    end
+    local h = w:getSize().h
+    return w, math.floor(h * 0.26), math.floor(h * 0.52)
+end
+
+-- The time with some lines under it, centred in the height; in the width too when `centred`.
+local function timeOver(W, H, time, top, digits, lines, gap, centred)
+    local out = OverlapGroup:new{ dimen = Geom:new{ w = W, h = H } }
+    local function put(w, y)
+        w.overlap_offset = { centred and math.floor((W - w:getSize().w) / 2) or 0, y }
+        out[#out + 1] = w
+    end
+    local total = digits + gap
+    for _i, l in ipairs(lines) do total = total + l:getSize().h end
+    local y = math.floor((H - total) / 2)
+    put(time, y - top)
+    y = y + digits + gap
+    for _i, l in ipairs(lines) do
+        put(l, y)
+        y = y + l:getSize().h
+    end
+    return out
+end
+
+local function plain(W, H, now)
+    -- as big as the height lets it be: the card is lower with the screen held sideways
+    local time, top, digits = timeWidget(now, math.min(104, math.floor(H / U(100) * 70)), W * 0.8)
+    local date = TextWidget:new{ text = dateText(_("%A, %B %e"), now), face = LuminaWidgets.face(20), max_width = W }
+    return timeOver(W, H, time, top, digits, { date }, U(18), true)
+end
+
+local function withQuote(W, H, now)
+    local text, title, author = Literary.pick(now)
+    local left_w = math.floor(W * 0.34)
+    local time, top, digits = timeWidget(now, 60, left_w)
+    local left = timeOver(left_w, H, time, top, digits, {
+        TextWidget:new{ text = LuminaClock.expand("%A", now), face = LuminaWidgets.face(17), bold = true, max_width = left_w },
+        TextWidget:new{ text = dateText(_("%B %e"), now), face = LuminaWidgets.secondaryFace(15), max_width = left_w },
+    }, U(14))
+
+    local x = left_w + U(24)
+    local pad_top, pad_bottom = U(34), U(6)     -- (at the top are the marks of the views)
     local quote = QuoteLayout.build{
-        quote = text, title = title, author = author, show_attribution = show_attr,
-        width = W, height = inner_h, min_size = MIN_QUOTE, max_size = MAX_QUOTE,
-        attr_scale = 0.75, min_attr_size = 10, attr_one_line = true,
+        quote = text, title = title, author = author,
+        show_attribution = (title or "") ~= "" or (author or "") ~= "",
+        width = W - x, height = math.max(U(24), H - pad_top - pad_bottom), min_size = MIN_QUOTE, max_size = MAX_QUOTE,
+        attr_scale = 0.8, min_attr_size = 10, attr_one_line = true,
         fonts = fontSet(), emphasis = QuoteLayout.EMPHASIS.bold, line_spacing = 1.0,
         fg = BLACK, accent = BLACK, muted = BLACK,
         align = "left", align_attribution = "left",
     }
-
-    local box = FrameContainer:new{
-        width = W, height = H, bordersize = 0,
-        padding_left = 0, padding_right = 0, padding_top = pad_y, padding_bottom = pad_y,
-        quote,
+    quote.overlap_offset = { x, pad_top }
+    local rule = LineWidget:new{
+        dimen = Geom:new{ w = math.max(1, U(1)), h = H - 2 * U(22) }, background = Blitbuffer.COLOR_GRAY,
     }
-    return LuminaWidgets.fixed(W, H, box)
+    rule.overlap_offset = { left_w + U(8), U(22) }
+    return OverlapGroup:new{ dimen = Geom:new{ w = W, h = H }, left, rule, quote }
+end
+
+function HomeClock.signature()
+    return table.concat({
+        LuminaFonts.signature(), tostring(LuminaPrefs.get("clock_quote") == true), tostring(LuminaClock.clock24()),
+    }, "|")
+end
+
+-- Options (o): w, h (the size of the card), now (default: now).
+function HomeClock.build(o)
+    local card = LuminaPrefs.get("clock_quote") == true and withQuote or plain
+    return LuminaWidgets.fixed(o.w, o.h, card(o.w, o.h, o.now or os.time()))
 end
 
 return HomeClock

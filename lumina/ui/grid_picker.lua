@@ -61,15 +61,15 @@ end
 
 -- ── The drawing ──
 
-local Preview = Widget:extend{ width = 0, height = 0, m = nil }
+local Preview = Widget:extend{ width = 0, height = 0, m = nil, pad = 14, radius = 16 }
 
 function Preview:init() self.dimen = Geom:new{ w = self.width, h = self.height } end
 function Preview:getSize() return self.dimen end
 
 function Preview:paintTo(bb, x, y)
     self.dimen.x, self.dimen.y = x, y
-    local m, pad = self.m, U(14)
-    bb:paintRoundedRect(x, y, self.width, self.height, PANEL, U(16))
+    local m, pad = self.m, U(self.pad)
+    bb:paintRoundedRect(x, y, self.width, self.height, PANEL, U(self.radius))
     local k = math.min((self.width - 2 * pad) / m.width, (self.height - 2 * pad) / m.height)
     local x0 = x + math.floor((self.width - m.width * k) / 2)
     local y0 = y + math.floor((self.height - m.height * k) / 2)
@@ -84,6 +84,11 @@ function Preview:paintTo(bb, x, y)
             bb:paintRect(x0, y0 + at(top + m.h + m.tag), at(m.width), math.max(2, at(m.board)), BOARD)
         end
     end
+end
+
+-- A small one, for the row of a grid.
+function GridPicker.thumb(m, w, h)
+    return Preview:new{ width = w, height = h, m = m, pad = 5, radius = 7 }
 end
 
 -- ── The numbers ──

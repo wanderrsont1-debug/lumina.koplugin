@@ -70,13 +70,13 @@ function ProgressTag:paintTo(bb, x, y)
         return
     end
     local bar_h = math.max(3, U(6))
-    local bar_w = self.w - ts.w - U(7)
-    if bar_w >= U(16) then
+    local bar_w = ts and (self.w - ts.w - U(7)) or self.w
+    do
         local by, r = y + math.floor((self.h - bar_h) / 2), math.floor(bar_h / 2)
         bb:paintRoundedRect(x, by, bar_w, bar_h, self.track, r)
         bb:paintRoundedRect(x, by, math.max(bar_h, math.floor(bar_w * self.pct)), bar_h, BLACK, r)
     end
-    self.label:paintTo(bb, x + self.w - ts.w, ty)
+    if self.label then self.label:paintTo(bb, x + self.w - ts.w, ty) end
 end
 
 function ProgressTag:free()
@@ -105,9 +105,12 @@ function ProgressTag.make(o)
         end
         return ProgressTag:new{ w = o.w, h = o.h, mark = "next", label = label }
     end
+    -- A narrow cover has no room for both: only the bar, for all of them, whatever their number is.
+    local widest = text("88%")
+    local label = widest:getSize().w + U(7) + U(18) <= o.w and text(math.max(1, math.floor(pct * 100 + 0.5)) .. "%") or nil
+    widest:free()
     return ProgressTag:new{
-        w = o.w, h = o.h, pct = math.min(1, pct), track = o.track or Blitbuffer.COLOR_LIGHT_GRAY,
-        label = text(math.max(1, math.floor(pct * 100 + 0.5)) .. "%"),
+        w = o.w, h = o.h, pct = math.min(1, pct), track = o.track or Blitbuffer.COLOR_LIGHT_GRAY, label = label,
     }
 end
 

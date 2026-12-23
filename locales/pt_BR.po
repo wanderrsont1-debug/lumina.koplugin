@@ -2530,9 +2530,6 @@ msgstr "Relógio de 24 horas"
 msgid "At least one option must stay on."
 msgstr "Pelo menos uma opção precisa ficar ligada."
 
-msgid "Literary clock (only English)"
-msgstr "Relógio literário (só em inglês)"
-
 msgid "Main menu"
 msgstr "Menu principal"
 
@@ -2670,3 +2667,24 @@ msgstr "Esta escolha vale para o aparelho em pé."
 
 msgid "This choice is for the screen held sideways."
 msgstr "Esta escolha vale para o aparelho deitado."
+
+msgid "Line from a book"
+msgstr "Frase de livro"
+
+msgid "Beside the clock, a line from a book that mentions the time. The lines are only in English."
+msgstr "Ao lado do relógio, uma frase de livro que cita a hora. As frases são só em inglês."
+
+msgid "%B %e"
+msgstr "%e de %B"
+
+msgid "%A, %B %e"
+msgstr "%A, %e de %B"
+
+msgid "Restarting…"
+msgstr "Reiniciando…"
+
+msgid "KOReader will be back in a moment."
+msgstr "O KOReader volta em instantes."
+
+msgid "Going to sleep…"
+msgstr "Suspendendo…"
