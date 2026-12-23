@@ -830,7 +830,6 @@ function KoboldSettings:getPageDefinition(page_id)
                         KoboldEditors.confirm(_("Load the missing covers for all books now?"), _("Start"), prepareCovers)
                     end,
                 },
-                -- No "Check for updates" row: this copy has its own fixes and an official release would erase them.
             },
         }
     end

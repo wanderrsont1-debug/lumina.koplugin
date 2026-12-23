@@ -2,7 +2,7 @@
 -- The one file with the plugin's facts. KOReader reads `name`, `fullname` and
 -- `description` for Plugin management; the rest (version, repo, license, the
 -- folder, icon paths, debug mode) is used by KiKome itself — About, the
--- updater, the icons — through require("kobold.meta"), which main.lua points
+-- icons — through require("kobold.meta"), which main.lua points
 -- at this file.
 -- `name` stays "kobold" so it matches main.lua and any saved enable/disable
 -- choice. Change VERSION here when releasing.

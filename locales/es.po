@@ -1426,63 +1426,6 @@ msgstr "Ajustes de Wi-Fi"
 msgid "Scanning for networks…"
 msgstr "Buscando redes…"
 
-msgid "no JSON reader"
-msgstr "sin lector de JSON"
-
-msgid "bad release data"
-msgstr "datos de versión no válidos"
-
-msgid "Cannot find KiKome's folder. Please update manually."
-msgstr "No se encuentra la carpeta de KiKome. Actualiza manualmente."
-
-msgid "Downloading KiKome %s…"
-msgstr "Descargando KiKome %s…"
-
-msgid "Download failed: "
-msgstr "Falló la descarga: "
-
-msgid "Installing the update failed. Please update manually."
-msgstr "Falló la instalación de la actualización. Actualiza manualmente."
-
-msgid "Installing the update failed. The previous version was restored."
-msgstr "Falló la instalación de la actualización. Se restauró la versión anterior."
-
-msgid "KiKome %s is installed.\n\nRestart KOReader to use it?"
-msgstr "KiKome %s está instalado.\n\n¿Reiniciar KOReader para usarlo?"
-
-msgid "Restart now"
-msgstr "Reiniciar ahora"
-
-msgid "Later"
-msgstr "Más tarde"
-
-msgid "Please restart KOReader to use the new version."
-msgstr "Reinicia KOReader para usar la nueva versión."
-
-msgid "KiKome %s is available. You have %s."
-msgstr "KiKome %s está disponible. Tienes la versión %s."
-
-msgid "Download and install now?"
-msgstr "¿Descargar e instalar ahora?"
-
-msgid "Install"
-msgstr "Instalar"
-
-msgid "Could not read the installed version."
-msgstr "No se pudo leer la versión instalada."
-
-msgid "Checking for updates…"
-msgstr "Buscando actualizaciones…"
-
-msgid "Could not check for updates: "
-msgstr "No se pudo buscar actualizaciones: "
-
-msgid "KiKome is up to date (%s)."
-msgstr "KiKome está actualizado (%s)."
-
-msgid "KiKome %s is out, but its download is not ready yet."
-msgstr "KiKome %s ya salió, pero su descarga todavía no está lista."
-
 msgid "Start with"
 msgstr "Iniciar con"
 
