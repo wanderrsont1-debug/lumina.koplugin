@@ -90,6 +90,8 @@ local function dirsChanged(dirs)
     return false
 end
 
+local revision = 0   -- see LuminaLibrary.revision
+
 -- Walks the KOReader home directory (bounded by depth and file count) and
 -- returns books sorted by modification time, newest first:
 -- { { file, mtime, size }, ... }. Cached until a walked folder changes.
@@ -147,6 +149,14 @@ end
 -- book was deleted, for example).
 function LuminaLibrary.invalidate()
     library_cache = nil
+    revision = revision + 1
+end
+
+-- A number that changes when the books or what is known of them may have changed: something here
+-- was forgotten, or a folder of the library is not as it was in the last scan. Cheap: it never scans.
+function LuminaLibrary.revision()
+    if library_cache and dirsChanged(library_cache.dirs) then LuminaLibrary.invalidate() end
+    return revision
 end
 
 -- A stamp that changes whenever the book's sidecar changes: the sidecar
@@ -268,7 +278,7 @@ local docinfo_memo = {}  -- [file] = { stamp, info }
 -- KOReader changed a book's metadata (see widgets.lua).
 function LuminaLibrary.forgetDocInfo()
     docinfo_memo = {}
-    library_cache = nil
+    LuminaLibrary.invalidate()
 end
 
 -- Forgets EVERYTHING Lumina remembers about the books: the library scan, the
@@ -408,6 +418,7 @@ end
 -- whole seconds, so it does not tell two changes in the same second apart.)
 function LuminaLibrary.forgetBook(file)
     docinfo_memo[file] = nil
+    revision = revision + 1
     if disk_entries and disk_entries[file] then
         disk_entries[file] = nil
         disk_dirty = true

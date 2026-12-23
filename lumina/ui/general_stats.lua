@@ -43,16 +43,13 @@
 -- side (or up and down) or tap the dots. A card grows a little when there is room (the bars
 -- get taller) and the screen is the same on a phone, an e-reader or in landscape.
 --
--- Speed: the screen is painted at once with the tab chosen and its cards come a moment
--- later (the first time a tab is opened, its numbers are read from the database then; see
--- data/stats.lua). What is slowest comes after that, card by card: the pages and books of a
--- range, the covers of Most read and the library count show "..." and draw again when they are
--- ready. The bars and squares are drawn directly instead of being one widget each.
+-- Drawing: on e-ink every draw is a visible change, so the cards are drawn ONCE, when all they show
+-- (numbers, books, covers) has been read. The first time a tab is opened its pill turns black at
+-- once, what was on the screen stays while the data is read in small steps (so a tap is still
+-- handled between them), and then only the part under the tabs changes. See setView and redraw.
+-- What was read is kept after the screen is closed, until there is new reading or the library
+-- changes (see signature). The bars and squares are drawn directly instead of being one widget each.
 -- Every card and query is timed in KOReader's log ("[lumina perf] stats ...").
---
--- Covers: the first time a book's cover is drawn on this screen it is a grey placeholder
--- (the same shape), the screen is painted, and only then the cover is read and drawn
--- (see coverOrPlaceholder / scheduleCovers), so the person sees that something loads.
 --
 --   require("lumina.ui.general_stats").show()
 
@@ -80,7 +77,6 @@ local logger          = require("logger")
 local _               = require("lumina.i18n")
 local CoverBadge      = require("lumina.ui.cover_badge")
 local LuminaClock     = require("lumina.data.clock")
-local LuminaCovers    = require("lumina.data.covers")
 local LuminaDates     = require("lumina.data.dates")
 local LuminaPerf      = require("lumina.data.perf")
 local LuminaPrefs     = require("lumina.data.prefs")
@@ -876,68 +872,14 @@ local function bareEmpty(w, h, message)
 end
 
 -- ── Covers ─────────────────────────────────────────────────────────────────
--- Reading a cover (the first time in a session) is the slow part of a card that has covers.
--- So a book whose cover has not been drawn yet is a grey placeholder of the same shape: the
--- screen is painted with those, and ONE step after the paint the covers are read and the screen
--- is drawn again with them (scheduleCovers). A cover drawn once is not a placeholder again.
-local cover_ready = {}   -- [file] = true once its cover has been read
-
 -- The widget of a book's cover for a cw x ch slot, with the size it takes (bw x bh), for a cover
--- that is drawn over with badges. `file` nil is a placeholder that waits for nothing (the books
--- of the card are not known yet). The fourth value is true for a placeholder.
-function GeneralStats:coverOrPlaceholder(file, cw, ch, radius)
-    if not file or not cover_ready[file] then
-        if file then
-            self.cover_wait = self.cover_wait or {}
-            self.cover_order = self.cover_order or {}
-            local asked = self.cover_wait[file]
-            if not asked then
-                self.cover_order[#self.cover_order + 1] = file   -- the order the cards asked for them
-                self.cover_wait[file] = { w = cw, h = ch }
-            elseif cw > asked.w then
-                self.cover_wait[file] = { w = cw, h = ch }
-            end
-        end
-        return rect(cw, ch, PLACEHOLDER, radius or U(6)), cw, ch, true
-    end
+-- that is drawn over with badges. A grey shape in its place when the cover cannot be made.
+function GeneralStats:cover(file, cw, ch, radius)
     local ok_c, cover = pcall(LuminaWidgets.makeCover, file, cw, ch)
+    if not ok_c or not cover then return rect(cw, ch, PLACEHOLDER, radius or U(6)), cw, ch end
     local ok_b, bw, bh = pcall(LuminaWidgets.coverBox, file, cw, ch)
-    if not ok_c or not cover then
-        return rect(cw, ch, PLACEHOLDER, radius or U(6)), cw, ch, true
-    end
     if not ok_b or not bw or not bh then bw, bh = cw, ch end
-    return cover, bw, bh, false
-end
-
--- Reads the covers that the screen just painted as placeholders and draws it again. They are read
--- in small batches (LuminaCovers.warm), in the order the cards asked for them, so a tap is handled
--- between batches; the screen is drawn again ONCE, when the last one is read. A newer build (a tap
--- that changes the screen) drops the batches that were left; it asks for what is missing itself.
--- Called at the end of every build; does nothing when no cover is waiting.
-function GeneralStats:scheduleCovers()
-    local wait, order = self.cover_wait, self.cover_order
-    self.cover_wait, self.cover_order = nil, nil
-    if not wait or next(wait) == nil then return end
-    self.cover_token = (self.cover_token or 0) + 1
-    local token = self.cover_token
-    local jobs = {}
-    for _i, file in ipairs(order or {}) do
-        local asked = wait[file]
-        if asked then jobs[#jobs + 1] = { file = file, w = asked.w, h = asked.h } end
-    end
-    later(function()
-        if self.closed or token ~= self.cover_token then return end
-        local t = mark()
-        LuminaCovers.warm(jobs, {
-            should_stop = function() return self.closed or token ~= self.cover_token end,
-            on_loaded = function(file) cover_ready[file] = true end,
-            on_done = function()
-                if self.closed or token ~= self.cover_token then return end
-                logged("stats covers", t, "covers=%d", #jobs)
-                if not self.lazy then self:redraw() end
-            end,
-        })
-    end)
+    return cover, bw, bh
 end
 
 -- The badge of the first book, drawn INSIDE its cover, centred at the bottom: a small black pill with
@@ -1002,18 +944,20 @@ function GeneralStats:rangeBack(range)
     return 0
 end
 
-function GeneralStats:general()
+-- The numbers of a range (`back`: how many months or years ago), pages and books included.
+function GeneralStats:rangeData(range, back)
     self.cache.general = self.cache.general or {}
-    local range = self.range
-    local back = self:rangeBack(range)
     local key = (back > 0) and (range .. ":" .. back) or range
     local d = self.cache.general[key]
     if d == nil then
-        d = LuminaStats.general(range, nil, back) or false
+        d = LuminaStats.general(range, true, back) or LuminaStats.general(range, nil, back) or false
         self.cache.general[key] = d
     end
-    if d and d.pending then self:scheduleSlow() end
     return d or nil
+end
+
+function GeneralStats:general()
+    return self:rangeData(self.range, self:rangeBack(self.range))
 end
 
 -- The last 7 days and this year, for the Goals screen (kept until the refresh button): { week, year }.
@@ -1025,19 +969,6 @@ function GeneralStats:goalData()
         }
     end
     return self.cache.goals
-end
-
--- The pages and books of a range come from the slowest query there is (see data/stats.lua): the
--- card is painted with "..." in their place (see scheduleSlow).
-function GeneralStats:computeExtra(range, back)
-    back = back or 0
-    local key = (back > 0) and (range .. ":" .. back) or range
-    local d = self.cache.general and self.cache.general[key]
-    if not d or not d.pending then return end
-    local t = mark()
-    local full = LuminaStats.general(range, true, back)
-    logged("stats extra " .. key, t)
-    if full then self.cache.general[key] = full else d.pending = nil end
 end
 
 -- Everything ever read: { seconds, pages, days, books, first }.
@@ -1080,77 +1011,14 @@ local function countLibrary()
     return (ok and res and res.total > 0) and res or false
 end
 
--- Counts the library (once, the result is also kept for two minutes for the next screen).
-function GeneralStats:computeLibrary()
-    if self.cache.library ~= nil then return end
-    local t = mark()
-    local counts = countLibrary()
-    logged("stats library", t)
-    if counts then
-        Module.library_memo = { at = os.time(), counts = counts }
-    end
-    self.cache.library = counts
-end
-
--- The library by status, or nil. The second value is true while it has not been counted:
--- counting reads every book's file of progress (see scheduleSlow).
+-- The library by status, or nil. Counting it reads every book's file of progress.
 function GeneralStats:library()
-    local c = self.cache.library
-    if c ~= nil then return c or nil, false end
-    local m = Module.library_memo
-    if m and os.time() - m.at < 120 then
-        self.cache.library = m.counts
-        return m.counts or nil, false
-    end
-    self:scheduleSlow()
-    return nil, true
-end
-
--- The slow things of a tab (the pages and books of a range, the files and covers of Most read, the
--- library count) are not worked out while the screen is built: their cards show "..." and ONE step
--- after the paint works out all that the tab is waiting for and draws it again, so the screen is
--- not refreshed once for each of them.
-function GeneralStats:scheduleSlow()
-    local range = self.range
-    local back = self:rangeBack(range)
-    local qkey = (back > 0) and (range .. ":" .. back) or range
-    self.slow_queued = self.slow_queued or {}
-    if self.slow_queued[qkey] then return end
-    self.slow_queued[qkey] = true
-    later(function()
-        self.slow_queued[qkey] = nil
-        if self.closed then return end
+    if self.cache.library == nil then
         local t = mark()
-        if range == "all" then
-            if self.cache.library == nil then
-                self:computeLibrary()
-                logged("stats slow library", t)
-                if self.range == "all" and not self.lazy then self:redraw() end
-                if not self.closed and self.range == "all" then
-                    self:scheduleSlow()
-                end
-                return
-            end
-            self.cache.top = self.cache.top or {}
-            if self.cache.top.all == nil then
-                self:computeTop("all", 0)
-                logged("stats slow all_top", t)
-                if self.range == "all" and not self.lazy then self:redraw() end
-                if not self.closed and self.range == "all" and self.cache.authors == nil then
-                    self:scheduleSlow()   -- the authors of the Habits card come next
-                end
-                return
-            end
-            self:computeAuthors()
-            logged("stats slow all_authors", t)
-            if self.range == "all" and not self.lazy then self:redraw() end
-            return
-        end
-        self:computeExtra(range, back)
-        self:computeTop(range, back)
-        logged("stats slow " .. qkey, t)
-        if self.range == range and self:rangeBack(range) == back and not self.lazy then self:redraw() end
-    end)
+        self.cache.library = countLibrary()
+        logged("stats library", t)
+    end
+    return self.cache.library or nil
 end
 
 -- ── The cards ──────────────────────────────────────────────────────────────
@@ -1173,7 +1041,7 @@ function GeneralStats:cardOverview(w, h)
 
     local function num(v)
         if v ~= nil then return tostring(v) end
-        return d.pending and "…" or "–"
+        return "–"
     end
     local middle_metric
     if self.range == "week" then
@@ -1289,11 +1157,8 @@ end
 -- is in the top line of the card, centred over the first cover, and "Most read" is at the right; #2 and #3 are small grey pills
 -- with a thumbnail, the rank and the time. Not interactive.
 function GeneralStats:cardAllTop(w, h, bare)
-    local top, pending = self:topData()
-    if pending then
-        -- the books are not known yet: three placeholders in their places
-        top = { { pending = true }, { pending = true }, { pending = true } }
-    elseif not top then
+    local top = self:topData()
+    if not top then
         if bare then return bareEmpty(w, h, _("No reading in this period.")) end
         return emptyCard(w, h, _("No reading in this period."))
     end
@@ -1326,10 +1191,10 @@ function GeneralStats:cardAllTop(w, h, bare)
         cov_w = math.floor(cov_w * SHRINK)
         local cov_h = math.floor(cov_w * 1.5)
 
-        local cover, bw, bh = self:coverOrPlaceholder(it.file, cov_w, cov_h, U(8))
+        local cover, bw, bh = self:cover(it.file, cov_w, cov_h, U(8))
         local layers = OverlapGroup:new{ dimen = Geom:new{ w = bw, h = bh }, cover }
         -- the "#1" badge inside the cover, centred at the bottom
-        local rank = rankPill(bw - 2 * inset, (not it.pending) and compactTime(it.seconds) or nil)
+        local rank = rankPill(bw - 2 * inset, compactTime(it.seconds))
         local rs = rank:getSize()
         rank.overlap_offset = { math.max(0, math.floor((bw - rs.w) / 2)), math.max(0, bh - rs.h - inset) }
         layers[#layers + 1] = rank
@@ -1363,9 +1228,9 @@ function GeneralStats:cardAllTop(w, h, bare)
             local pad_s = U(5)
             local th = math.max(U(28), math.floor((slot_h - 2 * pad_s) * SHRINK))
             local tw = math.max(U(18), math.floor(th / 1.5))
-            local thumb = self:coverOrPlaceholder(it.file, tw, th, U(4))
+            local thumb = self:cover(it.file, tw, th, U(4))
             local meta_w = math.max(U(22), side_w - 2 * pad_s - tw - U(5))
-            local time_str = it.pending and "…" or compactTime(it.seconds)
+            local time_str = compactTime(it.seconds)
             local info = VerticalGroup:new{
                 align = "left",
                 fitText("#" .. idx, { 10, 9 }, meta_w, { secondary = true, bold = true, color = MIDTEXT }),
@@ -1408,11 +1273,7 @@ end
 
 -- The library by status: clean text breakdown inside a square card.
 function GeneralStats:cardLibrary(w, h, bare)
-    local lib, pending = self:library()
-    if pending then
-        if bare then return bareEmpty(w, h, "...") end
-        return emptyCard(w, h, "...")
-    end
+    local lib = self:library()
 
     local rows
     local total_str
@@ -1602,7 +1463,7 @@ local function bookFiles(list)
     return files
 end
 
--- Works out the books read the most in a range, with their files (see scheduleSlow).
+-- Works out the books read the most in a range, with their files.
 function GeneralStats:computeTop(range, back)
     back = back or 0
     local tkey = (back > 0) and (range .. ":" .. back) or range
@@ -1688,16 +1549,11 @@ function GeneralStats:computeTop(range, back)
 end
 
 -- The books read the most in the tab in view, with their files: { { title, seconds, file } }, or nil
--- when there are none. The second value is true while it has not been worked out: finding the
--- files reads the library.
+-- when there are none.
 function GeneralStats:topData()
-    self.cache.top = self.cache.top or {}
     local back = self:rangeBack(self.range)
-    local tkey = (back > 0) and (self.range .. ":" .. back) or self.range
-    local c = self.cache.top[tkey]
-    if c ~= nil then return c or nil, false end
-    self:scheduleSlow()
-    return nil, true
+    self:computeTop(self.range, back)
+    return self.cache.top[(back > 0) and (self.range .. ":" .. back) or self.range] or nil
 end
 
 -- How the Most read card is laid out for a card w px wide: four covers (three on a very narrow
@@ -1725,25 +1581,22 @@ end
 -- The covers of the books read the most, side by side, the one read the most first, with the time
 -- read on each in the black pill of the covers.
 function GeneralStats:cardTop(w, h)
-    local top, pending = self:topData()
-    if not pending and not top then return emptyCard(w, h, _("No reading in this period.")) end
+    local top = self:topData()
+    if not top then return emptyCard(w, h, _("No reading in this period.")) end
     local L = topLayout(w)
     local head = headRow(L.inner, _("Most read"), nil)
-    -- the books are not known yet: the places of the covers are grey placeholders
-    local n = pending and L.slots or math.min(L.slots, #top)
+    local n = math.min(L.slots, #top)
     local inset = CoverBadge.inset()
 
     local row = HorizontalGroup:new{ align = "top" }
     for i = 1, n do
-        local it = pending and { pending = true } or top[i]
-        local cover, bw, bh = self:coverOrPlaceholder(it.file, L.cw, L.cov_h)
+        local it = top[i]
+        local cover, bw, bh = self:cover(it.file, L.cw, L.cov_h)
         local on_cover = OverlapGroup:new{ dimen = Geom:new{ w = bw, h = bh }, cover }
-        if not it.pending then
-            local pill = CoverBadge.pill(compactTime(it.seconds), nil, bw - 2 * inset, 12)
-            local ps = pill:getSize()
-            pill.overlap_offset = { math.max(0, math.floor((bw - ps.w) / 2)), math.max(0, bh - ps.h - inset) }
-            on_cover[#on_cover + 1] = pill
-        end
+        local pill = CoverBadge.pill(compactTime(it.seconds), nil, bw - 2 * inset, 12)
+        local ps = pill:getSize()
+        pill.overlap_offset = { math.max(0, math.floor((bw - ps.w) / 2)), math.max(0, bh - ps.h - inset) }
+        on_cover[#on_cover + 1] = pill
         if i > 1 then row[#row + 1] = HorizontalSpan:new{ width = L.gap } end
         row[#row + 1] = CenterContainer:new{ dimen = Geom:new{ w = L.cw, h = L.cov_h }, on_cover }
     end
@@ -1752,13 +1605,14 @@ function GeneralStats:cardTop(w, h)
     }, true)
 end
 
--- The authors read the most, ever (see scheduleSlow): { { name, seconds, books } }, or false when
--- there are none. One plain query, so it comes after the covers of Most read.
-function GeneralStats:computeAuthors()
-    if self.cache.authors ~= nil then return end
-    local t = mark()
-    self.cache.authors = LuminaStats.authors(3) or false
-    logged("stats authors", t)
+-- The authors read the most, ever: { { name, seconds, books } }, or nil when there are none.
+function GeneralStats:authors()
+    if self.cache.authors == nil then
+        local t = mark()
+        self.cache.authors = LuminaStats.authors(3) or false
+        logged("stats authors", t)
+    end
+    return self.cache.authors or nil
 end
 
 -- All-time Habits, one card for how you read:
@@ -1834,12 +1688,8 @@ function GeneralStats:cardHabits(w, h, x, y)
     local rank_w = U(14)
     local right_col = VerticalGroup:new{ align = "left", grey(_("Top authors"), 12, right_w) }
     right_col[#right_col + 1] = VerticalSpan:new{ width = U(5) }
-    local authors = self.cache.authors
-    if authors == nil then
-        -- not worked out yet: it is read after the paint and the card is drawn again (see scheduleSlow)
-        self:scheduleSlow()
-        right_col[#right_col + 1] = grey("…", 14)
-    elseif not authors or #authors == 0 then
+    local authors = self:authors()
+    if not authors or #authors == 0 then
         right_col[#right_col + 1] = grey(_("No authors yet"), 13, right_w)
     else
         for i, it in ipairs(authors) do
@@ -1980,7 +1830,7 @@ function GeneralStats:cardMonth(w, h, x, y)
 
     local function num(v)
         if v ~= nil then return tostring(v) end
-        return d.pending and "…" or "–"
+        return "–"
     end
     local metrics, metrics_h = cellsRow(metrics_w, {
         { value = num(d.pages),       caption = _("Pages") },
@@ -2167,9 +2017,8 @@ end
 -- The books of the week (or of the day that is tapped) as a list in one grey box under "Most read", the
 -- most read first. Each row: the cover, the title and, under it, the author and how much of the book is
 -- read now (a finished book is 100%); at the right the time read and, under it, the pages read of that
--- book in the period. What is not known is left out. `g` is weekListGeom. `pending`: the books are not
--- known yet (grey placeholders where the covers and the texts will be).
-function GeneralStats:weekList(w, g, list, pending)
+-- book in the period. What is not known is left out. `g` is weekListGeom.
+function GeneralStats:weekList(w, g, list)
     local Library
     pcall(function() Library = require("lumina.data.library") end)
     local text_w = g.iw - g.cw - g.side_gap
@@ -2188,36 +2037,30 @@ function GeneralStats:weekList(w, g, list, pending)
         return row
     end
 
-    for i = 1, pending and g.n or math.min(g.n, #list) do
-        local it = pending and {} or list[i]
-        local cover = self:coverOrPlaceholder(it.file, g.cw, g.ch, U(3))
+    for i = 1, math.min(g.n, #list) do
+        local it = list[i]
+        local cover = self:cover(it.file, g.cw, g.ch, U(3))
         local block = VerticalGroup:new{ align = "left" }
-        if pending then
-            block[1] = rect(math.floor(text_w * 0.5), U(12), PLACEHOLDER, U(4))
-            block[2] = VerticalSpan:new{ width = U(8) }
-            block[3] = rect(math.floor(text_w * 0.32), U(9), PLACEHOLDER, U(4))
-        else
-            local info
-            if Library and it.file then
-                local ok, got = pcall(Library.getDocInfoCached, it.file)
-                if ok then info = got end
-            end
-            local parts = {}
-            if info and type(info.authors) == "string" and info.authors ~= "" then
-                parts[1] = (info.authors:gsub("\n", ", "))
-            end
-            local pct = info and ((info.status == "complete") and 100
-                or (tonumber(info.percent) and math.floor(info.percent * 100 + 0.5))) or nil
-            if pct then parts[#parts + 1] = string.format(_("%d%% read"), pct) end
-            block[1] = line(text(durationText(it.seconds), 14, { bold = true }), function(room)
-                return TextWidget:new{
-                    text = it.title, face = LuminaWidgets.titleFace(boosted(15)), bold = true, max_width = room,
-                }
-            end)
-            local pages = it.pages and grey(pagesText(it.pages), 12) or nil
-            if #parts > 0 or pages then
-                block[2] = line(pages, function(room) return grey(table.concat(parts, "  ·  "), 12, room) end)
-            end
+        local info
+        if Library and it.file then
+            local ok, got = pcall(Library.getDocInfoCached, it.file)
+            if ok then info = got end
+        end
+        local parts = {}
+        if info and type(info.authors) == "string" and info.authors ~= "" then
+            parts[1] = (info.authors:gsub("\n", ", "))
+        end
+        local pct = info and ((info.status == "complete") and 100
+            or (tonumber(info.percent) and math.floor(info.percent * 100 + 0.5))) or nil
+        if pct then parts[#parts + 1] = string.format(_("%d%% read"), pct) end
+        block[1] = line(text(durationText(it.seconds), 14, { bold = true }), function(room)
+            return TextWidget:new{
+                text = it.title, face = LuminaWidgets.titleFace(boosted(15)), bold = true, max_width = room,
+            }
+        end)
+        local pages = it.pages and grey(pagesText(it.pages), 12) or nil
+        if #parts > 0 or pages then
+            block[2] = line(pages, function(room) return grey(table.concat(parts, "  ·  "), 12, room) end)
         end
         if i > 1 then rows[#rows + 1] = VerticalSpan:new{ width = g.gap } end
         rows[#rows + 1] = HorizontalGroup:new{
@@ -2240,7 +2083,7 @@ function GeneralStats:cardWeek(w, h, x, y)
     local b = sel and d.buckets[sel]
 
     -- the time and, beside it, the pages: the average of a day, or the day that is tapped. The pages of
-    -- each day come with the slow query of the range (see data/stats.lua): until then "…" is shown.
+    -- each day are left out when they are not known.
     local caption = b and LuminaDates.format("%a %d %b", b.ts) or _("Reading time")
     local pages_by_day = (d.buckets[1] and d.buckets[1].pages ~= nil)
     local value
@@ -2248,8 +2091,6 @@ function GeneralStats:cardWeek(w, h, x, y)
         value = durationText(b.seconds)
         if pages_by_day then
             value = value .. "  ·  " .. pagesText(b.pages)
-        elseif d.pending then
-            value = value .. "  ·  …"
         end
     else
         value = durationText(d.seconds / 7)
@@ -2257,8 +2098,6 @@ function GeneralStats:cardWeek(w, h, x, y)
             local total_pages = 0
             for _i, bk in ipairs(d.buckets) do total_pages = total_pages + (bk.pages or 0) end
             value = value .. "  ·  " .. pagesText(total_pages / 7)
-        elseif d.pending then
-            value = value .. "  ·  …"
         end
         value = string.format(_("%s / day"), value)
     end
@@ -2283,7 +2122,7 @@ function GeneralStats:cardWeek(w, h, x, y)
         }
     end
 
-    local top, pending = self:topData()
+    local top = self:topData()
     local books_list = top
     local sub_caption = _("Most read")
     local sub_right = nil
@@ -2307,7 +2146,7 @@ function GeneralStats:cardWeek(w, h, x, y)
     -- The list takes at most a little over half of the height there is for it and the bars. Its rows are
     -- as many as the books of the week (three at most), so tapping a day never moves anything.
     local fixed_h = 2 * pad + head_h + gap + label_gap + label_h + div_gap + sub_head_h + cov_gap
-    local geom = weekListGeom(inner, math.floor((h - fixed_h) * 0.55), pending and 3 or clamp(#(top or {}), 1, 3))
+    local geom = weekListGeom(inner, math.floor((h - fixed_h) * 0.55), clamp(#(top or {}), 1, 3))
     local cov_h = geom.h
     local bar_h = math.max(U(40), h - fixed_h - cov_h)
 
@@ -2335,14 +2174,13 @@ function GeneralStats:cardWeek(w, h, x, y)
     local marks = labelRow(inner, col_w, labels, 12)
 
     local bottom_box
-    if not pending and (not books_list or #books_list == 0) then
+    if not books_list or #books_list == 0 then
         local msg = b and _("No reading on this day.") or _("No reading in this period.")
         bottom_box = greyPanel(inner, cov_h, U(8), CenterContainer:new{
             dimen = Geom:new{ w = inner - U(16), h = cov_h - U(16) }, grey(msg, 13, inner - U(32)),
         })
     else
-        -- the books are not known yet: the places of the covers are grey placeholders
-        bottom_box = self:weekList(inner, geom, books_list, pending)
+        bottom_box = self:weekList(inner, geom, books_list)
     end
 
     local group = VerticalGroup:new{
@@ -3039,7 +2877,7 @@ end
 -- slides sideways (a swipe that starts on the card: onSwipeStats), as the recent books of Home: a swipe moves
 -- the covers that were fully showing. The covers are cut at the edges of the window (see finishedLayout) and
 -- stand on a wooden board under them. Only the covers that show are drawn; they are grey placeholders until
--- they are read (see coverOrPlaceholder). `key` tells which shelf it is (Goals or Year, and the year): when it
+-- they are read. `key` tells which shelf it is (Goals or Year, and the year): when it
 -- is not the one that was showing, the row starts from the first cover again.
 -- x, y: where the card is on the screen (the swipe has to start inside it).
 function GeneralStats:finishedShelf(w, h, x, y, list, year, small, key)
@@ -3071,7 +2909,7 @@ function GeneralStats:finishedShelf(w, h, x, y, list, year, small, key)
     local last = math.min(n, math.ceil((offset + L.inner) / L.step))
     local row = HorizontalGroup:new{ align = "top" }
     for i = first, last do
-        local cover = self:coverOrPlaceholder(list[i].file, L.cw, L.cov_h)
+        local cover = self:cover(list[i].file, L.cw, L.cov_h)
         if i > first then row[#row + 1] = HorizontalSpan:new{ width = L.gap } end
         row[#row + 1] = CenterContainer:new{ dimen = Geom:new{ w = L.cw, h = L.cov_h }, cover }
     end
@@ -3167,6 +3005,31 @@ end
 
 local RANGES = { "week", "month", "year", "all" }
 
+-- What was read is kept for the next time the screen opens: { sig, at, cache, warm }.
+local KEEP_S = 30 * 60   -- at most (a status changed outside Lumina leaves no trace in the signature)
+local kept
+
+-- Changes when what the cards show may have changed: another day, new reading, a book opened,
+-- the library or the status of a book.
+local function signature()
+    local parts = { os.date("%Y-%m-%d"), tostring(LuminaStats.fingerprint()) }
+    pcall(function() parts[3] = tostring(require("lumina.data.library").revision()) end)
+    pcall(function()
+        local last = require("readhistory").hist[1]
+        parts[4] = last and (tostring(last.file) .. ":" .. tostring(last.time)) or "-"
+    end)
+    return table.concat(parts, "|")
+end
+
+-- self.cache: the numbers read; self.warm: the views (tabs and "goals") that have all of theirs.
+function GeneralStats:useKept(fresh)
+    local sig = signature()
+    if fresh or not kept or kept.sig ~= sig or os.time() - kept.at > KEEP_S then
+        kept = { sig = sig, at = os.time(), cache = {}, warm = {} }
+    end
+    self.cache, self.warm = kept.cache, kept.warm
+end
+
 function GeneralStats:init()
     self.dimen = Geom:new{ x = 0, y = 0, w = Screen:getWidth(), h = Screen:getHeight() }
     self.range = self.range or "week"
@@ -3174,13 +3037,13 @@ function GeneralStats:init()
     self.year_back = self.year_back or 0
     self.page = 1
     self.sel = nil
-    self.cache = {}
-    self.warm = {}      -- the tabs whose numbers have been read already
+    self:useKept()
     -- available: nil until it is known whether there is any reading (it is known when the
     -- cards are first drawn), false when there is no statistics file at all
     if not LuminaStats.exists() then self.available = false end
-    -- with something to read, the frame is painted first and the cards come after
-    self.lazy = (self.available ~= false)
+    -- the first time, the frame is painted at once and the cards come when they are read
+    if self.available ~= false and self.warm[self:view()] then self.available = true end
+    self.lazy = (self.available == nil)
     self:build()
     if Device:hasKeys() then
         self.key_events = { Close = { { Device.input.group.Back } } }
@@ -3207,7 +3070,7 @@ function GeneralStats:segmented(w)
     local seg_h = h - 2 * inset
     local row = HorizontalGroup:new{ align = "center" }
     for _i, id in ipairs(RANGES) do
-        local on = (id == self.range) and not self.goals
+        local on = (id == self:target())
         local label = fitText(self:rangeLabel(id), { 16, 15, 14, 13 }, seg_w - U(8),
             { bold = on, color = on and WHITE or BLACK })
         row[#row + 1] = FrameContainer:new{
@@ -3219,6 +3082,30 @@ function GeneralStats:segmented(w)
         bordersize = 0, padding = inset, radius = math.floor(h / 2), background = SOFT, row,
     }
     return pill_box, h, seg_w, inset
+end
+
+-- The view in the screen ("goals" or a tab) and the one its pills show, which is the one that is
+-- being read when a tab was just tapped (self.going).
+function GeneralStats:view() return self.goals and "goals" or self.range end
+function GeneralStats:target() return self.going or self:view() end
+
+-- The Goals button: a pill of the size of the ones of the tabs, grey, black while Goals is open. It is as
+-- wide as the word in bold, the widest it gets, so it does not change when it opens.
+function GeneralStats:goalsPill(content_w)
+    local h = U(38) - 2 * U(3)
+    local on = self:target() == "goals"
+    local sizes = { 16, 15, 14, 13 }
+    local probe = fitText(_("Goals"), sizes, math.floor(content_w / 3), { bold = true })
+    local w = probe:getSize().w + 2 * U(16)
+    pcall(function() probe:free() end)
+    return FrameContainer:new{
+        bordersize = 0, padding = 0, margin = 0, radius = math.floor(h / 2),
+        background = on and BLACK or SOFT,
+        CenterContainer:new{
+            dimen = Geom:new{ w = w, h = h },
+            fitText(_("Goals"), sizes, w - U(8), { bold = on, color = on and WHITE or BLACK }),
+        },
+    }, w
 end
 
 function GeneralStats:build()
@@ -3245,24 +3132,17 @@ function GeneralStats:build()
         return require("lumina.ui.option_sheet").iconWidget("refresh-cw", refresh_size, BLACK)
     end)
     if not ok_r or not refresh_icon then refresh_icon = LuminaWidgets.icon("refresh-cw", refresh_size) end
-    -- Goals: a pill of the size of the ones of the tabs below, grey, black while Goals is open
     local goals_gap = U(18)
-    local goals_h = U(38) - 2 * U(3)
-    local goals_on = self.goals and true or false
-    -- as wide as the word (measured in bold, the widest it gets, so the pill does not change when it opens)
-    local goals_sizes = { 16, 15, 14, 13 }
-    local goals_probe = fitText(_("Goals"), goals_sizes, math.floor(content_w / 3), { bold = true })
-    local goals_w = goals_probe:getSize().w + 2 * U(16)
-    pcall(function() goals_probe:free() end)
-    local goals_pill = FrameContainer:new{
-        bordersize = 0, padding = 0, margin = 0, radius = math.floor(goals_h / 2),
-        background = goals_on and BLACK or SOFT,
-        CenterContainer:new{
-            dimen = Geom:new{ w = goals_w, h = goals_h },
-            fitText(_("Goals"), goals_sizes, goals_w - U(8),
-                { bold = goals_on, color = goals_on and WHITE or BLACK }),
-        },
+    local goals_pill, goals_w = self:goalsPill(content_w)
+    local header_row = HorizontalGroup:new{
+        align = "center",
+        goals_pill,
+        HorizontalSpan:new{ width = goals_gap },
+        refresh_icon,
+        HorizontalSpan:new{ width = refresh_gap },
+        LuminaWidgets.icon("close", close_size),
     }
+    self.goals_slot, self.seg_slot = { group = header_row, index = 1 }, nil
     body[#body + 1] = LuminaWidgets.fixed(content_w, header_h, OverlapGroup:new{
         dimen = Geom:new{ w = content_w, h = header_h },
         LeftContainer:new{
@@ -3272,14 +3152,7 @@ function GeneralStats:build()
         },
         RightContainer:new{
             dimen = Geom:new{ w = content_w, h = header_h },
-            HorizontalGroup:new{
-                align = "center",
-                goals_pill,
-                HorizontalSpan:new{ width = goals_gap },
-                refresh_icon,
-                HorizontalSpan:new{ width = refresh_gap },
-                LuminaWidgets.icon("close", close_size),
-            },
+            header_row,
         },
     })
     self.close_rect = Geom:new{ x = margin + content_w - close_size - U(24), y = y, w = close_size + U(24) + margin, h = header_h }
@@ -3301,6 +3174,7 @@ function GeneralStats:build()
         y = y + U(6)
         local seg, seg_h, seg_w, inset = self:segmented(content_w)
         body[#body + 1] = seg
+        self.seg_slot = { group = body, index = #body, rect = Geom:new{ x = margin, y = y, w = content_w, h = seg_h + 2 * inset } }
         for i, id in ipairs(RANGES) do
             self.seg_rects[i] = {
                 id = id, rect = Geom:new{ x = margin + inset + (i - 1) * seg_w, y = y, w = seg_w, h = seg_h },
@@ -3311,6 +3185,7 @@ function GeneralStats:build()
     body[#body + 1] = VerticalSpan:new{ width = gap + U(4) }
     y = y + gap + U(4)
 
+    self.body_y = y - gap   -- the cards start under this line (see redraw)
     local dots_h = U(8)
     local bottom = H - U(18)
     local body_h = bottom - y - dots_h - U(20)
@@ -3344,7 +3219,6 @@ function GeneralStats:build()
         -- tab to another: what the caps leave over (up to that edge) goes to the card marked `fill`.
         local target = math.min(body_h, U(CARD.all_summary.max) + U(CARD.habits.max) + gap)
         local left = math.max(0, target - (used + extra))
-        self.cover_wait, self.cover_order = nil, nil
         local function buildOne(spec, cw, ch, cx, cy)
             local t_card = mark()
             overflowed = false
@@ -3420,65 +3294,133 @@ function GeneralStats:build()
         width = W, height = H, bordersize = 0, padding = 0, background = WHITE, layers,
     }
     if old then pcall(function() old:free() end) end
-    local qkey = (self:rangeBack(self.range) > 0) and (self.range .. ":" .. self:rangeBack(self.range)) or self.range
-    local has_slow = (self.slow_queued and self.slow_queued[qkey]) and true or false
-    local has_covers = (self.cover_wait and next(self.cover_wait) ~= nil) and true or false
-    self.still_loading = (self.lazy or has_slow or has_covers) and true or false
     logged("stats screen " .. self.range .. (self.lazy and " (frame)" or ""), t_build,
         "page %d of %d", self.page, npages)
-    -- the covers that were painted as placeholders are read after this paint
-    self:scheduleCovers()
 end
 
--- Draws the screen again: uses lightweight "fast" while progressive data/covers are still loading,
--- and switches to high-quality "ui" once everything on screen has finished loading.
-function GeneralStats:redraw(mode)
+-- Asks the panel for the pills that change between two views: the tabs, and Goals when it is one of them.
+function GeneralStats:refreshPills(from, to)
+    if from == to then return end
+    if self.seg_slot then UIManager:setDirty(self, "ui", self.seg_slot.rect) end
+    if from == "goals" or to == "goals" then UIManager:setDirty(self, "ui", self.goals_rect) end
+end
+
+-- Draws the cards again. Only what is under the tabs is sent to the panel (and the pills, when they
+-- changed): the title and the buttons stay as they are. The whole screen when its shape changed.
+function GeneralStats:redraw()
+    local w, h, had_tabs, shown = self.dimen.w, self.dimen.h, self.seg_slot ~= nil, self.shown
     self:build()
-    UIManager:setDirty(self, mode or (self.still_loading and "fast" or "ui"))
+    self.shown = self:target()
+    if w ~= self.dimen.w or h ~= self.dimen.h or had_tabs ~= (self.seg_slot ~= nil) then
+        UIManager:setDirty(self, "ui")
+        return
+    end
+    self:refreshPills(shown, self.shown)
+    UIManager:setDirty(self, "ui", Geom:new{ x = 0, y = self.body_y, w = w, h = h - self.body_y })
 end
 
--- Draws the cards of the tab in view once the frame has been painted: the first time the
--- screen opens and the first time each tab is opened. Asking again drops the draw that was waiting.
-function GeneralStats:scheduleFill()
-    self.fill_token = (self.fill_token or 0) + 1
-    local token = self.fill_token
-    later(function()
-        if self.closed or token ~= self.fill_token then return end
+-- Draws only the pills again, over the cards that are there. The new ones have the size of the old.
+function GeneralStats:redrawPills()
+    local function swap(slot, widget)
+        local old = slot.group[slot.index]
+        slot.group[slot.index] = widget
+        if old then pcall(function() old:free() end) end
+    end
+    swap(self.goals_slot, (self:goalsPill(self.content_w)))
+    if self.seg_slot then swap(self.seg_slot, (self:segmented(self.content_w))) end
+    local shown = self.shown
+    self.shown = self:target()
+    self:refreshPills(shown, self.shown)
+end
+
+-- What has to be read before a view can be drawn, one slow thing in each step.
+function GeneralStats:loadSteps(view)
+    if view == "goals" then return { function() self:goalData() end } end
+    if view == "all" then
+        return {
+            function() self:life() end,
+            function() self:library() end,
+            function() self:computeTop("all", 0) end,
+            function() self:authors() end,
+        }
+    end
+    local back = self:rangeBack(view)
+    local steps = {
+        function() self:rangeData(view, back) end,
+        function() self:computeTop(view, back) end,
+    }
+    if view == "year" then steps[3] = function() self:yearBooks() end end
+    return steps
+end
+
+-- Reads what a view needs, once what was just drawn is on the screen, and then draws it. Asking for
+-- another view (or closing the screen) drops the steps that were left.
+function GeneralStats:load(view, before)
+    self.load_token = (self.load_token or 0) + 1
+    local token = self.load_token
+    local steps = self:loadSteps(view)
+    table.insert(steps, 1, function()
+        if before then before() end
         if self.available == nil then self.available = LuminaStats.hasData() end
-        self.lazy = false
-        self.warm[self.range] = true
-        self:redraw()
     end)
+    local t, i = mark(), 0
+    local function step()
+        if self.closed or token ~= self.load_token then return end
+        i = i + 1
+        if steps[i] and self.available ~= false then
+            local ok, err = pcall(steps[i])
+            if not ok then logger.warn("Lumina: reading the statistics of", view, "failed:", tostring(err)) end
+            return later(step)
+        end
+        logged("stats read " .. view, t)
+        if self.available ~= false then self.warm[view] = true end
+        self:open(view)
+    end
+    later(step)
+end
+
+-- Draws a view that has all it needs.
+function GeneralStats:open(view)
+    self.load_token = (self.load_token or 0) + 1
+    self.going, self.lazy, self.refreshing = nil, false, nil
+    self.goals = (view == "goals")
+    if self.goals then self.finished_page = 1 else self.range = view end
+    self.page, self.sel, self.hours_sel = 1, nil, nil
+    self:redraw()
+end
+
+-- Goes to a view: at once when its numbers are known. When they are not, its pill is marked and the
+-- cards that are on the screen stay until the new ones can be drawn.
+function GeneralStats:setView(view)
+    if view == self:target() or self.refreshing then return end
+    if view == self:view() and not self.lazy then
+        -- back to the view whose cards are still there: only the pills change
+        self.load_token = (self.load_token or 0) + 1
+        self.going = nil
+        return self:redrawPills()
+    end
+    if self.warm[view] or self.available == false then return self:open(view) end
+    self.going = (view ~= self:view()) and view or nil
+    self:redrawPills()
+    self:load(view)
 end
 
 -- The refresh button: only when the person asks. Writes what the statistics plugin has not saved yet
--- (the book being read), forgets every number and cover list kept (here, in LuminaStats and in the
--- library count) and reads it all again: the frame is painted first, the cards come after.
+-- (the book being read), forgets every number kept (here, in LuminaStats and in the library count) and
+-- reads it all again. The cards go away meanwhile, so it shows that the tap was taken.
 function GeneralStats:refresh()
     if self.refreshing then return end
-    self.refreshing = true
-    self.cache = {}
-    self.warm = {}
-    Module.library_memo = nil   -- the library count that is kept for two minutes (see library())
-    self.cover_token = (self.cover_token or 0) + 1   -- drops the covers that were being read
-    self.sel, self.hours_sel, self.page = nil, nil, 1
-    self.lazy = true
+    local view = self:target()
+    self.refreshing, self.lazy, self.going = true, true, nil
+    self.goals = (view == "goals")
+    if not self.goals then self.range = view end
     self:redraw()
-    later(function()
-        if self.closed then return end
-        local t = mark()
+    self:load(view, function()
         LuminaStats.refresh()
         pcall(function() require("lumina.data.library").invalidate() end)
-        logged("stats refresh", t)
-        self.refreshing = nil
-        if LuminaStats.exists() then
-            self.available = nil   -- known again when the cards are drawn
-            self:scheduleFill()
-        else
-            self.available = false
-            self.lazy = false
-            self:redraw()
-        end
+        self:useKept(true)
+        self.available = nil
+        if not LuminaStats.exists() then self.available = false end
     end)
 end
 
@@ -3490,27 +3432,9 @@ function GeneralStats:goToPage(page)
     self:redraw()
 end
 
-function GeneralStats:setRange(id)
-    local was_goals = self.goals
-    self.goals = false
-    if id == self.range and not was_goals then return end
-    self.range, self.page, self.sel, self.hours_sel = id, 1, nil, nil
-    if self.warm[id] or self.available == false then
-        self:redraw()
-        return
-    end
-    -- a tab never opened: the tab is chosen at once, its numbers are read a moment later
-    self.lazy = true
-    self:redraw()
-    self:scheduleFill()
-end
-
 -- The Goals button: opens the goals (no tab is chosen then) or goes back to the tab that was open.
 function GeneralStats:toggleGoals()
-    self.goals = not self.goals
-    self.page, self.sel, self.hours_sel = 1, nil, nil
-    self.finished_page = 1
-    self:redraw()
+    self:setView(self:target() == "goals" and self.range or "goals")
 end
 
 -- Asks for a number (the goal typed by hand) in the plugin's own text prompt, with its keyboard, and calls
@@ -3598,7 +3522,7 @@ function GeneralStats:onTapStats(_ev, ges)
     end
     for _i, s in ipairs(self.seg_rects or {}) do
         if inside(s.rect, pos) then
-            self:setRange(s.id)
+            self:setView(s.id)
             return true
         end
     end
@@ -3723,8 +3647,9 @@ end
 -- opts (optional): { goals = true } opens it on the Goals screen (the Daily goal card of Home does).
 function Module.show(opts)
     local screen = GeneralStats:new{ goals = opts and opts.goals or nil }
-    UIManager:show(screen, screen.still_loading and "fast" or "ui")
-    if screen.lazy then screen:scheduleFill() end
+    screen.shown = screen:target()
+    UIManager:show(screen, "ui")
+    if screen.lazy then screen:load(screen:view()) end
     return screen
 end
 

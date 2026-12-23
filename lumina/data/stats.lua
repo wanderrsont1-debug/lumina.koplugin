@@ -45,6 +45,9 @@ local function dbFingerprint()
     return (attr.size or 0) .. ":" .. (attr.modification or 0)
 end
 
+-- The same, for what other files keep.
+function LuminaStats.fingerprint() return dbFingerprint() end
+
 -- Results kept until the database changes: { [key] = { fp, result } }. Home
 -- asks for the same numbers on every visit; between reading sessions they
 -- cannot change, so the database is not opened again.
