@@ -1,7 +1,6 @@
 -- lumina/ui/home_current.lua — Lumina
--- The "Current book" card: what the top of Home shows instead of the row of
--- recent books when Settings > Home > Top of Home is set to Current book. It
--- takes the same room as that row and shows one book, with the top of Book
+-- The "Current book" card at the top of Home (Settings > Home > Top of Home): the
+-- book being read, with the top of Book
 -- Details one line shorter:
 --
 --   [cover]  Series name · 2       (plain text, the secondary font; only when the book has one)

@@ -1,8 +1,7 @@
 -- lumina/ui/home_book_row.lua — Lumina
--- The header line of the book being read, shared by the views of the top of Home that are not the row of
--- recent books or the Current book card (the Clock card and the Daily goal card). It is the same height as
--- the "Your Books >" header of the row of recent books, at the same place, and level with the marks of
--- the top of Home at the top right corner, so the four views line up. No buttons, no fills:
+-- The header line of the book being read, shared by the views of the top of Home that are not the
+-- Current book card (the Clock card and the Daily goal card). It is level with the marks of
+-- the top of Home at the top right corner, so the views line up. No buttons, no fills:
 --
 --      > Title of the book being read  |  [details icon]
 --
@@ -11,8 +10,8 @@
 -- more than the 24 dp or so the line takes.
 --
 -- HomeBookRow.build(file, title, max_w, row_h) returns the row, its rects relative to the row (read,
--- details) and its height; nil when there is no book. `row_h` is the height of the header of the row of
--- recent books (home.lua passes it), so the pager's dots are centred on the line.
+-- details) and its height; nil when there is no book. `row_h` is the height of that line
+-- (home.lua passes it), so the pager's dots are centred on the line.
 
 local Blitbuffer      = require("ffi/blitbuffer")
 local CenterContainer = require("ui/widget/container/centercontainer")

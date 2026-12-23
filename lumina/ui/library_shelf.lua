@@ -90,7 +90,7 @@ end
 
 -- ── Layout per chip ────────────────────────────────────────────────────────
 local DEFAULT_LAYOUT = {
-    folders = "grid", home = "grid", recent = "list", oldest = "list",
+    folders = "grid", recents = "grid", home = "grid", recent = "list", oldest = "list",
     series = "grid", authors = "grid", collections = "grid",
     favorites = "grid", tbr = "grid", genres = "grid", actions = "grid",
 }
@@ -298,7 +298,7 @@ function Chip:init()
         text = self.text, face = LuminaWidgets.face(self.font_size),
         fgcolor = self.selected and WHITE or BLACK,
     }
-    self.pad = U(14)
+    self.pad = self.pad or U(14)
     self.width = self.label:getSize().w + 2 * self.pad
 end
 
@@ -641,6 +641,25 @@ function LibraryShelf:recentFiles()
     return list
 end
 
+-- The Recent chip: the books you opened, the last one first. When that one is finished and its
+-- series goes on, the next volume comes right after it (self.next_file: it is marked "Up next").
+function LibraryShelf:recentsList()
+    self.next_file = nil
+    local files = self:recentFiles()
+    if self.view or self.alpha then return self:viewFiles(files, true) end
+    if self.lang or self.status or self.kind then return self:filtered(files) end
+    local data = self.home and self.home.data
+    local next_file = data and data.next_book and data.next_book.file
+    if next_file and #files > 0 then
+        for i = #files, 2, -1 do
+            if files[i] == next_file then table.remove(files, i) end
+        end
+        table.insert(files, 2, next_file)
+        self.next_file = next_file
+    end
+    return files
+end
+
 -- Oldest: the whole library, least recently opened first (never opened = first).
 function LibraryShelf:oldestFiles()
     local when, list = lastOpened(), {}
@@ -893,6 +912,7 @@ function LibraryShelf:computeItems()
     if self.tab == "series" or self.tab == "authors" or self.tab == "collections" or self.tab == "genres" then
         return "groups", self:viewGroups(self:computeGroups(self.tab))
     end
+    if self.tab == "recents" then return "books", self:recentsList() end
     if self.tab == "favorites" or self.tab == "tbr" then
         return "books", self:viewFiles(self:collectionFiles(self.tab))
     end
@@ -1181,8 +1201,10 @@ function LibraryShelf:bodyRect()
 end
 
 -- ── Widgets ────────────────────────────────────────────────────────────────
-function LibraryShelf:makeChip(label, selected, onClick, font_size)
-    local chip = Chip:new{ text = label, selected = selected, font_size = font_size or 15, height = self.chip_h }
+function LibraryShelf:makeChip(label, selected, onClick, font_size, pad)
+    local chip = Chip:new{
+        text = label, selected = selected, font_size = font_size or 15, height = self.chip_h, pad = pad,
+    }
     return { widget = chip, width = chip.width, height = self.chip_h, onClick = onClick }
 end
 
@@ -1222,7 +1244,7 @@ function LibraryShelf:buildAdjustButton()
 end
 
 -- The chips along the top. When they all fit they sit in one row, as before.
--- When they do not (even at the small size) they are split in pages: a
+-- When they do not (even at the small size, with narrower pills) they are split in pages: a
 -- chevron right after the last chip of a page goes to the next page of
 -- chips, and from the second page on a chevron left at the start goes back.
 function LibraryShelf:buildChipBar()
@@ -1235,10 +1257,10 @@ function LibraryShelf:buildChipBar()
     local right_w = adjust.width
     local avail = self.width - right_w - gap
 
-    local function build(size)
+    local function build(size, pad)
         local all, total = {}, 0
         for i, t in ipairs(self.chips) do
-            local chip = self:makeChip(t.label, (self.tab == t.id), function() self:setTab(t.id) end, size)
+            local chip = self:makeChip(t.label, (self.tab == t.id), function() self:setTab(t.id) end, size, pad)
             all[#all + 1] = chip
             total = total + chip.width + (i > 1 and gap or 0)
         end
@@ -1265,6 +1287,16 @@ function LibraryShelf:buildChipBar()
     -- Everything in one row, at the big size or else at the small one.
     local all, total = build(15)
     if total > avail then all, total = build(13) end
+    -- Still a little too long: narrower pills, closer together, as wide as the row lets them be.
+    if total > avail and #all > 1 then
+        local tight = U(6)
+        local text_w = total - #all * 2 * U(14) - (#all - 1) * gap
+        local pad = math.floor((avail - text_w - (#all - 1) * tight) / (2 * #all))
+        if pad >= U(8) then
+            gap = tight
+            all, total = build(13, pad)
+        end
+    end
     if total <= avail then
         self.chip_page = 1
         self.chip_pages = 1
@@ -1719,6 +1751,7 @@ function LibraryShelf:buildShelves(entries, avail)
                 local tag = ProgressTag.make{
                     w = sw - 2 * side, h = self.board_h - lip, pct = pct, done = done, onhold = onhold,
                     track = boards and WHITE or C_TRACK,
+                    next = self.tab == "recents" and e.data == self.next_file,
                 }
                 if tag then
                     tag.overlap_offset = { x + side, lip }
@@ -1999,6 +2032,8 @@ function LibraryShelf:buildList(entries, avail)
                     status[#status + 1] = HorizontalSpan:new{ width = left_gap }
                     status[#status + 1] = left
                 end
+            elseif self.tab == "recents" and file == self.next_file then
+                status = tag(_("Up next"))
             end
             local author = m.authors[1]
             if compact and author and status then
@@ -2115,6 +2150,8 @@ function LibraryShelf:rebuild()
         local msg = _("Nothing here yet")
         if self.tab == "folders" then
             msg = _("No books in this folder.")
+        elseif self.tab == "recents" then
+            msg = (self.lang or self.status or self.kind) and msg or _("The books you open show here.")
         elseif self.tab == "series" then
             msg = _("No series found in your books. Your collections are under Collections.")
         elseif self.tab == "authors" then

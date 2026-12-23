@@ -333,7 +333,6 @@ function LuminaSettings:getPageDefinition(page_id)
                     text = _("Top of Home"), icon = "house.svg", kind = "submenu", target = "home_top",
                     value = (function()
                         local labels = {
-                            recent = _("Recent books"),
                             current = _("Current book"),
                             clock = _("Literary clock (only English)"),
                             goal = _("Daily goal"),
@@ -342,7 +341,7 @@ function LuminaSettings:getPageDefinition(page_id)
                         for _i, id in ipairs(LuminaPrefs.homeTopEnabled()) do
                             if labels[id] then out[#out + 1] = labels[id] end
                         end
-                        return #out > 0 and table.concat(out, ", ") or _("Recent books")
+                        return #out > 0 and table.concat(out, ", ") or _("Current book")
                     end)(),
                     desc = _("What Home shows above the shelves: turn on one or more views and put them in the order you like. The first one opens by default."),
                 },
@@ -1147,7 +1146,6 @@ function LuminaSettings:getPageDefinition(page_id)
         return { title = _("Stable pages"), items = items }
     elseif page_id == "home_top" then
         local labels = {
-            recent = _("Recent books"),
             current = _("Current book"),
             clock = _("Literary clock (only English)"),
             goal = _("Daily goal"),

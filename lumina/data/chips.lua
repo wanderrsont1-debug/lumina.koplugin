@@ -39,12 +39,12 @@ local KEY = "lumina_shelf_chips"
 
 -- Built-in chips and their names. Their order here is the order they start in.
 local BUILTIN = {
-    folders = _("Home"), home = _("Library"), series = _("Series"),
+    folders = _("Home"), recents = _("Recent"), home = _("Library"), series = _("Series"),
     authors = _("Authors"), collections = _("Collections"),
     favorites = _("Favorites"), tbr = _("To be read"), genres = _("Genres"),
     actions = _("Actions"),
 }
-local BUILTIN_ORDER = { "folders", "home", "series", "authors", "collections", "favorites", "tbr", "genres", "actions" }
+local BUILTIN_ORDER = { "folders", "recents", "home", "series", "authors", "collections", "favorites", "tbr", "genres", "actions" }
 
 -- Built-in chips that start off: Favorites and To be read show one KOReader
 -- collection each, which is also listed under Collections (see collectionShown
@@ -102,11 +102,18 @@ function M.list()
         end
     end
     -- Built-in chips missing from the saved list (new versions) go at the end, on
-    -- (Favorites and To be read: off).
+    -- (Favorites and To be read: off). Recent goes right after Home, where it starts:
+    -- it took the place of the row of recent books that was at the top of Home.
     for _i, id in ipairs(BUILTIN_ORDER) do
         if not seen[id] then
             seen[id] = true
-            out[#out + 1] = normalise({ id = id })
+            local at = #out + 1
+            if id == "recents" then
+                for i, c in ipairs(out) do
+                    if c.id == "folders" then at = i + 1 break end
+                end
+            end
+            table.insert(out, at, normalise({ id = id }))
         end
     end
     return out

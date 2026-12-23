@@ -24,11 +24,11 @@ local DEFAULTS = {
     goal_daily_min     = 30,
     goal_year_books    = 12,
     battery            = "fill",         -- "fill" or "percent"
-    -- The top of Home (Settings > Home > Top of Home): "recent" is the row of recent
-    -- books, "current" one card with the book being read (see ui/home_current.lua),
+    -- The top of Home (Settings > Home > Top of Home): "current" is one card with the
+    -- book being read (see ui/home_current.lua),
     -- "clock" the time with a line from a book that mentions it (see ui/home_clock.lua),
     -- "goal" the daily goal with the last 7 days and the streak (see ui/home_goal.lua; off by default).
-    home_top           = "recent",
+    home_top           = "current",
     -- Status bar clock (see data/clock.lua). The 12 / 24-hour choice is not
     -- here: the clock follows KOReader's own setting.
     clock_layout       = "time",         -- "time", "day_time", "time_date", "time_numeric", "date", "two_lines" or "custom"
@@ -88,10 +88,11 @@ function LuminaPrefs.resetAll()
     revision = revision + 1
 end
 
--- Top of Home views: ordered list of { id = "recent"|"current"|"clock"|"goal", enabled = bool }.
+-- Top of Home views: ordered list of { id = "current"|"goal"|"clock", enabled = bool }.
 -- A view that is not in the saved list yet (a new one) is added at the end, turned off.
-local HOME_TOP_ORDER = { "recent", "current", "clock", "goal" }
-local HOME_TOP_VALID = { recent = true, current = true, clock = true, goal = true }
+-- (There was a "recent" view, the row of recent books: it is the Recent chip of the shelf now.)
+local HOME_TOP_ORDER = { "current", "goal", "clock" }
+local HOME_TOP_VALID = { current = true, clock = true, goal = true }
 
 function LuminaPrefs.homeTopList()
     local t = all()
@@ -112,7 +113,7 @@ function LuminaPrefs.homeTopList()
         end
     else
         local legacy = t.home_top
-        local first = (legacy == "current" or legacy == "clock") and legacy or "recent"
+        local first = (legacy == "clock") and legacy or "current"
         out[#out + 1] = { id = first, enabled = true }
         for _i, id in ipairs(HOME_TOP_ORDER) do
             if id ~= first then
@@ -124,7 +125,12 @@ function LuminaPrefs.homeTopList()
     for _i, e in ipairs(out) do
         if e.enabled then any = true; break end
     end
-    if not any and out[1] then out[1].enabled = true end
+    -- Only the old row of recent books was on: the current book takes its place.
+    if not any then
+        for _i, e in ipairs(out) do
+            if e.id == "current" then e.enabled = true end
+        end
+    end
     return out
 end
 

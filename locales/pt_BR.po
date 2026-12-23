@@ -79,9 +79,6 @@ msgstr "Início"
 msgid "Library"
 msgstr "Biblioteca"
 
-msgid "Your Books"
-msgstr "Seus livros"
-
 msgid "1 action"
 msgstr "1 ação"
 
@@ -2592,3 +2589,6 @@ msgstr "Quais ações a Central de ações mostra, e em que ordem."
 
 msgid "Your actions (a name, an icon and what they run) and where they show: Home and the Action center."
 msgstr "Suas ações (um nome, um ícone e o que elas executam) e onde aparecem: no Início e na Central de ações."
+
+msgid "The books you open show here."
+msgstr "Os livros que você abrir aparecem aqui."
