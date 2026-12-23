@@ -1,7 +1,6 @@
 -- lumina/ui/outlined_icon.lua — Lumina
 -- An svg icon in white with a black outline, drawn over a book cover (the
--- "..." of Library's grid and the squares of selection mode, in Library and
--- in Home). Shared by mybooks.lua and library_shelf.lua.
+-- squares of selection mode, in Library and in Home). Shared by mybooks.lua and library_shelf.lua.
 
 local Blitbuffer  = require("ffi/blitbuffer")
 local Device      = require("device")

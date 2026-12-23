@@ -283,9 +283,9 @@ function LuminaMyBooks:layoutRows()
         math.floor((L.list_h + L.line_h) / (Screen:scaleBySize(76) + L.line_h))))
 
     -- Grid (Books tab, grid view): 4 covers a row, as many rows as fit down to
-    -- the nav bar. A book cell is its cover, with the "..." button on it, and under
-    -- it how far the book is (see progress_tag.lua). A series cell has its name and
-    -- book count under the cover.
+    -- the nav bar. A book cell is its cover and, under it, how far
+    -- the book is (see progress_tag.lua). A series cell has its name and book count
+    -- under the cover.
     L.grid_gap_x  = Screen:scaleBySize(18)
     L.grid_tag_h  = Screen:scaleBySize(18)
     -- Room kept free under the grid, so it does not sit right on the nav bar.
@@ -2052,24 +2052,24 @@ function LuminaMyBooks:buildList()
     return list
 end
 
--- The "..." button drawn on a book cover in grid view ─────────────────────
-local function moreSize() return Screen:scaleBySize(24) end
+-- What goes on a book cover in grid view: nothing but the square of selection mode ──
+local function selectSize() return Screen:scaleBySize(24) end
 
--- Tap area of the "..." button: a square in the cover's bottom right corner.
-local function moreHit(rect)
+-- The cover's bottom right corner, which the book menu points at.
+local function menuCorner(rect)
     local z = Screen:scaleBySize(40)
     return { x = rect.x + rect.w - z, y = rect.y + rect.h - z, w = z, h = z }
 end
 
 local OutlinedIcon = require("lumina.ui.outlined_icon")  -- shared with Home (library_shelf.lua)
 
--- The square of selection mode, in the place of the "..." on a cover: empty,
--- or ticked (square-dot) when the book is selected. Same outline as the "...".
+-- The square of selection mode, in the corner of a cover: empty, or ticked
+-- (square-dot) when the book is selected.
 function LuminaMyBooks:selectIcon(selected)
     self.select_icons = self.select_icons or {}
     local name = selected and "square-dot" or "square"
     if not self.select_icons[name] then
-        self.select_icons[name] = OutlinedIcon:new{ name = name, size = moreSize() }
+        self.select_icons[name] = OutlinedIcon:new{ name = name, size = selectSize() }
     end
     return self.select_icons[name]
 end
@@ -2152,14 +2152,6 @@ function LuminaMyBooks:buildCollectionTile(item)
         { icon = "book-marked" })
 end
 
--- One "..." icon shared by every cell (made once, freed with the screen).
-function LuminaMyBooks:moreIcon()
-    if not self.more_icon then
-        self.more_icon = OutlinedIcon:new{ name = "more", size = moreSize() }
-    end
-    return self.more_icon
-end
-
 -- Where the cover really is inside a cell whose top left is (x, y): covers
 -- keep their shape, so it can be smaller than the cell; it sits on the bottom.
 function LuminaMyBooks:coverRect(file, x, y)
@@ -2170,8 +2162,8 @@ function LuminaMyBooks:coverRect(file, x, y)
     return { x = x, y = y + L.grid_cover_h - sh, w = sw, h = sh }
 end
 
--- Grid view: rows of covers. A book is its cover with a "..." button on it and
--- how far it is under it; an author, series or collection (all alike) has the
+-- Grid view: rows of covers. A book is its cover, with nothing on it, and how far
+-- it is under it; an author, series or collection (all alike) has the
 -- stack lines above its first cover and its name and count under it.
 -- Covers stand on a common bottom line. Exactly grid_h tall.
 function LuminaMyBooks:buildGrid()
@@ -2197,7 +2189,7 @@ function LuminaMyBooks:buildGrid()
             if item then
                 any = true
                 -- A series shows its first book's cover, its name and count;
-                -- a book its cover with the "..." button, and its progress.
+                -- a book its cover and its progress.
                 local is_group = item.books ~= nil
                 local file = is_group and item.books[1] and item.books[1].file or item.file
                 local cover
@@ -2247,10 +2239,8 @@ function LuminaMyBooks:buildGrid()
                             w = L.grid_cell_w, h = L.grid_cover_h,
                             rect = rect,
                             -- selection mode: a square (ticked when selected)
-                            -- where the "..." is
-                            more = self:selecting() and self:selectIcon(Clipboard.isSelected(file))
-                                or self:moreIcon(),
-                            more_size = moreSize(),
+                            more = self:selecting() and self:selectIcon(Clipboard.isSelected(file)) or nil,
+                            more_size = selectSize(),
                             path = file,
                         },
                     }
@@ -2306,21 +2296,19 @@ function LuminaMyBooks:cellAnchor(col, cell_x, cell_y)
         (col < L.grid_cols / 2) and "left" or "right"
 end
 
--- The book menu of a grid book, opened from the "..." on its cover or by a
--- long-press. It points at the "..." corner of the cover.
+-- The book menu of a grid book, opened by a long-press. It points at the bottom
+-- right corner of the cover.
 function LuminaMyBooks:openGridMenu(item, col, cell_x, cell_y)
     local L = self.L
-    local z = moreHit(self:coverRect(item.file, cell_x, cell_y))
+    local z = menuCorner(self:coverRect(item.file, cell_x, cell_y))
     self:openBookMenu(item.file, Geom:new{ x = z.x, y = z.y, w = z.w, h = z.h },
         col < L.grid_cols / 2 and "left" or "right", item)
 end
 
 -- A tap on the grid: on a series, its books
--- open; on a book, the "..." corner of the cover opens the book menu and
--- anywhere else opens the book.
+-- open; on a book, the book opens (its menu is a long-press away).
 function LuminaMyBooks:onGridTap(pos)
-    local L = self.L
-    local item, col, cell_x, cell_y = self:gridCellAt(pos)
+    local item = self:gridCellAt(pos)
     if not item then return end
     if item.is_dir then
         self:openFolder(item.path)
@@ -2335,13 +2323,7 @@ function LuminaMyBooks:onGridTap(pos)
         self:toggleSelect(item.file)
         return
     end
-    local z = moreHit(self:coverRect(item.file, cell_x, cell_y))
-    if pos.x >= z.x and pos.x < z.x + z.w and pos.y >= z.y and pos.y < z.y + z.h then
-        -- the same menu everywhere; inside a collection it also has "Remove from collection"
-        self:openGridMenu(item, col, cell_x, cell_y)
-    else
-        LuminaReader.tapOpen(self, item.file)
-    end
+    LuminaReader.tapOpen(self, item.file)
 end
 
 -- A long-press on a grid book: its book menu.
@@ -2367,7 +2349,7 @@ function LuminaMyBooks:onGridHold(pos)
         end
         return
     end
-    -- a book, wherever it is: its menu (the same as its "..." corner)
+    -- a book, wherever it is: its menu (inside a collection it also has "Remove from collection")
     self:openGridMenu(item, col, cell_x, cell_y)
 end
 
@@ -2727,10 +2709,6 @@ end
 
 function LuminaMyBooks:onCloseWidget()
     self.closed = true
-    if self.more_icon then
-        self.more_icon:free()
-        self.more_icon = nil
-    end
     if self.unhook then
         self.unhook()
         self.unhook = nil

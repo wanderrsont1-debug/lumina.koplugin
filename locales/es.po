@@ -937,9 +937,6 @@ msgstr "Ajustes de KOReader"
 msgid "Back"
 msgstr "Atrás"
 
-msgid "%d%% Read"
-msgstr "%d%% leído"
-
 msgid "Nothing here yet"
 msgstr "Aún no hay nada aquí"
 

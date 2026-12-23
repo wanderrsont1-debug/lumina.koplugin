@@ -47,6 +47,8 @@ local lfs             = require("libs/libkoreader-lfs")
 local LuminaMeta      = require("lumina.meta")
 local LuminaMetrics   = require("lumina.ui.metrics")
 local LuminaPrefs     = require("lumina.data.prefs")
+local LuminaDates     = require("lumina.data.dates")
+local LuminaStats     = require("lumina.data.stats")
 local LuminaTaps      = require("lumina.ui.taps")
 local LuminaWidgets   = require("lumina.ui.widgets")
 local OptionSheet     = require("lumina.ui.option_sheet")
@@ -1806,7 +1808,7 @@ end
 
 -- List, built like the reference rows: the cover on the left, a bold title
 -- (two lines at most), the author in grey, then a thin rounded progress bar
--- with "NN% Read" beside it. Cards (folders, series, authors, collections)
+-- with its percentage beside it and, at the right end, the time left in the book. Cards (folders, series, authors, collections)
 -- put their card (folder_card.lua) where the cover goes and show the name and how
 -- many books they hold. Grey lines separate the folder rows only.
 function LibraryShelf:buildList(entries, avail)
@@ -1884,6 +1886,22 @@ function LibraryShelf:buildList(entries, avail)
         return TextWidget:new{ text = text, face = face, fgcolor = C_SECONDARY, max_width = w or text_w }
     end
 
+    -- The time left in the books of this page being read, by file (see
+    -- LuminaStats.secondsLeft: only for those it can be told from the reading so far).
+    local seconds_left = {}
+    pcall(function()
+        local ask = {}
+        for _i, pl in ipairs(placed) do
+            local file = pl.e.kind == "book" and pl.e.data
+            local info = file and LuminaLibrary.getDocInfoCached(file)
+            if type(info) == "table" and info.md5 then
+                ask[#ask + 1] = { file = file, md5 = info.md5, pages = info.pages, percent = info.percent }
+            end
+        end
+        local left = LuminaStats.secondsLeft(ask)
+        for _i, b in ipairs(ask) do seconds_left[b.file] = left[b.md5] end
+    end)
+
     local out = {}
     local y_acc = 0
     local waiting   -- the left book of a pair, until its neighbour on the right is built
@@ -1957,15 +1975,29 @@ function LibraryShelf:buildList(entries, avail)
             elseif done then
                 status = tag(_("Read"))
             elseif pct then
-                local label = grey(string.format(_("%d%% Read"), math.floor(pct * 100 + 0.5)), 13)
+                local label = grey(math.floor(pct * 100 + 0.5) .. "%", 13)
                 local space = U(14)
-                local bar_w = math.min(U(110), tw_text - label:getSize().w - space)
+                local bar_w = math.max(math.min(U(110), tw_text - label:getSize().w - space), U(30))
+                -- (a short row has no room for the time left: there the author shares this line)
+                local left, left_gap
+                if seconds_left[file] and not compact then
+                    left = grey(string.format(_("%s left"), LuminaDates.duration(seconds_left[file])), 13, nil, true)
+                    left_gap = tw_text - bar_w - space - label:getSize().w - left:getSize().w
+                    if left_gap < U(12) then
+                        left:free()
+                        left = nil
+                    end
+                end
                 status = HorizontalGroup:new{
                     align = "center",
-                    ProgressBar:new{ width = math.max(bar_w, U(30)), height = math.max(3, U(5)), percentage = pct },
+                    ProgressBar:new{ width = bar_w, height = math.max(3, U(5)), percentage = pct },
                     HorizontalSpan:new{ width = space },
                     label,
                 }
+                if left then
+                    status[#status + 1] = HorizontalSpan:new{ width = left_gap }
+                    status[#status + 1] = left
+                end
             end
             local author = m.authors[1]
             if compact and author and status then
