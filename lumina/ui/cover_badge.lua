@@ -1,11 +1,6 @@
 -- lumina/ui/cover_badge.lua — Lumina
--- What is drawn on top of a book cover, in My Books (Library) and on Home (which has
--- no badge: there how far a book is goes under the cover, see progress_tag.lua):
---   * a badge in the cover's top right corner: the percentage read, as the
---     Kindle shows it (a black ribbon with white text, no outline, its bottom cut to a
---     point), or "Read" in a small black pill once the book is finished;
---     a book that is On hold shows a pause icon (icons/pause.svg) in the same
---     ribbon instead of the number;
+-- What is drawn on top of a book cover, in My Books (Library) and on Home. How far a
+-- book is goes under the cover, not over it: see progress_tag.lua.
 --   * optionally a "more" button in the bottom right corner (Library only);
 --   * while a book opens, an "Opening" bar along the foot of its cover, flush
 --     with the cover's edges and its bottom corners (it covers the "more" button);
@@ -14,11 +9,9 @@
 --
 -- Usage:
 --   local CoverBadge = require("lumina.ui.cover_badge")
---   local badge = CoverBadge.make(pct, done, onhold)   -- pct: 0..1 or nil, done / onhold: boolean
 --   local overlay = CoverBadge.Overlay:new{
 --       w = cell_w, h = cell_h,
 --       rect = { x = 0, y = cell_h - sh, w = sw, h = sh },  -- the cover inside the cell
---       badge = badge,                                      -- may be nil
 --       more = icon, more_size = size,                      -- optional
 --       path = file,                                        -- for the "Opening" pill
 --   }
@@ -26,7 +19,6 @@
 
 local Blitbuffer     = require("ffi/blitbuffer")
 local Device         = require("device")
-local FrameContainer = require("ui/widget/container/framecontainer")
 local Geom           = require("ui/geometry")
 local TextWidget     = require("ui/widget/textwidget")
 local UIManager      = require("ui/uimanager")
@@ -43,89 +35,11 @@ local CoverBadge = {}
 -- Distance from the cover's edges to the things drawn on it.
 function CoverBadge.inset() return Screen:scaleBySize(5) end
 
--- ── The ribbon with the percentage ──────────────────────────────────────────
-local RibbonBadge = Widget:extend{ text = "", icon = nil, w = 0, h = 0, ribbon = true }
-
-function RibbonBadge:init()
-    local ts
-    if self.icon then
-        -- Same height as the ribbon with the percentage, so both look alike.
-        local probe = TextWidget:new{ text = "0%", face = LuminaWidgets.face(13), bold = true }
-        local ph = probe:getSize().h
-        probe:free()
-        self.icon_size = ph
-        local OptionSheet = require("lumina.ui.option_sheet")
-        self.icon_widget = LuminaWidgets.inverted(
-            OptionSheet.iconWidget(self.icon, self.icon_size, BLACK))
-        ts = { w = self.icon_size, h = self.icon_size }
-        self.w = ts.w + 2 * Screen:scaleBySize(10)
-    else
-        self.label = TextWidget:new{
-            text = self.text, face = LuminaWidgets.face(13), bold = true, fgcolor = WHITE,
-        }
-        ts = self.label:getSize()
-        self.w = ts.w + 2 * Screen:scaleBySize(8)
-    end
-    self.body_h = ts.h + 2 * Screen:scaleBySize(4)
-    self.point = math.floor(self.w * 0.28)
-    self.h = self.body_h + self.point
-end
-
-function RibbonBadge:getSize() return Geom:new{ w = self.w, h = self.h } end
-
--- Width of the point `i` rows below the body.
-function RibbonBadge:pointWidth(i)
-    return math.max(1, math.floor(self.w * (1 - i / self.point)))
-end
-
-function RibbonBadge:paintTo(bb, x, y)
-    self.dimen = Geom:new{ x = x, y = y, w = self.w, h = self.h }
-    -- The ribbon.
-    bb:paintRect(x, y, self.w, self.body_h, BLACK)
-    for i = 0, self.point - 1 do
-        local wi = self:pointWidth(i)
-        bb:paintRect(x + math.floor((self.w - wi) / 2), y + self.body_h + i, wi, 1, BLACK)
-    end
-    if self.icon_widget then
-        local s = self.icon_size
-        self.icon_widget:paintTo(bb, x + math.floor((self.w - s) / 2), y + math.floor((self.body_h - s) / 2))
-        return
-    end
-    local ts = self.label:getSize()
-    self.label:paintTo(bb, x + math.floor((self.w - ts.w) / 2), y + math.floor((self.body_h - ts.h) / 2))
-end
-
-function RibbonBadge:free()
-    if self.label then self.label:free() end
-    if self.icon_widget and self.icon_widget.free then self.icon_widget:free() end
-end
-
--- The badge for a book: the ribbon with the percentage read, or the "Read"
--- pill when finished, or the ribbon with a pause icon when the book is On
--- hold (whatever its percentage). nil for a book not started.
-function CoverBadge.make(pct, done, onhold)
-    if onhold then
-        return RibbonBadge:new{ icon = "pause" }
-    elseif done then
-        return FrameContainer:new{
-            bordersize = 0,
-            margin = 0, radius = Screen:scaleBySize(5),
-            background = BLACK, padding = 0,
-            padding_left = Screen:scaleBySize(6), padding_right = Screen:scaleBySize(6),
-            padding_top = Screen:scaleBySize(1), padding_bottom = Screen:scaleBySize(1),
-            TextWidget:new{ text = _("Read"), face = LuminaWidgets.face(13), fgcolor = WHITE },
-        }
-    elseif pct and pct > 0 then
-        return RibbonBadge:new{ text = math.max(1, math.floor(pct * 100)) .. "%" }
-    end
-    return nil
-end
-
 -- ── The layer over one cover ────────────────────────────────────────────────
 -- `rect` is the cover inside the cell (x, y, w, h): covers keep their shape,
 -- so it can be smaller than the cell.
 CoverBadge.Overlay = Widget:extend{
-    w = 0, h = 0, rect = nil, badge = nil, more = nil, more_size = 0,
+    w = 0, h = 0, rect = nil, more = nil, more_size = 0,
     path = nil,  -- the book's file; used to show the "Opening" pill
 }
 
@@ -247,17 +161,6 @@ function CoverBadge.Overlay:getSize() return Geom:new{ w = self.w, h = self.h } 
 function CoverBadge.Overlay:paintTo(bb, x, y)
     self.dimen = Geom:new{ x = x, y = y, w = self.w, h = self.h }
     local r, inset = self.rect, CoverBadge.inset()
-    if self.badge then
-        local bs = self.badge:getSize()
-        local bx, by
-        if self.badge.ribbon then
-            -- hangs just under the cover's grey outline, a little in from the right
-            bx, by = r.x + r.w - bs.w - Screen:scaleBySize(8), r.y + LuminaWidgets.outlineWidth()
-        else
-            bx, by = r.x + r.w - bs.w - inset, r.y + inset
-        end
-        self.badge:paintTo(bb, x + bx, y + by)
-    end
     paint_count = paint_count + 1
     seen[self] = paint_count
     if opening_target and self == opening_target then
@@ -272,7 +175,6 @@ function CoverBadge.Overlay:paintTo(bb, x, y)
 end
 
 function CoverBadge.Overlay:free()
-    if self.badge and self.badge.free then self.badge:free() end
     if self.opening_pill then self.opening_pill:free() end
     seen[self] = nil
 end

@@ -2,13 +2,13 @@
 -- Bottom navigation bar shared by the Lumina screens: Home and Library.
 -- Settings is not here; it opens from the button beside the shelf chips.
 -- Each tab has a bar above it: black for the selected tab, light gray for the rest.
--- Between the two tabs, centred on the bar line, sits a small cover of the
--- book opened last, on a white backing that cuts the line. Tapping it opens
--- that book. With Settings > Home > Rounded corners on, the cover and its
+-- Between the two tabs stands the cover of the book opened last, big enough to
+-- tell which one it is: it fills the bar and rises over its line, on a white
+-- backing that cuts the line. Tapping it opens that book. With Settings > Home > Rounded corners on, the cover and its
 -- backing have rounded corners (the backing concentric with the cover). Home
 -- leaves it out while the top of Home already shows that book (the current book
--- card, the row of recent books), and with the other tops asks for a smaller
--- one that hangs lower, clear of the shelf board above the bar.
+-- card, the row of recent books). A screen that has the cover keeps its content
+-- clear of it with LuminaNav.rise().
 -- The selected tab uses the filled version of its icon (home-filled.svg,
 -- my-books-filled.svg). The page indicator sits on a subtle gray pill; with no
 -- mini cover it is larger and centred vertically in the bar.
@@ -30,6 +30,7 @@ local VerticalSpan    = require("ui/widget/verticalspan")
 local Widget          = require("ui/widget/widget")
 local lfs             = require("libs/libkoreader-lfs")
 local LuminaMeta      = require("lumina.meta")
+local LuminaMetrics   = require("lumina.ui.metrics")
 local LuminaRouter    = require("lumina.ui.router")
 local Rounded         = require("lumina.ui.rounded")
 local LuminaTaps      = require("lumina.ui.taps")
@@ -62,6 +63,21 @@ function LuminaNav.height()
     return Screen:scaleBySize(58)
 end
 
+-- The height of the cover between the tabs: less in landscape, where every bit of
+-- height counts.
+local function coverHeight()
+    return Screen:scaleBySize(LuminaMetrics.isLandscape() and 80 or 102)
+end
+
+local COVER_PAD  = 4   -- the white backing around the cover (dp)
+local COVER_FOOT = 4   -- from the foot of the cover to the edge of the screen (dp)
+
+-- How far the cover, with its backing, rises over the top of the bar.
+function LuminaNav.rise()
+    return math.max(0, coverHeight() + Screen:scaleBySize(COVER_PAD) + Screen:scaleBySize(COVER_FOOT)
+        - LuminaNav.height())
+end
+
 -- The bar above one tab: black when the tab is selected, light gray otherwise.
 local function tabBar(tab_w, bar_h, selected)
     return LineWidget:new{
@@ -88,16 +104,14 @@ local function openBook(screen, file)
     return true
 end
 
--- The small cover between the tabs. It straddles the line above the tabs:
--- half over it, half inside the bar, on a white backing that cuts the line
--- and outlines the cover. Returns nil when there is no book yet; otherwise the
+-- The cover between the tabs. It stands at the foot of the bar and rises over the
+-- line above the tabs, on a white backing that cuts the line and outlines the cover. Returns nil when there is no book yet; otherwise the
 -- box, where it ends, the book's file, and the rectangle to tap to open it.
--- `low`: smaller, and hardly over the line.
-local function lastBookCover(W, nav_top, bar_h, low)
+local function lastBookCover(W, nav_top)
     local file = lastBookFile()
     if not file then return nil, nil end
-    local pad     = Screen:scaleBySize(4)
-    local cover_h = Screen:scaleBySize(low and 55 or 68)
+    local pad     = Screen:scaleBySize(COVER_PAD)
+    local cover_h = coverHeight()
     local cover_w = math.floor(cover_h / 1.5)
     -- A book with no cover gets a plain block: makeCover leaves the title off
     -- covers this small.
@@ -118,11 +132,7 @@ local function lastBookCover(W, nav_top, bar_h, low)
         background = Blitbuffer.COLOR_WHITE,
         cover,
     }
-    -- centred on the line
-    local line_mid = nav_top + math.floor(bar_h / 2)
-    local drop = Screen:scaleBySize(4)   -- a little lower than centred
-    local top = line_mid - math.floor(box_h / 2) + drop
-    if low then top = nav_top + LuminaNav.height() - box_h + pad - Screen:scaleBySize(8) end
+    local top = nav_top + LuminaNav.height() - Screen:scaleBySize(COVER_FOOT) + pad - box_h
     local left = math.floor((W - box_w) / 2)
     box.overlap_offset = { left, top }
     -- a little more than the cover itself is a tap on it
@@ -134,7 +144,7 @@ end
 -- Registers the tab tap zones on `screen` (sized W x H) and returns the nav
 -- widget, pushed to the bottom edge. Use it inside an OverlapGroup.
 -- `opts.no_cover` leaves the mini cover out (Home does when its top shows the
--- same book); `opts.low_cover` draws it smaller and lower.
+-- same book).
 function LuminaNav.attach(screen, W, H, active, opts)
     local nav_h = LuminaNav.height()
     local bar_h = Screen:scaleBySize(3)
@@ -146,7 +156,7 @@ function LuminaNav.attach(screen, W, H, active, opts)
     -- since the cover sits over the line between them.
     local cover, cover_bottom, cover_file, cover_rect
     if not (opts and opts.no_cover) then
-        cover, cover_bottom, cover_file, cover_rect = lastBookCover(W, nav_top, bar_h, opts and opts.low_cover)
+        cover, cover_bottom, cover_file, cover_rect = lastBookCover(W, nav_top)
     end
     if cover then
         LuminaTaps.add(screen, "NavLastBook", cover_rect.x, cover_rect.y, cover_rect.w, cover_rect.h, function()

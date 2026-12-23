@@ -67,6 +67,7 @@ local LuminaTabs      = require("lumina.data.tabs")
 local LuminaNav       = require("lumina.ui.nav")
 local LuminaMetrics   = require("lumina.ui.metrics")
 local CoverBadge      = require("lumina.ui.cover_badge")
+local ProgressTag     = require("lumina.ui.progress_tag")
 local LuminaReader    = require("lumina.ui.reader")
 local LuminaTaps      = require("lumina.ui.taps")
 local LuminaWidgets   = require("lumina.ui.widgets")
@@ -81,14 +82,21 @@ local Screen = Device.screen
 local COVER_RATIO = 1.5  -- height / width of a book cover
 local PAGE_TURNS_PER_FLASH = 10  -- see refreshList
 
--- Filter and sort choices are kept between sessions under these settings keys.
+-- Status, type, language, sort and A-Z / Z-A belong to the tab they were chosen on:
+-- { books = { filter = "reading", sort = "recent" }, authors = {...} }, kept between
+-- sessions under this key.
+local BY_TAB_KEY = "lumina_mybooks_by_tab"
+local TAB_FIELDS = { filter = true, lang = true, kind = true, sort = true, alpha = true }
+
+-- Older versions had one of each for all the tabs, under these keys. What was
+-- chosen then goes to the Books tab (see loadByTab).
 local FILTER_KEY     = "lumina_mybooks_filter"      -- status: all / reading / unread / finished
 local SORT_KEY       = "lumina_mybooks_sort"        -- recent / oldest / added_newest / added_oldest
 local ALPHA_KEY      = "lumina_mybooks_alpha"       -- az / za
 local LANG_KEY       = "lumina_mybooks_lang"        -- a language code, e.g. "ES"
 local TYPE_KEY       = "lumina_mybooks_type"        -- book / comic / document
 local GROUP_SORT_KEY = "lumina_mybooks_group_sort"
-local VIEW_KEY       = "lumina_mybooks_view"  -- Books tab: "list" or "grid"
+local VIEW_KEY       = "lumina_mybooks_view"  -- every tab: "list", "grid" or "names"
 
 -- Older versions saved one sort that also held the title order; its new homes.
 local OLD_SORTS = {
@@ -159,6 +167,34 @@ local function loadSort()
         return sort, alpha
     end
     return readChoice(SORT_KEY, LuminaMyBooksData.VIEW_SORTS, nil), alpha
+end
+
+-- The choices of each tab. The first time, the older ones shared by all the tabs.
+local function loadByTab()
+    if not G_reader_settings then return {} end
+    local saved = G_reader_settings:readSetting(BY_TAB_KEY)
+    if type(saved) == "table" then return saved end
+    local sort, alpha = loadSort()
+    local filter = readChoice(FILTER_KEY, LuminaMyBooksData.FILTERS, "all")
+    saved = { books = {
+        filter = (filter ~= "all") and filter or nil,
+        lang = G_reader_settings:readSetting(LANG_KEY),
+        kind = readChoice(TYPE_KEY, BookType.TYPES, nil),
+        sort = sort, alpha = alpha,
+    } }
+    G_reader_settings:saveSetting(BY_TAB_KEY, saved)
+    for _i, key in ipairs({ FILTER_KEY, SORT_KEY, ALPHA_KEY, LANG_KEY, TYPE_KEY }) do
+        G_reader_settings:delSetting(key)
+    end
+    return saved
+end
+
+-- `v` when it is one of `valid`, else nil.
+local function oneOf(v, valid)
+    for _i, id in ipairs(valid) do
+        if id == v then return v end
+    end
+    return nil
 end
 
 local function countText(n)
@@ -247,19 +283,24 @@ function LuminaMyBooks:layoutRows()
         math.floor((L.list_h + L.line_h) / (Screen:scaleBySize(76) + L.line_h))))
 
     -- Grid (Books tab, grid view): 4 covers a row, as many rows as fit down to
-    -- the nav bar. A book cell is just its cover: the read badge and the "..."
-    -- button sit on top of it. A series cell has its name and book count
-    -- under the cover.
+    -- the nav bar. A book cell is its cover, with the "..." button on it, and under
+    -- it how far the book is (see progress_tag.lua). A series cell has its name and
+    -- book count under the cover.
     L.grid_gap_x  = Screen:scaleBySize(18)
-    L.grid_gap_y  = Screen:scaleBySize(14)
-    -- Room kept free under the grid, so the covers do not sit right on the
-    -- nav bar. (The nav's mini cover sticks up about 36 px over the bar; the
-    -- old page footer kept 40 px free. Raise this to clear it completely.)
-    L.grid_bottom_gap = Screen:scaleBySize(24)
+    L.grid_tag_h  = Screen:scaleBySize(18)
+    -- Room kept free under the grid, so it ends above the cover in the nav bar.
+    L.grid_bottom_gap = math.max(Screen:scaleBySize(24), LuminaNav.rise() - L.list_bottom_gap)
     L.grid_text_gap = Screen:scaleBySize(6)
     L.grid_status_h = TextWidget:new{ text = "Ag", face = LuminaWidgets.face(14) }:getSize().h
     L.grid_dots_h = TextWidget:new{ text = "…", face = LuminaWidgets.face(18), bold = true }:getSize().h
     L.grid_h      = L.list_h - L.grid_bottom_gap
+    -- Names: rows as low as a finger can still hit, down to the same place.
+    do
+        local n = math.max(1, math.floor((L.grid_h + L.line_h) / (Screen:scaleBySize(40) + L.line_h)))
+        L.nper_page = n
+        L.nrow_h = math.floor((L.grid_h - (n - 1) * L.line_h) / n)
+        L.nslot_h = L.nrow_h + L.line_h
+    end
     -- The grid is as wide as the list rows.
     L.grid_w      = L.list_w
     -- Columns: as many covers as the width allows, but with the height of the
@@ -269,17 +310,16 @@ function LuminaMyBooks:layoutRows()
     -- groups, so the grid does not jump when you change tab.
     -- (aiming for the width a cover has held upright, so landscape does not
     -- fit twice the columns with covers half the size)
-    L.grid_cols   = LuminaMetrics.gridCols(L.content_w, L.grid_gap_x, L.grid_h, L.grid_gap_y,
+    local group_gap_y = Screen:scaleBySize(14)
+    L.grid_cols   = LuminaMetrics.gridCols(L.content_w, L.grid_gap_x, L.grid_h, group_gap_y,
         L.grid_text_gap + L.grid_status_h + L.grid_dots_h, 0, nil,
         LuminaMetrics.portraitCoverW(L.W - L.content_w, L.grid_gap_x))
     L.grid_cell_w = math.floor((L.grid_w - (L.grid_cols - 1) * L.grid_gap_x) / L.grid_cols)
     -- Cover height, cell height, rows and cells per page for a cell with
-    -- `text_h` of text under its cover (0: just the cover).
-    local function gridSet(text_h)
-        local extra = text_h > 0 and (L.grid_text_gap + text_h) or 0
+    -- `extra` of height under its cover and `gap` between rows.
+    local function gridSet(extra, gap)
         local nat_cover = math.floor(L.grid_cell_w * COVER_RATIO)
         local nat_cell = nat_cover + extra
-        local gap = L.grid_gap_y
         local avail = L.grid_h + gap
         local fixed = self:gridRowsPref()
         local rows, cover_h
@@ -301,14 +341,14 @@ function LuminaMyBooks:layoutRows()
             end
         else
             -- Automatic, as on Home (LibraryShelf:fitScale): the covers shrink
-            -- by up to 12% when that makes one more row fit; otherwise they
+            -- by up to 20% when that makes one more row fit; otherwise they
             -- keep their size and the spare height stays empty at the bottom.
             rows = math.floor(avail / (nat_cell + gap))
             cover_h = nat_cover
             local up = math.ceil(avail / (nat_cell + gap))
             if up > rows then
                 local sc = (avail / up - gap - extra) / nat_cover
-                if sc >= 0.88 and sc < 1 then
+                if sc >= 0.80 and sc < 1 then
                     rows = up
                     cover_h = math.floor((L.grid_h - (rows - 1) * gap) / rows) - extra
                 end
@@ -328,10 +368,13 @@ function LuminaMyBooks:layoutRows()
         local floor_h = math.max(1, math.min(math.floor(L.grid_cell_w * 0.5), room_h))
         cover_h = math.max(floor_h, cover_h)
         local cell_h = cover_h + extra
-        return { cover_h = cover_h, cell_h = cell_h, rows = rows, per_page = L.grid_cols * rows }
+        return { cover_h = cover_h, cell_h = cell_h, rows = rows, per_page = L.grid_cols * rows, gap = gap }
     end
-    L.grid_books  = gridSet(0)
-    L.grid_groups = gridSet(L.grid_status_h + L.grid_dots_h)
+    -- (what is under a book's cover already sets the rows apart)
+    local function bookSet() return gridSet(L.grid_tag_h, Screen:scaleBySize(5)) end
+    local function groupSet() return gridSet(L.grid_text_gap + L.grid_status_h + L.grid_dots_h, group_gap_y) end
+    L.grid_books  = bookSet()
+    L.grid_groups = groupSet()
     -- The covers are often narrower than their cell: the rows have to fit the
     -- height, so the cover shrinks (it keeps its shape) and the width it frees
     -- would only be empty space between the books. Work the columns out again
@@ -346,8 +389,8 @@ function LuminaMyBooks:layoutRows()
         if cols <= L.grid_cols then break end
         L.grid_cols   = cols
         L.grid_cell_w = math.floor((L.grid_w - (cols - 1) * base_gap_x) / cols)
-        L.grid_books  = gridSet(0)
-        L.grid_groups = gridSet(L.grid_status_h + L.grid_dots_h)
+        L.grid_books  = bookSet()
+        L.grid_groups = groupSet()
     end
     -- What is left over goes between the covers (cells as wide as the covers
     -- are), so a row still spans the whole width, with the first cover at the
@@ -361,6 +404,7 @@ function LuminaMyBooks:layoutRows()
     end
     L.grid_cover_h, L.grid_cell_h = L.grid_books.cover_h, L.grid_books.cell_h
     L.grid_rows, L.grid_per_page = L.grid_books.rows, L.grid_books.per_page
+    L.grid_gap_y  = L.grid_books.gap
     L.y_grid_end  = L.y_list + L.grid_h
 
     L.thumb_h  = L.row_h - 2 * L.row_pad
@@ -400,15 +444,11 @@ function LuminaMyBooks:init()
         }
     end
 
-    self.tab        = LuminaTabs.first()
+    self.by_tab     = loadByTab()
+    self:setTab(LuminaTabs.first())
     self.group      = nil  -- the author / series / collection / genre being shown
-    self.filter     = readChoice(FILTER_KEY, LuminaMyBooksData.FILTERS, "all")
-    self.sort, self.alpha = loadSort()
-    local lang = G_reader_settings and G_reader_settings:readSetting(LANG_KEY)
-    self.lang       = (type(lang) == "string" and lang ~= "") and lang or nil
-    self.kind       = readChoice(TYPE_KEY, BookType.TYPES, nil)
     self.group_sort = readChoice(GROUP_SORT_KEY, LuminaMyBooksData.GROUP_SORTS, "name_asc")
-    self.view       = readChoice(VIEW_KEY, { "list", "grid" }, "list")
+    self.view       = readChoice(VIEW_KEY, { "list", "grid", "names" }, "list")
     self.page       = 1
     self.books      = LuminaMyBooksData.getBooks()
 
@@ -450,7 +490,10 @@ function LuminaMyBooks:setupLayout()
         pill_pad   = Screen:scaleBySize(12),
         list_gap   = Screen:scaleBySize(10),
         line_h     = Screen:scaleBySize(1),
-        list_bottom_gap = 0,  -- the last row's own padding is the gap to the nav
+        -- The cover in the bottom bar rises over the list. The list ends a little
+        -- above the bar, and only the foot of its last row runs behind the cover, where
+        -- a row has nothing in the middle. (The grid and the names clear it whole.)
+        list_bottom_gap = math.max(0, LuminaNav.rise() - Screen:scaleBySize(18)),
         icons_shift = Screen:scaleBySize(10),  -- how far the buttons over the list go into the right margin
         row_pad    = Screen:scaleBySize(6),
         col_gap    = Screen:scaleBySize(16),
@@ -578,7 +621,7 @@ end
 function LuminaMyBooks:restoreState(state)
     if type(state) ~= "table" then return end
     for _i, tab in ipairs(visibleTabs()) do
-        if tab.id == state.tab then self.tab = tab.id end
+        if tab.id == state.tab then self:setTab(tab.id) end
     end
     if self.tab ~= "books" and state.group_key then
         self.group = self:findGroup(self.tab, state.group_key)
@@ -586,6 +629,28 @@ function LuminaMyBooks:restoreState(state)
     self.folder = type(state.folder) == "string" and state.folder or nil
     self.page = tonumber(state.page) or 1
     self.group_page = tonumber(state.group_page)
+end
+
+-- Makes `id` the open tab, with the filters and the order chosen on it. Every change
+-- of tab goes through here.
+function LuminaMyBooks:setTab(id)
+    self.tab = id
+    local c = self.by_tab[id] or {}
+    self.filter = oneOf(c.filter, LuminaMyBooksData.FILTERS) or "all"
+    self.kind   = oneOf(c.kind, BookType.TYPES)
+    self.lang   = (type(c.lang) == "string" and c.lang ~= "") and c.lang or nil
+    self.sort   = oneOf(c.sort, LuminaMyBooksData.VIEW_SORTS)
+    self.alpha  = oneOf(c.alpha, { "az", "za" })
+    self.pill_page = 1
+end
+
+-- Keeps the filters and the order of the open tab.
+function LuminaMyBooks:saveTabChoices()
+    self.by_tab[self.tab] = {
+        filter = (self.filter ~= "all") and self.filter or nil,
+        kind = self.kind, lang = self.lang, sort = self.sort, alpha = self.alpha,
+    }
+    saveChoice(BY_TAB_KEY, self.by_tab)
 end
 
 -- True on the Authors, Series and Collections lists (not inside a group).
@@ -598,6 +663,7 @@ end
 -- they use the same taller rows.
 function LuminaMyBooks:rowSize()
     local L = self.L
+    if self:isNames() then return L.nper_page, L.nslot_h, L.nrow_h end
     return L.per_page, L.slot_h, L.row_h
 end
 
@@ -609,7 +675,7 @@ function LuminaMyBooks:perPage()
     return (self:rowSize())
 end
 
--- The grid measures for what is shown: book cells (cover only) or series
+-- The grid measures for what is shown: book cells (cover and progress) or series
 -- cells (cover, name and count).
 function LuminaMyBooks:useGridSet()
     local L = self.L
@@ -620,7 +686,7 @@ function LuminaMyBooks:useGridSet()
     local groups = self:showsGroups() and not cards
     local set = groups and L.grid_groups or L.grid_books
     L.grid_cover_h, L.grid_cell_h = set.cover_h, set.cell_h
-    L.grid_rows, L.grid_per_page = set.rows, set.per_page
+    L.grid_rows, L.grid_per_page, L.grid_gap_y = set.rows, set.per_page, set.gap
     if groups then
         -- The cells were measured before the columns were made as wide as the
         -- covers (see the end of the layout), so a group's cover could come
@@ -644,6 +710,12 @@ end
 -- Files, the folders (a grey tile with a folder) and the books.
 function LuminaMyBooks:isGrid()
     return self.view == "grid"
+end
+
+-- True when the view is Names: only the names of the books, authors, series... with
+-- no covers and nothing else, on low rows.
+function LuminaMyBooks:isNames()
+    return self.view == "names"
 end
 
 -- The filters of the Sort & Filter sheet that are on: { status, lang, kind },
@@ -741,7 +813,7 @@ function LuminaMyBooks:build()
         end
         LuminaMyBooksData.resolve(books)
         -- the time left is shown in the list only
-        if not self:isGrid() then
+        if self.view == "list" then
             local left = LuminaStats.secondsLeft(books)
             for _i, item in ipairs(books) do item.seconds_left = item.md5 and left[item.md5] or nil end
         end
@@ -813,6 +885,7 @@ end
 -- not have yet (book rows, and the first three books of each series / author /
 -- collection row, which the mosaic shows).
 function LuminaMyBooks:ensureCovers()
+    if self:isNames() then return end   -- no covers there
     local files = {}
     for _i, item in ipairs(self.page_items) do
         if item.books then
@@ -1048,7 +1121,7 @@ function LuminaMyBooks:filterPills()
     if self.kind then
         out[#out + 1] = {
             label = BookType.label(self.kind),
-            action = function() self:setChoice("kind", TYPE_KEY, nil) end,
+            action = function() self:setChoice("kind", nil) end,
         }
     end
     if self.filter ~= "all" then
@@ -1058,11 +1131,11 @@ function LuminaMyBooks:filterPills()
         }
         out[#out + 1] = {
             label = labels[self.filter] or self.filter,
-            action = function() self:setChoice("filter", FILTER_KEY, "all") end,
+            action = function() self:setChoice("filter", "all") end,
         }
     end
     if self.lang then
-        out[#out + 1] = { label = self.lang, action = function() self:setChoice("lang", LANG_KEY, nil) end }
+        out[#out + 1] = { label = self.lang, action = function() self:setChoice("lang", nil) end }
     end
     return out
 end
@@ -1085,12 +1158,11 @@ function LuminaMyBooks:movedItems()
     return items
 end
 
--- Turns every filter off at once (the round X button before the black pills).
+-- Turns every filter of the open tab off at once (the round X button before the
+-- black pills).
 function LuminaMyBooks:clearFilters()
     self.filter, self.lang, self.kind = "all", nil, nil
-    saveChoice(FILTER_KEY, "all")
-    saveChoice(LANG_KEY, nil)
-    saveChoice(TYPE_KEY, nil)
+    self:saveTabChoices()
     self.page = 1
     self.pill_page = 1
     if self.group then
@@ -1891,6 +1963,33 @@ function LuminaMyBooks:buildGroupRow(group)
     return self:buildSeriesRow(group)
 end
 
+-- A row of the Names view: the name of the book, author, series, collection, genre
+-- or folder, cut with "..." when it is too long. A folder's is in bold, to tell it
+-- from the books beside it. In selection mode a book also has its box.
+function LuminaMyBooks:buildNameRow(item)
+    local L = self.L
+    local is_book = item.file ~= nil and not item.is_dir
+    local text_w = L.list_w
+    local row = OverlapGroup:new{ dimen = Geom:new{ w = L.list_w, h = L.nrow_h } }
+    if is_book and self:selecting() then
+        text_w = text_w - L.right_w - L.col_gap
+        row[1] = RightContainer:new{
+            dimen = Geom:new{ w = L.list_w, h = L.nrow_h },
+            OptionSheet.iconWidget(Clipboard.isSelected(item.file) and "square-dot" or "square",
+                Screen:scaleBySize(26), Blitbuffer.COLOR_BLACK),
+        }
+    end
+    row[#row + 1] = LeftContainer:new{
+        dimen = Geom:new{ w = L.list_w, h = L.nrow_h },
+        TextWidget:new{
+            text = item.name or item.title or "",
+            face = is_book and LuminaWidgets.titleFace(17) or LuminaWidgets.face(17),
+            bold = item.is_dir or nil, max_width = text_w,
+        },
+    }
+    return row
+end
+
 -- Message shown when the current view has nothing to list.
 function LuminaMyBooks:emptyText()
     if self.tab == "files" then return _("This folder is empty.") end
@@ -1931,7 +2030,9 @@ function LuminaMyBooks:buildList()
     local used = 0
     local count = #self.page_items
     for i, item in ipairs(self.page_items) do
-        if groups then
+        if self:isNames() then
+            list[#list + 1] = self:buildNameRow(item)
+        elseif groups then
             list[#list + 1] = self:buildGroupRow(item)
         elseif item.is_dir then
             list[#list + 1] = self:buildFolderRow(item)
@@ -1954,8 +2055,7 @@ function LuminaMyBooks:buildList()
     return list
 end
 
--- Things drawn on top of a book cover in grid view (the badge is shared with
--- Home: lumina/ui/cover_badge.lua; the "..." button is Library's own) ──────
+-- The "..." button drawn on a book cover in grid view ─────────────────────
 local function moreSize() return Screen:scaleBySize(24) end
 
 -- Tap area of the "..." button: a square in the cover's bottom right corner.
@@ -2073,8 +2173,8 @@ function LuminaMyBooks:coverRect(file, x, y)
     return { x = x, y = y + L.grid_cover_h - sh, w = sw, h = sh }
 end
 
--- Grid view: rows of covers. A book is its cover with a read badge and a
--- "..." button on it; an author, series or collection (all alike) has the
+-- Grid view: rows of covers. A book is its cover with a "..." button on it and
+-- how far it is under it; an author, series or collection (all alike) has the
 -- stack lines above its first cover and its name and count under it.
 -- Covers stand on a common bottom line. Exactly grid_h tall.
 function LuminaMyBooks:buildGrid()
@@ -2100,7 +2200,7 @@ function LuminaMyBooks:buildGrid()
             if item then
                 any = true
                 -- A series shows its first book's cover, its name and count;
-                -- a book its cover with the read badge and the "..." button.
+                -- a book its cover with the "..." button, and its progress.
                 local is_group = item.books ~= nil
                 local file = is_group and item.books[1] and item.books[1].file or item.file
                 local cover
@@ -2142,16 +2242,13 @@ function LuminaMyBooks:buildGrid()
                         },
                     }
                 else
-                    row[#row + 1] = OverlapGroup:new{
-                        dimen = Geom:new{ w = L.grid_cell_w, h = L.grid_cover_h },
+                    local rect = self:coverRect(file, 0, 0)
+                    local cell = OverlapGroup:new{
+                        dimen = Geom:new{ w = L.grid_cell_w, h = L.grid_cell_h },
                         cover,
                         CoverBadge.Overlay:new{
                             w = L.grid_cell_w, h = L.grid_cover_h,
-                            rect = self:coverRect(file, 0, 0),
-                            badge = CoverBadge.make(
-                                (item.status == "reading" or item.status == "onhold") and item.percent or nil,
-                                item.status == "finished",
-                                item.status == "onhold"),
+                            rect = rect,
                             -- selection mode: a square (ticked when selected)
                             -- where the "..." is
                             more = self:selecting() and self:selectIcon(Clipboard.isSelected(file))
@@ -2160,6 +2257,15 @@ function LuminaMyBooks:buildGrid()
                             path = file,
                         },
                     }
+                    local tag = ProgressTag.make{
+                        w = rect.w, h = L.grid_tag_h, pct = (item.status == "reading") and item.percent or nil,
+                        done = item.status == "finished", onhold = item.status == "onhold",
+                    }
+                    if tag then
+                        tag.overlap_offset = { rect.x, L.grid_cover_h }
+                        cell[#cell + 1] = tag
+                    end
+                    row[#row + 1] = cell
                 end
             else
                 row[#row + 1] = HorizontalSpan:new{ width = L.grid_cell_w }
@@ -2283,7 +2389,8 @@ function LuminaMyBooks:onListTap(pos)
     elseif self:selecting() and item.file then
         -- Selection mode: a tap on a book ticks it (a folder still opens).
         self:toggleSelect(item.file)
-    elseif pos.x >= L.margin + L.list_w - L.dots_w then
+    elseif not self:isNames() and pos.x >= L.margin + L.list_w - L.dots_w then
+        -- (Names has no "...": there a hold opens the menu)
         -- The book menu, pointing right at the "..." (see buildBookRow). Inside a
         -- collection it also has "Remove from collection".
         local dots_h = Screen:scaleBySize(20)
@@ -2369,7 +2476,7 @@ function LuminaMyBooks:showTab(id)
     elseif id == self.tab and not self.group then
         return
     end
-    self.tab = id
+    self:setTab(id)
     self.group = nil
     self.page = 1
     self:applyList()
@@ -2380,7 +2487,7 @@ end
 -- tab that is on opens instead.
 function LuminaMyBooks:keepTabOn()
     if LuminaTabs.isEnabled(self.tab) then return end
-    self.tab = LuminaTabs.first()
+    self:setTab(LuminaTabs.first())
     self.group, self.group_page, self.page = nil, nil, 1
     Clipboard.exitSelect()
 end
@@ -2405,10 +2512,11 @@ function LuminaMyBooks:closeGroup()
 end
 
 -- Saves a new filter, sort or view choice (nil: nothing chosen) and redraws
--- the list from page 1. The sheet stays open, so several can be changed.
-function LuminaMyBooks:setChoice(field, key, id)
+-- the list from page 1. The sheet stays open, so several can be changed. The
+-- filters and the order are the open tab's own; the others go under `key`.
+function LuminaMyBooks:setChoice(field, id, key)
     self[field] = id
-    saveChoice(key, id)
+    if TAB_FIELDS[field] then self:saveTabChoices() else saveChoice(key, id) end
     self.page = 1
     self.pill_page = 1
     if self.group and (field == "filter" or field == "lang" or field == "kind") then
@@ -2424,14 +2532,10 @@ end
 -- always have their A-Z order, which stays). One redraw for all of it.
 function LuminaMyBooks:clearSortAndFilters()
     self.filter, self.lang, self.kind = "all", nil, nil
-    saveChoice(FILTER_KEY, "all")
-    saveChoice(LANG_KEY, nil)
-    saveChoice(TYPE_KEY, nil)
     if self.tab == "books" or self.tab == "files" or self.group then
         self.sort, self.alpha = nil, nil
-        saveChoice(SORT_KEY, nil)
-        saveChoice(ALPHA_KEY, nil)
     end
+    self:saveTabChoices()
     self.page = 1
     self.pill_page = 1
     if self.group then
@@ -2445,39 +2549,39 @@ end
 -- the Authors, Series and Collections lists have Grid / List and A-Z / Z-A;
 -- inside a group (a collection, series, author) the books have Sort and
 -- A-Z / Z-A too. Status, Type and Language narrow the books
--- of every tab, Files too (see filtersApply); what is chosen shows as black
+-- of the open tab only (each tab has its own); what is chosen shows as black
 -- pills under the tabs. Files has Sort and A-Z / Z-A as the Books tab does.
 function LuminaMyBooks:showViewDialog()
     local layout = {
-        selected = self.view,
-        on_pick = function(id) self:setChoice("view", VIEW_KEY, id) end,
+        selected = self.view, names = true,
+        on_pick = function(id) self:setChoice("view", id, VIEW_KEY) end,
     }
     local o = { layout = layout, on_clear = function() self:clearSortAndFilters() end }
     if self:filtersApply() then
         -- no status chosen is the filter "all"
         o.status = {
             selected = (self.filter ~= "all") and self.filter or nil,
-            on_pick = function(id) self:setChoice("filter", FILTER_KEY, id or "all") end,
+            on_pick = function(id) self:setChoice("filter", id or "all") end,
         }
         o.kind = {
             list = BookType.available(self.books), selected = self.kind,
-            on_pick = function(id) self:setChoice("kind", TYPE_KEY, id) end,
+            on_pick = function(id) self:setChoice("kind", id) end,
         }
         o.lang = {
             list = BookLang.languages(self.books), selected = self.lang,
-            on_pick = function(id) self:setChoice("lang", LANG_KEY, id) end,
+            on_pick = function(id) self:setChoice("lang", id) end,
         }
     end
     if self.tab == "books" or self.tab == "files" or self.group then
-        o.sort  = { selected = self.sort,  on_pick = function(id) self:setChoice("sort", SORT_KEY, id) end }
-        o.alpha = { selected = self.alpha, on_pick = function(id) self:setChoice("alpha", ALPHA_KEY, id) end }
+        o.sort  = { selected = self.sort,  on_pick = function(id) self:setChoice("sort", id) end }
+        o.alpha = { selected = self.alpha, on_pick = function(id) self:setChoice("alpha", id) end }
     elseif self:showsGroups() then
         -- the lists always have an order: A-Z unless Z-A is chosen
         o.alpha = {
             selected = (self.group_sort == "name_desc") and "za" or "az",
             toggle = false,
             on_pick = function(id)
-                self:setChoice("group_sort", GROUP_SORT_KEY, (id == "za") and "name_desc" or "name_asc")
+                self:setChoice("group_sort", (id == "za") and "name_desc" or "name_asc", GROUP_SORT_KEY)
             end,
         }
     end

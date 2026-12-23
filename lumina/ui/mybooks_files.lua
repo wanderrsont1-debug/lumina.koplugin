@@ -72,7 +72,7 @@ function Methods:selectBookInFiles(file)
     local dir = file:match("^(.*)/[^/]+$")
     if not dir or dir == "" then dir = "/" end
     Clipboard.exitSelect()
-    self.tab = "files"
+    self:setTab("files")
     self.group = nil
     self.folder = dir
     self.folder_pages = nil

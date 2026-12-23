@@ -370,6 +370,9 @@ function LuminaHome:build()
 
     self.library_shelf = LibraryShelf:new{
         x = margin, y = y_lib, width = content_w, height = shelf_h,
+        -- the cover in the bottom bar rises over it: the shelf ends above that cover
+        -- (the row with the page number already leaves part of that room)
+        foot = (clock_mode or goal_mode) and math.max(0, LuminaNav.rise() - Screen:scaleBySize(24)) or 0,
         home = self,
         files = self.all_books,
         state = prev_state,
@@ -576,7 +579,7 @@ function LuminaHome:build()
             -- shows it (the current book, or the first of the recent ones); with the clock
             -- and the goal it is the way back to the book, so it stays.
             LuminaNav.attach(self, W, H, "home", {
-                no_cover = not (clock_mode or goal_mode), low_cover = true,
+                no_cover = not (clock_mode or goal_mode),
             }),
         },
     }

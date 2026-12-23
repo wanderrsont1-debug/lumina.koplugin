@@ -1,11 +1,12 @@
 -- lumina/ui/view_sheet.lua — Lumina
--- The Adjust sheet of Home and Library, the same on both: View (Grid / List),
+-- The Adjust sheet of Home and Library, the same on both: View (Grid / List, and
+-- Names in the Library),
 -- then a Sort & Filter section with Status (Reading / Unread / Finished / On hold), Sort (Recent, Oldest, Newest added, Oldest added) and, side by
 -- side, Alphabetical (A-Z / Z-A) and Language (only when the library has more
 -- than one). Every part is optional: pass only what the screen has.
 --
 --   ViewSheet.show{
---       layout = { selected = "grid", on_pick = function(id) end },
+--       layout = { selected = "grid", names = true, on_pick = function(id) end },  -- names: offer it too
 --       status = { selected = nil,    on_pick = function(id) end },  -- id or nil
 --       kind   = { list = { "book", "document" }, selected = nil, on_pick = function(id) end },
 --       sort   = { selected = nil,    on_pick = function(id) end },  -- id or nil
@@ -52,11 +53,13 @@ end
 function ViewSheet.show(o)
     local rows = {}
     if o.layout then
+        local layouts = {
+            { id = "grid", label = _("Grid"), icon = "grid" },
+            { id = "list", label = _("List"), icon = "list" },
+        }
+        if o.layout.names then layouts[3] = { id = "names", label = _("Names"), icon = "type" } end
         rows[#rows + 1] = {
-            options = {
-                { id = "grid", label = _("Grid"), icon = "grid" },
-                { id = "list", label = _("List"), icon = "list" },
-            },
+            options = layouts,
             selected = o.layout.selected,
             on_pick = o.layout.on_pick,
         }

@@ -2030,7 +2030,9 @@ function LibraryShelf:rebuild()
     LuminaPerf.log("shelf items", t_items, "tab=%s", tostring(self.tab))
 
     local chips_h  = self.chip_pad + self.chip_h + self.chip_pad
-    local avail    = self.height - chips_h - self.pager_h
+    -- `foot`: room left free above the page row (see home.lua)
+    local foot     = self.foot or 0
+    local avail    = self.height - chips_h - self.pager_h - foot
     self.grid_y    = chips_h
 
     local entries = toEntries(kind, items)
@@ -2075,7 +2077,7 @@ function LibraryShelf:rebuild()
     LuminaPerf.log("shelf body", t_body, "entries=%d", #entries)
 
     -- Always the same height, so the page row under it stays at the foot of the shelf.
-    body = LuminaWidgets.fixed(self.body_w, avail, body)
+    body = LuminaWidgets.fixed(self.body_w, avail + foot, body)
 
     local t_chips = LuminaPerf.start()
     local chip_row, main_chips = self:buildChipBar()

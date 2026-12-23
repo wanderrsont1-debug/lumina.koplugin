@@ -1366,6 +1366,9 @@ msgstr "A-Z"
 msgid "Z-A"
 msgstr "Z-A"
 
+msgid "Names"
+msgstr "Nomes"
+
 msgid "Grid"
 msgstr "Grade"
 
