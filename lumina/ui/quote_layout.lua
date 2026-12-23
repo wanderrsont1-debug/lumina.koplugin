@@ -1,7 +1,7 @@
 --[[
 lumina/ui/quote_layout.lua — Lumina
 Adapted from core/layout.lua of the Literary Clock plugin
-(GNU AGPL-3.0; see data/quotes/NOTICE.md and data/quotes/LICENSE-AGPL-3.0.txt).
+(GNU AGPL-3.0; see NOTICE.md and LICENSE-AGPL-3.0.txt in the plugin folder).
 Changes from the original:
   * the title in the title / author line is marked (\3 ... \4) so it can be
     drawn with the font of the BOLD style (Lumina puts its primary font there
