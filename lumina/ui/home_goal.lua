@@ -232,8 +232,8 @@ local function statsArea(W, area_h, wk, books)
     end
     local frac = math.min(1, today_s / goal_s)
 
-    -- a medium ring: what the card has, never wider than 37% of it and never bigger than 140 dp
-    local ring_size = clamp(math.min(area_h - U(4), math.floor(W * 0.37)), U(44), U(140))
+    -- a medium ring: what the card has, never wider than 37% of it and never bigger than 158 dp
+    local ring_size = clamp(math.min(area_h - U(4), math.floor(W * 0.37)), U(44), U(158))
     local thick = math.max(U(5), math.floor(ring_size / 9))
     local pct = fitText(math.floor(frac * 100 + 0.5) .. "%", { 26, 24, 22, 20, 18, 16, 14, 12 },
         ring_size - 2 * thick - U(6), { bold = true })
@@ -247,7 +247,7 @@ local function statsArea(W, area_h, wk, books)
     local streak_w = streak_t:getSize().w
     local text_gap = U(18)   -- between the ring and the texts beside it
     local right_w = W - ring_size - text_gap
-    local text_w = math.max(U(80), right_w - streak_w - U(12))
+    local text_w = math.max(U(80), right_w - streak_w - U(22))
 
     -- the column with the books of the year; when it does not fit the card, without the books row
     local right = rightColumn(text_w, today_s, goal_s, books)

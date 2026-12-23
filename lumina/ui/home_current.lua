@@ -306,6 +306,7 @@ function HomeCurrent.build(o)
         -- together if need be; then without the series. Only when no size does, the title
         -- is cut with "...", and the author goes last.
         VARIANTS = {
+            { series = true,  title_lines = 2, authors = true, size = 28, whole = true },
             { series = true,  title_lines = 2, authors = true, size = 24, whole = true },
             { series = true,  title_lines = 2, authors = true, size = 21, whole = true },
             { series = true,  title_lines = 2, authors = true, size = 18, whole = true },

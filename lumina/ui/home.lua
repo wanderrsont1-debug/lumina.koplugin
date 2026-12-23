@@ -64,6 +64,17 @@ local Panel = Widget:extend{ width = 0, height = 0, child = nil }
 
 function Panel:getSize() return Geom:new{ w = self.width, h = self.height } end
 
+-- The page of the shelf, over the bottom bar: it draws the one the shelf has now, so
+-- turning the page needs no new bar.
+local PagerSpot = Widget:extend{ shelf = nil }
+
+function PagerSpot:getSize() return Geom:new{ w = 0, h = 0 } end
+
+function PagerSpot:paintTo(bb, x, y)
+    local pager, spot = self.shelf.pager, self.shelf.pager_spot
+    if pager then pager:paintTo(bb, x + spot.x, y + spot.y) end
+end
+
 function Panel:paintTo(bb, x, y)
     self.dimen = Geom:new{ x = x, y = y, w = self.width, h = self.height }
     local r = Screen:scaleBySize(16)
@@ -317,8 +328,16 @@ function LuminaHome:build()
     local top_h = math.floor(top_w * COVER_RATIO)
 
     -- All Top of Home modes share this exact height, so the shelves below never
-    -- move when switching modes. It is the same value as always.
+    -- move when switching modes. It is at least this, and grows with what the shelf
+    -- leaves once its covers are as wide as their columns let them be (up to a point:
+    -- a block that takes half the screen would hide what is under it).
     local read_h       = top_h + tight_gap + caption_h
+    do
+        local both = H - nav_h - (margin_top + status_h + status_gap) - shelf_gap - Screen:scaleBySize(6)
+        local shelf_need = LibraryShelf.heightFor(content_w, LuminaPrefs.homeGrid(LuminaMetrics.isLandscape()))
+        local least = read_h + Screen:scaleBySize(LuminaMetrics.isLandscape() and 0 or 14)
+        read_h = math.max(least, math.min(both - shelf_need, math.floor(read_h * 1.25)))
+    end
 
     -- All of them stand on a grey block of that height (see Panel). What is inside
     -- keeps clear of its edges by `pad`.
@@ -367,16 +386,18 @@ function LuminaHome:build()
 
     local y_read  = margin_top + status_h + status_gap
     local y_lib   = y_read + read_h + shelf_gap
-    local shelf_h = H - nav_h - y_lib - Screen:scaleBySize(8)
+    local shelf_h = H - nav_h - y_lib - Screen:scaleBySize(6)
 
     -- Keep the open tab, page and series / author across rebuilds.
     local prev_state = self.library_shelf and self.library_shelf:getState()
 
     self.library_shelf = LibraryShelf:new{
         x = margin, y = y_lib, width = content_w, height = shelf_h,
-        -- the cover in the bottom bar rises over it: the shelf ends above that cover
-        -- (the row with the page number already leaves part of that room)
-        foot = (clock_mode or goal_mode) and math.max(0, LuminaNav.rise() - Screen:scaleBySize(24)) or 0,
+        -- where the page number goes: in the bottom bar, between its two tabs
+        pager_spot = Geom:new{
+            x = math.floor(W / 2) - Screen:scaleBySize(80), y = H - nav_h + Screen:scaleBySize(3),
+            w = Screen:scaleBySize(160), h = nav_h - Screen:scaleBySize(3),
+        },
         home = self,
         files = self.all_books,
         state = prev_state,
@@ -580,12 +601,10 @@ function LuminaHome:build()
         OverlapGroup:new{
             dimen = Geom:new{ w = W, h = H },
             body,
-            -- The mini cover of the last book is left out when the top of Home already
-            -- shows it (the current book, or the first of the recent ones); with the clock
-            -- and the goal it is the way back to the book, so it stays.
             LuminaNav.attach(self, W, H, "home", {
-                no_cover = not (clock_mode or goal_mode),
+                middle = function(ges) return self.library_shelf:pagerTap(ges) end,
             }),
+            PagerSpot:new{ shelf = self.library_shelf },
         },
     }
 end

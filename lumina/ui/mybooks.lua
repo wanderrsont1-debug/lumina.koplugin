@@ -288,8 +288,8 @@ function LuminaMyBooks:layoutRows()
     -- book count under the cover.
     L.grid_gap_x  = Screen:scaleBySize(18)
     L.grid_tag_h  = Screen:scaleBySize(18)
-    -- Room kept free under the grid, so it ends above the cover in the nav bar.
-    L.grid_bottom_gap = math.max(Screen:scaleBySize(24), LuminaNav.rise() - L.list_bottom_gap)
+    -- Room kept free under the grid, so it does not sit right on the nav bar.
+    L.grid_bottom_gap = Screen:scaleBySize(10)
     L.grid_text_gap = Screen:scaleBySize(6)
     L.grid_status_h = TextWidget:new{ text = "Ag", face = LuminaWidgets.face(14) }:getSize().h
     L.grid_dots_h = TextWidget:new{ text = "…", face = LuminaWidgets.face(18), bold = true }:getSize().h
@@ -490,10 +490,7 @@ function LuminaMyBooks:setupLayout()
         pill_pad   = Screen:scaleBySize(12),
         list_gap   = Screen:scaleBySize(10),
         line_h     = Screen:scaleBySize(1),
-        -- The cover in the bottom bar rises over the list. The list ends a little
-        -- above the bar, and only the foot of its last row runs behind the cover, where
-        -- a row has nothing in the middle. (The grid and the names clear it whole.)
-        list_bottom_gap = math.max(0, LuminaNav.rise() - Screen:scaleBySize(18)),
+        list_bottom_gap = 0,  -- the last row's own padding is the gap to the nav
         icons_shift = Screen:scaleBySize(10),  -- how far the buttons over the list go into the right margin
         row_pad    = Screen:scaleBySize(6),
         col_gap    = Screen:scaleBySize(16),

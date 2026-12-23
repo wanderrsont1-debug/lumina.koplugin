@@ -52,7 +52,7 @@ end
 -- A failure is shown on screen instead of being ignored.
 --
 -- `opts` (optional): splash = true shows the book's cover full screen while it
--- opens (used by the mini cover in the navigation bar); pill_screen = the
+-- opens (used by the first tab of KOReader's menu); pill_screen = the
 -- window that holds the cover with the "Opening" pill when that is not
 -- `screen` (Book Details); on_ready runs when the book is open, on_fail if it
 -- could not be opened; annotation = a KOReader annotation (as saved in the book's

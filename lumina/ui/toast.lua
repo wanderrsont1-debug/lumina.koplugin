@@ -28,7 +28,7 @@
 -- Options of show / error: timeout (seconds; default 3, errors 4),
 -- persistent (true: no timeout, stays until Toast.dismiss),
 -- kind ("info" or "error"), bottom (pixels from the bottom edge of the screen
--- to the lowest message; default: over the nav bar and its mini cover).
+-- to the lowest message; default: a little over the nav bar).
 
 local Blitbuffer     = require("ffi/blitbuffer")
 local Device         = require("device")

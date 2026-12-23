@@ -1,7 +1,7 @@
 -- lumina/ui/cover_splash.lua — Lumina
 -- The book's cover, large and centred on a white screen, with something under
 -- it. Two uses:
---   * Opening: shown when the mini cover in the navigation bar is tapped, with
+--   * Opening: shown when a book is opened from KOReader's menu, with
 --     the black "Opening" pill under it, while KOReader opens the book. Painted
 --     at once, so it is on screen during the slow part. It goes away when the
 --     book is open (see reader.lua). Turned on and off with the rest of the

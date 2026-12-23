@@ -426,10 +426,6 @@ function LibraryShelf:init()
     self.top_min    = Screen:scaleBySize(10)
     self.cap_gap    = Screen:scaleBySize(4)
     self.cap_name_h = Screen:scaleBySize(26)
-    -- The page ("1 of 2" between two arrows) goes in a row of its own under the
-    -- books, which take the whole width. Its room is kept even with a single page,
-    -- so the covers are the same size whatever a chip holds.
-    self.pager_h     = Screen:scaleBySize(16)
     self.body_w      = self.width
     -- the buttons at the end of the chips go a little into the right margin of
     -- the screen
@@ -1128,15 +1124,14 @@ function LibraryShelf:goToPage(page)
 end
 
 -- ── Pages ──────────────────────────────────────────────────────────────────
--- "< 1 of 2 >" at the right end of the row under the books; nothing with a single
--- page. The arrow with nowhere to go is light grey. A swipe up or down on the books
--- turns the page too (see home.lua).
+-- "< 1 of 2 >" in the middle of the bottom bar, between its two tabs (home.lua draws it
+-- there: self.pager); nothing with a single page. The arrow with nowhere to go is light
+-- grey. A swipe up or down on the books turns the page too (see home.lua).
 function LibraryShelf:buildPager()
-    self.pager_w = nil
-    -- (a little lower than its row, in the space over the bottom bar)
-    local dimen = Geom:new{ w = self.width, h = self.pager_h + U(4) }
+    if self.pager then self.pager:free() end
+    self.pager, self.pager_w = nil, nil
     local pages = self.total_pages or 1
-    if pages <= 1 then return LeftContainer:new{ dimen = dimen, HorizontalSpan:new{ width = 0 } } end
+    if pages <= 1 or not self.pager_spot then return end
     local function arrow(name, on)
         local icon = iconWidget(name, U(22), BLACK)
         return on and icon or LuminaWidgets.faded(icon, U(5))
@@ -1150,25 +1145,21 @@ function LibraryShelf:buildPager()
         arrow("chevron-right", self.page < pages),
     }
     self.pager_w = row:getSize().w
-    return RightContainer:new{ dimen = dimen, row }
+    self.pager = CenterContainer:new{ dimen = self.pager_spot:copy(), row }
 end
 
--- The area a finger can touch to turn the page, in screen coordinates: wider and
--- taller than the arrows, over the board above them and down to the bottom bar.
+-- The area a finger can touch to turn the page, in screen coordinates: wider than the
+-- arrows and as tall as the bottom bar.
 -- nil with a single page (or before the first draw).
 function LibraryShelf:pagerRect()
-    if not (self.dimen and self.pager_w) then return nil end
-    local over, side = U(14), U(20)
-    return Geom:new{
-        x = self.dimen.x + self.width - self.pager_w - side,
-        y = self.dimen.y + self.height - self.pager_h - over,
-        w = self.pager_w + 2 * side, h = self.pager_h + over + U(8),
-    }
+    local s = self.pager_spot
+    if not (s and self.pager_w) then return nil end
+    local w = self.pager_w + 2 * U(20)
+    return Geom:new{ x = s.x + math.floor((s.w - w) / 2), y = s.y, w = w, h = s.h }
 end
 
 -- A tap there: the left half goes back a page, the right half forward. False when
--- the tap was somewhere else. The zones of the books ask it first: in the list the
--- last row runs under it.
+-- the tap was somewhere else. The bottom bar asks it first (see nav.lua).
 function LibraryShelf:pagerTap(ges)
     local r = self:pagerRect()
     if not (r and ges and ges.pos and ges.pos:intersectWith(r)) then return false end
@@ -1550,6 +1541,23 @@ function LibraryShelf:fixedMetrics(cols, rows, avail)
         card = { w = book.w, h = book.h, cap_h = 0 },
         book = book,
     }, rows
+end
+
+-- The height a shelf `width` wide needs to show its grid with covers as wide as their
+-- columns let them be: what Home leaves for it before the block above grows.
+-- `grid`: "5x2" (see LuminaPrefs.homeGrid), or nil for the automatic one.
+function LibraryShelf.heightFor(width, grid)
+    local gap = U(14)
+    local cols, rows
+    if grid then
+        cols, rows = grid:match("^(%d+)x(%d+)$")
+        cols, rows = tonumber(cols), tonumber(rows)
+    else
+        cols = math.max(3, math.floor((width + gap) / (U(108) + gap)))
+        rows = LuminaMetrics.isLandscape() and 1 or 2
+    end
+    local cover_h = math.floor(math.floor((width - gap * (cols - 1)) / cols) * COVER_RATIO)
+    return U(41) + 2 * U(8) + rows * (cover_h + U(10) + U(19) + 2)
 end
 
 -- The things to show as one flat list: { kind = "card" | "book", data }.
@@ -2061,9 +2069,7 @@ function LibraryShelf:rebuild()
     LuminaPerf.log("shelf items", t_items, "tab=%s", tostring(self.tab))
 
     local chips_h  = self.chip_pad + self.chip_h + self.chip_pad
-    -- `foot`: room left free above the page row (see home.lua)
-    local foot     = self.foot or 0
-    local avail    = self.height - chips_h - self.pager_h - foot
+    local avail    = self.height - chips_h
     self.grid_y    = chips_h
 
     local entries = toEntries(kind, items)
@@ -2107,8 +2113,7 @@ function LibraryShelf:rebuild()
     end
     LuminaPerf.log("shelf body", t_body, "entries=%d", #entries)
 
-    -- Always the same height, so the page row under it stays at the foot of the shelf.
-    body = LuminaWidgets.fixed(self.body_w, avail + foot, body)
+    body = LuminaWidgets.fixed(self.body_w, avail, body)
 
     local t_chips = LuminaPerf.start()
     local chip_row, main_chips = self:buildChipBar()
@@ -2122,7 +2127,7 @@ function LibraryShelf:rebuild()
         VerticalSpan:new{ width = self.chip_pad },
     }
     children[#children + 1] = body
-    children[#children + 1] = self:buildPager()
+    self:buildPager()
     self.child = VerticalGroup:new(children)
 
     LuminaPerf.log("shelf rebuild", t_all, "tab=%s", tostring(self.tab))
