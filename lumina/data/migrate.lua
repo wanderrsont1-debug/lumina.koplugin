@@ -1,0 +1,84 @@
+-- lumina/data/migrate.lua — Lumina
+-- Lumina grew out of KiKome, which grew out of Kobold. What those saved is
+-- copied to Lumina's own names, so nothing has to be set up again. The old
+-- settings are never changed or deleted: going back to KiKome finds them as
+-- they were. Builds no widgets.
+--
+--   Migrate.settings()   KOReader's settings file; does its work once
+--   Migrate.book(ds)     the settings kept with one book (its sidecar); once per book
+--   Migrate.read(ds, key)   one of those, without writing anything to the book
+
+local Migrate = {}
+
+local DONE = "lumina_migrated"
+
+-- Texts the user wrote (the name of an action, of a chip...) are kept as they are.
+local USER_TEXT = { name = true, title = true, text = true, label = true }
+
+-- "kobold_tab" -> "lumina_tab", "kobold:moon" -> "lumina:moon", "kobold" -> "lumina".
+local function rename(s)
+    for _i, old in ipairs({ "kobold", "kikome" }) do
+        if s == old then return "lumina" end
+        local rest = s:match("^" .. old .. "([_:].*)$")
+        if rest then return "lumina" .. rest end
+    end
+    return s
+end
+
+-- A copy that shares no table with the original, with the old names inside it renamed.
+local function copy(v)
+    if type(v) == "string" then return rename(v) end
+    if type(v) ~= "table" then return v end
+    local out = {}
+    for k, item in pairs(v) do
+        out[k] = (USER_TEXT[k] and type(item) == "string") and item or copy(item)
+    end
+    return out
+end
+
+function Migrate.settings()
+    local settings = G_reader_settings
+    if not (settings and type(settings.data) == "table") or settings:readSetting(DONE) then return end
+    local found = {}
+    for key, value in pairs(settings.data) do
+        if type(key) == "string" and (key:match("^kobold_") or key:match("^kikome_")) then found[key] = value end
+    end
+    for key, value in pairs(found) do
+        local new = rename(key)
+        if new ~= key and settings:readSetting(new) == nil then settings:saveSetting(new, copy(value)) end
+    end
+    -- KOReader has one "Start with" for everybody: it opened KiKome, now it opens Lumina.
+    if settings:readSetting("start_with") == "kobold_home" then
+        settings:saveSetting("start_with", "lumina_home")
+    end
+    settings:saveSetting(DONE, true)
+    settings:flush()
+end
+
+local BOOK_KEYS = {
+    "chapter_left", "stable", "stable_count", "global_prev", "pages_mode", "pages_off",
+    "pages_target", "pages_size", "pages_chars", "pages_orig", "pages_pub",
+}
+
+-- The mark is only put on a book that had something to copy. It also keeps a
+-- setting deleted later from coming back.
+function Migrate.book(ds)
+    if not ds or ds:readSetting(DONE) then return end
+    local found = false
+    for _i, key in ipairs(BOOK_KEYS) do
+        local old = ds:readSetting("kikome_" .. key)
+        if old ~= nil then
+            found = true
+            if ds:readSetting("lumina_" .. key) == nil then ds:saveSetting("lumina_" .. key, copy(old)) end
+        end
+    end
+    if found then ds:saveSetting(DONE, true) end
+end
+
+function Migrate.read(ds, key)
+    local value = ds:readSetting("lumina_" .. key)
+    if value == nil and not ds:readSetting(DONE) then value = ds:readSetting("kikome_" .. key) end
+    return value
+end
+
+return Migrate

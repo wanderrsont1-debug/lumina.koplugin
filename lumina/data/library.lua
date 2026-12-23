@@ -230,7 +230,7 @@ function LuminaLibrary.getDocInfo(file)
     local props = ds:readSetting("doc_props")
     local pages = ds:readSetting("doc_pages")
     local md5 = ds:readSetting("partial_md5_checksum")
-    local chapter_left = ds:readSetting("lumina_chapter_left")   -- see chapter_left.lua
+    local chapter_left = require("lumina.data.migrate").read(ds, "chapter_left")   -- see chapter_left.lua
     pcall(function() ds:close() end)
     -- Corrections made in KOReader's Book information are kept apart from
     -- the book, in custom_metadata.lua; they win over the book's own.

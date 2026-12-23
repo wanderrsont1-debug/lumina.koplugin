@@ -47,7 +47,10 @@ function EpubWriter.isEpub(path)
     return type(path) == "string" and path:lower():match("%.epub$") ~= nil
 end
 
+-- A copy KiKome made is the book before its first rewrite: it goes on being the backup.
 function EpubWriter.backupPath(path)
+    local old = path .. ".kikome.bak"
+    if lfs.attributes(old, "mode") == "file" then return old end
     return path .. ".lumina.bak"
 end
 

@@ -134,27 +134,13 @@ local function patchExitMenus()
     end
 end
 
--- This plugin was called Booko before. Moves its saved settings to the new
--- names once, so the Start with choice and My Books filters are kept.
-local function migrateOldSettings()
-    if not G_reader_settings then return end
-    if G_reader_settings:readSetting("start_with") == "boo" .. "ko_home" then
-        G_reader_settings:saveSetting("start_with", START_WITH_VALUE)
-    end
-    for _i, suffix in ipairs({ "mybooks_filter", "mybooks_sort", "mybooks_group_sort" }) do
-        local old_key = "boo" .. "ko_" .. suffix
-        local old = G_reader_settings:readSetting(old_key)
-        if old ~= nil then
-            if G_reader_settings:readSetting("lumina_" .. suffix) == nil then
-                G_reader_settings:saveSetting("lumina_" .. suffix, old)
-            end
-            G_reader_settings:delSetting(old_key)
-        end
-    end
-end
-
 function Lumina:init()
-    migrateOldSettings()
+    -- Settings of KiKome / Kobold, copied once (see lumina/data/migrate.lua).
+    pcall(function()
+        local Migrate = require("lumina.data.migrate")
+        Migrate.settings()
+        if self.ui and self.ui.document then Migrate.book(self.ui.doc_settings) end
+    end)
     patchStartWithMenu()
     patchExitMenus()
     self:_extendMenuOrder()

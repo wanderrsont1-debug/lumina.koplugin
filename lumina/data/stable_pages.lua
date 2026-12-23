@@ -106,7 +106,10 @@ local function openSettings(file)
     local ok, DocSettings = pcall(require, "docsettings")
     if not (ok and DocSettings) then return nil end
     local ok_open, ds = pcall(function() return DocSettings:open(file) end)
-    if ok_open and ds then return ds, true end
+    if ok_open and ds then
+        pcall(function() require("lumina.data.migrate").book(ds) end)
+        return ds, true
+    end
     return nil
 end
 

@@ -96,6 +96,11 @@ os.rename = function(from, to) if not to:match("%.bak$") then return rename(from
 assert(not EpubWriter.rewrite(book, { title = "New" }) and read(book) == before, "no backup, no rewrite")
 assert(not read(book .. ".lumina.bak.tmp"), "partial backup left behind")
 os.rename = rename
+-- A backup made by KiKome is the older one: no second backup of the already rewritten book.
+f = assert(io.open(book .. ".kikome.bak", "wb")) f:write("oldest") f:close()
+assert(EpubWriter.rewrite(book, { title = "New" }))
+assert(read(book .. ".kikome.bak") == "oldest" and not read(book .. ".lumina.bak"), "KiKome's backup must be kept")
+os.remove(book .. ".kikome.bak")
 os.remove(book)
 os.remove(base)
 

@@ -4468,7 +4468,7 @@ function LuminaBookDetails:writeMetaToBook()
             end
         end
     end
-    local name = file:match("([^/]+)$") or file
+    local backup_name = require("lumina.data.epub_writer").backupPath(file):match("([^/]+)$")
     local lines = {
         string.format(_("Goes into the EPUB: %s."), table.concat(labels, ", ")),
         "",
@@ -4483,7 +4483,7 @@ function LuminaBookDetails:writeMetaToBook()
     require("lumina.ui.confirm_sheet").show{
         title = _("Write to the book file"),
         message = table.concat(lines, "\n"),
-        toggle = { label = _("Keep a backup copy"), detail = name .. ".lumina.bak", value = true },
+        toggle = { label = _("Keep a backup copy"), detail = backup_name, value = true },
         confirm_text = _("Write"),
         on_confirm = function(keep_backup)
             if self.closed or self.view ~= "metadata" then return end
