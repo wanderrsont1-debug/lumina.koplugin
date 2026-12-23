@@ -16,7 +16,9 @@ local DONE = "lumina_migrated"
 local USER_TEXT = { name = true, title = true, text = true, label = true }
 
 -- "kobold_tab" -> "lumina_tab", "kobold:moon" -> "lumina:moon", "kobold" -> "lumina".
+-- A custom action that runs KiKome itself has it under the name of its folder.
 local function rename(s)
+    if s == "KiKomeScrubber" then return "lumina" end
     for _i, old in ipairs({ "kobold", "kikome" }) do
         if s == old then return "lumina" end
         local rest = s:match("^" .. old .. "([_:].*)$")

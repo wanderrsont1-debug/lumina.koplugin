@@ -12,7 +12,7 @@ local function store(data)
 end
 local Migrate = require("lumina.data.migrate")
 
-local actions = { items = { { name = "kobold", icon = "kobold:moon", module = "kobold", path = { "kobold_tab", "tools" } } } }
+local actions = { items = { { name = "kobold", icon = "kobold:moon", module = "KiKomeScrubber", path = { "kobold_tab", "tools" } } } }
 G_reader_settings = store{
     start_with = "kobold_home", language = "pt_BR", kobolds = 1,
     kobold_settings = { cover_rows = 7 }, kobold_mybooks_view = "grid",
