@@ -133,6 +133,8 @@ end
 
 -- Everything the home screen needs in one call:
 --   reading  = { { file, percent }, ... }   (up to 12, newest first)
+--   next_book = the next volume when the first of `reading` is finished (it is in
+--              `reading` too, after it), or nil
 --   my_books = { file, ... }                (3 most recently modified)
 --   right    = { title, subtitle, files, collection } (a random collection, with
 --              its ReadCollection name; or More Books, with no collection)
@@ -182,6 +184,32 @@ function LuminaHomeData.getHomeData()
     return finishHomeData(t, all_files, my_books, right)
 end
 
+-- When the book read last is finished and its series goes on: the next volume, which is
+-- put right after it in `reading` (marked `next`) and returned. Else nil.
+local function findNext(reading)
+    local last = reading[1]
+    if not last then return nil end
+    local MyBooksData = require("lumina.data.mybooks")
+    if MyBooksData.statusOf(last.file) ~= "finished" and (tonumber(last.percent) or 0) < 1 then return nil end
+    local b = MyBooksData.nextInSeries(last.file)
+    if not b then return nil end
+    local entry
+    for i = 2, #reading do
+        if reading[i].file == b.file then entry = table.remove(reading, i) break end
+    end
+    entry = entry or { file = b.file, percent = b.percent or 0, pages = b.pages, md5 = b.md5 }
+    entry.next = true
+    table.insert(reading, 2, entry)
+    return entry
+end
+
+-- Sets data.next_book. (Also called when the cover browser has read new books: their
+-- series is not known before that.)
+function LuminaHomeData.addNextInSeries(data)
+    local ok, book = pcall(findNext, data.reading)
+    data.next_book = ok and book or nil
+end
+
 -- The rest of the Home data around the right column `right`.
 finishHomeData = function(t, all_files, my_books, right)
     local t_read = LuminaPerf.start()
@@ -200,6 +228,7 @@ finishHomeData = function(t, all_files, my_books, right)
         total = #all_files,
     }
     LuminaPerf.log("home stats lines", t_stats)
+    LuminaHomeData.addNextInSeries(data)
     LuminaPerf.log("home data", t, "books=%d", #all_files)
     return data
 end

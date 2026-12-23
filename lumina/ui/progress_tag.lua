@@ -6,8 +6,9 @@
 --   finished     a tick and "Read"
 --   on hold      a pause mark and "On hold" (just the mark when it does not fit)
 --   not started  nothing: ProgressTag.make returns nil
+--                (with `next`, an arrow and "Up next": the next volume of a series)
 --
--- ProgressTag.make{ w, h, pct, done, onhold, track } returns a w x h widget, its
+-- ProgressTag.make{ w, h, pct, done, onhold, track, next } returns a w x h widget, its
 -- content centred in the height. `track` is the grey of the empty part of the bar:
 -- it depends on what is behind it.
 
@@ -44,6 +45,13 @@ local function paintPause(bb, x, y, size)
     bb:paintRect(x + size - bar, y, bar, size, BLACK)
 end
 
+local function paintArrow(bb, x, y, size)
+    local half = size / 2
+    for i = 0, size - 1 do
+        bb:paintRect(x, y + i, math.max(1, math.floor((half - math.abs(i + 0.5 - half)) * 1.7)), 1, BLACK)
+    end
+end
+
 function ProgressTag:paintTo(bb, x, y)
     self.dimen = Geom:new{ x = x, y = y, w = self.w, h = self.h }
     local ts = self.label and self.label:getSize()
@@ -53,6 +61,8 @@ function ProgressTag:paintTo(bb, x, y)
         local my = y + math.floor((self.h - size) / 2)
         if self.mark == "tick" then
             paintTick(bb, x, my, size, math.max(2, U(2)))
+        elseif self.mark == "next" then
+            paintArrow(bb, x, my, size)
         else
             paintPause(bb, x, my, size)
         end
@@ -86,7 +96,15 @@ function ProgressTag.make(o)
         return ProgressTag:new{ w = o.w, h = o.h, mark = o.onhold and "pause" or "tick", label = label }
     end
     local pct = tonumber(o.pct)
-    if not pct or pct <= 0 then return nil end
+    if not pct or pct <= 0 then
+        if not o.next then return nil end
+        local label = text(_("Up next"))
+        if label:getSize().w + U(16) > o.w then
+            label:free()
+            label = nil
+        end
+        return ProgressTag:new{ w = o.w, h = o.h, mark = "next", label = label }
+    end
     return ProgressTag:new{
         w = o.w, h = o.h, pct = math.min(1, pct), track = o.track or Blitbuffer.COLOR_LIGHT_GRAY,
         label = text(math.max(1, math.floor(pct * 100 + 0.5)) .. "%"),

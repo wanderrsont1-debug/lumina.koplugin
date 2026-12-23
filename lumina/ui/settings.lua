@@ -34,7 +34,7 @@
 -- Pages: "root" (the main screen), "general" (opening pill, instant exit, stable pages
 -- and the status bar), "appearance" (fonts, cover outline, rounded corners), "fonts" (the
 -- primary and the secondary font, opened from Appearance), "advanced" and one choice page per setting
--- (home_top, battery, stable_pages, clock_layout, clock_date_format, clock_pattern, library_list_rows, library_grid_rows,
+-- (home_top, battery, stable_pages, clock_layout, clock_date_format, clock_pattern, library_list_rows, library_grid,
 -- font_primary, font_secondary), "library", "library_tabs"
 -- (the Library's tabs: order and on / off) and "library_tab:collections", and the
 -- actions: "actions" (the library of your own actions, with New action), "action:<id>"
@@ -229,6 +229,23 @@ end
 -- "5 × 2" for the grid "5x2" (columns x rows); nil is the automatic one.
 local function gridLabel(id)
     return id and (id:gsub("x", " × ")) or _("Automatic")
+end
+
+-- The page that chooses how many covers a page holds, for the way the screen is held
+-- now. `grids`: the ones on offer (see LuminaPrefs.HOME_GRIDS).
+local function gridPage(grids, get, set)
+    local landscape = isLandscape()
+    local options = { { id = "auto", label = gridLabel(nil) } }
+    for _i, id in ipairs(grids[landscape and "landscape" or "portrait"]) do
+        options[#options + 1] = { id = id, label = gridLabel(id) }
+    end
+    local page = radioPage(_("Covers per page"), options, get(landscape) or "auto", function(id)
+        set(landscape, id ~= "auto" and id or nil)
+    end)
+    table.insert(page.items, 1, { kind = "note", text = landscape
+        and _("Columns × rows. Fewer covers are bigger. This choice is for the screen held sideways.")
+        or _("Columns × rows. Fewer covers are bigger. This choice is for the screen held upright.") })
+    return page
 end
 
 -- The codes of the custom clock pattern, in the order the page lists them:
@@ -458,9 +475,9 @@ function LuminaSettings:getPageDefinition(page_id)
                 },
                 { section = _("View: grid") },
                 {
-                    text = _("Rows per page"), icon = "grid.svg", kind = "submenu",
-                    target = "library_grid_rows", value = rowsValue("library_grid_rows"),
-                    desc = _("Rows of covers in grid view. Automatic fits as many as the screen allows, as Home does."),
+                    text = _("Covers per page"), icon = "grid.svg", kind = "submenu",
+                    target = "library_grid", value = gridLabel(LuminaPrefs.libraryGrid(isLandscape())),
+                    desc = _("How many covers a page of the Library holds in grid view, as columns × rows. Fewer covers are bigger."),
                 },
             },
         }
@@ -1161,18 +1178,9 @@ function LuminaSettings:getPageDefinition(page_id)
             broadcastChange()
         end)
     elseif page_id == "home_grid" then
-        local landscape = isLandscape()
-        local options = { { id = "auto", label = gridLabel(nil) } }
-        for _i, id in ipairs(LuminaPrefs.HOME_GRIDS[landscape and "landscape" or "portrait"]) do
-            options[#options + 1] = { id = id, label = gridLabel(id) }
-        end
-        local page = radioPage(_("Covers per page"), options, LuminaPrefs.homeGrid(landscape) or "auto", function(id)
-            LuminaPrefs.setHomeGrid(landscape, id ~= "auto" and id or nil)
-        end)
-        table.insert(page.items, 1, { kind = "note", text = landscape
-            and _("Columns × rows. Fewer covers are bigger. This choice is for the screen held sideways.")
-            or _("Columns × rows. Fewer covers are bigger. This choice is for the screen held upright.") })
-        return page
+        return gridPage(LuminaPrefs.HOME_GRIDS, LuminaPrefs.homeGrid, LuminaPrefs.setHomeGrid)
+    elseif page_id == "library_grid" then
+        return gridPage(LuminaPrefs.LIBRARY_GRIDS, LuminaPrefs.libraryGrid, LuminaPrefs.setLibraryGrid)
     elseif page_id == "library_list_rows" then
         local options = { { id = "auto", label = _("Automatic") } }
         for n = LuminaPrefs.COVER_ROWS_MIN or 3, LuminaPrefs.COVER_ROWS_MAX or 8 do
@@ -1180,14 +1188,6 @@ function LuminaSettings:getPageDefinition(page_id)
         end
         return radioPage(_("Books per page"), options, tonumber(LuminaPrefs.get("library_list_rows")) or "auto", function(n)
             LuminaPrefs.set("library_list_rows", n ~= "auto" and n or nil)
-        end)
-    elseif page_id == "library_grid_rows" then
-        local options = { { id = "auto", label = _("Automatic") } }
-        for n = 4, 6 do
-            options[#options + 1] = { id = n, label = tostring(n) }
-        end
-        return radioPage(_("Rows per page"), options, tonumber(LuminaPrefs.get("library_grid_rows")) or "auto", function(n)
-            LuminaPrefs.set("library_grid_rows", n ~= "auto" and n or nil)
         end)
     end
 

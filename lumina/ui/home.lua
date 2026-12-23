@@ -289,6 +289,7 @@ function LuminaHome:onLuminaReturn()
 end
 
 function LuminaHome:refreshCovers()
+    if self.data and not self.data.next_book then LuminaHomeData.addNextInSeries(self.data) end
     LibraryShelf.forgetMisses()
     self:build()
     UIManager:setDirty(self, "ui")
@@ -540,7 +541,9 @@ function LuminaHome:build()
                 openDetails("annotations")
             elseif pos:intersectWith(h.edit) then
                 openDetails("edit")
-            elseif pos:intersectWith(h.read) or pos:intersectWith(h.cover) then
+            elseif pos:intersectWith(h.read) then
+                LuminaReader.tapOpen(self, self.card_next or self.card_file)
+            elseif pos:intersectWith(h.cover) then
                 LuminaReader.tapOpen(self, self.card_file)
             else
                 openDetails()
@@ -693,6 +696,8 @@ function LuminaHome:buildCurrentCard(item, L)
         end)
         seconds_left = ok_l and left[info.md5] or nil
     end
+    -- finished, and its series goes on: the button opens the next volume
+    local next_book = done and self.data and self.data.next_book or nil
     local card, hits = require("lumina.ui.home_current").build{
         file = item.file, x = L.x, y = L.y, w = L.w, h = L.h, on_panel = true,
         title = (not meta.pending and meta.title) or self:titleOf(item),
@@ -700,8 +705,10 @@ function LuminaHome:buildCurrentCard(item, L)
         pct = pct, done = done, onhold = onhold,
         pages = card_pages, minutes_left = minutes, left_text = left_text, seconds_left = seconds_left,
         pager_w = L.pager_w,
+        next_title = next_book and self:titleOf(next_book) or nil,
     }
     self.card_file, self.card_hits = item.file, hits
+    self.card_next = next_book and next_book.file or nil
     return card
 end
 
@@ -842,6 +849,7 @@ function LuminaHome:buildReadingSection(reading, L)
             local pct, done, onhold = readState(item)
             tag = ProgressTag.make{
                 w = sw, h = L.tag_h, pct = pct, done = done, onhold = onhold, track = Blitbuffer.Color8(0xC4),
+                next = item.next,
             }
         end
         cells[i] = OverlapGroup:new{

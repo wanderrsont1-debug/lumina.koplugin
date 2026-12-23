@@ -7,6 +7,7 @@
 -- These are methods of the My Books screen: install() adds them to the class,
 -- so they run with `self` as the screen, like the ones in mybooks.lua.
 
+local Alphabet        = require("lumina.data.alphabet")
 local ConfirmSheet = require("lumina.ui.confirm_sheet")
 local FileActions  = require("lumina.ui.file_actions")
 local RenamePrompt = require("lumina.ui.rename_prompt")
@@ -258,14 +259,14 @@ function Methods:listFolder(dir)
                 files[#files + 1] = by_file[path] or {
                     file = path, mtime = attr.modification or 0, size = attr.size,
                     title = name:gsub("%.[^%.]+$", ""), title_from_file = true,
-                    sort_key = name:lower(), author_list = {},
+                    sort_key = Alphabet.key(name), author_list = {},
                     ext = (name:match("%.([^%.]+)$") or ""):upper(),
                 }
             end
         end
     end
-    table.sort(dirs, function(a, b) return a.name:lower() < b.name:lower() end)
-    table.sort(files, function(a, b) return (a.file:match("[^/]+$") or ""):lower() < (b.file:match("[^/]+$") or ""):lower() end)
+    table.sort(dirs, function(a, b) return Alphabet.key(a.name) < Alphabet.key(b.name) end)
+    table.sort(files, function(a, b) return Alphabet.key(a.file:match("[^/]+$")) < Alphabet.key(b.file:match("[^/]+$")) end)
     for _i, f in ipairs(files) do dirs[#dirs + 1] = f end
     return dirs
 end

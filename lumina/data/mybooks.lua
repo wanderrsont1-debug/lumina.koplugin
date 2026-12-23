@@ -4,6 +4,7 @@
 -- sorting and grouping by author, series, collection or genre. Builds no widgets.
 
 local lfs             = require("libs/libkoreader-lfs")
+local Alphabet        = require("lumina.data.alphabet")
 local LuminaBookInfo  = require("lumina.data.bookinfo")
 local LuminaLibrary   = require("lumina.data.library")
 local LuminaPerf      = require("lumina.data.perf")
@@ -79,7 +80,7 @@ local function splitSeries(series, index)
 end
 
 -- One entry for the list:
---   file, mtime, title, sort_key (lowercase title), authors ("A, B" or nil),
+--   file, mtime, title, sort_key (see alphabet.lua), authors ("A, B" or nil),
 --   author_list ({ "A", "B" }), series (or nil), series_index (or nil),
 --   status ("unread"|"reading"|"onhold"|"finished", nil until resolved),
 --   percent (0..1, or nil), pages and md5 (from the sidecar, or nil), ext ("EPUB"), size (bytes, or nil)
@@ -98,7 +99,7 @@ local function buildEntry(book, props)
         mtime = book.mtime or 0,
         title = title or fileTitle(file),
         title_from_file = title == nil,
-        sort_key = (title or fileTitle(file)):lower(),
+        sort_key = Alphabet.key(title or fileTitle(file)),
         authors = #author_list > 0 and table.concat(author_list, ", ") or nil,
         author_list = author_list,
         series = series,
@@ -152,7 +153,7 @@ function LuminaMyBooksData.resolve(entries)
             e.status, e.percent = m.status, m.percent
             e.pages, e.md5 = m.pages, m.md5
             if e.title_from_file and m.title then
-                e.title, e.sort_key, e.title_from_file = m.title, m.title:lower(), false
+                e.title, e.sort_key, e.title_from_file = m.title, Alphabet.key(m.title), false
             end
             if not e.authors and m.authors then
                 e.author_list = splitAuthors(m.authors)
@@ -184,6 +185,41 @@ end
 -- its sidecar once per change (see readSidecar).
 function LuminaMyBooksData.statusOf(file)
     return readSidecar(file).status
+end
+
+-- Title order, then path, so books with the same title keep a stable order.
+local function byTitle(a, b)
+    if a.sort_key ~= b.sort_key then return a.sort_key < b.sort_key end
+    return a.file < b.file
+end
+
+-- The next book to read in the series of `file`: the lowest volume after it that is in
+-- the library and not finished yet, or nil (no series, no number, nothing after it).
+function LuminaMyBooksData.nextInSeries(file)
+    local books = LuminaMyBooksData.getBooks()
+    local me
+    for _i, b in ipairs(books) do
+        if b.file == file then me = b break end
+    end
+    me = me or buildEntry({ file = file }, LuminaBookInfo.get(file))
+    LuminaMyBooksData.resolve({ me })
+    if not (me.series and me.series_index) then return nil end
+    local key = me.series:lower()
+    local after = {}
+    for _i, b in ipairs(books) do
+        if b.series and b.series_index and b.series_index > me.series_index and b.series:lower() == key then
+            after[#after + 1] = b
+        end
+    end
+    table.sort(after, function(a, b)
+        if a.series_index ~= b.series_index then return a.series_index < b.series_index end
+        return byTitle(a, b)
+    end)
+    for _i, b in ipairs(after) do
+        LuminaMyBooksData.resolve({ b })
+        if b.status ~= "finished" then return b end
+    end
+    return nil
 end
 
 -- Entries (or paths) of `books` in language `lang`, in the same order. Without
@@ -246,12 +282,6 @@ function LuminaMyBooksData.filterGroups(groups, f, keep_key)
         if #g.books > 0 or g.key == keep_key then out[#out + 1] = g end
     end
     return out
-end
-
--- Title order, then path, so books with the same title keep a stable order.
-local function byTitle(a, b)
-    if a.sort_key ~= b.sort_key then return a.sort_key < b.sort_key end
-    return a.file < b.file
 end
 
 -- New table with `books` sorted by sort id `sort`. Ties are broken by title,
@@ -453,7 +483,7 @@ function LuminaMyBooksData.sortGroups(groups, sort)
     local function last(g) return (g.unknown or g.no_collection) and true or false end
     table.sort(groups, function(a, b)
         if last(a) ~= last(b) then return not last(a) end
-        local ka, kb = a.name:lower(), b.name:lower()
+        local ka, kb = Alphabet.key(a.name), Alphabet.key(b.name)
         if ka == kb then return a.key < b.key end
         if sort == "name_desc" then return ka > kb end
         return ka < kb

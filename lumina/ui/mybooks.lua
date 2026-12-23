@@ -41,6 +41,7 @@ local InputDialog     = require("ui/widget/inputdialog")
 local LeftContainer   = require("ui/widget/container/leftcontainer")
 local LineWidget      = require("ui/widget/linewidget")
 local OverlapGroup    = require("ui/widget/overlapgroup")
+local Alphabet        = require("lumina.data.alphabet")
 local OptionSheet     = require("lumina.ui.option_sheet")
 local ViewSheet       = require("lumina.ui.view_sheet")
 local RightContainer  = require("ui/widget/container/rightcontainer")
@@ -258,11 +259,6 @@ function LuminaMyBooks:maxListRows(L)
     return math.max(1, math.floor((L.list_h + L.line_h) / (min_row_h + L.line_h)))
 end
 
--- Rows per page of the grid (View: grid), or nil for Automatic.
-function LuminaMyBooks:gridRowsPref()
-    return rowsPref("library_grid_rows", 4, 6)
-end
-
 -- Everything in the layout that depends on the rows per page (and so on the
 -- settings): the list rows, the grid cells and the sizes inside a row. It runs
 -- when the screen is made and again when a setting changes.
@@ -314,6 +310,16 @@ function LuminaMyBooks:layoutRows()
     L.grid_cols   = LuminaMetrics.gridCols(L.content_w, L.grid_gap_x, L.grid_h, group_gap_y,
         L.grid_text_gap + L.grid_status_h + L.grid_dots_h, 0, nil,
         LuminaMetrics.portraitCoverW(L.W - L.content_w, L.grid_gap_x))
+    -- Settings > Library options > Covers per page: the columns and rows chosen there.
+    local chosen_rows
+    do
+        local grid = LuminaPrefs.libraryGrid(LuminaMetrics.isLandscape())
+        if grid then
+            local cols, rows = grid:match("^(%d+)x(%d+)$")
+            L.grid_cols, chosen_rows = tonumber(cols), tonumber(rows)
+        end
+        L.grid_chosen = grid ~= nil
+    end
     L.grid_cell_w = math.floor((L.grid_w - (L.grid_cols - 1) * L.grid_gap_x) / L.grid_cols)
     -- Cover height, cell height, rows and cells per page for a cell with
     -- `extra` of height under its cover and `gap` between rows.
@@ -321,23 +327,20 @@ function LuminaMyBooks:layoutRows()
         local nat_cover = math.floor(L.grid_cell_w * COVER_RATIO)
         local nat_cell = nat_cover + extra
         local avail = L.grid_h + gap
-        local fixed = self:gridRowsPref()
         local rows, cover_h
-        if fixed then
-            -- A number of rows chosen in Settings: the covers take the height
-            -- that makes exactly that many fit (each keeps its shape).
-            rows = fixed
-            cover_h = math.floor((L.grid_h - (rows - 1) * gap) / rows) - extra
-            -- Held sideways the screen is short: the same number of rows would
-            -- make the covers tiny (and the columns double to fill the width).
-            -- Use fewer rows there, as many as keep a cover at 75% of the
-            -- cell's width at least (never fewer than two).
-            if LuminaMetrics.isLandscape() then
-                local min_cover_h = math.floor(L.grid_cell_w * COVER_RATIO * 0.75)
-                while rows > 2 and cover_h < min_cover_h do
-                    rows = rows - 1
-                    cover_h = math.floor((L.grid_h - (rows - 1) * gap) / rows) - extra
-                end
+        if chosen_rows then
+            -- The covers are as wide as their column, or as tall as the rows let them be.
+            -- With text under them (series, authors...) that can leave them tiny: a row less.
+            rows = chosen_rows
+            while true do
+                cover_h = math.min(nat_cover, math.floor((L.grid_h - (rows - 1) * gap) / rows) - extra)
+                if rows == 1 or cover_h >= nat_cover * 0.6 then break end
+                rows = rows - 1
+            end
+            -- the height that is left goes between the rows
+            if rows > 1 then
+                local spare = L.grid_h - rows * (cover_h + extra) - (rows - 1) * gap
+                gap = gap + math.max(0, math.min(math.floor(spare / (rows - 1)), Screen:scaleBySize(28)))
             end
         else
             -- Automatic, as on Home (LibraryShelf:fitScale): the covers shrink
@@ -357,7 +360,7 @@ function LuminaMyBooks:layoutRows()
         -- At least two rows, as on the e-reader: when full-width covers are
         -- too tall for two, the covers shrink to fit (each still keeps its
         -- shape inside the cell).
-        if rows < 2 then
+        if rows < 2 and not chosen_rows then
             rows = 2
             cover_h = math.floor((L.grid_h - gap) / 2) - extra
         end
@@ -382,7 +385,7 @@ function LuminaMyBooks:layoutRows()
     -- passes at most: each pass can only add columns).
     local base_gap_x = L.grid_gap_x
     local max_cols = L.grid_cols * 2
-    for _pass = 1, 3 do
+    for _pass = 1, chosen_rows and 0 or 3 do
         local cw = math.floor(L.grid_books.cover_h / COVER_RATIO)
         if cw >= L.grid_cell_w * 0.92 then break end
         local cols = math.min(max_cols, (LuminaMetrics.fitRow(L.grid_w, base_gap_x, cw, L.grid_cols)))
@@ -693,7 +696,7 @@ function LuminaMyBooks:useGridSet()
         if cover_h < set.cover_h then
             local extra = set.cell_h - set.cover_h
             L.grid_cover_h, L.grid_cell_h = cover_h, cover_h + extra
-            if not self:gridRowsPref() then
+            if not L.grid_chosen then
                 local rows = math.max(set.rows,
                     math.floor((L.grid_h + L.grid_gap_y) / (L.grid_cell_h + L.grid_gap_y)))
                 L.grid_rows, L.grid_per_page = rows, L.grid_cols * rows
@@ -1079,7 +1082,7 @@ function LuminaMyBooks:statusText()
             order = _("A-Z")                 -- a collection's books are in title order
         end                                  -- (a series or an author keeps its own order)
     end
-    if order then return count .. "  \u{00B7}  " .. order end
+    if order then return count .. "  \u{00B7}  " .. order, order end
     return count
 end
 
@@ -1216,6 +1219,49 @@ function LuminaMyBooks:pagerItems()
     }, 2 * size + w + 2 * gap
 end
 
+-- Names view, more than one page: the letters the names of the list start with, in the
+-- order of the list. (Not "Unknown author" or "Uncollected", which close their lists.)
+function LuminaMyBooks:initials()
+    local out, seen = {}, {}
+    for _i, item in ipairs(self.list) do
+        if not (item.unknown or item.no_collection) then
+            local c = Alphabet.initial(item.name or item.title)
+            if not seen[c] then
+                seen[c] = true
+                out[#out + 1] = c
+            end
+        end
+    end
+    table.sort(out)
+    return out
+end
+
+-- Goes to the page with the first name that starts with `letter`. That needs the list
+-- in alphabetical order, so a list in another one (newest first...) is put in A-Z.
+function LuminaMyBooks:goToLetter(letter)
+    if not self:showsGroups() and (self.sort or not self.alpha) then
+        self.sort, self.alpha = nil, self.alpha or "az"
+        self:saveTabChoices()
+        self:applyList()
+    end
+    for i, item in ipairs(self.list) do
+        if not (item.unknown or item.no_collection) and Alphabet.initial(item.name or item.title) == letter then
+            self.page = math.ceil(i / self:perPage())
+            break
+        end
+    end
+    self:refresh()
+end
+
+function LuminaMyBooks:showLetters()
+    local options = {}
+    for i, c in ipairs(self:initials()) do options[i] = { id = c, label = c } end
+    OptionSheet.show{
+        title = _("Go to letter"),
+        rows = { { options = options, even = true, close = true, on_pick = function(id) self:goToLetter(id) end } },
+    }
+end
+
 function LuminaMyBooks:buildPills()
     local L = self.L
     local icon_size = Screen:scaleBySize(18)
@@ -1229,6 +1275,13 @@ function LuminaMyBooks:buildPills()
     -- Room the icons on the right take (adjust, more, a plus, the page
     -- indicator), so the pills stop before them.
     local pager, pager_w = self:pagerItems()
+    if self:isNames() and pager_w > 0 and not self:selecting() then
+        -- Names: "ABC" goes straight to a letter
+        local pill, w = self:buildPill("ABC")
+        local gap = Screen:scaleBySize(10)
+        pager[#pager + 1] = { widget = pill, width = w, gap = gap, action = function() self:showLetters() end }
+        pager_w = pager_w + w + gap
+    end
     local right_icons = 2 + ((self:inCollection() or self.tab == "files") and 1 or 0)
     local reserved = right_icons * (Screen:scaleBySize(26) + Screen:scaleBySize(14))
         + Screen:scaleBySize(6) + (pager_w > 0 and pager_w + Screen:scaleBySize(14) or 0)
@@ -1274,15 +1327,21 @@ function LuminaMyBooks:buildPills()
     -- is not left empty: it shows the status line (count and order), and tapping
     -- it opens the adjust sheet. Files and Collections keep their own button.
     if #entries == 0 and not filtering then
-        local text = self:statusText()
+        local text, order = self:statusText()
         if text then
             local gap_w = Screen:scaleBySize(6)
             -- bigger and black: on an e-reader the small grey text of this line was hard to read
-            local label = TextWidget:new{
-                text = text, face = LuminaWidgets.face(17),
-                fgcolor = Blitbuffer.COLOR_BLACK,
-                max_width = math.max(Screen:scaleBySize(80), limit - L.margin - icon_size - gap_w),
-            }
+            -- (a little smaller, or without the count, when that is what it takes to fit)
+            local max_w = math.max(Screen:scaleBySize(80), limit - L.margin - icon_size - gap_w)
+            local label
+            local function fits(str, size)
+                if label then label:free() end
+                label = TextWidget:new{ text = str, face = LuminaWidgets.face(size), fgcolor = Blitbuffer.COLOR_BLACK }
+                return label:getSize().w <= max_w
+            end
+            local _done = fits(text, 17) or fits(text, 16) or fits(text, 15) or fits(order or text, 17)
+                or fits(order or text, 15)
+            if label:getSize().w > max_w then label:setMaxWidth(max_w) end
             local content = HorizontalGroup:new{
                 align = "center", label,
                 HorizontalSpan:new{ width = gap_w },

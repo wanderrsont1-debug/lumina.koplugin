@@ -227,21 +227,43 @@ LuminaPrefs.HOME_GRIDS = {
     landscape = { "5x1", "6x1", "7x1" },
 }
 
-local function gridKey(landscape)
-    return landscape and "home_grid_landscape" or "home_grid"
+-- The same for the grid of the Library, which has the whole page.
+LuminaPrefs.LIBRARY_GRIDS = {
+    portrait  = { "3x2", "4x3", "5x3", "5x4" },
+    landscape = { "4x1", "6x2", "7x2", "9x3" },
+}
+
+local function gridKey(name, landscape)
+    return landscape and (name .. "_landscape") or name
 end
 
--- The choice for that way of holding the screen, e.g. "5x2"; nil: automatic.
-function LuminaPrefs.homeGrid(landscape)
-    local chosen = LuminaPrefs.get(gridKey(landscape))
-    for _i, id in ipairs(LuminaPrefs.HOME_GRIDS[landscape and "landscape" or "portrait"]) do
+local function chosenGrid(name, grids, landscape)
+    local chosen = LuminaPrefs.get(gridKey(name, landscape))
+    for _i, id in ipairs(grids[landscape and "landscape" or "portrait"]) do
         if id == chosen then return id end
     end
     return nil
 end
 
+-- The choice for that way of holding the screen, e.g. "5x2"; nil: automatic.
+function LuminaPrefs.homeGrid(landscape)
+    return chosenGrid("home_grid", LuminaPrefs.HOME_GRIDS, landscape)
+end
+
 function LuminaPrefs.setHomeGrid(landscape, id)
-    LuminaPrefs.set(gridKey(landscape), id)
+    LuminaPrefs.set(gridKey("home_grid", landscape), id)
+end
+
+-- (older versions had only a number of rows, 4 to 6: the nearest there is now)
+function LuminaPrefs.libraryGrid(landscape)
+    local id = chosenGrid("library_grid", LuminaPrefs.LIBRARY_GRIDS, landscape)
+    if not id and not landscape and tonumber(LuminaPrefs.get("library_grid_rows")) then return "5x4" end
+    return id
+end
+
+function LuminaPrefs.setLibraryGrid(landscape, id)
+    if not landscape then LuminaPrefs.set("library_grid_rows", nil) end
+    LuminaPrefs.set(gridKey("library_grid", landscape), id)
 end
 
 return LuminaPrefs

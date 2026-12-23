@@ -1234,12 +1234,6 @@ msgstr "Filas en las listas con portadas: Libros, Series, Géneros y los libros 
 msgid "View: grid"
 msgstr "Vista: cuadrícula"
 
-msgid "Rows per page"
-msgstr "Filas por página"
-
-msgid "Rows of covers in grid view. Automatic fits as many as the screen allows, as Home does."
-msgstr "Filas de portadas en la vista de cuadrícula. Automático ajusta tantas como permita la pantalla, igual que el Inicio."
-
 msgid "Show in Collections"
 msgstr "Mostrar en Colecciones"
 
@@ -1377,6 +1371,21 @@ msgstr "Columnas × filas. Con menos portadas, son más grandes. Esta opción es
 
 msgid "Columns × rows. Fewer covers are bigger. This choice is for the screen held upright."
 msgstr "Columnas × filas. Con menos portadas, son más grandes. Esta opción es para la pantalla en vertical."
+
+msgid "Go to letter"
+msgstr "Ir a la letra"
+
+msgid "Next in the series: %s"
+msgstr "Siguiente de la serie: %s"
+
+msgid "Next: %s"
+msgstr "Siguiente: %s"
+
+msgid "Up next"
+msgstr "Siguiente"
+
+msgid "How many covers a page of the Library holds in grid view, as columns × rows. Fewer covers are bigger."
+msgstr "Cuántas portadas caben en cada página de la Biblioteca en la vista de cuadrícula, en columnas × filas. Con menos portadas, son más grandes."
 
 msgid "Grid"
 msgstr "Cuadrícula"

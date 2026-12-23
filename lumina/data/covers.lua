@@ -184,7 +184,8 @@ local function busy(BIM)
     return ok and b
 end
 
-local requested = {}   -- [file] = true once asked for this session
+local requested = {}   -- [file] = times it was asked for this session
+local MAX_ASKS = 3
 local watch = nil      -- { fn = scheduled poll, until_time }
 
 local function stopWatch()
@@ -196,8 +197,8 @@ end
 
 -- Polls every 2 seconds until the cover browser's background job ends, then
 -- broadcasts LuminaCoversUpdated once, so every open Lumina screen redraws
--- with the new covers (whichever screen asked for them).
-local function startWatch(BIM, budget_s)
+-- with the new covers (whichever screen asked for them). `after` (optional) runs last.
+local function startWatch(BIM, budget_s, after)
     stopWatch()
     local w = { until_time = os.time() + budget_s }
     w.fn = function()
@@ -208,6 +209,7 @@ local function startWatch(BIM, budget_s)
         watch = nil
         last_check = 0  -- re-read the fingerprint now, so new covers load
         UIManager:broadcastEvent(Event:new("LuminaCoversUpdated"))
+        if after then after() end
     end
     watch = w
     UIManager:scheduleIn(2, w.fn)
@@ -216,8 +218,9 @@ end
 -- Asks the cover browser to extract, in the background, the covers of any
 -- of `files` that have none yet (the books on the screen right now). Open
 -- Lumina screens get LuminaCoversUpdated when it is done. Does nothing while a
--- background job is already running, so it never interrupts one; each file
--- is asked for at most once per session.
+-- background job is already running, so it never interrupts one. KOReader's own file
+-- list does interrupt ours (when KOReader starts, for one), so what is still missing
+-- when the job ends is asked for again: each file MAX_ASKS times per session at most.
 function LuminaCovers.ensure(files)
     local BIM = bim()
     if not BIM or not BIM.extractInBackground or busy(BIM) then return end
@@ -225,8 +228,8 @@ function LuminaCovers.ensure(files)
     local specs = coverSpecs()
     local list = {}
     for _i, file in ipairs(files) do
-        if file and not requested[file] and needsExtraction(map[file]) then
-            requested[file] = true
+        if file and (requested[file] or 0) < MAX_ASKS and needsExtraction(map[file]) then
+            requested[file] = (requested[file] or 0) + 1
             list[#list + 1] = { filepath = file, cover_specs = specs }
         end
     end
@@ -236,7 +239,7 @@ function LuminaCovers.ensure(files)
         logger.warn("Lumina: cover extraction failed to start:", tostring(err))
         return
     end
-    startWatch(BIM, 120)
+    startWatch(BIM, 120, function() LuminaCovers.ensure(files) end)
 end
 
 -- Forgets everything Lumina keeps of one book's cover: the bitmap in memory,
@@ -260,7 +263,7 @@ function LuminaCovers.refreshBook(file)
     if BIM and BIM.deleteBookInfo then pcall(function() BIM:deleteBookInfo(file) end) end
     LuminaBookInfo.forget()
     if not BIM or not BIM.extractInBackground or busy(BIM) then return false end
-    requested[file] = true
+    requested[file] = 1
     local ok = pcall(function()
         BIM:extractInBackground({ { filepath = file, cover_specs = coverSpecs() } })
     end)
@@ -280,7 +283,7 @@ function LuminaCovers.prepareAll(files)
     local list = {}
     for _i, file in ipairs(files) do
         if needsExtraction(map[file]) then
-            requested[file] = true
+            requested[file] = 1
             list[#list + 1] = { filepath = file, cover_specs = specs }
         end
     end

@@ -20,7 +20,9 @@
 --            62% · page 124 of 200        2 h 7 min left
 --            [      (play) Read now       ] (bookmark) (pencil)
 --
--- There the first pill is black and as wide as the round ones leave it.
+-- There the first pill is black and as wide as the round ones leave it. When the book is
+-- finished and its series goes on (o.next_title), it names the next volume instead of
+-- "Read now", and home.lua opens that one.
 --
 -- In the plain layout the first pill is as wide as its text. It says how long is left in the
 -- chapter (from what the reader kept in the sidecar, see data/chapter_left.lua)
@@ -364,22 +366,31 @@ function HomeCurrent.build(o)
     local read_button, read_w
     if not o.info_only then
         local label_w = math.max(U(40), max_read_w - 2 * read_pad - icon_sz - U(8))
-        local function readLabel(size, max_width)
+        local function readLabel(size, max_width, text)
             return TextWidget:new{
-                text = leftText(o), face = LuminaWidgets.face(size), bold = on_panel or nil,
+                text = text or leftText(o), face = LuminaWidgets.face(size), bold = on_panel or nil,
                 fgcolor = on_panel and WHITE or BLACK, max_width = max_width,
             }
         end
         local read_label
         if on_panel then
             -- a long time left in the chapter gets smaller before it is cut
-            for size = 16, 12, -1 do
-                read_label = readLabel(size)
-                if read_label:getSize().w <= label_w then break end
-                read_label:free()
-                read_label = nil
+            -- (the next volume first says it is of the series, if there is room)
+            local texts = { (leftText(o)) }
+            if o.next_title then
+                texts = { string.format(_("Next in the series: %s"), o.next_title),
+                    string.format(_("Next: %s"), o.next_title) }
             end
-            read_label = read_label or readLabel(12, label_w)
+            for i, text in ipairs(texts) do
+                for size = 16, (i < #texts) and 14 or 12, -1 do
+                    read_label = readLabel(size, nil, text)
+                    if read_label:getSize().w <= label_w then break end
+                    read_label:free()
+                    read_label = nil
+                end
+                if read_label then break end
+            end
+            read_label = read_label or readLabel(12, label_w, texts[#texts])
         else
             read_label = readLabel(17, label_w)
         end

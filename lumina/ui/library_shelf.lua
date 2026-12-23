@@ -21,6 +21,7 @@
 -- come from custom metadata first, then the cover browser's book info: the
 -- same order of priority Bookshelf uses.
 
+local Alphabet        = require("lumina.data.alphabet")
 local _ = require("lumina.i18n")
 local Blitbuffer      = require("ffi/blitbuffer")
 local Device          = require("device")
@@ -234,7 +235,7 @@ local function memberLess(kind)
             local ia, ib = ma.series_index or math.huge, mb.series_index or math.huge
             if ia ~= ib then return ia < ib end
         end
-        local ta, tb = ma.title:lower(), mb.title:lower()
+        local ta, tb = Alphabet.key(ma.title), Alphabet.key(mb.title)
         if ta ~= tb then return ta < tb end
         return a < b
     end
@@ -562,7 +563,7 @@ function LibraryShelf:computeGroups(kind)
         -- "Uncollected" stays at the end
         if (a.no_collection or false) ~= (b.no_collection or false) then return not a.no_collection end
         if a.last ~= b.last then return a.last > b.last end
-        return a.name:lower() < b.name:lower()
+        return Alphabet.key(a.name) < Alphabet.key(b.name)
     end)
     self.groups_cache[kind] = list
     return list
@@ -607,9 +608,9 @@ function LibraryShelf:computeFolder()
             end
         end
     end
-    table.sort(folders, function(a, b) return a.name:lower() < b.name:lower() end)
+    table.sort(folders, function(a, b) return Alphabet.key(a.name) < Alphabet.key(b.name) end)
     table.sort(books, function(a, b)
-        local fa, fb = baseName(a):lower(), baseName(b):lower()
+        local fa, fb = Alphabet.key(baseName(a)), Alphabet.key(baseName(b))
         if fa ~= fb then return fa < fb end
         return a < b
     end)
@@ -658,7 +659,7 @@ end
 -- (A-Z / Z-A). Sort orders what is left; the alphabetical order breaks the
 -- ties of Sort, or orders the list by itself when no Sort is chosen.
 local function titleKey(file)
-    return readMeta(file).title:lower()
+    return Alphabet.key(readMeta(file).title)
 end
 
 -- True when file a goes before file b in the chosen alphabetical order.
@@ -798,7 +799,7 @@ function LibraryShelf:viewGroups(groups)
     end
     local za = (self.alpha == "za")
     local function nameLess(a, b)
-        local na, nb = a.name:lower(), b.name:lower()
+        local na, nb = Alphabet.key(a.name), Alphabet.key(b.name)
         if self.alpha and na ~= nb then
             if za then return na > nb end
             return na < nb

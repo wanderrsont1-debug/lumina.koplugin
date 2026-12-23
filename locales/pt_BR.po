@@ -1234,12 +1234,6 @@ msgstr "Linhas em listas com capas: Livros, Séries, Gêneros e os livros de um 
 msgid "View: grid"
 msgstr "Visualização: grade"
 
-msgid "Rows per page"
-msgstr "Linhas por página"
-
-msgid "Rows of covers in grid view. Automatic fits as many as the screen allows, as Home does."
-msgstr "Linhas de capas na exibição de grade. Automático ajusta quantas a tela permitir, como no Início."
-
 msgid "Show in Collections"
 msgstr "Mostrar em Coleções"
 
@@ -1377,6 +1371,21 @@ msgstr "Colunas × linhas. Com menos capas, elas ficam maiores. Esta escolha val
 
 msgid "Columns × rows. Fewer covers are bigger. This choice is for the screen held upright."
 msgstr "Colunas × linhas. Com menos capas, elas ficam maiores. Esta escolha vale para o aparelho em pé."
+
+msgid "Go to letter"
+msgstr "Ir para a letra"
+
+msgid "Next in the series: %s"
+msgstr "Próximo da série: %s"
+
+msgid "Next: %s"
+msgstr "Próximo: %s"
+
+msgid "Up next"
+msgstr "Próximo"
+
+msgid "How many covers a page of the Library holds in grid view, as columns × rows. Fewer covers are bigger."
+msgstr "Quantas capas cabem em cada página da Biblioteca no modo grade, em colunas × linhas. Com menos capas, elas ficam maiores."
 
 msgid "Grid"
 msgstr "Grade"

@@ -10,6 +10,9 @@
 -- section. A row can hold several choices side by side, each with its own
 -- subtitle: { cols = { { label = "Alphabetical", ... }, { label = "Language", ... } } }.
 --
+-- With even = true every option of the row is as wide as the widest one (labels with
+-- no icons, such as single letters).
+--
 -- A row can be an action instead of a choice: set close = true and the sheet
 -- closes after the tap (use it to jump somewhere, e.g. open the Recent tab).
 --
@@ -288,6 +291,12 @@ function Sheet:build()
             block.chips[#block.chips + 1] = chip
             line = line + chip.w + ((#block.chips > 1) and chip_gap or 0)
         end
+        if src.even then
+            local widest = 0
+            for _i, chip in ipairs(block.chips) do widest = math.max(widest, chip.w) end
+            for _i, chip in ipairs(block.chips) do chip.w = widest end
+            line = #block.chips * (widest + chip_gap) - chip_gap
+        end
         block.w = math.max(line, block.lbl and block.lbl:getSize().w or 0)
         return block
     end
@@ -310,6 +319,7 @@ function Sheet:build()
             end
             chip.rect = Geom:new{ x = x, y = py, w = chip.w, h = chip_h }
             chip.label_x = x + chip.w - chip_pad - chip.label:getSize().w
+            if block.src.even then chip.label_x = x + math.floor((chip.w - chip.label:getSize().w) / 2) end
             self.chips[#self.chips + 1] = chip
             x = x + chip.w + chip_gap
         end
