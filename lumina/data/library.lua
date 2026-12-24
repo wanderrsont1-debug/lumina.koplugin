@@ -275,7 +275,7 @@ end
 local forgetDisk   -- set below, after the disk cache is defined
 local FORGET_ON_REFRESH = {
     "lumina.data.booklang", "lumina.data.genres",
-    "lumina.data.mybooks", "lumina.data.bookinfo",
+    "lumina.data.mybooks", "lumina.data.bookinfo", "lumina.data.synopsis",
 }
 function LuminaLibrary.forgetAll()
     LuminaLibrary.forgetDocInfo()   -- also drops the library scan
@@ -410,6 +410,7 @@ function LuminaLibrary.forgetBook(file)
         diskQueueSave()
     end
     require("lumina.data.mybooks").forget(file)
+    require("lumina.data.synopsis").forget(file)
 end
 
 function LuminaLibrary.getDocInfoCached(file)

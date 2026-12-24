@@ -75,6 +75,7 @@ local LuminaTaps      = require("lumina.ui.taps")
 local LuminaWidgets   = require("lumina.ui.widgets")
 local Rounded         = require("lumina.ui.rounded")
 local MosaicCover     = require("lumina.ui.mosaic_cover")
+local BookRow         = require("lumina.ui.book_row")
 local FolderCard      = require("lumina.ui.folder_card")
 local GroupCard       = require("lumina.ui.group_card")
 local CoverProgress   = require("lumina.ui.cover_progress")
@@ -286,7 +287,8 @@ function LuminaMyBooks:layoutRows()
         local row_h = math.floor((L.list_h - (n - 1) * L.line_h) / n)
         return n, row_h + L.line_h, row_h
     end
-    L.per_page, L.slot_h, L.row_h = rowsOf(self:listRowsCount(L))
+    -- (the rows of books have their own size when they are not the usual ones, see useRowSet)
+    local rows_n, rows_slot, rows_h = rowsOf(self:listRowsCount(L))
     L.gper_page, L.gslot_h, L.grow_h = rowsOf(math.max(1,
         math.floor((L.list_h + L.line_h) / (Screen:scaleBySize(76) + L.line_h))))
 
@@ -441,11 +443,22 @@ function LuminaMyBooks:layoutRows()
     L.grid_gap_y  = L.grid_books.gap
     L.y_grid_end  = L.y_list + L.grid_top + L.grid_h
 
-    L.thumb_h  = L.row_h - 2 * L.row_pad
-    L.thumb_w  = math.floor(L.thumb_h / COVER_RATIO)
     -- Right column: only the "…" (or the box of selection mode).
     L.right_w  = Screen:scaleBySize(26)
-    L.text_w   = L.list_w - L.thumb_w - 2 * L.col_gap - L.right_w
+    local function rowSet(look, n, slot_h, row_h, pad)
+        local thumb_h = row_h - 2 * pad
+        local thumb_w = math.floor(thumb_h / COVER_RATIO)
+        return { row_look = look, per_page = n, slot_h = slot_h, row_h = row_h, thumb_h = thumb_h, thumb_w = thumb_w,
+            text_w = L.list_w - thumb_w - 2 * L.col_gap - L.right_w }
+    end
+    L.rows_groups = rowSet("rows", rows_n, rows_slot, rows_h, L.row_pad)
+    L.rows_books = L.rows_groups
+    local look = BookRow.look()
+    if look ~= "rows" then
+        local n, slot_h, row_h = rowsOf(BookRow.count(look, L.list_h, L.line_h))
+        L.rows_books = rowSet(look, n, slot_h, row_h, BookRow.pad(look))
+    end
+    for k, v in pairs(L.rows_groups) do L[k] = v end
     -- Lines of a row, top to bottom: title (two lines at most, or one when the
     -- rows are too short), author (and series), and the reading state with the
     -- time left. This is their height (without the title).
@@ -724,7 +737,15 @@ end
 function LuminaMyBooks:rowSize()
     local L = self.L
     if self:isNames() then return L.nper_page, L.nslot_h, L.nrow_h end
+    self:useRowSet()
     return L.per_page, L.slot_h, L.row_h
+end
+
+-- The row measures for what is shown: the lists of authors, series... keep the usual rows; the ones of books (and
+-- the folders among them, in Files) are the ones chosen in Settings > Appearance.
+function LuminaMyBooks:useRowSet()
+    local L = self.L
+    for k, v in pairs(self:showsGroups() and L.rows_groups or L.rows_books) do L[k] = v end
 end
 
 function LuminaMyBooks:perPage()
@@ -951,16 +972,16 @@ function LuminaMyBooks:refreshList()
 end
 
 -- Background extraction for covers on this page that the cover browser does
--- not have yet (book rows, and the first three books of each series / author /
--- collection row, which the mosaic shows).
+-- not have yet (book rows, and the first books of each series / author /
+-- collection row, as many as the mosaic shows).
 function LuminaMyBooks:ensureCovers()
     if self:isNames() then return end   -- no covers there
     local files = {}
     local card = LuminaPrefs.choice("card_look")
     for _i, item in ipairs(self.page_items) do
         if item.books then
-            -- a group shows a mosaic of its first three books (a box shows the spines of more)
-            for k = 1, card == "box" and self.tab == "collections" and GroupCard.MOST or 3 do
+            -- a group shows a mosaic of its first books (a box shows the spines of more)
+            for k = 1, card == "box" and self.tab == "collections" and GroupCard.MOST or MosaicCover.count() do
                 local file = item.books[k] and item.books[k].file
                 if file then files[#files + 1] = file end
             end
@@ -1853,6 +1874,17 @@ function LuminaMyBooks:listState(item, w)
     end
 end
 
+-- What the books are in order of, by rating or by length: the stars or the pages. The second value is false in
+-- the other orders.
+function LuminaMyBooks:sortNote(item)
+    if self.sort == "rating" then
+        return item.rating and (math.floor(item.rating) .. " \u{2605}") or _("Not rated"), true
+    elseif self.sort == "shortest" or self.sort == "longest" then
+        return item.length and string.format(item.length_approx and _("about %d pages") or _("%d pages"), item.length) or nil, true
+    end
+    return nil, false
+end
+
 -- The last line of a row, w px wide: the reading state and, at the right end,
 -- the time left to finish the book. The time is left out when it is not known
 -- (see LuminaStats.secondsLeft) or when there is no room for it. In the order by
@@ -1860,14 +1892,8 @@ end
 -- nothing to tell.
 function LuminaMyBooks:listStatus(item, w)
     local state = self:listState(item, w)
-    local text
-    if self.sort == "rating" then
-        text = item.rating and (math.floor(item.rating) .. " \u{2605}") or _("Not rated")
-    elseif (self.sort == "shortest" or self.sort == "longest") then
-        if item.length then
-            text = string.format(item.length_approx and _("about %d pages") or _("%d pages"), item.length)
-        end
-    elseif item.seconds_left and item.status ~= "onhold" and item.status ~= "finished" then
+    local text, sorted = self:sortNote(item)
+    if not sorted and item.seconds_left and item.status ~= "onhold" and item.status ~= "finished" then
         text = string.format(_("%s left"), LuminaDates.duration(item.seconds_left))
     end
     if not text then return state end
@@ -1920,7 +1946,27 @@ function LuminaMyBooks:authorLine(item, w)
     return row
 end
 
-function LuminaMyBooks:buildBookRow(item)
+-- The text beside the cover of a book, in a dense or a roomy row (see book_row.lua).
+function LuminaMyBooks:styledText(item)
+    local L = self.L
+    local o = { w = L.text_w, h = L.row_h, title = item.title, file = item.file }
+    function o.author(w) return self:authorLine(item, w) end
+    if L.row_look == "dense" then
+        -- (on hold, only the tag: there is no room for its percentage too)
+        o.state = self:listState(item.status == "onhold" and { status = "onhold" } or item, Screen:scaleBySize(BookRow.STATE_W))
+        local note = self:sortNote(item)
+        if note then
+            o.note = TextWidget:new{ text = note, face = LuminaWidgets.secondaryFace(12), fgcolor = LuminaWidgets.subtitleColor() }
+        end
+    else
+        o.h = L.thumb_h
+        o.state = self:listStatus(item, L.text_w)
+    end
+    return BookRow.text(L.row_look, o)
+end
+
+-- The same in a usual row: the title, the author and the reading state, one under the other.
+function LuminaMyBooks:usualText(item)
     local L = self.L
     local face_title = LuminaWidgets.titleFace(17)
     local title = TextBoxWidget:new{
@@ -1946,6 +1992,12 @@ function LuminaMyBooks:buildBookRow(item)
         middle[#middle + 1] = VerticalSpan:new{ width = Screen:scaleBySize(5) }
         middle[#middle + 1] = status
     end
+    return middle
+end
+
+function LuminaMyBooks:buildBookRow(item)
+    local L = self.L
+    local middle = L.row_look == "rows" and self:usualText(item) or self:styledText(item)
 
     -- Right column: the "…", centred in the row.
     local dots
@@ -1955,6 +2007,10 @@ function LuminaMyBooks:buildBookRow(item)
             Screen:scaleBySize(26), Blitbuffer.COLOR_BLACK)
     else
         dots = TextWidget:new{ text = "…", face = LuminaWidgets.face(18), bold = true }
+        -- (the dots are at the foot of their line: in a dense row they go up, to be level with the state beside them)
+        if L.row_look == "dense" then
+            dots = VerticalGroup:new{ dots, VerticalSpan:new{ width = Screen:scaleBySize(12) } }
+        end
     end
     -- Where the "..." sits in the row (its middle, from the row's top), for
     -- the book menu's arrow.
@@ -2050,9 +2106,7 @@ function LuminaMyBooks:buildSeriesRow(group)
         thumb = GroupCard.build(group.name, #group.books, firstFiles(group.books), box_w, L.thumb_h,
             { icon = "book-marked", compact = true, above = true })
     elseif first and first.file and second and second.file then
-        local files = { first.file, second.file }
-        if group.books[3] and group.books[3].file then files[3] = group.books[3].file end
-        thumb = MosaicCover.build(files, box_w, L.thumb_h)
+        thumb = MosaicCover.build(firstFiles(group.books), box_w, L.thumb_h)
     elseif first and first.file then
         thumb = Rounded.cover(first.file, box_w, L.thumb_h, { fill = true })
     else
@@ -2368,10 +2422,8 @@ function LuminaMyBooks:buildGrid()
                     cover = nil   -- so is a collection's card
                 elseif file and is_group and #item.books > 1 and item.books[2].file then
                     -- A group of several books: one cover-shaped box with a
-                    -- mosaic of its first three covers (see mosaic_cover.lua).
-                    local files = { file, item.books[2].file }
-                    if item.books[3] and item.books[3].file then files[3] = item.books[3].file end
-                    cover = MosaicCover.build(files, cw, L.grid_cover_h)
+                    -- mosaic of its first covers (see mosaic_cover.lua).
+                    cover = MosaicCover.build(firstFiles(item.books), cw, L.grid_cover_h)
                 elseif file and is_group then
                     cover = LuminaWidgets.fixed(cw, L.grid_cover_h,
                         Rounded.cover(file, cw, L.grid_cover_h, { fill = true }))
@@ -2599,7 +2651,7 @@ function LuminaMyBooks:buildFolderRow(item)
             VerticalGroup:new{
                 align = "left",
                 TextWidget:new{ text = item.name, face = LuminaWidgets.face(17), max_width = text_w },
-                VerticalSpan:new{ width = Screen:scaleBySize(4) },
+                VerticalSpan:new{ width = Screen:scaleBySize(L.row_look == "dense" and 1 or 4) },
                 TextWidget:new{
                     text = itemsText(count),
                     face = LuminaWidgets.secondaryFace(14),

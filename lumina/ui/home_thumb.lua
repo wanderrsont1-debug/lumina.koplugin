@@ -1,8 +1,8 @@
 -- lumina/ui/home_thumb.lua — Lumina
 -- The small drawings beside the choices of Settings > Home > Top of Home: a tiny Home with that top (Format,
 -- Current book) or a tiny card (the buttons of the current book and the other views). And beside the ones of the
--- two bars (Settings > General): the top or the bottom of a tiny screen. And of the covers, their progress and the
--- cards of the groups (Settings > Appearance).
+-- two bars (Settings > General): the top or the bottom of a tiny screen. And of the covers, their progress, the
+-- cards and the mosaics of the groups and the lists of books (Settings > Appearance).
 --
 --   HomeThumb.of(id, w, h)   id: one of the words of CHOICES in data/prefs.lua
 
@@ -51,6 +51,10 @@ local DRAWINGS = {
     sheets   = { { 4, 10, 92, 80, PANEL }, { 38, 15, 24, 8, EDGE }, { 36, 18, 28, 8, MID }, { 34, 22, 32, 60, EDGE }, { 34, 61, 32, 21, WHITE }, { 37, 66, 18, 4, BLACK }, { 37, 74, 10, 4, MID } },
     fan      = { { 4, 10, 92, 80, PANEL }, { 22, 25, 22, 46, EDGE }, { 56, 25, 22, 46, EDGE }, { 27, 21, 22, 50, PALE }, { 51, 21, 22, 50, PALE }, { 37, 17, 26, 54, MID }, { 32, 77, 36, 5, BLACK } },
     plain    = { { 4, 10, 92, 80, PANEL }, { 37, 17, 26, 54, MID }, { 37, 77, 26, 5, BLACK } },
+    mosaic   = { { 4, 10, 92, 80, PANEL }, { 34, 17, 19, 66, MID }, { 54.5, 17, 11.5, 32, PALE }, { 54.5, 51, 11.5, 32, EDGE } },
+    pile     = { { 4, 10, 92, 80, PANEL }, { 44, 16, 24, 54, EDGE }, { 39, 21, 25.5, 55, PANEL }, { 39, 23, 24, 54, PALE }, { 34, 28, 25.5, 55, PANEL }, { 34, 30, 24, 54, MID } },
+    four     = { { 4, 10, 92, 80, PANEL }, { 34, 17, 15, 32, MID }, { 51, 17, 15, 32, PALE }, { 34, 51, 15, 32, EDGE }, { 51, 51, 15, 32, MID } },
+    first    = { { 4, 10, 92, 80, PANEL }, { 34, 17, 32, 66, MID } },
     box      = { { 4, 10, 92, 80, PANEL }, { 25, 17, 50, 54, WHITE }, { 27.5, 21, 45, 46, BLACK }, { 29, 25, 9.5, 42, PALE }, { 39.7, 25, 9.5, 42, MID }, { 50.4, 25, 9.5, 42, WHITE }, { 61.1, 25, 9.5, 42, EDGE }, { 25, 77, 32, 5, BLACK } },
 }
 -- The two bars: the edge of a screen, with the card that is under the status bar or the covers that are over the
@@ -113,6 +117,24 @@ do
         spines[i + 1] = { 10.5 + (i - 1) * 8.9, 77 - h, 7.4, h, ({ MID, EDGE, WHITE, MID, PALE })[i % 5 + 1] }
     end
     repeated("spines", spines)
+    -- a page of a list: covers with the title and the author beside them
+    local rows, dense, roomy = {}, {}, {}
+    local function add(list, ...) for _i, b in ipairs({ ... }) do list[#list + 1] = b end end
+    for i = 0, 2 do
+        local y = 17 + i * 23.5
+        add(rows, { 10, y, 11, 20, MID }, { 26, y + 2, 40, 5, BLACK }, { 26, y + 12, 26, 4, MID })
+    end
+    for i = 0, 4 do
+        local y = 15 + i * 14.5
+        add(dense, { 10, y, 7, 12, MID }, { 21, y + 2, 38, 4, BLACK }, { 21, y + 8, 22, 3, EDGE }, { 76, y + 3, 13, 6, PALE, true })
+    end
+    for i = 0, 1 do
+        local y = 16 + i * 36
+        add(roomy, { 10, y, 18, 32, MID }, { 33, y + 2, 38, 5, BLACK }, { 33, y + 13, 55, 3, MID }, { 33, y + 20, 50, 3, MID }, { 33, y + 27, 36, 3, MID })
+    end
+    repeated("rows", rows)
+    repeated("dense", dense)
+    repeated("roomy", roomy)
 end
 
 local HomeThumb = Widget:extend{ width = 0, height = 0, id = nil }

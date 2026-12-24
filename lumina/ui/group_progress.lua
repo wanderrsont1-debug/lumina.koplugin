@@ -4,7 +4,8 @@
 -- With more books than there is room for, one single bar.
 --
 --   GroupProgress.of(books, in_order)  books: files, or entries with a `file`. nil when nothing of it
---                                      was read. in_order: the pieces keep the order of the books (a
+--                                      was read, or when it is not to be shown (Settings > Appearance >
+--                                      Progress of the groups). in_order: the pieces keep the order of the books (a
 --                                      series, where it tells which volume is missing); else what was
 --                                      read goes first.
 --   GroupProgress.bar(p, w, h)         the bar
@@ -21,6 +22,7 @@ local TextWidget      = require("ui/widget/textwidget")
 local Widget          = require("ui/widget/widget")
 local _               = require("lumina.i18n")
 local MyBooksData     = require("lumina.data.mybooks")
+local LuminaPrefs     = require("lumina.data.prefs")
 local LuminaWidgets   = require("lumina.ui.widgets")
 
 local Screen = Device.screen
@@ -30,6 +32,7 @@ local BLACK, TRACK = Blitbuffer.COLOR_BLACK, Blitbuffer.Color8(0xC4)
 local GroupProgress = {}
 
 function GroupProgress.of(books, in_order)
+    if LuminaPrefs.get("group_show") == false then return nil end
     local entries = {}
     for i, b in ipairs(books) do entries[i] = { file = type(b) == "table" and b.file or b } end
     MyBooksData.resolve(entries)

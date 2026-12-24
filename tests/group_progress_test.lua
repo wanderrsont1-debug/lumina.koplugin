@@ -32,6 +32,8 @@ package.preload["lumina.data.mybooks"] = function()
         end
     end }
 end
+local shown = true
+package.preload["lumina.data.prefs"] = function() return { get = function(name) assert(name == "group_show") return shown end } end
 local GP = require("lumina.ui.group_progress")
 local function parts(p) return table.concat(p.parts, " ") end
 
@@ -41,6 +43,9 @@ local p = GP.of({ "a", "b", "c", "d" }, true)
 assert(p.read == 2 and p.total == 4 and parts(p) == "1 0 1 0.5", "a series keeps the order of its volumes: " .. parts(p))
 p = GP.of({ { file = "b" }, { file = "e" }, { file = "d" }, { file = "a" } })
 assert(p.read == 1 and parts(p) == "1 0.5 0.2 0", "elsewhere what was read goes first: " .. parts(p))
+shown = false
+assert(GP.of({ "a", "b", "c", "d" }, true) == nil, "turned off in Settings: only how many books")
+shown = true
 state.g = { "reading", 1 }
 assert(GP.of({ "g", "b" }, true).parts[1] < 1 and GP.of({ "g", "b" }, true).read == 0, "only a finished book is a whole piece")
 assert(GP.of({ "f" }, true) == nil, "opened, but not a page read")

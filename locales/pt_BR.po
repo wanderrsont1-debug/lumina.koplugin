@@ -3219,3 +3219,66 @@ msgstr "Progresso nas capas"
 
 msgid "How far each book is, in grid view, on Home and in the library: the percentage, Read or On hold. Off: only the covers."
 msgstr "Quanto já foi lido de cada livro, na visualização em grade, no Início e na Biblioteca: a porcentagem, Lido ou Em pausa. Desativado: só as capas."
+
+msgid "Mosaic of covers"
+msgstr "Mosaico de capas"
+
+msgid "The picture of an author, a series or a genre in the Library."
+msgstr "A imagem de um autor, uma série ou um gênero na Biblioteca."
+
+msgid "Mosaic"
+msgstr "Mosaico"
+
+msgid "The first cover, with two more beside it"
+msgstr "A primeira capa, com mais duas ao lado"
+
+msgid "Pile of covers"
+msgstr "Pilha de capas"
+
+msgid "The first cover whole, the next two behind it"
+msgstr "A primeira capa inteira, com as duas seguintes atrás"
+
+msgid "Four covers"
+msgstr "Quatro capas"
+
+msgid "Two by two. With two or three books, the mosaic"
+msgstr "Duas a duas. Com dois ou três livros, o mosaico"
+
+msgid "Only the first cover"
+msgstr "Só a primeira capa"
+
+msgid "The text tells how many books there are"
+msgstr "O texto diz quantos livros são"
+
+msgid "List of books"
+msgstr "Lista de livros"
+
+msgid "How books look in list view, on Home and in the Library. The lists of authors, series, collections and genres stay the same."
+msgstr "Como os livros aparecem na visualização em lista, no Início e na Biblioteca. As listas de autores, séries, coleções e gêneros não mudam."
+
+msgid "Cover and three lines"
+msgstr "Capa e três linhas"
+
+msgid "Title, author and progress"
+msgstr "Título, autor e progresso"
+
+msgid "Compact list"
+msgstr "Compacta"
+
+msgid "Twice as many books on a page, without the time left"
+msgstr "O dobro de livros por página, sem o tempo que falta"
+
+msgid "Roomy list"
+msgstr "Espaçosa"
+
+msgid "A big cover and the start of the synopsis"
+msgstr "Capa grande e o começo da sinopse"
+
+msgid "Progress of series and collections"
+msgstr "Progresso de séries e coleções"
+
+msgid "How much of each series, author, genre and collection you have read: the bar and \"1 of 3 read\". Off: only how many books it has."
+msgstr "Quanto você já leu de cada série, autor, gênero e coleção: a barra e \"1 de 3 lidos\". Desativado: só o número de livros."
+
+msgid "Rows on the lists of authors, series, collections and genres. The lists of books hold as many as fit in the format chosen in Appearance."
+msgstr "Linhas nas listas de autores, séries, coleções e gêneros. As listas de livros mostram quantos couberem no formato escolhido em Aparência."

@@ -5,7 +5,15 @@
 -- first book big on the left, the second and the third stacked on the right.
 -- With only two books the second fills the whole right column.
 --
---   MosaicCover.build(files, w, h)   files: 2 or 3 paths (a book's cover each)
+-- Settings > Appearance > Mosaic of covers has three more pictures:
+--
+--   pile    the first cover whole, and the edges of the next two behind it
+--   four    the first four covers, two by two (with fewer books, the mosaic: empty places would look like books
+--           that have no cover)
+--   first   only the first cover
+--
+--   MosaicCover.build(files, w, h)   files: 2 paths or more (a book's cover each)
+--   MosaicCover.count()              how many of them the picture can show
 --
 -- Every tile is a cover scaled and cropped from the middle to fill its slot
 -- (a tile that has no cover yet is a light grey one, and the page redraws when
@@ -17,6 +25,8 @@ local Device        = require("device")
 local Geom          = require("ui/geometry")
 local Widget        = require("ui/widget/widget")
 local LuminaCovers  = require("lumina.data.covers")
+local LuminaPrefs   = require("lumina.data.prefs")
+local Pictures      = require("lumina.ui.pictures")
 local LuminaWidgets = require("lumina.ui.widgets")
 local Rounded       = require("lumina.ui.rounded")
 
@@ -60,12 +70,24 @@ local function tileBitmap(file, tw, th)
     return nil
 end
 
-local MosaicCover = Widget:extend{ w = 0, h = 0, files = nil, line = 0 }
+local MosaicCover = Widget:extend{ w = 0, h = 0, files = nil, line = 0, four = nil }
 
 function MosaicCover:init()
     local line = self.line
     local iw, ih = self.w - 2 * line, self.h - 2 * line
     local g = math.max(1, Screen:scaleBySize(2))   -- the light gap between tiles
+    if self.four then
+        local w1, h1 = math.floor((iw - g) / 2), math.floor((ih - g) / 2)
+        self.tiles = {}
+        for i = 1, 4 do
+            local right, low = i % 2 == 0, i > 2
+            self.tiles[i] = {
+                x = line + (right and w1 + g or 0), w = right and iw - w1 - g or w1,
+                y = line + (low and h1 + g or 0), h = low and ih - h1 - g or h1, file = self.files[i],
+            }
+        end
+        return
+    end
     local lw = math.floor((iw - g) * BIG)
     local rw = iw - lw - g
     local rx = line + lw + g
@@ -121,13 +143,56 @@ function MosaicCover:free()
     self.freed = true   -- a repaint still waiting for a discarded row draws only grey tiles
 end
 
+-- The pile: every cover a little higher and more to the right than the one over it, all on the same foot. It is as
+-- large with two books as with three, so the first covers of a page are all of one size.
+local STEP_X, STEP_Y = 0.10, 0.065         -- of the width and of the height
+
+local function drawPile(files, w, h)
+    local bb = Pictures.canvas(w, h)
+    local dx, dy = math.floor(w * STEP_X + 0.5), math.floor(h * STEP_Y + 0.5)
+    local cw, ch = w - 2 * dx, h - 2 * dy
+    local r = Rounded.enabled() and Rounded.radiusFor(cw, ch) or 0
+    local air = math.max(1, Screen:scaleBySize(1.5))          -- a white edge, to tell a dark cover from the next
+    for i = math.min(3, #files), 1, -1 do
+        local x, y = (i - 1) * dx, (3 - i) * dy
+        if files[i + 1] and i < 3 then
+            bb:paintRoundedRect(x, y - air, cw + air, ch + air, Blitbuffer.COLOR_WHITE, r > 0 and r + air or 0)
+        end
+        local cover = Rounded.cover(files[i], cw, ch, { fill = true })
+        cover:paintTo(bb, x, y)
+        if cover.free then cover:free() end
+    end
+    return bb
+end
+
+local Pile = Widget:extend{ w = 0, h = 0, files = nil }
+
+function Pile:getSize() return Geom:new{ w = self.w, h = self.h } end
+
+function Pile:paintTo(bb, x, y)
+    self.dimen = Geom:new{ x = x, y = y, w = self.w, h = self.h }
+    if self.freed then return end          -- a repaint still waiting for a row that was thrown away
+    local files, w, h = self.files, self.w, self.h
+    local pic = Pictures.get(table.concat({ "pile", w, h }, "|"), files, function() return drawPile(files, w, h) end)
+    if pic then bb:blitFrom(pic, x, y, 0, 0, w, h) end
+end
+
+function Pile:free() self.freed = true end
+
 local M = {}
 
 -- (also used by folder_card.lua for the folder's one cover)
 M.tileBitmap = tileBitmap
 
+function M.count() return LuminaPrefs.choice("mosaic_look") == "four" and 4 or 3 end
+
 function M.build(files, w, h, opts)
-    return MosaicCover:new{ w = w, h = h, files = files, line = LuminaWidgets.outlineWidth(opts) }
+    local look = LuminaPrefs.choice("mosaic_look")
+    if look == "first" then return Rounded.cover(files[1], w, h, { fill = true }) end
+    if look == "pile" then return Pile:new{ w = w, h = h, files = { files[1], files[2], files[3] } } end
+    return MosaicCover:new{
+        w = w, h = h, files = files, line = LuminaWidgets.outlineWidth(opts), four = look == "four" and files[4] ~= nil,
+    }
 end
 
 return M

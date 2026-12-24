@@ -55,6 +55,7 @@ local LuminaWidgets   = require("lumina.ui.widgets")
 local OptionSheet     = require("lumina.ui.option_sheet")
 local GroupCard       = require("lumina.ui.group_card")
 local GroupProgress   = require("lumina.ui.group_progress")
+local BookRow         = require("lumina.ui.book_row")
 local CoverBadge      = require("lumina.ui.cover_badge")
 local CoverProgress   = require("lumina.ui.cover_progress")
 local CoverRow        = require("lumina.ui.cover_row")
@@ -2038,7 +2039,8 @@ end
 -- with its percentage beside it and, at the right end, the time left in the book. Cards (folders, series, authors, collections)
 -- put their card (folder_card.lua) where the cover goes and show the name and how
 -- many books they hold. Grey lines separate the folder rows only.
-function LibraryShelf:buildList(entries, avail)
+-- look: "rows", or the dense and the roomy ones (see book_row.lua), which are for the lists that have books.
+function LibraryShelf:buildList(entries, avail, look)
     local selecting = self:selecting()
     local line_h   = math.max(1, U(1))
     -- The number of rows that fits best is chosen, and the covers grow or
@@ -2062,10 +2064,20 @@ function LibraryShelf:buildList(entries, avail)
     local row_h    = thumb_h + 2 * margin
     local text_gap = math.floor(thumb_h * 0.15)
     local compact  = thumb_h < min_thumb   -- the title does not get a second line
+    if look ~= "rows" then
+        rows = BookRow.count(look, avail, line_h)
+        row_h = math.floor((avail + line_h) / rows) - line_h
+        margin = BookRow.pad(look)
+        thumb_h = row_h - 2 * margin
+        book_w = math.floor(thumb_h * 0.72)
+        col_w = book_w
+        text_gap = U(16)
+        compact = look == "dense"
+    end
     local text_w   = self.body_w - col_w - text_gap
     local arrow_w  = U(36)                       -- room for the arrow on folder rows
     local card_text_w = text_w - arrow_w
-    local gap      = compact and U(2) or U(4)
+    local gap      = look == "dense" and U(1) or compact and U(2) or U(4)
 
     -- Landscape: the books and the actions go in two columns (no divider between
     -- them), and the folders keep a whole row of their own, as in one column.
@@ -2182,7 +2194,6 @@ function LibraryShelf:buildList(entries, avail)
             -- in selection mode the box on the right takes the room of the arrow
             local tw_text = selecting and card_text_w or text_w
             thumb = Rounded.cover(file, book_w, thumb_h, { fill = true })
-            texts = VerticalGroup:new{ align = "left", titleWidget(m.title, tw_text) }
             local pct, done, onhold = readState(file)
             local function tag(text)
                 return FrameContainer:new{
@@ -2194,9 +2205,10 @@ function LibraryShelf:buildList(entries, avail)
             -- The reading state: a tag (On hold with how far it got, or Read), or
             -- a bar with its percentage.
             local status
+            local status_w = look == "dense" and U(BookRow.STATE_W) or tw_text
             if onhold then
                 status = HorizontalGroup:new{ align = "center", tag(_("On hold")) }
-                if pct and pct > 0 then
+                if pct and pct > 0 and look ~= "dense" then
                     status[#status + 1] = HorizontalSpan:new{ width = U(10) }
                     status[#status + 1] = grey(math.floor(pct * 100 + 0.5) .. "%", 13)
                 end
@@ -2205,7 +2217,7 @@ function LibraryShelf:buildList(entries, avail)
             elseif pct then
                 local label = grey(math.floor(pct * 100 + 0.5) .. "%", 13)
                 local space = U(14)
-                local bar_w = math.max(math.min(U(110), tw_text - label:getSize().w - space), U(30))
+                local bar_w = math.max(math.min(U(110), status_w - label:getSize().w - space), U(30))
                 -- (a short row has no room for the time left: there the author shares this line)
                 local left, left_gap
                 if seconds_left[file] and not compact then
@@ -2230,6 +2242,16 @@ function LibraryShelf:buildList(entries, avail)
                 status = tag(_("Up next"))
             end
             local author = m.authors[1]
+            if look == "rows" then
+                texts = VerticalGroup:new{ align = "left", titleWidget(m.title, tw_text) }
+            else
+                local name = author
+                texts = BookRow.text(look, {
+                    w = tw_text, h = thumb_h, title = m.title, file = file, state = status,
+                    author = function(w) return name and grey(name, 14, w, true) end,
+                })
+                author, status = nil, nil
+            end
             if compact and author and status then
                 -- A short row (landscape, a short page): title, author and state
                 -- one under the other are taller than the row and run over the
@@ -2370,7 +2392,7 @@ function LibraryShelf:rebuild()
             TextWidget:new{ text = msg, face = LuminaWidgets.secondaryFace(16), max_width = self.body_w },
         }
     elseif layoutFor(self:layoutKey()) == "list" then
-        body = self:buildList(entries, avail)
+        body = self:buildList(entries, avail, (kind == "books" or kind == "mixed") and BookRow.look() or "rows")
     else
         body = self:buildShelves(entries, avail)
     end

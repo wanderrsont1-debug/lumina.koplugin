@@ -52,6 +52,11 @@ local DEFAULTS = {
     progress_look      = "under",        -- where: "under" the cover, along its "foot" or in a round "seal"
     card_look          = "sheets",       -- a series, a collection, a folder: "sheets" behind a card, a "fan" of covers,
                                          -- the "plain" cover of the first book, or a "box" with the spines
+    mosaic_look        = "mosaic",       -- an author, a series, a genre in the Library: a "mosaic" of three covers, a "pile"
+                                         -- of them, "four" (two by two) or only the "first" one
+    group_show         = true,           -- how much of each group of books was read
+    list_look          = "rows",         -- the lists of books: the usual "rows", "dense" (twice as many) or "roomy" (with
+                                         -- the synopsis), see ui/book_row.lua
     -- Status bar clock (see data/clock.lua). The 12 / 24-hour choice is not
     -- here: the clock follows KOReader's own setting.
     clock_layout       = "time",         -- "time", "day_time", "time_date", "time_numeric", "date", "two_lines" or "custom"
@@ -93,6 +98,8 @@ local CHOICES = {
     cover_look      = { same = true, even = true, spines = true },
     progress_look   = { under = true, foot = true, seal = true },
     card_look       = { sheets = true, fan = true, plain = true, box = true },
+    mosaic_look     = { mosaic = true, pile = true, four = true, first = true },
+    list_look       = { rows = true, dense = true, roomy = true },
 }
 
 local function all()
@@ -283,9 +290,13 @@ function LuminaPrefs.progressLook()
     return LuminaPrefs.get("progress_show") == false and "off" or LuminaPrefs.choice("progress_look")
 end
 
--- The same for the books and the groups of the shelves.
+-- The same for the books and the groups of the shelves. (Not the mosaic: Home does not have it, and the Library is
+-- laid out again with any change.)
 function LuminaPrefs.shelfSignature()
-    return table.concat({ LuminaPrefs.choice("cover_look"), LuminaPrefs.progressLook(), LuminaPrefs.choice("card_look") }, "|")
+    return table.concat({
+        LuminaPrefs.choice("cover_look"), LuminaPrefs.progressLook(), LuminaPrefs.choice("card_look"),
+        LuminaPrefs.choice("list_look"), tostring(LuminaPrefs.get("group_show")),
+    }, "|")
 end
 
 -- Books per page on cover lists, kept inside the allowed range.

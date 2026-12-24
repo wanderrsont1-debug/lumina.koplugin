@@ -192,6 +192,21 @@ local LOOKS = {
         { "plain", _("Only the cover"), _("The first cover, with the name under it") },
         { "box", _("Box of spines"), _("The spines in a box. With one book only, its cover") },
     },
+    mosaic_look = {
+        title = _("Mosaic of covers"), icon = "grid.svg", card = true,
+        desc = _("The picture of an author, a series or a genre in the Library."),
+        { "mosaic", _("Mosaic"), _("The first cover, with two more beside it") },
+        { "pile", _("Pile of covers"), _("The first cover whole, the next two behind it") },
+        { "four", _("Four covers"), _("Two by two. With two or three books, the mosaic") },
+        { "first", _("Only the first cover"), _("The text tells how many books there are") },
+    },
+    list_look = {
+        title = _("List of books"), icon = "list.svg", card = true,
+        desc = _("How books look in list view, on Home and in the Library. The lists of authors, series, collections and genres stay the same."),
+        { "rows", _("Cover and three lines"), _("Title, author and progress") },
+        { "dense", _("Compact list"), _("Twice as many books on a page, without the time left") },
+        { "roomy", _("Roomy list"), _("A big cover and the start of the synopsis") },
+    },
 }
 local SLEEP_LABELS = {
     cover = _("Featured cover"), quote = _("Highlight of the day"), reading = _("My reading"),
@@ -603,6 +618,7 @@ function LuminaSettings:getPageDefinition(page_id)
                 { section = _("Covers") },
                 lookRow("cover_look"),
                 lookRow("card_look"),
+                lookRow("mosaic_look"),
                 {
                     text = _("Cover outline"), icon = "image.svg", kind = "toggle",
                     setting = "cover_outline", default = true,
@@ -613,6 +629,8 @@ function LuminaSettings:getPageDefinition(page_id)
                     setting = "rounded_corners", default = true,
                     desc = _("Round the corners of the covers on Home and in the library, folders and empty collections included. Off: square corners."),
                 },
+                { section = _("View: list") },
+                lookRow("list_look"),
                 { section = _("Reading progress") },
                 {
                     text = _("Progress on the covers"), icon = "stats.svg", kind = "toggle",
@@ -622,6 +640,11 @@ function LuminaSettings:getPageDefinition(page_id)
             },
         }
         if LuminaPrefs.progressLook() ~= "off" then page.items[#page.items + 1] = lookRow("progress_look") end
+        page.items[#page.items + 1] = {
+            text = _("Progress of series and collections"), icon = "square-library.svg", kind = "toggle",
+            setting = "group_show", default = true,
+            desc = _("How much of each series, author, genre and collection you have read: the bar and \"1 of 3 read\". Off: only how many books it has."),
+        }
         return page
     end
 
@@ -682,6 +705,10 @@ function LuminaSettings:getPageDefinition(page_id)
             local v = tonumber(LuminaPrefs.get(key))
             return v and tostring(v) or _("Automatic")
         end
+        local rows_desc = _("Rows on lists with covers: Books, Series, Genres, and the books of an author, series, collection or genre. Automatic fits as many as the screen allows, as Home does.")
+        if LuminaPrefs.choice("list_look") ~= "rows" then
+            rows_desc = _("Rows on the lists of authors, series, collections and genres. The lists of books hold as many as fit in the format chosen in Appearance.")
+        end
         return {
             title = _("Library"),
             items = {
@@ -693,7 +720,7 @@ function LuminaSettings:getPageDefinition(page_id)
                 {
                     text = _("Books per page"), icon = { "list.svg", "grid.svg" }, kind = "submenu",
                     target = "library_list_rows", value = rowsValue("library_list_rows"),
-                    desc = _("Rows on lists with covers: Books, Series, Genres, and the books of an author, series, collection or genre. Automatic fits as many as the screen allows, as Home does."),
+                    desc = rows_desc,
                 },
                 { section = _("View: grid") },
                 {
