@@ -19,6 +19,8 @@ assert(Prefs.choice("home_top_layout") == "one" and Prefs.choice("current_layout
     and Prefs.choice("current_buttons") == "all", "one view at a time, the cover beside the text, three buttons")
 
 -- A word this version does not know is not used.
+assert(Prefs.choice("goal_look") == "ring" and Prefs.choice("week_look") == "bars"
+    and Prefs.choice("calendar_look") == "squares", "the drawings the cards always had")
 saved({ home_top_layout = "circle", current_layout = 7, current_buttons = false })
 assert(Prefs.choice("home_top_layout") == "one" and Prefs.choice("current_layout") == "cover"
     and Prefs.choice("current_buttons") == "all", "unknown words count as the default")
@@ -42,6 +44,8 @@ local seen = { [Prefs.homeTopSignature()] = true }
 for _i, c in ipairs({
     { "home_top_show", false }, { "home_top_layout", "pair" }, { "home_top_layout", "strip" },
     { "current_layout", "compact" }, { "current_layout", "showcase" }, { "current_buttons", "read" }, { "current_buttons", "none" },
+    { "goal_look", "bar" }, { "goal_look", "number" }, { "week_look", "circles" }, { "week_look", "line" },
+    { "calendar_look", "month" }, { "calendar_look", "weeks" },
 }) do
     saved(nil)
     Prefs.set(c[1], c[2])
@@ -59,7 +63,7 @@ for setting, block in source:match("local HOME_LOOKS = (%b{})"):gmatch("([%w_]+)
         n = n + 1
         saved({ [setting] = id })
         assert(Prefs.choice(setting) == id, setting .. ": " .. id .. " is not known")
-        assert(drawings:find("\n    " .. id .. "%s+= {"), "no drawing for " .. id)
+        assert(drawings:find("\n    " .. id .. "%s+= {") or drawings:find('repeated("' .. id .. '"', 1, true), "no drawing for " .. id)
     end
     assert(n == 3, setting .. " has three choices")
 end

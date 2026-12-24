@@ -2947,3 +2947,81 @@ msgstr "Activá las vistas que quieras y ponelas en orden: la línea muestra las
 
 msgid "%d days in a row"
 msgstr "%d días seguidos"
+
+msgid "How its card shows what you read today."
+msgstr "Cómo muestra la tarjeta lo que leíste hoy."
+
+msgid "Ring"
+msgstr "Anillo"
+
+msgid "The percentage in a ring, the numbers beside it"
+msgstr "El porcentaje en un anillo, los números al lado"
+
+msgid "Bar"
+msgstr "Barra"
+
+msgid "The same numbers over and under a wide bar"
+msgstr "Los mismos números arriba y abajo de una barra ancha"
+
+msgid "Big number"
+msgstr "Número grande"
+
+msgid "The minutes of today, large enough to read from afar"
+msgstr "Los minutos de hoy, para leer de lejos"
+
+msgid "How its card shows the last seven days."
+msgstr "Cómo muestra la tarjeta los últimos siete días."
+
+msgid "Bars"
+msgstr "Barras"
+
+msgid "One for each day, with the goal as a dotted line"
+msgstr "Una por día, con la meta en línea punteada"
+
+msgid "Circles"
+msgstr "Círculos"
+
+msgid "One for each day, with a check when you reach the goal"
+msgstr "Uno por día, con una marca cuando cumplís la meta"
+
+msgid "Line"
+msgstr "Línea"
+
+msgid "From day to day, to see the ups and downs"
+msgstr "De un día al otro, para ver las subidas y bajadas"
+
+msgid "How far back its card goes."
+msgstr "Cuánto tiempo muestra la tarjeta."
+
+msgid "Small squares"
+msgstr "Cuadraditos"
+
+msgid "The last weeks, darker the more you read"
+msgstr "Las últimas semanas, más oscuro cuanto más leíste"
+
+msgid "This month"
+msgstr "Este mes"
+
+msgid "Larger, with the number of each day"
+msgstr "Más grande, con el número de cada día"
+
+msgid "Week by week"
+msgstr "Semana a semana"
+
+msgid "A bar with the time of each week"
+msgstr "Una barra con el tiempo de cada semana"
+
+msgid "%d day at the goal"
+msgstr "%d día con la meta"
+
+msgid "%d days at the goal"
+msgstr "%d días con la meta"
+
+msgid "Last %d weeks"
+msgstr "Últimas %d semanas"
+
+msgid "%s / week"
+msgstr "%s / semana"
+
+msgid "Goal: %s"
+msgstr "Meta: %s"

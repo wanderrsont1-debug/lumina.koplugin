@@ -92,6 +92,7 @@ local HOME_TOP_LABELS = {
     week = _("Your week"), calendar = _("Reading calendar"), clock = _("Clock"),
 }
 -- The choices of how the top of Home looks: { setting, what it is called, its explanation, { id, name, under it } }
+-- (card: their drawings are a card, not a whole Home)
 local HOME_LOOKS = {
     home_top_layout = {
         title = _("Format"), icon = "adjust.svg",
@@ -108,11 +109,32 @@ local HOME_LOOKS = {
         { "showcase", _("Showcase"), _("A big cover in the middle, with the screen upright") },
     },
     current_buttons = {
-        title = _("Buttons"), icon = "square.svg",
+        title = _("Buttons"), icon = "square.svg", card = true,
         desc = _("The buttons on the card of the current book."),
         { "all", _("Three buttons"), _("Read now, annotations and edit") },
         { "read", _("Only Read now"), _("Hold the card for the annotations and to edit") },
         { "none", _("No buttons"), _("Tap the card to read; hold it for the rest") },
+    },
+    goal_look = {
+        title = _("Daily goal"), icon = "award.svg", card = true,
+        desc = _("How its card shows what you read today."),
+        { "ring", _("Ring"), _("The percentage in a ring, the numbers beside it") },
+        { "bar", _("Bar"), _("The same numbers over and under a wide bar") },
+        { "number", _("Big number"), _("The minutes of today, large enough to read from afar") },
+    },
+    week_look = {
+        title = _("Your week"), icon = "stats.svg", card = true,
+        desc = _("How its card shows the last seven days."),
+        { "bars", _("Bars"), _("One for each day, with the goal as a dotted line") },
+        { "circles", _("Circles"), _("One for each day, with a check when you reach the goal") },
+        { "line", _("Line"), _("From day to day, to see the ups and downs") },
+    },
+    calendar_look = {
+        title = _("Reading calendar"), icon = "grid.svg", card = true,
+        desc = _("How far back its card goes."),
+        { "squares", _("Small squares"), _("The last weeks, darker the more you read") },
+        { "month", _("This month"), _("Larger, with the number of each day") },
+        { "weeks", _("Week by week"), _("A bar with the time of each week") },
     },
 }
 local SLEEP_LABELS = {
@@ -1309,11 +1331,18 @@ function LuminaSettings:getPageDefinition(page_id)
             items[2] = { kind = "note", text = _("The shelves take the whole screen.") }
             return { title = _("Top of Home"), items = items }
         end
-        -- Only the choices that change something: the card of the current book has other shapes when it is
-        -- alone, and the compact one has its own button.
-        local looks = { "home_top_layout" }
-        if layout == "one" then looks[2] = "current_layout" end
-        if layout == "one" and LuminaPrefs.choice("current_layout") ~= "compact" then looks[3] = "current_buttons" end
+        -- Only the choices that change something: the ones of the views that are on. The card of the current
+        -- book has other shapes when it is alone, and the compact one has its own button; in one line every
+        -- view has a drawing of its own.
+        local looks, on = { "home_top_layout" }, {}
+        for _i, entry in ipairs(list) do on[entry.id] = entry.enabled end
+        if layout == "one" and on.current then
+            looks[2] = "current_layout"
+            if LuminaPrefs.choice("current_layout") ~= "compact" then looks[3] = "current_buttons" end
+        end
+        for _i, id in ipairs(layout ~= "strip" and { "goal", "week", "calendar" } or {}) do
+            if on[id] then looks[#looks + 1] = id .. "_look" end
+        end
         for _i, name in ipairs(looks) do
             local look = HOME_LOOKS[name]
             local value
@@ -1360,7 +1389,7 @@ function LuminaSettings:getPageDefinition(page_id)
             items[#items + 1] = {
                 text = o[2], sub = o[3], kind = "radio", stay = true, checked = id == LuminaPrefs.choice(name),
                 thumb = function(w, h) return require("lumina.ui.home_thumb").of(id, w, h) end,
-                thumb_w = name == "current_buttons" and 72 or 48, thumb_h = name == "current_buttons" and 48 or 64,
+                thumb_w = look.card and 72 or 48, thumb_h = look.card and 48 or 64,
                 on_pick = function()
                     if name == "home_top_layout" then
                         local also = LuminaPrefs.setHomeTopLayout(id)

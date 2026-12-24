@@ -2949,3 +2949,81 @@ msgstr "Ative as visualizações que quiser e coloque-as em ordem: a linha mostr
 
 msgid "%d days in a row"
 msgstr "%d dias seguidos"
+
+msgid "How its card shows what you read today."
+msgstr "Como o cartão mostra o que você leu hoje."
+
+msgid "Ring"
+msgstr "Anel"
+
+msgid "The percentage in a ring, the numbers beside it"
+msgstr "A porcentagem no anel, os números ao lado"
+
+msgid "Bar"
+msgstr "Barra"
+
+msgid "The same numbers over and under a wide bar"
+msgstr "Os mesmos números em cima e embaixo de uma barra larga"
+
+msgid "Big number"
+msgstr "Número grande"
+
+msgid "The minutes of today, large enough to read from afar"
+msgstr "Os minutos de hoje, para ler de longe"
+
+msgid "How its card shows the last seven days."
+msgstr "Como o cartão mostra os últimos sete dias."
+
+msgid "Bars"
+msgstr "Barras"
+
+msgid "One for each day, with the goal as a dotted line"
+msgstr "Uma por dia, com a meta em linha pontilhada"
+
+msgid "Circles"
+msgstr "Círculos"
+
+msgid "One for each day, with a check when you reach the goal"
+msgstr "Um por dia, com um “certo” quando você cumpre a meta"
+
+msgid "Line"
+msgstr "Linha"
+
+msgid "From day to day, to see the ups and downs"
+msgstr "De um dia ao outro, para ver as subidas e descidas"
+
+msgid "How far back its card goes."
+msgstr "Quanto tempo o cartão mostra."
+
+msgid "Small squares"
+msgstr "Quadradinhos"
+
+msgid "The last weeks, darker the more you read"
+msgstr "As últimas semanas, mais escuro quanto mais você leu"
+
+msgid "This month"
+msgstr "Este mês"
+
+msgid "Larger, with the number of each day"
+msgstr "Maior, com o número de cada dia"
+
+msgid "Week by week"
+msgstr "Semana a semana"
+
+msgid "A bar with the time of each week"
+msgstr "Uma barra com o tempo de cada semana"
+
+msgid "%d day at the goal"
+msgstr "%d dia com a meta"
+
+msgid "%d days at the goal"
+msgstr "%d dias com a meta"
+
+msgid "Last %d weeks"
+msgstr "Últimas %d semanas"
+
+msgid "%s / week"
+msgstr "%s / semana"
+
+msgid "Goal: %s"
+msgstr "Meta: %s"

@@ -16,6 +16,9 @@
 --   Kit.icon(name, size, white)    an icon
 --   Kit.title(str, tries, w, align)   a title in the first of { size, lines } that shows it whole
 --   Kit.middle(h, child)           centred in the height, at the left
+--   Kit.baseline(gap, a, b)        two texts of different sizes standing on the same line
+--   Kit.ends(w, a, b)              one at the left and one at the right
+--   Kit.dotted(bb, x, y, w)        the dotted line of a goal, painted
 --   Kit.statsSignature()           changes when the numbers of a card may have
 
 local Blitbuffer      = require("ffi/blitbuffer")
@@ -23,8 +26,11 @@ local CenterContainer = require("ui/widget/container/centercontainer")
 local Device          = require("device")
 local FrameContainer  = require("ui/widget/container/framecontainer")
 local Geom            = require("ui/geometry")
+local HorizontalGroup = require("ui/widget/horizontalgroup")
 local HorizontalSpan  = require("ui/widget/horizontalspan")
+local LeftContainer   = require("ui/widget/container/leftcontainer")
 local OverlapGroup    = require("ui/widget/overlapgroup")
+local RightContainer  = require("ui/widget/container/rightcontainer")
 local TextBoxWidget   = require("ui/widget/textboxwidget")
 local TextWidget      = require("ui/widget/textwidget")
 local VerticalGroup   = require("ui/widget/verticalgroup")
@@ -108,6 +114,32 @@ function Kit.middle(h, child)
     return VerticalGroup:new{
         align = "left", VerticalSpan:new{ width = math.max(0, math.floor((h - child:getSize().h) / 2)) }, child,
     }
+end
+
+function Kit.baseline(gap, a, b)
+    local down = a:getBaseline() - b:getBaseline()
+    local function lowered(text, by)
+        return by > 0 and VerticalGroup:new{ VerticalSpan:new{ width = by }, text } or text
+    end
+    return HorizontalGroup:new{
+        align = "top", lowered(a, -down), HorizontalSpan:new{ width = gap }, lowered(b, down),
+    }
+end
+
+function Kit.ends(w, a, b)
+    local h = math.max(a:getSize().h, b and b:getSize().h or 0)
+    return OverlapGroup:new{
+        dimen = Geom:new{ w = w, h = h },
+        LeftContainer:new{ dimen = Geom:new{ w = w, h = h }, a },
+        b and RightContainer:new{ dimen = Geom:new{ w = w, h = h }, b } or nil,
+    }
+end
+
+function Kit.dotted(bb, x, y, w)
+    local dash, thick = U(3), math.max(2, U(1))
+    for dx = 0, w - dash, 2 * dash do
+        bb:paintRect(x + dx, y, dash, thick, Blitbuffer.COLOR_DARK_GRAY)
+    end
 end
 
 function Kit.icon(name, size, white)

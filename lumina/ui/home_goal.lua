@@ -20,7 +20,10 @@
 -- statistics (home.lua).
 --
 -- On a card that is not wide (two of them side by side) there is the ring and, beside it, the goal over the
--- streak. HomeGoal.line(h) is the ring and "13 of 30 min", for the top of Home in one line (home_strip.lua).
+-- streak. Settings > Home > Top of Home > Daily goal can put something else in the place of the ring
+-- ("goal_look"), with the same numbers: a "bar" from side to side, or the "number" of minutes, very big.
+--
+-- HomeGoal.line(h) is the ring and "13 of 30 min", for the top of Home in one line (home_strip.lua).
 --
 -- HomeGoal.build{ w, h, clear } returns the widget (w x h).
 
@@ -134,6 +137,24 @@ local function today(wk)
     return today_s, goal_s, math.min(1, today_s / goal_s)
 end
 
+-- The number of days in a row beside the flame. `long`: with the words, "7 days in a row".
+local function flameDays(days, size, max_w, long)
+    local icon = U(size + 4)
+    local room = max_w - icon - U(4)
+    local text
+    if long and days ~= 1 then
+        text = Kit.text(string.format(_("%d days in a row"), days), size, { bold = true })
+        if text:getSize().w > room then
+            text:free()
+            text = nil
+        end
+    end
+    return HorizontalGroup:new{
+        align = "center", Kit.icon("flame", icon), HorizontalSpan:new{ width = U(4) },
+        text or fitText(daysText(days), { size, 16, 15, 14, 13 }, room, { bold = true }),
+    }
+end
+
 local function currentStreak()
     local st = LuminaStats.streaks()
     return st and tonumber(st.current) or 0
@@ -177,6 +198,179 @@ local function narrow(o, wk)
         Kit.middle(H, Kit.ring(size, thick, frac, pct)), HorizontalSpan:new{ width = U(16) }, Kit.middle(H, col),
     })
 end
+
+-- "5 min to go", or that the goal was reached.
+local function noteText(today_s, goal_s)
+    return today_s >= goal_s and _("Goal reached") or string.format(_("%s to go"), durationText(goal_s - today_s))
+end
+
+local function booksText(books, max_w)
+    return grey(string.format(_("Books in %d"), books.year) .. "  ·  "
+        .. string.format(_("%s of %s"), books.done, books.goal), 15, max_w)
+end
+
+-- ── The goal as a bar ──
+
+-- What `make` gives for the first of `tries` that is not taller than `h`; the last one when none is.
+local function firstThatFits(h, tries, make)
+    for i, try in ipairs(tries) do
+        local col = make(try[1], try[2], try[3], try[4])
+        if i == #tries or col:getSize().h <= h then return col end
+        col:free()
+    end
+end
+
+-- The texts over and under a bar as wide as the card. Where all of it is too tall, the title and the books of
+-- the year go, and the streak takes their place (so the marks of the views have the top right corner).
+local function barCard(o, wk)
+    local W, H = o.w, o.h
+    local today_s, goal_s, frac = today(wk)
+    local days = currentStreak()
+
+    local function make(big, bar_h, gap, whole)
+        local pct = Kit.text(percentOf(frac), 20, { bold = true })
+        local streak = flameDays(days, whole and 18 or 15, math.floor(W * 0.4), true)
+        local note = grey(noteText(today_s, goal_s), 15, math.floor(W * 0.5))
+        local room = W - (whole and streak:getSize().w or U(70)) - U(16)
+        local numbers = fitText(string.format(_("%s of %s"), durationText(today_s), durationText(goal_s)),
+            { big, big - 2, big - 4, big - 6, big - 8, 16, 14 }, room, { bold = true })
+        local col = VerticalGroup:new{ align = "left" }
+        if whole then col[1] = grey(_("Daily goal"), 15, W - U(90)) end
+        col[#col + 1] = whole and Kit.ends(W, numbers, streak) or numbers
+        col[#col + 1] = VerticalSpan:new{ width = gap }
+        col[#col + 1] = Kit.ends(W, Kit.bar(W - pct:getSize().w - U(14), bar_h, frac), pct)
+        col[#col + 1] = VerticalSpan:new{ width = gap }
+        if whole then
+            local books = booksThisYear()
+            col[#col + 1] = Kit.ends(W, note, books and booksText(books, math.floor(W * 0.48)))
+        else
+            col[#col + 1] = Kit.ends(W, note, streak)
+        end
+        return col
+    end
+
+    return Kit.middle(H, firstThatFits(H, {
+        H > U(230) and { 36, U(26), U(20), true } or { 28, U(18), U(11), true },
+        { 24, U(14), U(5), false }, { 22, U(12), U(2), false }, { 18, U(8), U(1), false },
+    }, make))
+end
+
+local function narrowBar(o, wk)
+    local W, H = o.w, o.h
+    local today_s, goal_s, frac = today(wk)
+    local function make(big, gap)
+        local b = grey(string.format(_("of %s"), durationText(goal_s)), 15, math.floor(W * 0.5))
+        local a = fitText(durationText(today_s), { big, big - 2, big - 4, big - 6, big - 8, 14 }, W - b:getSize().w - U(6), { bold = true })
+        local pct = Kit.text(percentOf(frac), 15, { bold = true })
+        return VerticalGroup:new{
+            align = "left", grey(_("Daily goal"), 14, W), Kit.baseline(U(6), a, b),
+            VerticalSpan:new{ width = gap }, Kit.bar(W, U(14), frac), VerticalSpan:new{ width = gap },
+            Kit.ends(W, pct, flameDays(currentStreak(), 15, W - pct:getSize().w - U(10), true)),
+        }
+    end
+    return Kit.middle(H, firstThatFits(H, { { 28, U(12) }, { 24, U(6) }, { 20, U(2) } }, make))
+end
+
+-- ── The goal as a number ──
+
+-- "%d min" without its number: the unit alone, in the language in use.
+local function unitOf(format) return (format:gsub("%s*%%d%s*", "")) end
+
+-- What was read today with very big digits and small units, and the height of the digits: "25 min", and from
+-- 100 minutes on "1 h 40 min".
+local function bigTime(seconds, size)
+    local total = math.floor(seconds / 60 + 0.5)
+    local pieces
+    if total < 100 then
+        pieces = { seconds > 0 and total == 0 and "<1" or tostring(total), unitOf(_("%d min")) }
+    else
+        pieces = { tostring(math.floor(total / 60)), unitOf(_("%d h")) }
+        if total % 60 > 0 then
+            pieces[3], pieces[4] = tostring(total % 60), unitOf(_("%d min"))
+        end
+    end
+    local row, digits = HorizontalGroup:new{ align = "top" }, nil
+    for i = 1, #pieces, 2 do
+        digits = Kit.text(pieces[i], size, { bold = true })
+        if i > 1 then row[#row + 1] = HorizontalSpan:new{ width = U(size * 0.12) } end
+        row[#row + 1] = Kit.baseline(U(size * 0.07), digits, Kit.text(pieces[i + 1], math.max(14, math.floor(size * 0.27)), { bold = true }))
+    end
+    return row, digits:getBaseline(), math.floor(digits.face.size * 0.72)
+end
+
+-- The number with `under` below it, as one block centred in the height, from `x`. Its size is the first of
+-- `sizes` that fits `w`. Returns the two widgets, and where the block starts and ends.
+local function numberBlock(seconds, sizes, w, H, under)
+    local under_h = under:getSize().h
+    local row, base, cap, gap
+    for i, size in ipairs(sizes) do
+        if row then row:free() end
+        row, base, cap = bigTime(seconds, size)
+        gap = math.floor(cap * 0.18) + U(1)
+        if i == #sizes or (row:getSize().w <= w and cap + gap + under_h <= H * 0.92) then break end
+    end
+    local total = cap + gap + under_h
+    local y = math.floor((H - total) / 2)
+    -- (a big digit starts a little inside its box: without that the number looks pushed to the right)
+    row.overlap_offset = { -math.floor(cap * 0.07), y - (base - cap) }
+    under.overlap_offset = { 0, y + cap + gap }
+    return row, under, y, total
+end
+
+local function numberCard(o, wk)
+    local W, H, clear = o.w, o.h, o.clear or 0
+    local today_s, goal_s = today(wk)
+    local days = currentStreak()
+    local x = math.floor(W * 0.58)
+    local sizes = { 112, 100, 88, 76, 64, 54, 46, 38 }
+    if H > U(230) then table.insert(sizes, 1, 136) end
+    local number, under, y, total = numberBlock(today_s, sizes, x - U(40), H,
+        grey(_("Daily goal") .. ": " .. durationText(goal_s), 16, x - U(40)))
+
+    -- beside it, what fits: the streak, what is left, the books of the year
+    local w = W - x
+    local function make(caption, books)
+        local col = VerticalGroup:new{ align = "left", flameDays(days, caption and 24 or 18, w, not caption) }
+        if caption then col[2] = grey(_("Current streak"), 15, w) end
+        col[#col + 1] = VerticalSpan:new{ width = U(caption and 12 or 6) }
+        col[#col + 1] = fitText(noteText(today_s, goal_s), { 18, 17, 16, 15, 14 }, w, { bold = true })
+        if books then col[#col + 1] = booksText(books, w) end
+        return col
+    end
+    local books, room = booksThisYear(), H - clear
+    local col = make(true, books)
+    if col:getSize().h > room then
+        col:free()
+        col = make(false, books)
+    end
+    if books and col:getSize().h > room then
+        col:free()
+        col = make(false, nil)
+    end
+    local col_h = col:getSize().h
+    col.overlap_offset = { x, math.max(math.min(clear, H - col_h), math.floor((H - col_h) / 2)) }
+    local line = Kit.pill(math.max(2, U(1)), total, Kit.TRACK)
+    line.overlap_offset = { x - U(28), y }
+    return OverlapGroup:new{ dimen = Geom:new{ w = W, h = H }, number, under, line, col }
+end
+
+local function narrowNumber(o, wk)
+    local W, H = o.w, o.h
+    local today_s, goal_s = today(wk)
+    local goal, note = string.format(_("of %s"), durationText(goal_s)), noteText(today_s, goal_s)
+    local text = grey(goal .. "  ·  " .. note:gsub("^%u", string.lower), 14)
+    if text:getSize().w > W then
+        text:free()
+        text = grey(goal, 14, W)
+    end
+    local number, under = numberBlock(today_s, { 74, 66, 58, 50, 42, 36, 30 }, W, H, VerticalGroup:new{
+        align = "left", text, VerticalSpan:new{ width = U(5) }, flameDays(currentStreak(), 15, W, true),
+    })
+    return OverlapGroup:new{ dimen = Geom:new{ w = W, h = H }, number, under }
+end
+
+-- The card of each look: when it is wide, and when it is not.
+local LOOKS = { bar = { barCard, narrowBar }, number = { numberCard, narrowNumber } }
 
 function HomeGoal.line(_h)
     local ok, wk = pcall(function() return LuminaStats.exists() and LuminaStats.general("week", nil, 0) or nil end)
@@ -247,7 +441,9 @@ function HomeGoal.build(o)
         if not wk or not wk.buckets or #wk.buckets == 0 then
             return messageCard(W, H, _("Nothing to show yet."))
         end
-        if W < U(420) then return narrow(o, wk) end
+        local look, wide = LOOKS[LuminaPrefs.choice("goal_look")], W >= U(420)
+        if look then return LuminaWidgets.fixed(W, H, look[wide and 1 or 2](o, wk)) end
+        if not wide then return narrow(o, wk) end
         return LuminaWidgets.fixed(W, H, statsArea(W, H, wk, booksThisYear()))
     end)
     if ok and card then return card end
