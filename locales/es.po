@@ -2842,3 +2842,6 @@ msgstr "Imagen guardada en %s"
 
 msgid "The image could not be saved."
 msgstr "No se pudo guardar la imagen."
+
+msgid "%e %B %Y"
+msgstr "%e de %B de %Y"

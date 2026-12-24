@@ -19,6 +19,7 @@
 
 local LuminaDates = require("lumina.data.dates")
 local LuminaPrefs = require("lumina.data.prefs")
+local _ = require("lumina.i18n")
 
 local LuminaClock = {}
 
@@ -210,8 +211,11 @@ end
 -- For the popup opened by tapping the clock: the time and the full date.
 function LuminaClock.popupLines(t)
     local order = LuminaClock.order()
-    local date = (order == "md") and "%B %e, %Y" or "%e %B %Y"
-    return LuminaClock.timeText(t), LuminaClock.expand("%A", t), LuminaClock.expand(date, t)
+    local date = (order == "md") and "%B %e, %Y" or _("%e %B %Y")
+    date = LuminaClock.expand(date, t):gsub("^ ", "")
+    -- ("24 de dezembro de 2026": the name of the month is not a capital there)
+    if date:match("^%d+ de ") then date = date:gsub("%u", string.lower) end
+    return LuminaClock.timeText(t), LuminaClock.expand("%A", t), date
 end
 
 return LuminaClock

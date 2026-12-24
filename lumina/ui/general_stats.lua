@@ -1817,7 +1817,7 @@ function GeneralStats:cardHabits(w, h, x, y)
     return cardFrame(w, h, pad, group, true, top_pad)
 end
 
-function GeneralStats:cardMonth(w, h, x, y)
+function GeneralStats:cardMonth(w, h, x, y, narrow)
     local d = self:general()
     if not d then return emptyCard(w, h, _("Nothing to show yet.")) end
     local pad = U(16)
@@ -1826,7 +1826,7 @@ function GeneralStats:cardMonth(w, h, x, y)
     local b = sel and d.buckets[sel]
     local back = self.month_back or 0
 
-    local metrics_w = math.floor(inner * 0.48)
+    local metrics_w = math.floor(inner * (narrow and 0.56 or 0.48))
     local gap_top = U(10)
     local left_w = inner - metrics_w - gap_top
 
@@ -1891,7 +1891,7 @@ function GeneralStats:cardMonth(w, h, x, y)
     local big = fitText(big_str, { 28, 24, 20, 17 }, left_w, { bold = true })
     local left = VerticalGroup:new{
         align = "left", cap, VerticalSpan:new{ width = U(1) }, big,
-        VerticalSpan:new{ width = U(3) }, grey(note, 12, left_w),
+        VerticalSpan:new{ width = U(3) }, not narrow and grey(note, 12, left_w) or nil,
     }
     local top_h = math.max(left:getSize().h, metrics_h)
     local top_row = HorizontalGroup:new{
@@ -1900,6 +1900,13 @@ function GeneralStats:cardMonth(w, h, x, y)
         HorizontalSpan:new{ width = gap_top },
         metrics,
     }
+
+    local note_h = 0      -- of the note, when it has a line for itself
+    if narrow then
+        local note_line = grey(note, 12, inner)
+        note_h = note_line:getSize().h
+        top_row = VerticalGroup:new{ align = "left", top_row, note_line }
+    end
 
     -- Scale levels against P90 of active days so one marathon day doesn't wash out the rest
     local active = {}
@@ -1939,7 +1946,7 @@ function GeneralStats:cardMonth(w, h, x, y)
 
     local mid_gap = U(12)
     local lbl_gap = U(5)
-    local avail_h = h - 2 * pad - top_h - mid_gap - marks_h - lbl_gap
+    local avail_h = h - 2 * pad - top_h - note_h - mid_gap - marks_h - lbl_gap
     local cell_h = clamp(math.floor((avail_h - (rows - 1) * g) / rows), U(16), U(40))
     local cal = MonthCalendar:new{
         rows = rows, cell_w = cell_w, cell_h = cell_h, gap = g,
@@ -1972,7 +1979,7 @@ function GeneralStats:cardMonth(w, h, x, y)
     } or nil
 
     local cal_x0 = x + pad
-    local cal_y0 = y + pad + extra_y + top_h + mid_gap + marks_h + lbl_gap
+    local cal_y0 = y + pad + extra_y + top_h + note_h + mid_gap + marks_h + lbl_gap
     self.month_cells = {}
     for day, bk in ipairs(d.buckets) do
         if not bk.future then
@@ -2019,8 +2026,9 @@ end
 -- The books of the week (or of the day that is tapped) as a list in one grey box under "Most read", the
 -- most read first. Each row: the cover, the title and, under it, the author and how much of the book is
 -- read now (a finished book is 100%); at the right the time read and, under it, the pages read of that
--- book in the period. What is not known is left out. `g` is weekListGeom.
-function GeneralStats:weekList(w, g, list)
+-- book in the period. What is not known is left out. `g` is weekListGeom. `narrow`: the title has its
+-- line for itself, and under it are the author and the time.
+function GeneralStats:weekList(w, g, list, narrow)
     local Library
     pcall(function() Library = require("lumina.data.library") end)
     local text_w = g.iw - g.cw - g.side_gap
@@ -2054,15 +2062,16 @@ function GeneralStats:weekList(w, g, list)
         end
         local pct = info and ((info.status == "complete") and 100
             or (tonumber(info.percent) and math.floor(info.percent * 100 + 0.5))) or nil
-        if pct then parts[#parts + 1] = string.format(_("%d%% read"), pct) end
-        block[1] = line(text(durationText(it.seconds), 14, { bold = true }), function(room)
+        if pct and not narrow then parts[#parts + 1] = string.format(_("%d%% read"), pct) end
+        local time = text(durationText(it.seconds), narrow and 12 or 14, { bold = true })
+        block[1] = line(not narrow and time or nil, function(room)
             return TextWidget:new{
                 text = it.title, face = LuminaWidgets.titleFace(boosted(15)), bold = true, max_width = room,
             }
         end)
-        local pages = it.pages and grey(pagesText(it.pages), 12) or nil
-        if #parts > 0 or pages then
-            block[2] = line(pages, function(room) return grey(table.concat(parts, "  ·  "), 12, room) end)
+        local under = narrow and time or it.pages and grey(pagesText(it.pages), 12) or nil
+        if #parts > 0 or under then
+            block[2] = line(under, function(room) return grey(table.concat(parts, "  ·  "), 12, room) end)
         end
         if i > 1 then rows[#rows + 1] = VerticalSpan:new{ width = g.gap } end
         rows[#rows + 1] = HorizontalGroup:new{
@@ -2073,6 +2082,19 @@ function GeneralStats:weekList(w, g, list)
         }
     end
     return greyPanel(w, g.h, g.pad, rows)
+end
+
+-- The books read the most as a list, beside the calendar of the month on a low and wide screen.
+function GeneralStats:cardTopList(w, h)
+    local top = self:topData()
+    if not top then return emptyCard(w, h, _("No reading in this period.")) end
+    local pad, gap = U(16), U(10)
+    local inner = w - 2 * pad
+    local head, head_h = headRow(inner, _("Most read"), nil)
+    local g = weekListGeom(inner, h - 2 * pad - head_h - gap, clamp(#top, 1, 6))
+    return cardFrame(w, h, pad, VerticalGroup:new{
+        align = "left", head, VerticalSpan:new{ width = gap }, self:weekList(inner, g, top, true),
+    })
 end
 
 function GeneralStats:cardWeek(w, h, x, y)
@@ -2997,11 +3019,23 @@ local function leastHeight(cards, gap)
     return h
 end
 
+-- Two cards side by side, for a low and wide screen (held sideways), where one under the other they would
+-- take a page each. As tall as the one at the left.
+local GOALS_PAIR = { id = "goals_pair", pair = true, min = CARD.goal_day.min, max = CARD.goal_day.max,
+    left = CARD.goal_day, right = CARD.goal_books }
+local MONTH_PAIR = { id = "month_pair", pair = true, min = CARD.month.min, max = CARD.month.max, fill = true,
+    left = { id = "month", build = function(self, w, h, x, y) return self:cardMonth(w, h, x, y, true) end },
+    right = { id = "top_list", build = GeneralStats.cardTopList }, left_ratio = 0.57 }
+
 -- The cards of the tab in view, in the order they appear. `room`: the height for them on one page.
 function GeneralStats:cards(room, gap)
     local top = self:topCard()
+    local function sideBySide(cards)
+        return self.content_w >= U(520) and leastHeight(cards, gap) > room
+    end
     if self.goals then
-        return { CARD.goal_day, CARD.goal_books, self:finishedCard("goal_finished", GeneralStats.cardGoalFinished) }
+        local cards = { CARD.goal_day, CARD.goal_books, self:finishedCard("goal_finished", GeneralStats.cardGoalFinished) }
+        return sideBySide(cards) and { GOALS_PAIR, cards[3] } or cards
     end
     if self.range == "all" then
         return {
@@ -3013,7 +3047,8 @@ function GeneralStats:cards(room, gap)
         return { CARD.overview, CARD.week }
     end
     if self.range == "month" then
-        return { CARD.month, top }
+        local cards = { CARD.month, top }
+        return sideBySide(cards) and { MONTH_PAIR } or cards
     end
     if self.range == "year" then
         local cards = { CARD.year_summary, CARD.year_grid, CARD.year_review }
