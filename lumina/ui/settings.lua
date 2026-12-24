@@ -32,7 +32,7 @@
 --     --          sub = a second line, small   thumb = function(w, h): a drawing before the name
 --     --          stay = true                    ...unless `stay`: it stays on the page (KOReader's menus)
 --   }
--- Pages: "root" (the main screen), "general" (opening pill, instant exit, stable pages,
+-- Pages: "root" (the main screen), "general" (opening and closing, instant exit, stable pages,
 -- the status bar and the bottom bar), "appearance" (fonts, cover outline, rounded corners), "fonts" (the
 -- primary and the secondary font, opened from Appearance), "advanced" and one choice page per setting
 -- (home_top, sleep_screen, battery, stable_pages, clock_layout, clock_date_format, clock_pattern, library_list_rows, library_grid,
@@ -201,6 +201,26 @@ local LOOKS = {
         { "rows", _("Normal"), _("Cover, title, author and progress") },
         { "dense", _("Compact list"), _("Twice as many on a page, without the time left") },
         { "roomy", _("Roomy list"), _("A big cover and the start of the synopsis, or the titles of the group") },
+    },
+    state_look = {
+        title = _("State of the book"), icon = "check.svg", card = true,
+        desc = _("How the lists of Home and of the Library tell what you read of each book."),
+        { "tags", _("Normal"), _("A bar with the percentage, or a tag") },
+        { "signs", _("Only icons"), _("A ring that closes as you read, a check, a pause") },
+        { "words", _("Only text"), _("The percentage, or Read and On hold") },
+    },
+    outline_look = {
+        title = _("Outline style"), icon = "image.svg", card = true,
+        desc = _("How the outline of the covers looks, on Home and in the Library."),
+        { "thin", _("Thin and grey"), _("The lightest one") },
+        { "thick", _("Thick and black"), _("In night mode it is grey, so that it does not weigh") },
+    },
+    corner_look = {
+        title = _("How round"), icon = "square.svg", card = true,
+        desc = _("How round the corners of the covers are, with the pictures of the groups and the case of a series."),
+        { "little", _("A little"), _("Almost straight, as a paper book") },
+        { "middle", _("Normal"), _("Soft corners") },
+        { "much", _("Very round"), _("They can cut a bit of the cover") },
     },
     home_folders = {
         title = _("Folders on Home"), icon = "home.svg", card = true,
@@ -538,7 +558,7 @@ function LuminaSettings:getPageDefinition(page_id)
             items = {
                 {
                     text = _("General"), icon = { "settings.svg", "settings-2.svg" }, kind = "submenu", target = "general",
-                    desc = _("Opening pill, instant exit from books, stable pages, the status bar and the bottom bar."),
+                    desc = _("Opening and closing, instant exit from books, stable pages, the status bar and the bottom bar."),
                 },
                 {
                     text = _("Appearance"), icon = "palette.svg", kind = "submenu", target = "appearance",
@@ -631,6 +651,12 @@ function LuminaSettings:getPageDefinition(page_id)
                 },
                 { section = _("View: list") },
                 lookRow("list_look"),
+                lookRow("state_look"),
+                {
+                    text = _("Stripes in night mode"), icon = "moon.svg", kind = "toggle",
+                    setting = "night_stripes", default = false,
+                    desc = _("In night mode, the lists of the Library have every other row on grey, with no lines between them. By day they stay the same."),
+                },
                 { section = _("Authors, series, collections and folders") },
                 lookRow("group_look"),
                 {
@@ -650,7 +676,12 @@ function LuminaSettings:getPageDefinition(page_id)
                 {
                     text = _("Cover outline"), icon = "image.svg", kind = "toggle",
                     setting = "cover_outline", default = true,
-                    desc = _("A thin grey line around every cover, on Home and in the library, in grid and list. Off: covers with no outline."),
+                    desc = _("A line around every cover, on Home and in the library, in grid and list. Off: covers with no outline."),
+                },
+                {
+                    text = _("Light shadow"), icon = "square.svg", kind = "toggle",
+                    setting = "cover_shadow", default = false,
+                    desc = _("A soft shadow at the right of every cover and under it. In night mode it is a faint glow."),
                 },
                 {
                     text = _("Rounded corners"), icon = "square.svg", kind = "toggle",
@@ -665,6 +696,11 @@ function LuminaSettings:getPageDefinition(page_id)
                 },
             },
         }
+        -- (how the outline and the corners look, right under the switch that turns them on)
+        for i = #page.items, 1, -1 do
+            local look = ({ cover_outline = "outline_look", rounded_corners = "corner_look" })[page.items[i].setting]
+            if look and LuminaPrefs.get(page.items[i].setting) ~= false then table.insert(page.items, i + 1, lookRow(look)) end
+        end
         if LuminaPrefs.progressLook() ~= "off" then page.items[#page.items + 1] = lookRow("progress_look") end
         if LuminaPrefs.choice("home_folders") ~= "continue" then      -- (they are there already)
             for i, item in ipairs(page.items) do
@@ -683,7 +719,7 @@ function LuminaSettings:getPageDefinition(page_id)
                 {
                     text = _("Opening and closing"), icon = "sparkles.svg", kind = "toggle",
                     setting = "transition", default = false,
-                    desc = _("An \"Opening\" pill on the book's cover and a small \"Closing\" pill instead of KOReader's messages. Off: the same as KOReader."),
+                    desc = _("A strip along the foot of the screen, with \"Opening\" or \"Closing\" and the name of the book, instead of KOReader's messages. Off: the same as KOReader."),
                 },
                 {
                     text = _("Instant exit from books"), icon = "flame.svg", kind = "toggle",
@@ -1537,7 +1573,8 @@ function LuminaSettings:getPageDefinition(page_id)
                 end,
             }
         end
-        local titles = { nav_look = _("Bottom bar"), progress_look = _("Progress on the covers") }
+        local titles = { nav_look = _("Bottom bar"), progress_look = _("Progress on the covers"),
+            outline_look = _("Cover outline"), corner_look = _("Rounded corners") }
         return { title = titles[name] or look.title, items = items }
     elseif page_id == "sleep_screen" then
         local items = {}

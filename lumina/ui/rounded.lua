@@ -1,11 +1,19 @@
 -- lumina/ui/rounded.lua — Lumina
--- Rounded corners for covers. The option lives in Settings > Appearance > Rounded
--- corners and is on by default. Off means every cover keeps square corners.
+-- Rounded corners and the shadow of the covers. The options live in Settings >
+-- Appearance > Covers. The corners are rounded by default; off means every cover
+-- keeps square corners. The shadow is off by default.
 --
---   Rounded.enabled()             the current setting
+--   Rounded.enabled()             whether the corners are rounded
+--   Rounded.radiusFor(w, h)       how much, for a cover of that size
+--   Rounded.boxRadius()           the same for the box and the case of a series
 --   Rounded.wrap(child, line)      the same around a picture that is there already
 --   Rounded.cover(file, w, h, o)  LuminaWidgets.makeCover, with the corners
 --                                 rounded when the setting is on
+--   Rounded.shade(bb, x, y, w, h, r)   the shadow of a cover that is about to be
+--                                 painted there; nothing when it is off
+--   Rounded.shadeSize(w, h)       how far it goes out of the cover; 0 when it is off
+--   Rounded.card(bb, picture, x, y, w, h, r, line)   a finished picture (a pile, a case),
+--                                 with its shadow and its corners cut
 --   Rounded.snapCorners(...)      }  the two halves of the corner clipping,
 --   Rounded.finish(...)           }  for code that paints a cover itself
 --
@@ -44,18 +52,26 @@ local OUTLINE_COLOR = Blitbuffer.COLOR_DARK_GRAY
 local M = {}
 
 function M.enabled()
-    return LuminaPrefs.get("rounded_corners") ~= false
+    return LuminaPrefs.cornerLook() ~= "off"
 end
 
-local function radius() return Screen:scaleBySize(10) end
+-- By how round they are: dp, and the most it can be of the smaller side of the cover (a list
+-- thumbnail, where a big radius turns the cover into a blob). `box`: dp for the box of a group.
+local RADIUS = {
+    little = { 4, 0.04, box = 2 },
+    middle = { 10, 0.09, box = 5 },
+    much   = { 24, 0.20, box = 12 },
+}
 
--- The radius for a cover of w x h: the usual one, smaller on a small cover (a
--- list thumbnail), where a big radius turns the cover into a blob.
+local function radii() return RADIUS[LuminaPrefs.choice("corner_look")] end
+
 function M.radiusFor(w, h)
-    local r = radius()
-    local cap = math.floor(math.min(w, h) * 0.09)
-    return math.max(3, math.min(r, cap))
+    local look = radii()
+    local cap = math.floor(math.min(w, h) * look[2])
+    return math.max(3, math.min(Screen:scaleBySize(look[1]), cap))
 end
+
+function M.boxRadius() return Screen:scaleBySize(radii().box) end
 
 local function clampRadius(w, h, r)
     return math.max(0, math.min(r or 0, math.floor(w / 2), math.floor(h / 2)))
@@ -101,6 +117,18 @@ local function coverageTables(r, t)
     if not c then
         c = { out = circleCoverage(r, r) }
         if t > 0 and r - t >= 1 then c.inn = circleCoverage(r, r - t) end
+        -- in each row, how many pixels from the edge there are to look at: the others are inside the cover
+        c.reach = {}
+        for j = 0, r - 1 do
+            local n = r
+            while n > 0 do
+                local k = j * r + n
+                local ci = t > 0 and (c.inn and c.inn[k] or 0) or c.out[k]
+                if c.out[k] < 1 or ci < 1 then break end
+                n = n - 1
+            end
+            c.reach[j] = n
+        end
         cov_cache[key] = c
     end
     return c
@@ -138,15 +166,17 @@ function M.snapCorners(bb, x, y, w, h, r)
     r = clampRadius(w, h, r)
     if r < 2 then return nil end
     local ok, snap = pcall(function()
-        local out = coverageTables(r, 0).out
+        local tables = coverageTables(r, 0)
+        local out, reach = tables.out, tables.reach
         -- px, py: where the corner starts on the screen; flip_x / flip_y: it is
         -- the mirror image of the top-left one `out` is made for.
         local function patch(px, py, flip_x, flip_y)
             local t = {}
             for j = 0, r - 1 do
-                for i = 0, r - 1 do
+                local cj = flip_y and (r - 1 - j) or j
+                local near = reach[cj]
+                for i = flip_x and r - near or 0, flip_x and r - 1 or near - 1 do
                     local ci = flip_x and (r - 1 - i) or i
-                    local cj = flip_y and (r - 1 - j) or j
                     if out[cj * r + ci + 1] < 1 then
                         local pc = getPx(bb, px + i, py + j)
                         if pc then t[j * r + i + 1] = gray(pc) end
@@ -210,7 +240,7 @@ local function finishCorners(bb, x, y, w, h, r, line, snap, fill)
         bb:setPixel(bx, by, Blitbuffer.Color8(math.floor(v + 0.5)))
     end
     for j = 0, r - 1 do
-        for i = 0, r - 1 do
+        for i = 0, cov.reach[j] - 1 do
             px(i, j, x + i, y + j, snap and snap.tl, j * r + i + 1)
             px(i, j, x + w - 1 - i, y + j, snap and snap.tr, j * r + (r - 1 - i) + 1)
             px(i, j, x + i, y + h - 1 - j, snap and snap.bl, (r - 1 - j) * r + i + 1)
@@ -276,49 +306,80 @@ function M.finish(bb, x, y, w, h, r, line, snap, fill)
     finishHard(bb, x, y, w, h, r, line, snap, fill)
 end
 
--- A bar lying along the foot of a cover, flush with its sides and bottom edge:
--- straight top, and the two bottom corners cut along the cover's own arc
--- (radius r, smoothed) so the bar looks like part of the cover. `color` over
--- what is on `bb`; the rect is x, y, w, h and h should be at least r.
-function M.fillBottomBar(bb, x, y, w, h, r, color)
-    r = math.max(0, math.min(r or 0, h, math.floor(w / 2)))
-    if r < 2 then
-        bb:paintRect(x, y, w, h, color)
-        return
-    end
-    bb:paintRect(x, y, w, h - r, color)
-    bb:paintRect(x + r, y + h - r, w - 2 * r, r, color)
-    local cov = coverageTables(r, 0).out
-    -- the bar's grey as getPixel gives it (night mode inverts it)
-    local col_g = gray(color)
-    local bc = getPx(bb, x + math.floor(w / 2), (h - r > 0) and y or (y + h - 1))
-    if bc then col_g = gray(bc) end
-    for j = 0, r - 1 do                  -- j = 0 is the bottom row
-        for i = 0, r - 1 do              -- i = 0 is the left / right edge
-            local c = cov[j * r + i + 1]
-            if c > 0 then
-                local py = y + h - 1 - j
-                local lx, rx = x + i, x + w - 1 - i
-                if c >= 1 then
-                    local solid = Blitbuffer.Color8(col_g)
-                    setPx(bb, lx, py, solid)
-                    setPx(bb, rx, py, solid)
-                else
-                    local function blend(bx)
-                        local cur = getPx(bb, bx, py)
-                        if not cur then return end
-                        local v = c * col_g + (1 - c) * gray(cur)
-                        setPx(bb, bx, py, Blitbuffer.Color8(math.floor(v + 0.5)))
-                    end
-                    blend(lx)
-                    blend(rx)
-                end
-            end
-        end
-    end
+-- ── The shadow ──────────────────────────────────────────────────────────────
+-- It is as dark as SHADE beside the cover and gone SPREAD dp away, at the right and under it: the light comes from
+-- the top left. It darkens what is there already, so it has to be painted once, before the cover. Its three corners
+-- are small pictures, the same for all the covers with that radius; between them there are only lines.
+local SPREAD, SHADE, SHADE_NIGHT = 6, 0.42, 0.26
+local shade_corners = {}
+
+function M.shadeSize(w, h)
+    if LuminaPrefs.get("cover_shadow") ~= true then return 0 end
+    return math.max(2, math.min(Screen:scaleBySize(SPREAD), math.floor(math.min(w, h) * 0.06)))
 end
 
--- A cover drawn with its corners rounded. Same size as the cover inside.
+-- How dark it is that far from the cover's edge.
+local function fade(away, n, dark)
+    return dark * (1 - math.max(0, math.min(1, away / n))) ^ 1.2
+end
+
+-- The corner of a shadow whose arc has its middle at cx, cy.
+local function shadeCorner(cx, cy, r, n, dark)
+    local side = r + n
+    local bb = Blitbuffer.new(side, side, Blitbuffer.TYPE_BB8A)
+    for py = 0, side - 1 do
+        for px = 0, side - 1 do
+            local dx, dy = px + 0.5 - cx, py + 0.5 - cy
+            bb:setPixel(px, py, Blitbuffer.Color8A(0, math.floor(255 * fade(math.sqrt(dx * dx + dy * dy) - r, n, dark) + 0.5)))
+        end
+    end
+    return bb
+end
+
+local function shadeCorners(r, n, dark)
+    local key = table.concat({ r, n, dark }, "|")
+    local c = shade_corners[key]
+    if not c then
+        local s = r + n
+        c = {
+            tr = shadeCorner(0, s, r, n, dark),        -- (it goes under the cover too: there it does not show)
+            br = shadeCorner(0, 0, r, n, dark),
+            bl = shadeCorner(s, 0, r, n, dark),
+        }
+        shade_corners[key] = c
+    end
+    return c
+end
+
+function M.shade(bb, x, y, w, h, r)
+    local n = M.shadeSize(w, h)
+    if n == 0 then return end
+    r = clampRadius(w, h, r)
+    local dark = Screen.night_mode and SHADE_NIGHT or SHADE
+    local s = r + n
+    if w < s + r or h < s + r then return end       -- (no cover is that small)
+    pcall(function()
+        local c = shadeCorners(r, n, dark)
+        local function corner(pic, px, py) bb:alphablitFrom(pic, px, py, 0, 0, pic:getWidth(), pic:getHeight()) end
+        corner(c.tr, x + w - r, y)
+        corner(c.br, x + w - r, y + h - r)
+        corner(c.bl, x, y + h - r)
+        for i = 0, n - 1 do
+            local by = fade(i + 0.5, n, dark)
+            bb:darkenRect(x + w + i, y + s, 1, h - r - s, by)
+            bb:darkenRect(x + s, y + h + i, w - r - s, 1, by)
+        end
+    end)
+end
+
+function M.card(bb, picture, x, y, w, h, r, line)
+    M.shade(bb, x, y, w, h, r)
+    local snap = r > 0 and M.snapCorners(bb, x, y, w, h, r) or nil
+    bb:blitFrom(picture, x, y, 0, 0, w, h)
+    if r > 0 then M.finish(bb, x, y, w, h, r, line, snap) end
+end
+
+-- A cover drawn with its shadow and its corners rounded. Same size as the cover inside.
 local RoundedCover = Widget:extend{ child = nil, line = 0 }
 
 function RoundedCover:getSize()
@@ -328,7 +389,9 @@ end
 function RoundedCover:paintTo(bb, x, y)
     local sz = self.child:getSize()
     self.dimen = Geom:new{ x = x, y = y, w = sz.w, h = sz.h }
-    local r = M.radiusFor(sz.w, sz.h)
+    local r = M.enabled() and M.radiusFor(sz.w, sz.h) or 0
+    M.shade(bb, x, y, sz.w, sz.h, r)
+    if r == 0 then return self.child:paintTo(bb, x, y) end
     local snap = M.snapCorners(bb, x, y, sz.w, sz.h, r)
     self.child:paintTo(bb, x, y)
     M.finish(bb, x, y, sz.w, sz.h, r, self.line, snap)
@@ -339,12 +402,12 @@ function RoundedCover:free()
 end
 
 function M.cover(file, w, h, opts)
-    return M.wrap(LuminaWidgets.makeCover(file, w, h, opts), LuminaWidgets.outlineWidth(opts))
+    return M.wrap(LuminaWidgets.makeCover(file, w, h, opts), LuminaWidgets.outlineWidth(opts, w))
 end
 
 -- The same for a picture that is a widget already; `line` is the width of its outline.
 function M.wrap(child, line)
-    if not M.enabled() then return child end
+    if not M.enabled() and LuminaPrefs.get("cover_shadow") ~= true then return child end
     return RoundedCover:new{ child = child, line = line or 0 }
 end
 

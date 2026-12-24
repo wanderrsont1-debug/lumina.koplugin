@@ -55,10 +55,10 @@ function Refresh.settle(widget, region)
     end)
 end
 
--- Before something slow that blocks the UI (opening a book): a pill or a splash
+-- Before something slow that blocks the UI (opening a book): a message
 -- was just painted, but on a Kindle that first update is often lost (the panel
 -- is still busy with the tap's own update), and the slow job then keeps the
--- screen frozen, so the pill never shows. This waits for the panel to be free,
+-- screen frozen, so the message never shows. This waits for the panel to be free,
 -- sends `region` once more (what is in the screen buffer, nothing is painted
 -- again), waits for the panel to draw it, and only then runs `fn`.
 local function isKindle()

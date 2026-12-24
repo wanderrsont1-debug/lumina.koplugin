@@ -353,7 +353,7 @@ function Page:readNext()
     self:onClose()
     UIManager:nextTick(function()
         -- (no screen of Lumina to give: the one the book was opened from stays the one to go back to)
-        require("lumina.ui.reader").open(nil, file, { splash = true })
+        require("lumina.ui.reader").open(nil, file)
     end)
 end
 

@@ -56,6 +56,13 @@ local DEFAULTS = {
     group_show         = true,           -- how much of each group of books was read
     list_look          = "rows",         -- the lists of books and of groups: the usual "rows", "dense" (twice as many) or "roomy" (with
                                          -- the synopsis), see ui/book_row.lua
+    state_look         = "tags",         -- in those lists, how a book is: the usual "tags" and bar, "signs" (only icons) or "words"
+    night_stripes      = false,          -- the lists of the Library in night mode: every other row on grey, with no lines
+    -- The covers everywhere (Settings > Appearance > Covers). (Without a default here: "cover_outline" and
+    -- "rounded_corners", both on unless they are false.)
+    outline_look       = "thin",         -- the outline: "thin" and grey, or "thick"
+    cover_shadow       = false,          -- a light shadow at the right of a cover and under it
+    corner_look        = "middle",       -- the round corners: "little", "middle" or "much"
     -- The folders (Settings > Appearance > Folders):
     home_folders       = "mixed",        -- the Home chip: folders and books "mixed", or what to "continue" with and the folders
     home_loose         = false,          -- (with "continue") the books that are in no folder too
@@ -103,6 +110,9 @@ local CHOICES = {
     progress_look   = { under = true, foot = true, seal = true },
     group_look      = { auto = true, sheets = true, mosaic = true, pile = true, four = true, fan = true, box = true, plain = true },
     list_look       = { rows = true, dense = true, roomy = true },
+    state_look      = { tags = true, signs = true, words = true },
+    outline_look    = { thin = true, thick = true },
+    corner_look     = { little = true, middle = true, much = true },
     home_folders    = { mixed = true, continue = true },
     library_folders = { inside = true, index = true },
 }
@@ -306,6 +316,22 @@ function LuminaPrefs.progressLook()
     return LuminaPrefs.get("progress_show") == false and "off" or LuminaPrefs.choice("progress_look")
 end
 
+-- The outline and the corners of the covers: one of their CHOICES, or "off".
+function LuminaPrefs.outlineLook()
+    return LuminaPrefs.get("cover_outline") == false and "off" or LuminaPrefs.choice("outline_look")
+end
+
+function LuminaPrefs.cornerLook()
+    return LuminaPrefs.get("rounded_corners") == false and "off" or LuminaPrefs.choice("corner_look")
+end
+
+-- A text that changes when the covers have to be drawn again.
+function LuminaPrefs.coversSignature()
+    return table.concat({
+        LuminaPrefs.outlineLook(), LuminaPrefs.cornerLook(), tostring(LuminaPrefs.get("cover_shadow") == true),
+    }, "|")
+end
+
 -- The picture of the groups, one of CHOICES.group_look but never "auto", which is a card everywhere except where the
 -- Library has always had its mosaic (`mosaic`: its authors, series and genres).
 function LuminaPrefs.groupLook(mosaic)
@@ -318,7 +344,7 @@ end
 function LuminaPrefs.shelfSignature()
     return table.concat({
         LuminaPrefs.choice("cover_look"), LuminaPrefs.progressLook(), LuminaPrefs.choice("group_look"),
-        LuminaPrefs.choice("list_look"), tostring(LuminaPrefs.get("group_show")),
+        LuminaPrefs.choice("list_look"), LuminaPrefs.choice("state_look"), tostring(LuminaPrefs.get("group_show")),
         tostring(LuminaPrefs.get("series_case")),
         LuminaPrefs.choice("home_folders"), tostring(LuminaPrefs.get("home_loose")),
     }, "|")

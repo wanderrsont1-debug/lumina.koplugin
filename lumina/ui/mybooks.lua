@@ -77,6 +77,8 @@ local LuminaTaps      = require("lumina.ui.taps")
 local LuminaWidgets   = require("lumina.ui.widgets")
 local Rounded         = require("lumina.ui.rounded")
 local BookRow         = require("lumina.ui.book_row")
+local BookState       = require("lumina.ui.book_state")
+local Pictures        = require("lumina.ui.pictures")
 local FolderCard      = require("lumina.ui.folder_card")
 local FolderIndex     = require("lumina.ui.folder_index")
 local Folders         = require("lumina.data.folders")
@@ -996,6 +998,7 @@ end
 -- Rebuilds the whole screen for the current view and page.
 function LuminaMyBooks:build()
     local L = self.L
+    self.night = Screen.night_mode
     local per_page = self:perPage()
     local first = (self.page - 1) * per_page
     self.page_items = {}
@@ -1897,14 +1900,14 @@ end
 -- the reading state (a tag for Read / On hold, or a bar with its percentage)
 -- with the time left at its right end. At the right of the row, the "…" menu
 -- button. The file type and the size are in the book details. Exactly row_h tall.
-local C_TRACK, C_FILL, C_TAG = Blitbuffer.Color8(0xCC), Blitbuffer.Color8(0x33), Blitbuffer.Color8(0xDD)
+local TRACK, C_FILL, TAG = 0xCC, Blitbuffer.Color8(0x33), 0xDD
 
 -- Rounded progress bar (same as Home's list).
 local ListBar = Widget:extend{ width = 0, height = 0, percentage = 0 }
 function ListBar:getSize() return Geom:new{ w = self.width, h = self.height } end
 function ListBar:paintTo(bb, x, y)
     local radius = math.floor(self.height / 2)
-    bb:paintRoundedRect(x, y, self.width, self.height, C_TRACK, radius)
+    bb:paintRoundedRect(x, y, self.width, self.height, Blitbuffer.Color8(Pictures.tone(TRACK)), radius)
     local fill = math.floor(self.width * self.percentage)
     if fill > 0 then
         bb:paintRoundedRect(x, y, math.max(fill, self.height), self.height, C_FILL, radius)
@@ -1960,13 +1963,17 @@ function LuminaMyBooks:listState(item, w)
     end
     local function tag(text)
         return FrameContainer:new{
-            bordersize = 0, margin = 0, radius = Screen:scaleBySize(7), background = C_TAG,
+            bordersize = 0, margin = 0, radius = Screen:scaleBySize(7), background = Blitbuffer.Color8(Pictures.tone(TAG)),
             padding_left = Screen:scaleBySize(12), padding_right = Screen:scaleBySize(12),
             padding_top = Screen:scaleBySize(1), padding_bottom = Screen:scaleBySize(1),
             TextWidget:new{ text = text, face = LuminaWidgets.face(13), fgcolor = Blitbuffer.COLOR_BLACK },
         }
     end
     local pct = tonumber(item.percent)
+    if not BookState.usual() then
+        local done = item.status == "finished" or (pct and pct >= 1)
+        return BookState.widget(CoverProgress.state(pct, done, item.status == "onhold"), w, self.L.row_look == "dense")
+    end
     if item.status == "onhold" then
         local status = HorizontalGroup:new{ align = "center", tag(_("On hold")) }
         if pct and pct > 0 then
@@ -2102,14 +2109,14 @@ end
 -- The same in a usual row: the title, the author and the reading state, one under the other.
 function LuminaMyBooks:usualText(item)
     local L = self.L
-    local face_title = LuminaWidgets.titleFace(17)
+    local face_title, paper = LuminaWidgets.titleFace(17), Blitbuffer.Color8(Pictures.paper())
     local title = TextBoxWidget:new{
-        text = item.title, face = face_title, bold = true, width = L.text_w, alignment = "left",
+        text = item.title, face = face_title, bold = true, width = L.text_w, alignment = "left", bgcolor = paper,
     }
     if title:getSize().h > L.title_max_h then
         title:free()
         title = TextBoxWidget:new{
-            text = item.title, face = face_title, bold = true, width = L.text_w, alignment = "left",
+            text = item.title, face = face_title, bold = true, width = L.text_w, alignment = "left", bgcolor = paper,
             height = L.title_max_h, height_overflow_show_ellipsis = true,
         }
     end
@@ -2150,21 +2157,9 @@ function LuminaMyBooks:buildBookRow(item)
     -- the book menu's arrow.
     item.dots_y = math.floor(L.row_h / 2)
 
-    -- The thumbnail, with the "Opening" pill over it while the book opens.
-    local tw, th = L.thumb_w, L.thumb_h
-    local thumb = OverlapGroup:new{
+    local thumb = CenterContainer:new{
         dimen = Geom:new{ w = L.thumb_w, h = L.row_h },
-        CenterContainer:new{
-            dimen = Geom:new{ w = L.thumb_w, h = L.row_h },
-            Rounded.cover(item.file, L.thumb_w, L.thumb_h, { fill = true }),
-        },
-        CoverBadge.Overlay:new{
-            w = L.thumb_w, h = L.row_h, path = item.file,
-            rect = {
-                x = math.floor((L.thumb_w - tw) / 2), y = math.floor((L.row_h - th) / 2),
-                w = tw, h = th,
-            },
-        },
+        Rounded.cover(item.file, L.thumb_w, L.thumb_h, { fill = true }),
     }
     return HorizontalGroup:new{
         thumb,
@@ -2300,9 +2295,25 @@ function LuminaMyBooks:emptyText()
     return _("No collections yet.")
 end
 
--- The rows of the current page. A folder row (an author, series or collection,
--- or a folder in Files) has a thin grey separator under it; a book row has none,
--- only the same space, so the rows keep their sizes. Always list_w x list_h, so
+-- In night mode, when it was chosen (Settings > Appearance), every other row of the list is on grey and there are no
+-- lines between them. The row is built and painted with that grey as its page (see Pictures.on).
+local STRIPE = 0xD4
+
+local function hasStripes() return LuminaPrefs.get("night_stripes") == true and Screen.night_mode == true end
+
+local Stripe = Widget:extend{ child = nil, w = 0, foot = 0 }      -- foot: where the bottom bar and the white over it start
+
+function Stripe:getSize() return self.child:getSize() end
+
+function Stripe:paintTo(bb, x, y)
+    local out = Screen:scaleBySize(9)
+    bb:paintRoundedRect(x - out, y, self.w + 2 * out, math.min(self.child:getSize().h, self.foot - y), Blitbuffer.Color8(STRIPE), Screen:scaleBySize(8))
+    Pictures.on(STRIPE, function() self.child:paintTo(bb, x, y) end)
+end
+
+function Stripe:free() if self.child.free then self.child:free() end end
+
+-- The rows of the current page, with a thin grey line between them. Always list_w x list_h, so
 -- nothing moves on a short last page.
 function LuminaMyBooks:buildList()
     local L = self.L
@@ -2319,19 +2330,22 @@ function LuminaMyBooks:buildList()
         }
     end
     local groups = self:showsGroups()
+    self.striped = hasStripes()
     local _n, slot_h = self:rowSize()
     local list = VerticalGroup:new{ align = "left" }
     local used = 0
     local count = #self.page_items
+    local function build(item)
+        if self:isNames() then return self:buildNameRow(item) end
+        if groups then return self:buildGroupRow(item) end
+        if item.is_dir then return self:buildFolderRow(item) end
+        return self:buildBookRow(item)
+    end
     for i, item in ipairs(self.page_items) do
-        if self:isNames() then
-            list[#list + 1] = self:buildNameRow(item)
-        elseif groups then
-            list[#list + 1] = self:buildGroupRow(item)
-        elseif item.is_dir then
-            list[#list + 1] = self:buildFolderRow(item)
+        if self.striped and i % 2 == 1 then
+            Pictures.on(STRIPE, function() list[#list + 1] = Stripe:new{ child = build(item), w = L.list_w, foot = L.H - LuminaNav.height() - Screen:scaleBySize(3) } end)
         else
-            list[#list + 1] = self:buildBookRow(item)
+            list[#list + 1] = build(item)
         end
         used = used + slot_h - L.line_h
         -- Nothing under the last row of the page.
@@ -2340,7 +2354,7 @@ function LuminaMyBooks:buildList()
             -- the file type at the right, the rows need telling apart).
             list[#list + 1] = LineWidget:new{
                 dimen = Geom:new{ w = L.list_w, h = L.line_h },
-                background = Blitbuffer.COLOR_LIGHT_GRAY,
+                background = self.striped and Blitbuffer.COLOR_WHITE or Blitbuffer.COLOR_LIGHT_GRAY,
             }
             used = used + L.line_h
         end
@@ -2563,7 +2577,6 @@ function LuminaMyBooks:buildGrid()
                             -- round seal of how far it is, when that is chosen
                             more = self:selecting() and self:selectIcon(Clipboard.isSelected(file)) or seal,
                             more_size = self:selecting() and selectSize() or CoverProgress.sealSize(),
-                            path = file,
                         },
                     }
                     local tag = progress == "under" and ProgressTag.make{
@@ -3047,6 +3060,8 @@ function LuminaMyBooks:paintTo(bb, x, y)
         self:keepTabOn()
         self:measureAll()
         self:applyList()
+        self[1] = self:build()
+    elseif self.night ~= Screen.night_mode then      -- (the lists and the outline can be others in night mode)
         self[1] = self:build()
     end
     InputContainer.paintTo(self, bb, x, y)

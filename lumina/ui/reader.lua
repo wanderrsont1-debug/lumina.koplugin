@@ -4,7 +4,6 @@
 local UIManager       = require("ui/uimanager")
 local _               = require("lumina.i18n")
 local LuminaSession   = require("lumina.ui.session")
-local CoverBadge      = require("lumina.ui.cover_badge")
 
 local LuminaReader = {}
 
@@ -69,10 +68,7 @@ end
 -- SimpleUI uses). The screen is remembered so closing the book returns to it.
 -- A failure is shown on screen instead of being ignored.
 --
--- `opts` (optional): splash = true shows the book's cover full screen while it
--- opens (used by the first tab of KOReader's menu); pill_screen = the
--- window that holds the cover with the "Opening" pill when that is not
--- `screen` (Book Details); on_ready runs when the book is open, on_fail if it
+-- `opts` (optional): on_ready runs when the book is open, on_fail if it
 -- could not be opened; annotation = a KOReader annotation (as saved in the book's
 -- sidecar) to jump to once the book is open, e.g. "Show in book" in the
 -- annotations list of Book Details.
@@ -115,36 +111,11 @@ function LuminaReader.open(screen, file, opts)
     -- The screen is parked, not closed: it stays under the reader so it
     -- can come back at once when the book closes (see session.lua).
     LuminaSession.rememberScreen(screen)
-    -- "Opening" pill on the book's cover (Lumina Settings), painted before
-    -- KOReader starts the slow part; the book then opens on the next tick.
-    -- It goes away once the book is fully open, through showReader's
-    -- after-open callback (or after 15 s, if the book never reports back).
+    -- The "Opening" strip (see transition.lua), painted before KOReader starts
+    -- the slow part; the book then opens on the next tick. It goes away once
+    -- the book is fully open, through showReader's after-open callback.
     local Transition = require("lumina.ui.transition")
-    local pill_screen = opts.pill_screen or screen
-    -- The screen area that was just painted with the pill (or the splash): it
-    -- is sent to the panel again before the slow part starts (see below).
-    local painted
-    if Transition.enabled() then
-        local Splash = require("lumina.ui.cover_splash")
-        if opts.splash then
-            Splash.show(file)
-            painted = Splash.region()
-        else
-            -- From Book Details its own cover gets the pill (the one painted
-            -- last); otherwise the cover nearest to the tap does.
-            local pos = (not opts.pill_screen) and require("lumina.ui.taps").recentPos() or nil
-            if CoverBadge.setOpening(file, pill_screen, pos) then
-                painted = CoverBadge.openingRegion()
-                UIManager:scheduleIn(15, function() CoverBadge.clearOpening(pill_screen, true) end)
-            else
-                -- No cover of this book is on screen to carry the pill (a
-                -- list without covers, a screen not painted yet): the opening
-                -- splash gives the feedback instead of nothing.
-                Splash.show(file)
-                painted = Splash.region()
-            end
-        end
-    end
+    local painted = Transition.opening(file)
     local function openNow()
         local ok, err = pcall(function()
             -- Another book is parked: it closes first, inside this wait.
@@ -154,8 +125,8 @@ function LuminaReader.open(screen, file, opts)
             require("lumina.data.memory").releaseForReader()
             local ReaderUI = package.loaded["apps/reader/readerui"]
                 or require("apps/reader/readerui")
-            -- With the pill on, KOReader's own "Opening file" message is
-            -- hidden (its "seamless" open), so only the pill shows. The
+            -- With the strip on, KOReader's own "Opening file" message is
+            -- hidden (its "seamless" open), so only the strip shows. The
             -- book was opened quietly (a light refresh), so a full one
             -- leaves the page clean.
             local quiet = Transition.enabled()
@@ -165,16 +136,25 @@ function LuminaReader.open(screen, file, opts)
                     if opts.on_ready then opts.on_ready() end
                     UIManager:setDirty("all", "full")
                 end or nil)
+            -- KOReader opens the book on the next tick. The strip still there after it: the book did not open (it is
+            -- gone or broken, and KOReader says so), or there is something to answer first, as its password.
+            if quiet then
+                UIManager:nextTick(function()
+                    if not Transition.region() then return end
+                    LuminaReader.opened()
+                    if opts.on_fail then opts.on_fail() end
+                end)
+            end
         end)
         if not ok then
             pending_goto = nil
-            LuminaReader.opened(pill_screen, true)
+            LuminaReader.opened()
             if opts.on_fail then opts.on_fail() end
             require("lumina.ui.toast").error(_("Could not open the book: ") .. tostring(err), { timeout = 6 })
         end
     end
     if Transition.enabled() then
-        -- Opening the book blocks the screen for a while. First the pill has to
+        -- Opening the book blocks the screen for a while. First the strip has to
         -- really reach the panel: on a Kindle the update asked for when it was
         -- painted can be lost, and then it would never show.
         require("lumina.ui.refresh").afterPaint(painted, openNow)
@@ -183,11 +163,9 @@ function LuminaReader.open(screen, file, opts)
     end
 end
 
--- The book is open (or could not be opened): takes away the "Opening" pill
--- and the cover splash. With `refresh`, the cover is repainted too.
-function LuminaReader.opened(pill_screen, refresh)
-    CoverBadge.clearOpening(pill_screen, refresh)
-    require("lumina.ui.cover_splash").close()
+-- The book is open (or could not be opened): takes away the "Opening" strip.
+function LuminaReader.opened()
+    require("lumina.ui.transition").close()
 end
 
 -- How a tap opens a book: "single" or "double". Lumina Settings can pick

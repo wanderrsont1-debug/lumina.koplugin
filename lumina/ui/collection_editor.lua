@@ -45,7 +45,6 @@ local VerticalSpan    = require("ui/widget/verticalspan")
 local _               = require("lumina.i18n")
 local BookLang        = require("lumina.data.booklang")
 local BookType        = require("lumina.data.booktype")
-local CoverBadge      = require("lumina.ui.cover_badge")
 local LuminaCovers    = require("lumina.data.covers")
 local Keyboard        = require("lumina.ui.keyboard")
 local LuminaMyBooksData = require("lumina.data.mybooks")
@@ -456,22 +455,6 @@ function Editor:bookRow(book, row_w, row_h)
         dimen = Geom:new{ w = thumb_w, h = row_h },
         LuminaWidgets.makeCover(book.file, thumb_w, thumb_h),
     }
-    if self.mode == "search" then
-        -- The "Opening" pill shows on the cover of the book being opened.
-        local tw, th = LuminaWidgets.coverBox(book.file, thumb_w, thumb_h)
-        tw, th = math.min(tw or thumb_w, thumb_w), math.min(th or thumb_h, thumb_h)
-        cover = OverlapGroup:new{
-            dimen = Geom:new{ w = thumb_w, h = row_h },
-            cover,
-            CoverBadge.Overlay:new{
-                w = thumb_w, h = row_h, path = book.file,
-                rect = {
-                    x = math.floor((thumb_w - tw) / 2), y = math.floor((row_h - th) / 2),
-                    w = tw, h = th,
-                },
-            },
-        }
-    end
     local right
     if self.mode == "search" then
         right = HorizontalSpan:new{ width = 0 }
@@ -747,8 +730,7 @@ function Editor:onTapEditor(_ev, ges)
     end
     for _i, hit in ipairs(self.row_hits or {}) do
         if inside(hit.rect, pos) and self.mode == "search" then
-            -- open the book; the "Opening" pill shows on this screen
-            LuminaReader.tapOpen(self, hit.file, { pill_screen = self })
+            LuminaReader.tapOpen(self, hit.file)
             return true
         elseif inside(hit.rect, pos) then
             self.selected[hit.file] = (not self.selected[hit.file]) or nil

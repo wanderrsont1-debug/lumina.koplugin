@@ -11,7 +11,7 @@
 --   * when something needs KOReader's file browser (its top menu, a book's
 --     KOReader menu, an action, a gesture): see Park.fm();
 --   * when the Lumina screen is closed (Back): the book closes with the
---     "Closing" pill, then the file browser shows;
+--     "Closing" strip, then the file browser shows;
 --   * when another book is opened: the parked one is closed first, inside the
 --     wait of opening the new one (see Park.closeForSwitch).
 --
@@ -310,7 +310,7 @@ function Park.fm()
 end
 
 -- A Lumina screen was closed (Back). With a book parked below it, the book
--- closes (the "Closing" pill shows meanwhile) and the file browser shows;
+-- closes (the "Closing" strip shows meanwhile) and the file browser shows;
 -- otherwise the screen is simply closed. Always handled.
 function Park.closeScreen(screen)
     if not Park.isParked() then
@@ -318,7 +318,7 @@ function Park.closeScreen(screen)
         return
     end
     local Transition = require("lumina.ui.transition")
-    pcall(function() Transition.show(require("lumina.i18n")("Closing")) end)
+    pcall(Transition.closing, Park.parkedFile())
     UIManager:nextTick(function()
         finishCore("screen closed")
         Transition.close()
@@ -328,7 +328,7 @@ end
 
 -- The real close of the parked book now, for a change that only a fresh opening
 -- shows (the stable pages: KOReader builds its own numbering when the book
--- loads). The caller shows the "Closing" pill. True when it ran.
+-- loads). The caller shows the "Closing" strip. True when it ran.
 function Park.finish(reason)
     return finishCore(reason or "asked")
 end

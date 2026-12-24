@@ -35,7 +35,6 @@ local OverlapGroup    = require("ui/widget/overlapgroup")
 local VerticalGroup   = require("ui/widget/verticalgroup")
 local VerticalSpan    = require("ui/widget/verticalspan")
 local _               = require("lumina.i18n")
-local CoverBadge      = require("lumina.ui.cover_badge")
 local CoverColor      = require("lumina.data.cover_color")
 local HomeCurrent     = require("lumina.ui.home_current")
 local Kit             = require("lumina.ui.home_kit")
@@ -71,17 +70,11 @@ local function underTitle(o, size, w, series)
     return Kit.grey(table.concat(parts, "  ·  "), size, w)
 end
 
--- The cover, with the "Opening" pill over it while the book opens, and the size it really has.
+-- The cover, and the size it really has.
 local function coverOf(o, w, h)
     local cw, ch = LuminaWidgets.coverBox(o.file, w, h)
     cw, ch = math.min(cw or w, w), math.min(ch or h, h)
-    return OverlapGroup:new{
-        dimen = Geom:new{ w = cw, h = ch },
-        Rounded.cover(o.file, w, h),
-        CoverBadge.Overlay:new{
-            w = cw, h = ch, rect = { x = 0, y = 0, w = cw, h = ch }, path = o.file, group = "home_top",
-        },
-    }, cw, ch
+    return Rounded.cover(o.file, w, h), cw, ch
 end
 
 -- The column make{ size, lines } gives for the first of `tries` that fits the height with its title whole. A

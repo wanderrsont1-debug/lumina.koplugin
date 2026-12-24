@@ -20,6 +20,7 @@
 --                                    first of them, with total, how many there are; progress, the one of GroupProgress
 --                                    (or nil); author, a function as above, for a series
 
+local Blitbuffer      = require("ffi/blitbuffer")
 local Device          = require("device")
 local Geom            = require("ui/geometry")
 local LeftContainer   = require("ui/widget/container/leftcontainer")
@@ -32,6 +33,7 @@ local VerticalSpan    = require("ui/widget/verticalspan")
 local GroupProgress   = require("lumina.ui.group_progress")
 local LuminaPrefs     = require("lumina.data.prefs")
 local LuminaWidgets   = require("lumina.ui.widgets")
+local Pictures        = require("lumina.ui.pictures")
 local Synopsis        = require("lumina.data.synopsis")
 
 local Screen = Device.screen
@@ -105,6 +107,7 @@ local function box(text, face, bold, w, lines)
     local spread = bold and 0.1 or 0.25
     return TextBoxWidget:new{
         text = text, face = face, bold = bold, width = w, alignment = "left", line_height = spread,
+        bgcolor = Blitbuffer.Color8(Pictures.paper()),
         height = lines * ceil((1 + spread) * face.size) + 1, height_adjust = true, height_overflow_show_ellipsis = true,
     }
 end

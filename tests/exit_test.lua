@@ -20,7 +20,7 @@ function UIManager:close(w)
 end
 package.preload["ui/uimanager"] = function() return UIManager end
 package.preload["lumina.i18n"] = function() return function(s) return s end end
-package.preload["lumina.ui.transition"] = function() return { show = function() end, close = function() end } end
+package.preload["lumina.ui.transition"] = function() return { region = function() end, closing = function() end, close = function() end } end
 local pending
 package.preload["lumina.ui.session"] = function()
     return { returning = function() return pending end, take = function() pending = false end }

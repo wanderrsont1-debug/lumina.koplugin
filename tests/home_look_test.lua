@@ -83,7 +83,7 @@ for _i, c in ipairs({
     { "progress_show", false }, { "group_look", "sheets" }, { "group_look", "mosaic" },
     { "group_look", "pile" }, { "group_look", "four" }, { "group_look", "fan" }, { "group_look", "box" }, { "group_look", "plain" },
     { "list_look", "dense" }, { "list_look", "roomy" }, { "group_show", false }, { "series_case", true },
-    { "home_folders", "continue" }, { "home_loose", true },
+    { "home_folders", "continue" }, { "home_loose", true }, { "state_look", "signs" }, { "state_look", "words" },
 }) do
     saved(nil)
     Prefs.set(c[1], c[2])
@@ -99,6 +99,22 @@ assert(Prefs.choice("cover_look") == "same", "no spines on the shelf any more")
 saved({ cover_look = "real", progress_look = "strip", group_look = 3 })
 assert(Prefs.choice("cover_look") == "same" and Prefs.progressLook() == "under" and Prefs.choice("group_look") == "auto",
     "unknown words count as the default")
+
+-- The outline, the corners and the shadow: as they always were until something is chosen; the two switches count first.
+saved(nil)
+assert(Prefs.outlineLook() == "thin" and Prefs.cornerLook() == "middle" and Prefs.get("cover_shadow") == false
+    and Prefs.get("night_stripes") == false and Prefs.choice("state_look") == "tags", "the covers and the lists as they always were")
+seen = { [Prefs.coversSignature()] = true }
+for _i, c in ipairs({ { "outline_look", "thick" }, { "corner_look", "little" }, { "corner_look", "much" }, { "cover_shadow", true },
+    { "cover_outline", false }, { "rounded_corners", false } }) do
+    saved(nil)
+    Prefs.set(c[1], c[2])
+    local sig = Prefs.coversSignature()
+    assert(not seen[sig], c[1] .. " = " .. tostring(c[2]) .. " changes the signature")
+    seen[sig] = true
+end
+saved({ cover_outline = false, outline_look = "thick", rounded_corners = false, corner_look = "much" })
+assert(Prefs.outlineLook() == "off" and Prefs.cornerLook() == "off", "off, whatever was chosen")
 
 -- The picture of the groups was two settings: the one that was changed counts, until group_look is chosen.
 for _i, c in ipairs({
@@ -123,10 +139,11 @@ for setting, block in source:match("local LOOKS = (%b{})"):gmatch("([%w_]+) = (%
         saved({ [setting] = id })
         assert(Prefs.choice(setting) == id, setting .. ": " .. id .. " is not known")
         assert(drawings:find("\n    " .. id .. "%s+= {") or drawings:find('repeated("' .. id .. '"', 1, true)
+            or drawings:find("DRAWINGS%." .. id .. "%s+= {") or drawings:find("[{ ]" .. id .. " = 0%.%d+")
             or drawings:find('bar("' .. id .. '"', 1, true), "no drawing for " .. id)
     end
     local count = { clock_look = 2, clock_place = 2, bar_icons = 2, group_look = 8, cover_look = 2,
-        home_folders = 2, library_folders = 2 }
+        home_folders = 2, library_folders = 2, outline_look = 2 }
     assert(n == (count[setting] or 3), setting .. " has all its choices")
 end
 

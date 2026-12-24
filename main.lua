@@ -282,13 +282,13 @@ local function quitWithTheBook()
 end
 
 -- In the reader: the book is closing. When it was opened from Lumina (so
--- Lumina comes back), show the "Closing" pill while KOReader closes it.
+-- Lumina comes back), show the "Closing" strip while KOReader closes it.
 function Lumina:onCloseDocument()
     -- The page of the end of the book is about this book: it goes with it.
     local End = package.loaded["lumina.ui.end_of_book"]
     if End then End.close() end
     local Session = require("lumina.ui.session")
-    -- A parked book that is really closing (see park.lua) shows no pill: the
+    -- A parked book that is really closing (see park.lua) shows no strip: the
     -- screen is already on show, or another book is opening.
     local Park = package.loaded["lumina.ui.park"]
     if Park then
@@ -298,16 +298,15 @@ function Lumina:onCloseDocument()
     -- KOReader closes the book only to open it again (reloadDocument: the
     -- seamless reload after a rotation re-render; switchDocument; the events
     -- that show or set up a reader): it marks the ReaderUI as tearing_down
-    -- before closing. The book is not closing for good, so no pill. A real
+    -- before closing. The book is not closing for good, so no strip. A real
     -- close to the library never sets it. (After the Park block so
     -- Park.noteRealClose() above still runs.)
     if self.ui and self.ui.tearing_down then return end
     if Session.returning() then UIManager:scheduleIn(0.5, quitWithTheBook) end
-    local Splash = package.loaded["lumina.ui.cover_splash"]
-    if Splash and Splash.region() then return end
+    local Transition = require("lumina.ui.transition")
+    if Transition.region() then return end       -- (another book is opening: the strip says so)
     if Session.returning() then
-        local _ = require("lumina.i18n")
-        require("lumina.ui.transition").show(_("Closing"))
+        Transition.closing(self.ui and self.ui.document and self.ui.document.file)
     end
 end
 
@@ -380,16 +379,11 @@ end
 -- The reader menu has built its items by now (or is about to be shown).
 function Lumina:onReaderReady()
     self:_wireFastFileBrowserTab(true)
-    -- The book is open: a "Closing" pill left from before (it is modal and
-    -- blocks taps until it is closed) goes away now, not 15 s later.
+    -- The book is open: a "Closing" strip left from before (it gets the taps
+    -- until it is closed) goes away now, not 15 s later.
     do
         local Transition = package.loaded["lumina.ui.transition"]
         if Transition then pcall(Transition.close) end
-    end
-    local Splash = package.loaded["lumina.ui.cover_splash"]
-    if Splash and Splash.region() then
-        Splash.close()
-        UIManager:setDirty("all", "full")
     end
     -- A book that was on hold is being read again. On the next tick: the reader is not registered
     -- as open yet.

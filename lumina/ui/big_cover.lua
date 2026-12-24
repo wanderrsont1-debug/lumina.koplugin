@@ -54,7 +54,7 @@ function BigCover.new(file, w, h)
         return cover, size.w, size.h
     end
     local cover = Rounded.wrap(FrameContainer:new{
-        bordersize = line, padding = 0, margin = 0, color = Blitbuffer.COLOR_DARK_GRAY,
+        bordersize = line, padding = 0, margin = 0, color = LuminaWidgets.outlineColor(),
         ImageWidget:new{ image = bb, image_disposable = false },
     }, line)
     return cover, bb:getWidth() + 2 * line, bb:getHeight() + 2 * line

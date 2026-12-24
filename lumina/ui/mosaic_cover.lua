@@ -24,6 +24,7 @@ local Device        = require("device")
 local Geom          = require("ui/geometry")
 local Widget        = require("ui/widget/widget")
 local LuminaCovers  = require("lumina.data.covers")
+local LuminaPrefs   = require("lumina.data.prefs")
 local Pictures      = require("lumina.ui.pictures")
 local LuminaWidgets = require("lumina.ui.widgets")
 local Rounded       = require("lumina.ui.rounded")
@@ -112,6 +113,7 @@ function MosaicCover:paintTo(bb, x, y)
     self.dimen = Geom:new{ x = x, y = y, w = self.w, h = self.h }
     local rounded = Rounded.enabled()
     local r = Rounded.radiusFor(self.w, self.h)
+    Rounded.shade(bb, x, y, self.w, self.h, rounded and r or 0)
     -- the grey of the corners is kept before painting, to put back what lies outside the arc
     local snap = rounded and Rounded.snapCorners(bb, x, y, self.w, self.h, r) or nil
     bb:paintRect(x, y, self.w, self.h, Blitbuffer.COLOR_WHITE)   -- the gaps between tiles
@@ -126,15 +128,15 @@ function MosaicCover:paintTo(bb, x, y)
             end
         end
     end
-    if rounded then
-        Rounded.finish(bb, x, y, self.w, self.h, r, self.line, snap)
-    elseif self.line > 0 then
-        local c, l = Blitbuffer.COLOR_DARK_GRAY, self.line
+    -- (with round corners the thin outline is only the white one between the covers)
+    if self.line > 0 and (not rounded or LuminaPrefs.outlineLook() == "thick") then
+        local c, l = LuminaWidgets.outlineColor(), self.line
         bb:paintRect(x, y, self.w, l, c)
         bb:paintRect(x, y + self.h - l, self.w, l, c)
         bb:paintRect(x, y, l, self.h, c)
         bb:paintRect(x + self.w - l, y, l, self.h, c)
     end
+    if rounded then Rounded.finish(bb, x, y, self.w, self.h, r, self.line, snap) end
 end
 
 function MosaicCover:free()
@@ -145,8 +147,8 @@ end
 -- large with two books as with three, so the first covers of a page are all of one size.
 local STEP_X, STEP_Y = 0.10, 0.065         -- of the width and of the height
 
-local function drawPile(files, w, h)
-    local bb = Pictures.canvas(w, h)
+local function drawPile(files, w, h, spread)
+    local bb = Pictures.canvas(w + spread, h + spread)
     local dx, dy = math.floor(w * STEP_X + 0.5), math.floor(h * STEP_Y + 0.5)
     local cw, ch = w - 2 * dx, h - 2 * dy
     local r = Rounded.enabled() and Rounded.radiusFor(cw, ch) or 0
@@ -171,8 +173,9 @@ function Pile:paintTo(bb, x, y)
     self.dimen = Geom:new{ x = x, y = y, w = self.w, h = self.h }
     if self.freed then return end          -- a repaint still waiting for a row that was thrown away
     local files, w, h = self.files, self.w, self.h
-    local pic = Pictures.get(table.concat({ "pile", w, h }, "|"), files, function() return drawPile(files, w, h) end)
-    if pic then bb:blitFrom(pic, x, y, 0, 0, w, h) end
+    local spread = Rounded.shadeSize(w, h)        -- (the shadow goes out of it)
+    local pic = Pictures.get(table.concat({ "pile", w, h }, "|"), files, function() return drawPile(files, w, h, spread) end)
+    if pic then bb:blitFrom(pic, x, y, 0, 0, w + spread, h + spread) end
 end
 
 function Pile:free() self.freed = true end
@@ -185,7 +188,7 @@ M.tileBitmap = tileBitmap
 function M.build(look, files, w, h, opts)
     if look == "pile" then return Pile:new{ w = w, h = h, files = { files[1], files[2], files[3] } } end
     return MosaicCover:new{
-        w = w, h = h, files = files, line = LuminaWidgets.outlineWidth(opts), four = look == "four" and files[4] ~= nil,
+        w = w, h = h, files = files, line = LuminaWidgets.outlineWidth(opts, w), four = look == "four" and files[4] ~= nil,
     }
 end
 

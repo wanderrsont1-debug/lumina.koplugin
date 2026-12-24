@@ -1081,8 +1081,8 @@ msgstr "Preparando %d portadas en segundo plano."
 msgid "General"
 msgstr "General"
 
-msgid "Opening pill, instant exit from books, stable pages, the status bar and the bottom bar."
-msgstr "Etiqueta «Abriendo», salida instantánea de los libros, páginas estables, barra de estado y barra inferior."
+msgid "Opening and closing, instant exit from books, stable pages, the status bar and the bottom bar."
+msgstr "Apertura y cierre, salida instantánea de los libros, páginas estables, la barra de estado y la barra inferior."
 
 msgid "Shelves"
 msgstr "Estantes"
@@ -1114,8 +1114,8 @@ msgstr "Ajustes avanzados"
 msgid "Opening and closing"
 msgstr "Apertura y cierre"
 
-msgid "An \"Opening\" pill on the book's cover and a small \"Closing\" pill instead of KOReader's messages. Off: the same as KOReader."
-msgstr "Una etiqueta «Abriendo» sobre la portada del libro y una pequeña etiqueta «Cerrando» en lugar de los mensajes de KOReader. Desactivado: igual que KOReader."
+msgid "A strip along the foot of the screen, with \"Opening\" or \"Closing\" and the name of the book, instead of KOReader's messages. Off: the same as KOReader."
+msgstr "Una franja al pie de la pantalla, con «Abriendo» o «Cerrando» y el nombre del libro, en lugar de los mensajes de KOReader. Desactivado: igual que KOReader."
 
 msgid "Instant exit from books"
 msgstr "Salida instantánea de los libros"
@@ -1132,8 +1132,8 @@ msgstr "Redondea las esquinas de las portadas en el Inicio y en la biblioteca, i
 msgid "Cover outline"
 msgstr "Contorno de las portadas"
 
-msgid "A thin grey line around every cover, on Home and in the library, in grid and list. Off: covers with no outline."
-msgstr "Una fina línea gris alrededor de cada portada, en el Inicio y en la biblioteca, en cuadrícula y en lista. Desactivado: portadas sin contorno."
+msgid "A line around every cover, on Home and in the library, in grid and list. Off: covers with no outline."
+msgstr "Una línea alrededor de cada portada, en el Inicio y en la biblioteca, en cuadrícula y lista. Desactivado: portadas sin contorno."
 
 msgid "Status bar"
 msgstr "Barra de estado"
@@ -3322,3 +3322,72 @@ msgstr "%d carpetas"
 
 msgid "Continue"
 msgstr "Continuar"
+
+msgid "State of the book"
+msgstr "Estado del libro"
+
+msgid "How the lists of Home and of the Library tell what you read of each book."
+msgstr "Cómo las listas del Inicio y de la Biblioteca muestran cuánto leíste de cada libro."
+
+msgid "A bar with the percentage, or a tag"
+msgstr "Una barra con el porcentaje, o una etiqueta"
+
+msgid "A ring that closes as you read, a check, a pause"
+msgstr "Un anillo que se cierra a medida que lees, una marca, una pausa"
+
+msgid "Only text"
+msgstr "Solo texto"
+
+msgid "The percentage, or Read and On hold"
+msgstr "El porcentaje, o Leído y En pausa"
+
+msgid "Outline style"
+msgstr "Tipo de contorno"
+
+msgid "How the outline of the covers looks, on Home and in the Library."
+msgstr "Cómo es el contorno de las portadas, en el Inicio y en la Biblioteca."
+
+msgid "Thin and grey"
+msgstr "Fino y gris"
+
+msgid "The lightest one"
+msgstr "El más ligero"
+
+msgid "Thick and black"
+msgstr "Grueso y negro"
+
+msgid "In night mode it is grey, so that it does not weigh"
+msgstr "En el modo nocturno es gris, para que no pese"
+
+msgid "How round"
+msgstr "Tamaño de la curva"
+
+msgid "How round the corners of the covers are, with the pictures of the groups and the case of a series."
+msgstr "Cuánto se redondean las esquinas de las portadas, con las imágenes de los grupos y el estuche de las series."
+
+msgid "A little"
+msgstr "Poco"
+
+msgid "Almost straight, as a paper book"
+msgstr "Casi rectas, como un libro de papel"
+
+msgid "Soft corners"
+msgstr "Esquinas suaves"
+
+msgid "Very round"
+msgstr "Mucho"
+
+msgid "They can cut a bit of the cover"
+msgstr "Pueden cortar un trozo de la portada"
+
+msgid "Stripes in night mode"
+msgstr "Franjas en el modo nocturno"
+
+msgid "In night mode, the lists of the Library have every other row on grey, with no lines between them. By day they stay the same."
+msgstr "En el modo nocturno, las listas de la Biblioteca tienen una fila sí y otra no en gris, sin líneas entre ellas. De día siguen iguales."
+
+msgid "Light shadow"
+msgstr "Sombra ligera"
+
+msgid "A soft shadow at the right of every cover and under it. In night mode it is a faint glow."
+msgstr "Una sombra suave a la derecha y debajo de cada portada. En el modo nocturno es un brillo tenue."

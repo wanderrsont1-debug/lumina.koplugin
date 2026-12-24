@@ -56,7 +56,6 @@ local TextWidget      = require("ui/widget/textwidget")
 local VerticalGroup   = require("ui/widget/verticalgroup")
 local VerticalSpan    = require("ui/widget/verticalspan")
 local _               = require("lumina.i18n")
-local CoverBadge      = require("lumina.ui.cover_badge")
 local LuminaWidgets   = require("lumina.ui.widgets")
 local OptionSheet     = require("lumina.ui.option_sheet")
 local Rounded         = require("lumina.ui.rounded")
@@ -482,13 +481,9 @@ function HomeCurrent.build(o)
         right[#right + 1] = VerticalSpan:new{ width = info_btn_gap }
         right[#right + 1] = row
     end
-    -- The cover, with the "Opening" pill over it while the book opens.
     local cover = OverlapGroup:new{
         dimen = Geom:new{ w = cover_w, h = cover_h },
         Rounded.cover(file, cover_w, cover_h),
-        CoverBadge.Overlay:new{
-            w = cover_w, h = cover_h, rect = { x = 0, y = 0, w = csw, h = csh }, path = file, group = "home_top",
-        },
     }
     local card = LuminaWidgets.fixed(W, H, HorizontalGroup:new{
         align = "top",

@@ -1,8 +1,9 @@
 -- lumina/ui/home_thumb.lua — Lumina
 -- The small drawings beside the choices of Settings > Home > Top of Home: a tiny Home with that top (Format,
 -- Current book) or a tiny card (the buttons of the current book and the other views). And beside the ones of the
--- two bars (Settings > General): the top or the bottom of a tiny screen. And of the covers, their progress, the
--- pictures of the groups, the formats of the list and the ways of showing the folders (Settings > Appearance).
+-- two bars (Settings > General): the top or the bottom of a tiny screen. And of the covers, their outline, their
+-- corners and their progress, the pictures of the groups, the formats of the list, the state of a book in it and
+-- the ways of showing the folders (Settings > Appearance).
 --
 --   HomeThumb.of(id, w, h)   id: one of the words of CHOICES in data/prefs.lua
 
@@ -19,7 +20,8 @@ local EDGE, PANEL = Blitbuffer.Color8(0x99), Blitbuffer.Color8(0xDD)
 local MID, BLACK = Blitbuffer.Color8(0x88), Blitbuffer.COLOR_BLACK
 local PALE, WHITE = Blitbuffer.Color8(0xBB), Blitbuffer.COLOR_WHITE
 
--- Each drawing is a list of boxes { x, y, w, h, color, round } in hundredths of its width and height.
+-- Each drawing is a list of boxes { x, y, w, h, color, round } in hundredths of its width and height; `round` can be
+-- a radius, a part of the width.
 -- What is left under `shelf` is filled with covers, this many across. `text`: in the middle of the height, around
 -- `at` of the width; `path`: a line through these points.
 local DRAWINGS = {
@@ -57,6 +59,13 @@ local DRAWINGS = {
     four     = { { 4, 10, 92, 80, PANEL }, { 34, 17, 15, 32, MID }, { 51, 17, 15, 32, PALE }, { 34, 51, 15, 32, EDGE }, { 51, 51, 15, 32, MID } },
     box      = { { 4, 10, 92, 80, PANEL }, { 25, 17, 50, 54, WHITE }, { 27.5, 21, 45, 46, BLACK }, { 29, 25, 9.5, 42, PALE }, { 39.7, 25, 9.5, 42, MID }, { 50.4, 25, 9.5, 42, WHITE }, { 61.1, 25, 9.5, 42, EDGE }, { 25, 77, 32, 5, BLACK } },
 }
+-- the outline and the corners: one cover
+do
+    local board = { 4, 10, 92, 80, PANEL }
+    DRAWINGS.thin  = { board, { 34, 15, 32, 70, EDGE }, { 35.2, 16.8, 29.6, 66.4, WHITE } }
+    DRAWINGS.thick = { board, { 34, 15, 32, 70, BLACK }, { 37.6, 20.4, 24.8, 59.2, WHITE } }
+    for id, r in pairs({ little = 0.015, middle = 0.05, much = 0.13 }) do DRAWINGS[id] = { board, { 34, 15, 32, 70, MID, r } } end
+end
 -- The two bars: the edge of a screen, with the card that is under the status bar or the covers that are over the
 -- bottom one, and what goes in the bar.
 local function bar(id, at_top, list)
@@ -130,6 +139,25 @@ do
     repeated("rows", rows)
     repeated("dense", dense)
     repeated("roomy", roomy)
+    -- how a book is, at the end of its row: a bar or a tag, a circle, a word
+    local tags, signs, words = {}, {}, {}
+    for i = 0, 2 do
+        local y = 17 + i * 23.5
+        for _i, list in ipairs({ tags, signs, words }) do
+            add(list, { 10, y, 11, 20, MID }, { 26, y + 2, 32, 5, EDGE }, { 26, y + 12, 20, 4, PALE })
+        end
+        if i == 1 then
+            add(tags, { 68, y + 7, 21, 6, PALE, true }, { 68, y + 7, 12, 6, BLACK, true })
+            add(signs, { 78, y + 2, 11, 16, BLACK, true }, { 80.5, y + 5.5, 6, 9, PANEL, true })
+        else
+            add(tags, { 71, y + 4, 18, 12, PALE, true }, { 75, y + 8, 10, 4, BLACK })
+            add(signs, { 78, y + 2, 11, 16, BLACK, true })
+        end
+        add(words, { i == 1 and 76 or 71, y + 7, i == 1 and 13 or 18, 5, BLACK })
+    end
+    repeated("tags", tags)
+    repeated("signs", signs)
+    repeated("words", words)
     -- the folders: cards and covers; covers and then tiles; a folder with books; an index beside the books
     local mixed, continue, index = {}, {}, {}
     for i = 0, 3 do
@@ -159,7 +187,7 @@ function HomeThumb:paintTo(bb, x, y)
     local W, H = self.width, self.height
     local function box(bx, by, bw, bh, color, round)
         local w, h = math.max(1, math.floor(W * bw / 100 + 0.5)), math.max(1, math.floor(H * bh / 100 + 0.5))
-        local radius = round and math.floor(math.min(w, h) / 2) or math.min(Screen:scaleBySize(2), math.floor(math.min(w, h) / 3))
+        local radius = type(round) == "number" and math.floor(W * round) or round and math.floor(math.min(w, h) / 2) or math.min(Screen:scaleBySize(2), math.floor(math.min(w, h) / 3))
         bb:paintRoundedRect(x + math.floor(W * bx / 100 + 0.5), y + math.floor(H * by / 100 + 0.5), w, h, color, radius)
     end
     local d = DRAWINGS[self.id]

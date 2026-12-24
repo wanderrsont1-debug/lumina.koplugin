@@ -89,7 +89,7 @@ local function nameWidget(name, width, lines, max_size)
 end
 
 function FolderCard:init()
-    self.lw = math.max(1, U(1))               -- the outline, always there
+    self.lw = LuminaWidgets.boxLine()         -- the outline, always there
     self.step = (self.compact or self.above) and U(3) or U(4) -- how far each sheet peeks out
     self.stack_h = 2 * self.step              -- room of the two sheets above the card
     self.card_y = self.above and 0 or self.stack_h   -- where the card starts, and how tall it is
@@ -145,7 +145,7 @@ end
 -- card's corners are saved, so where the card's corner is cut they show through.
 function FolderCard:paintSheets(bb, x, y, cy, rr)
     local w, lw = self.w, self.lw
-    local dark, white = Blitbuffer.COLOR_DARK_GRAY, Blitbuffer.COLOR_WHITE
+    local dark, white = LuminaWidgets.outlineColor(), Blitbuffer.COLOR_WHITE
     local sheets = {
         { inset = math.floor(w * 0.10), top = y },
         { inset = math.floor(w * 0.05), top = y + self.step },
@@ -175,7 +175,7 @@ function FolderCard:paintBand(bb, x, y)
         h = h - self.bar_h
         self.bar:paintTo(bb, left, y + h)
     end
-    bb:paintRect(x, y, w, self.lw, Blitbuffer.COLOR_DARK_GRAY)
+    bb:paintRect(x, y, w, self.lw, LuminaWidgets.outlineColor())
     local name_h, num_h = self.name_widget:getSize().h, self.num:getSize().h
     local cx, mid                 -- where the count starts, and the middle of its line
     if self.stacked then
@@ -192,13 +192,14 @@ end
 function FolderCard:paintTo(bb, x, y)
     self.dimen = Geom:new{ x = x, y = y, w = self.w, h = self.h }
     local w, lw = self.w, self.lw
-    local dark = Blitbuffer.COLOR_DARK_GRAY
+    local dark = LuminaWidgets.outlineColor()
     local rounded = self.rounded
 
     local cy, ch = y + self.card_y, self.card_h      -- the card itself
     local r = rounded and Rounded.radiusFor(w, ch) or 0
 
     self:paintSheets(bb, x, cy - self.stack_h, cy, r)
+    Rounded.shade(bb, x, cy, w, ch, r)
     local snap = rounded and Rounded.snapCorners(bb, x, cy, w, ch, r) or nil
 
     local bm = (not self.freed) and MosaicCover.tileBitmap(self.file, w, ch) or nil

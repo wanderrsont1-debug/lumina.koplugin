@@ -39,6 +39,8 @@ end
 local function face(n) return { size = math.floor(n * scale + 0.5) } end
 package.preload["lumina.ui.widgets"] = function() return { face = face, titleFace = face, secondaryFace = face } end
 package.preload["lumina.data.prefs"] = function() return { choice = function(name) assert(name == "list_look") return look end } end
+package.preload["ffi/blitbuffer"] = function() return { Color8 = function(grey) return grey end } end
+package.preload["lumina.ui.pictures"] = function() return { paper = function() return 0xFF end } end
 package.preload["lumina.data.synopsis"] = function() return { of = function() return synopsis end } end
 -- (the bar takes what it is given, up to 150 dp; the words alone are shorter)
 local lines = {}

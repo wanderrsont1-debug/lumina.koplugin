@@ -61,8 +61,9 @@ function Foot:paintTo(bb, x, y)
     if not marked then bb:paintRect(x, top, floor(size.w * st.pct), h, BLACK) end
     if not st.done then bb:paintRect(x, top, size.w, line, BLACK) end
     Marks.state(bb, x + size.w / 2, top + (h + (st.done and 0 or line)) / 2, U(7), max(2, U(1.6)), st, st.done and 255 or 0)
-    if LuminaWidgets.outlineWidth() > 0 then      -- the outline of the cover goes round the bar too
-        local dark = Blitbuffer.COLOR_DARK_GRAY
+    line = LuminaWidgets.outlineWidth(nil, size.w)
+    if line > 0 then      -- the outline of the cover goes round the bar too
+        local dark = LuminaWidgets.outlineColor()
         bb:paintRect(x, top, line, h, dark)
         bb:paintRect(x + size.w - line, top, line, h, dark)
         bb:paintRect(x, y + size.h - line, size.w, line, dark)
@@ -121,7 +122,7 @@ function CoverProgress.cover(file, w, h, state)
     local look = state and LuminaPrefs.progressLook()
     if look == "foot" then
         local cover = Foot:new{ child = LuminaWidgets.makeCover(file, w, h, { fill = true }), state = state }
-        return Rounded.wrap(cover, LuminaWidgets.outlineWidth())
+        return Rounded.wrap(cover, LuminaWidgets.outlineWidth(nil, w))
     end
     return Rounded.cover(file, w, h, { fill = true }), look == "seal" and Seal:new{ state = state } or nil
 end

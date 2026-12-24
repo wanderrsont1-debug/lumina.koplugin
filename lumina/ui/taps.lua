@@ -8,16 +8,6 @@ local Screen = Device.screen
 
 local LuminaTaps = {}
 
--- The last tap on any Lumina zone, so whoever opens a book can tell where on
--- the screen it was tapped (see cover_badge.lua).
-local last_tap = nil  -- { pos = Geom point, at = os.time() }
-
--- The point of the latest tap, or nil when it was not just now.
-function LuminaTaps.recentPos()
-    if last_tap and os.time() - last_tap.at <= 3 then return last_tap.pos end
-    return nil
-end
-
 -- Adds a tap zone at pixel rect (x, y, w, h) to an InputContainer `screen`.
 -- KOReader's registerTouchZones expects screen_zone as ratios of the screen
 -- size (ratio_x, ratio_y, ratio_w, ratio_h), so pixels are converted here.
@@ -36,7 +26,6 @@ function LuminaTaps.add(screen, id, x, y, w, h, handler)
                 ratio_h = h / sh,
             },
             handler = function(ges)
-                if ges and ges.pos then last_tap = { pos = ges.pos, at = os.time() } end
                 handler(ges)
                 return true
             end,

@@ -28,7 +28,6 @@ local LuminaReader    = require("lumina.ui.reader")
 local LuminaTaps      = require("lumina.ui.taps")
 local LuminaWidgets   = require("lumina.ui.widgets")
 local LibraryShelf    = require("lumina.ui.library_shelf")
-local CoverBadge      = require("lumina.ui.cover_badge")
 local _               = require("lumina.i18n")
 local logger          = require("logger")
 
@@ -220,6 +219,12 @@ function LuminaHome:relayout()
     self:build()
 end
 
+-- (the thick outline has another grey in night mode)
+local function coversSignature()
+    local look = LuminaPrefs.coversSignature()
+    return LuminaPrefs.outlineLook() == "thick" and look .. tostring(Screen.night_mode) or look
+end
+
 function LuminaHome:paintTo(bb, x, y)
     -- Rotated (or resized) since it was built: lay it out again first.
     if LuminaMetrics.sizeChanged(self) then self:relayout() end
@@ -227,10 +232,8 @@ function LuminaHome:paintTo(bb, x, y)
         self:loadData()
         self:build()
     end
-    -- The Rounded corners setting was changed in Settings: redraw the covers.
-    -- (same for the Cover outline setting)
-    if (self.corners_on ~= nil and Rounded.enabled() ~= self.corners_on)
-        or (self.outline_w ~= nil and LuminaWidgets.outlineWidth() ~= self.outline_w) then
+    -- The outline, the corners or the shadow of the covers were changed in Settings.
+    if self.covers_sig ~= nil and coversSignature() ~= self.covers_sig then
         self:build()
     end
     -- The shelf chips were changed in Settings > Shelves.
@@ -433,8 +436,7 @@ function LuminaHome:build()
     self.top_rect   = #modes > 0 and Geom:new{ x = margin, y = y_read, w = content_w, h = read_h } or nil
     self.shelf_rect = Geom:new{ x = margin, y = y_lib, w = content_w, h = shelf_h }
 
-    self.corners_on = Rounded.enabled()
-    self.outline_w = LuminaWidgets.outlineWidth()
+    self.covers_sig = coversSignature()
     self.chips_sig = Chips.signature()
     self.actions_sig = CustomActions.signature()
     self.font_sig = LuminaFonts.signature()
@@ -449,7 +451,6 @@ function LuminaHome:build()
     self:cancelClock()
     self.clock_holder, self.clock_args, self.clock_sig = nil, nil, nil
     self.top_cards = {}   -- filled again by buildTopCard
-    CoverBadge.forget("home_top")
     -- (a short block, in landscape, has less space above and below)
     local pad_y = (read_h < Screen:scaleBySize(170)) and Screen:scaleBySize(8) or pad
     -- The pager is in the same place in every mode (so it does not move when

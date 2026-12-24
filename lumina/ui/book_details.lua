@@ -46,7 +46,6 @@ local LuminaWidgets   = require("lumina.ui.widgets")
 local OptionSheet     = require("lumina.ui.option_sheet")
 local Rounded         = require("lumina.ui.rounded")
 local ShareImage      = require("lumina.ui.share_image")
-local CoverBadge      = require("lumina.ui.cover_badge")
 local Review          = require("lumina.data.review")
 local Metadata        = require("lumina.data.metadata")
 local Toast           = require("lumina.ui.toast")
@@ -1218,15 +1217,11 @@ function LuminaBookDetails:buildDetails(level)
             edit_button,
         },
     }
-    -- The cover, with the "Opening" pill over it while the book opens.
     -- Tapping the cover shows it large (see cover_splash.lua).
     self.cover_rect = Geom:new{ x = x0, y = header_y, w = csw, h = csh }
     local cover = OverlapGroup:new{
         dimen = Geom:new{ w = cover_w, h = cover_h },
         Rounded.cover(file, cover_w, cover_h),
-        CoverBadge.Overlay:new{
-            w = cover_w, h = cover_h, rect = { x = 0, y = 0, w = csw, h = csh }, path = file,
-        },
     }
     local header = LuminaWidgets.fixed(inner_w, header_h, HorizontalGroup:new{
         align = "top",
@@ -6301,7 +6296,7 @@ function LuminaBookDetails:stableChoose(id)
             -- KOReader's own numbering is only built when a book loads, and a parked
             -- book does not load again: it closes for real, so that the next opening is fresh
             local Transition = require("lumina.ui.transition")
-            pcall(function() Transition.show(_("Closing")) end)
+            pcall(Transition.closing, file)
             UIManager:nextTick(function()
                 Park.finish("stable pages")
                 Transition.close()
@@ -6660,20 +6655,12 @@ function LuminaBookDetails:onEditTap(pos)
 end
 
 -- Opens the book, and with `annotation` (an annotation as KOReader saved it)
--- at that annotation: "Show in book" in the annotations list. The "Opening"
--- pill is drawn over the cover, so the sheet shows the details page first.
+-- at that annotation: "Show in book" in the annotations list.
 function LuminaBookDetails:openBook(annotation)
-    if self.view ~= "details" then
-        self.view = "details"
-        self.ann_rects = nil
-        self:refresh()
-    end
     if require("lumina.ui.transition").enabled() then
-        -- Stays open: its cover shows the "Opening" pill, and it
-        -- closes once the book is open.
+        -- Stays open under the "Opening" strip, and closes once the book is open.
         self.opening = true
         require("lumina.ui.reader").open(self.screen, self.file, {
-            pill_screen = self,
             annotation = annotation,
             on_ready = function()
                 self.closed = true
@@ -6725,7 +6712,7 @@ function LuminaBookDetails:init()
         elseif pos:intersectWith(self.close_rect) then
             self:dismiss()
         elseif self.cover_rect and pos:intersectWith(self.cover_rect) then
-            require("lumina.ui.cover_splash").show(self.file, true)
+            require("lumina.ui.cover_splash").show(self.file)
         elseif pos:intersectWith(self.read_rect) then
             self:openBook()
         elseif self.annot_rect and pos:intersectWith(self.annot_rect) then

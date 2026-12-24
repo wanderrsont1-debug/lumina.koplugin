@@ -4,12 +4,14 @@
 package.path = "./?.lua;" .. package.path
 local versions, prefs, budget, night, warned = {}, {}, 12 * 1024 * 1024, false, 0
 local screen = setmetatable({ isColorEnabled = function() return false end }, { __index = function(_, k) if k == "night_mode" then return night end end })
-package.preload["ffi/blitbuffer"] = function() return {} end
+package.preload["ffi/blitbuffer"] = function() return { TYPE_BB8 = 1, Color8 = function(grey) return grey end,
+    new = function() return { paintRect = function(self, _x, _y, _w, _h, grey) self.grey = grey end } end } end
 package.preload["device"] = function() return { screen = screen } end
 package.preload["logger"] = function() return { warn = function() warned = warned + 1 end } end
 package.preload["lumina.data.covers"] = function() return {
     version = function(file) return versions[file] or 0 end, budget = function() return budget end } end
-package.preload["lumina.data.prefs"] = function() return { get = function(k) return prefs[k] end } end
+package.preload["lumina.data.prefs"] = function() return {
+    coversSignature = function() return tostring(prefs.corners) .. tostring(prefs.outline) .. tostring(prefs.shadow) end } end
 package.preload["lumina.data.fonts"] = function() return { signature = function() return prefs.font end } end
 local Pictures = require("lumina.ui.pictures")
 
@@ -26,7 +28,8 @@ draws("another one", 1, function() get("b", { "book" }) end)
 versions.book = 1
 draws("its cover changed", 1, function() get("a", { "book" }) end)
 draws("the cover of another book changed", 0, function() versions.other = 3 get("a", { "book" }) end)
-for name, change in pairs({ corners = function() prefs.rounded_corners = false end, outline = function() prefs.cover_outline = false end,
+for name, change in pairs({ corners = function() prefs.corners = "much" end, outline = function() prefs.outline = "thick" end,
+    shadow = function() prefs.shadow = true end,
     font = function() prefs.font = "serif" end, night = function() night = true end }) do
     change()
     draws(name, 1, function() get("a", { "book" }) end)
@@ -34,6 +37,18 @@ for name, change in pairs({ corners = function() prefs.rounded_corners = false e
 end
 Pictures.clear()
 draws("all let go", 1, function() get("a", { "book" }) end)
+
+-- On a grey row the same picture is another one, with that grey around it; and the page is white again afterwards, even
+-- when something went wrong.
+local function grey() return Pictures.canvas(4, 4).grey end
+assert(grey() == 0xFF and Pictures.tone(0xC4) == 0xC4, "white")
+Pictures.on(0xD4, function()
+    draws("on grey", 1, function() get("a", { "book" }) end)
+    assert(grey() == 0xD4 and Pictures.paper() == 0xD4 and Pictures.tone(0xC4) < 0xC4, "grey")
+    assert(Pictures.canvas(4, 4, 0x10).grey == 0x10, "its own grey")
+end)
+draws("on white, again", 0, function() get("a", { "book" }) end)
+assert(not pcall(Pictures.on, 0xD4, function() error("no") end) and Pictures.paper() == 0xFF, "white again")
 
 -- Memory: the ones used longest ago go first. (A quarter of 12 MB is 3 MB: three of 1 MB.)
 Pictures.clear()

@@ -96,10 +96,36 @@ end
 -- (opts.outline == false) or when the "cover_outline" setting is off. Every
 -- cover drawing and measuring goes through here, so a single setting removes
 -- the outline everywhere (makeCover, coverBox, Rounded, the badge's position).
-function LuminaWidgets.outlineWidth(opts)
+-- `w`: how wide the cover was asked to be; on a small one, in the lists, the thick outline is as wide as the thin one.
+function LuminaWidgets.outlineWidth(opts, w)
     if opts and opts.outline == false then return 0 end
-    if LuminaPrefs.get("cover_outline") == false then return 0 end
-    return Screen:scaleBySize(1)
+    local look = LuminaPrefs.outlineLook()
+    if look == "off" then return 0 end
+    return Screen:scaleBySize(look == "thick" and not (w and w < Screen:scaleBySize(80)) and 2 or 1)
+end
+
+-- Its grey: the thick one is black, but not white in night mode (a white frame around every cover is all one sees);
+-- the thin one is lighter beside a shadow, which tells the cover from the page already.
+-- `kept`: for a picture that is inverted afterwards, to look the same in night mode as by day.
+function LuminaWidgets.outlineColor(kept)
+    local night = Screen.night_mode
+    if LuminaPrefs.outlineLook() == "thick" then
+        if not night then return Blitbuffer.COLOR_BLACK end
+        return Blitbuffer.Color8(kept and 0x99 or 0x66)
+    end
+    if LuminaPrefs.get("cover_shadow") == true then return Blitbuffer.Color8(night and kept and 0x4B or 0xB4) end
+    return Blitbuffer.COLOR_DARK_GRAY
+end
+
+-- The outline of the box and of the case of a group, which are never without one: how wide it is, and drawing it
+-- on their picture.
+function LuminaWidgets.boxLine()
+    return math.max(LuminaWidgets.outlineWidth(), math.max(1, Screen:scaleBySize(1)))
+end
+
+function LuminaWidgets.boxOutline(bb, w, h)
+    local thick = LuminaPrefs.outlineLook() == "thick"
+    bb:paintBorder(0, 0, w, h, LuminaWidgets.boxLine(), thick and LuminaWidgets.outlineColor(true) or Blitbuffer.Color8(0x66))
 end
 
 -- Size makeCover really gives a cover asked for in w x h: the image is fitted
@@ -108,7 +134,7 @@ end
 -- With opts.fill it is always w x h (see fillImage).
 function LuminaWidgets.coverBox(file, w, h, opts)
     if opts and opts.fill then return w, h end
-    local line = LuminaWidgets.outlineWidth(opts)
+    local line = LuminaWidgets.outlineWidth(opts, w)
     local sw, sh = LuminaCovers.fittedSize(file, w - 2 * line, h - 2 * line)
     if not sw then return w, h end
     return sw + 2 * line, sh + 2 * line
@@ -187,7 +213,7 @@ function LuminaWidgets.makeCover(file, w, h, opts)
         return LuminaWidgets.fixed(w, h, HorizontalSpan:new{ width = w })
     end
     -- Every cover gets the thin outline unless a caller turns it off.
-    local line = LuminaWidgets.outlineWidth(opts)
+    local line = LuminaWidgets.outlineWidth(opts, w)
     local bb = LuminaCovers.get(file, w, h)
     if bb then
         -- The size is worked out once here and the cover is scaled to
@@ -208,7 +234,7 @@ function LuminaWidgets.makeCover(file, w, h, opts)
         end
         return FrameContainer:new{
             bordersize = line, padding = 0,
-            color = Blitbuffer.COLOR_DARK_GRAY,
+            color = LuminaWidgets.outlineColor(),
             image,
         }
     end
@@ -224,7 +250,7 @@ end
 -- (nil: nothing in it). Exactly w x h. The grey outline stays when the cover outline
 -- is off, or the cover would vanish into the page.
 local function plateFrame(w, h, opts, inset, box)
-    local border = math.max(LuminaWidgets.outlineWidth(opts), Screen:scaleBySize(1))
+    local border = math.max(LuminaWidgets.outlineWidth(opts, w), Screen:scaleBySize(1))
     local line = Screen:scaleBySize(1)
     local fw, fh = w - 2 * (border + inset), h - 2 * (border + inset)
     local inner = HorizontalSpan:new{ width = 0 }
@@ -240,7 +266,7 @@ local function plateFrame(w, h, opts, inset, box)
     end
     return LuminaWidgets.fixed(w, h, FrameContainer:new{
         bordersize = border,
-        color = (LuminaWidgets.outlineWidth(opts) > 0) and Blitbuffer.COLOR_DARK_GRAY or Blitbuffer.COLOR_GRAY,
+        color = (LuminaWidgets.outlineWidth(opts) > 0) and LuminaWidgets.outlineColor() or Blitbuffer.COLOR_GRAY,
         background = Blitbuffer.COLOR_WHITE, padding = 0,
         CenterContainer:new{ dimen = Geom:new{ w = w - 2 * border, h = h - 2 * border }, inner },
     })
@@ -281,11 +307,11 @@ end
 -- The cover of a book without a picture: one of the designs of drawn_cover.lua with its title and its
 -- author, with the outline of every cover. Exactly w x h.
 function LuminaWidgets.titleCover(file, w, h, opts)
-    local line = LuminaWidgets.outlineWidth(opts)
+    local line = LuminaWidgets.outlineWidth(opts, w)
     local title, author = plateText(file)
     local bb = require("lumina.ui.drawn_cover").picture(title, author, w - 2 * line, h - 2 * line)
     return FrameContainer:new{
-        bordersize = line, padding = 0, margin = 0, color = Blitbuffer.COLOR_DARK_GRAY,
+        bordersize = line, padding = 0, margin = 0, color = LuminaWidgets.outlineColor(),
         ImageWidget:new{ image = bb, image_disposable = false },
     }
 end

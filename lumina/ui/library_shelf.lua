@@ -57,6 +57,7 @@ local OptionSheet     = require("lumina.ui.option_sheet")
 local GroupCard       = require("lumina.ui.group_card")
 local GroupProgress   = require("lumina.ui.group_progress")
 local BookRow         = require("lumina.ui.book_row")
+local BookState       = require("lumina.ui.book_state")
 local CoverBadge      = require("lumina.ui.cover_badge")
 local CoverProgress   = require("lumina.ui.cover_progress")
 local CoverRow        = require("lumina.ui.cover_row")
@@ -2062,7 +2063,6 @@ function LibraryShelf:buildShelves(entries, avail)
                         -- round seal of how far it is, when that is chosen.
                         more = selecting and self:selectIcon(Clipboard.isSelected(e.data)) or seal,
                         more_size = selecting and U(24) or CoverProgress.sealSize(),
-                        path = e.data,
                     },
                 }
                 if r.cap_h > 0 then caps[#caps + 1] = emptySlot(w, r.cap_h) end
@@ -2304,10 +2304,13 @@ function LibraryShelf:buildList(entries, avail, look)
                 }
             end
             -- The reading state: a tag (On hold with how far it got, or Read), or
-            -- a bar with its percentage.
+            -- a bar with its percentage; or an icon or words (see book_state.lua).
             local status
             local status_w = look == "dense" and U(BookRow.STATE_W) or tw_text
-            if onhold then
+            local usual = BookState.usual()
+            if not usual then
+                status = BookState.widget(CoverProgress.state(pct, done, onhold, not pct and self:isNext(file)), status_w, look == "dense")
+            elseif onhold then
                 status = HorizontalGroup:new{ align = "center", tag(_("On hold")) }
                 if pct and pct > 0 and look ~= "dense" then
                     status[#status + 1] = HorizontalSpan:new{ width = U(10) }
@@ -2316,31 +2319,28 @@ function LibraryShelf:buildList(entries, avail, look)
             elseif done then
                 status = tag(_("Read"))
             elseif pct then
+                -- a bar with its percentage
                 local label = grey(math.floor(pct * 100 + 0.5) .. "%", 13)
                 local space = U(14)
                 local bar_w = math.max(math.min(U(110), status_w - label:getSize().w - space), U(30))
-                -- (a short row has no room for the time left: there the author shares this line)
-                local left, left_gap
-                if seconds_left[file] and not compact then
-                    left = grey(string.format(_("%s left"), LuminaDates.duration(seconds_left[file])), 13, nil, true)
-                    left_gap = tw_text - bar_w - space - label:getSize().w - left:getSize().w
-                    if left_gap < U(12) then
-                        left:free()
-                        left = nil
-                    end
-                end
                 status = HorizontalGroup:new{
                     align = "center",
                     ProgressBar:new{ width = bar_w, height = math.max(3, U(5)), percentage = pct },
                     HorizontalSpan:new{ width = space },
                     label,
                 }
-                if left then
-                    status[#status + 1] = HorizontalSpan:new{ width = left_gap }
-                    status[#status + 1] = left
-                end
             elseif self:isNext(file) then
                 status = tag(_("Up next"))
+            end
+            -- (a short row has no room for the time left: there the author shares this line)
+            if pct and status and not onhold and not done and seconds_left[file] and not compact then
+                local left = grey(string.format(_("%s left"), LuminaDates.duration(seconds_left[file])), 13, nil, true)
+                local left_gap = tw_text - status:getSize().w - left:getSize().w
+                if left_gap < U(12) then
+                    left:free()
+                else
+                    status = HorizontalGroup:new{ align = "center", status, HorizontalSpan:new{ width = left_gap }, left }
+                end
             end
             local author = m.authors[1]
             if look == "rows" then
@@ -2378,19 +2378,7 @@ function LibraryShelf:buildList(entries, avail, look)
             end
             -- A single book is narrower than the column: centre it in the
             -- same column so the gap before the title is shared on both sides.
-            -- With the "Opening" pill over it while the book opens.
-            local tw, th = book_w, thumb_h
-            thumb_box = OverlapGroup:new{
-                dimen = Geom:new{ w = col_w, h = thumb_h },
-                CenterContainer:new{ dimen = Geom:new{ w = col_w, h = thumb_h }, thumb },
-                CoverBadge.Overlay:new{
-                    w = col_w, h = thumb_h, path = file,
-                    rect = {
-                        x = math.floor((col_w - tw) / 2), y = math.floor((thumb_h - th) / 2),
-                        w = tw, h = th,
-                    },
-                },
-            }
+            thumb_box = CenterContainer:new{ dimen = Geom:new{ w = col_w, h = thumb_h }, thumb }
             self.page_kinds[r] = "books"
         end
         self.page_items[r] = e.data

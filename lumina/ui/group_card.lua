@@ -65,7 +65,8 @@ local function turnedCover(bb, file, fw, fh, px, py, turn, front)
     local from, from_row = ffi.cast("uint8_t *", flat.data), tonumber(flat.stride)
     local to, to_row = ffi.cast("uint8_t *", bb.data), tonumber(bb.stride)
     local ca, sa = math.cos(turn), math.sin(turn)
-    local r, line = Rounded.enabled() and Rounded.radiusFor(fw, fh) or 0, max(1, U(1))
+    local r, line = Rounded.enabled() and Rounded.radiusFor(fw, fh) or 0, LuminaWidgets.boxLine()
+    local shade = LuminaWidgets.outlineColor():getColor8().a
     local half_w, half_h = fw / 2, fh / 2
     local reach_x = half_w * ca + fh * abs(sa)
     for y = max(0, floor(py - fh * ca - half_w * abs(sa)) - 1), min(bb:getHeight() - 1, ceil(py + half_w * abs(sa)) + 1) do
@@ -90,7 +91,7 @@ local function turnedCover(bb, file, fw, fh, px, py, turn, front)
                     for c = 0, colours - 1 do
                         local above = from[a + c] * (1 - kx) + from[a + bytes + c] * kx
                         local below = from[a + from_row + c] * (1 - kx) + from[a + from_row + bytes + c] * kx
-                        local value = (above * (1 - ky) + below * ky) * (1 - edge) + 0x88 * edge
+                        local value = (above * (1 - ky) + below * ky) * (1 - edge) + shade * edge
                         to[b + c] = floor(to[b + c] * (1 - part) + value * part + 0.5)
                     end
                 end
@@ -141,7 +142,6 @@ local function drawBox(books, count, w, h)
     local pad, line = U(4), max(1, U(1))
     local INSIDE = 0x44
     local bb = Pictures.canvas(bw, h, 0xCC)
-    bb:paintBorder(0, 0, bw, h, line, grey(0x66))
     bb:paintRect(pad, pad, bw - 2 * pad, h - 2 * pad, grey(INSIDE))
     local top, tall = pad + U(5), h - 2 * pad - U(5)
     for i = 1, n do
@@ -156,8 +156,8 @@ local function drawBox(books, count, w, h)
         t:paintTo(bb, pad + n * (each + line) + floor((each - size.w) / 2), floor((h - size.h) / 2))
         t:free()
     end
+    LuminaWidgets.boxOutline(bb, bw, h)
     if Screen.night_mode then bb:invertRect(0, 0, bw, h) end       -- (it keeps its colours, as the covers do)
-    if Rounded.enabled() then Rounded.finish(bb, 0, 0, bw, h, U(5), line, nil, Blitbuffer.COLOR_WHITE) end
     return bb
 end
 
@@ -231,7 +231,11 @@ function Card:paintTo(bb, x, y)
         self:paintEmpty(bb, left, y, self.pic_w, self.pic_h)
     else
         local pic = self:picture()
-        if pic then bb:blitFrom(pic, left, y, 0, 0, self.pic_w, self.pic_h) end
+        if pic and self.look == "box" then
+            Rounded.card(bb, pic, left, y, self.pic_w, self.pic_h, Rounded.enabled() and Rounded.boxRadius() or 0, LuminaWidgets.boxLine())
+        elseif pic then
+            bb:blitFrom(pic, left, y, 0, 0, self.pic_w, self.pic_h)
+        end
     end
     if self.compact then return end
     local under = y + self.pic_h

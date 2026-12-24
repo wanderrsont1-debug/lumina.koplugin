@@ -24,10 +24,11 @@ local _               = require("lumina.i18n")
 local MyBooksData     = require("lumina.data.mybooks")
 local LuminaPrefs     = require("lumina.data.prefs")
 local LuminaWidgets   = require("lumina.ui.widgets")
+local Pictures        = require("lumina.ui.pictures")
 
 local Screen = Device.screen
 local function U(n) return Screen:scaleBySize(n) end
-local BLACK, TRACK = Blitbuffer.COLOR_BLACK, Blitbuffer.Color8(0xC4)
+local BLACK, TRACK = Blitbuffer.COLOR_BLACK, 0xC4
 
 local GroupProgress = {}
 
@@ -61,17 +62,18 @@ function Bar:paintTo(bb, x, y)
     local p, h, gap = self.p, self.h, math.max(2, U(2.5))
     local n = p.total
     local r = math.floor(h / 2)
+    local track = Blitbuffer.Color8(Pictures.tone(TRACK))
     if (self.w - (n - 1) * gap) / n < math.max(U(5), 1.5 * h) then
         local sum = 0
         for _i, part in ipairs(p.parts) do sum = sum + part end
-        bb:paintRoundedRect(x, y, self.w, h, TRACK, r)
+        bb:paintRoundedRect(x, y, self.w, h, track, r)
         bb:paintRoundedRect(x, y, math.max(h, math.floor(self.w * sum / n)), h, BLACK, r)
         return
     end
     for i, part in ipairs(p.parts) do
         local x0 = x + math.floor((i - 1) * (self.w + gap) / n)
         local x1 = x + math.floor(i * (self.w + gap) / n) - gap
-        bb:paintRoundedRect(x0, y, x1 - x0, h, part >= 1 and BLACK or TRACK, r)
+        bb:paintRoundedRect(x0, y, x1 - x0, h, part >= 1 and BLACK or track, r)
         if part > 0 and part < 1 then
             bb:paintRoundedRect(x0, y, math.max(h, math.floor((x1 - x0) * part)), h, BLACK, r)
         end

@@ -165,9 +165,8 @@ local function draw(o, w, h)
         for i, m in ipairs(o.members) do labels[i] = m.volume or tostring(i) end
         paintTrail(bb, y + name_h + U(1), w, o.entries, labels)
     end
-    bb:paintBorder(0, 0, w, h, line, grey(0x66))
+    LuminaWidgets.boxOutline(bb, w, h)
     if night then bb:invertRect(0, 0, w, h) end       -- (it keeps its colours, as the covers do)
-    if Rounded.enabled() then Rounded.finish(bb, 0, 0, w, h, U(5), line, nil, WHITE) end
     return bb
 end
 
@@ -198,7 +197,7 @@ function Card:paintTo(bb, x, y)
     local shown = {}
     for i = 1, min(#self.files, MOST) do shown[i] = self.files[i] end
     local pic = Pictures.get(self.key, shown, function() return draw(self.o, self.w, self.h) end)
-    if pic then bb:blitFrom(pic, x, y, 0, 0, self.w, self.h) end
+    if pic then Rounded.card(bb, pic, x, y, self.w, self.h, Rounded.enabled() and Rounded.boxRadius() or 0, LuminaWidgets.boxLine()) end
 end
 
 function CaseCard.build(case, w, h) return Card:new{ case = case, w = w, h = h } end

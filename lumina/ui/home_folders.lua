@@ -20,7 +20,6 @@ local Device         = require("device")
 local TextWidget     = require("ui/widget/textwidget")
 local _              = require("lumina.i18n")
 local Canvas         = require("lumina.ui.canvas")
-local CoverBadge     = require("lumina.ui.cover_badge")
 local CoverProgress  = require("lumina.ui.cover_progress")
 local GroupProgress  = require("lumina.ui.group_progress")
 local LuminaHomeData = require("lumina.data.home")
@@ -51,7 +50,6 @@ local function labelHeight() return Canvas.lineHeight(LuminaWidgets.face(12), tr
 -- One of the covers to go on with, and how it is under it. `room`: how wide its words can be.
 local function continueCell(page, e, x, y, w, h, room)
     page:put(Rounded.cover(e.file, w, h, { fill = true }), x, y)
-    page:put(CoverBadge.Overlay:new{ w = w, h = h, rect = { x = 0, y = 0, w = w, h = h }, path = e.file }, x, y)
     local text = LABELS[e.status]
     if e.percent and e.percent > 0 and LuminaPrefs.progressLook() ~= "off" then
         text = text .. "  " .. CoverProgress.text({ pct = min(1, e.percent) })
