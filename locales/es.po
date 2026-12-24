@@ -3274,3 +3274,51 @@ msgstr "Series en un estuche"
 
 msgid "The volumes of a series together in a case, with a numbered trail that shows the ones you read. Tap it to open the series. On Home (not in Recent) and in the Library."
 msgstr "Los volúmenes de una serie juntos en un estuche, con un rastro numerado que muestra cuáles leíste. Tócalo para abrir la serie. En Inicio (excepto Recientes) y en la Biblioteca."
+
+msgid "Folders on Home"
+msgstr "Carpetas en Inicio"
+
+msgid "What the Home tab shows: folders and books together, or the books to continue with and then the folders. The adjust button of Home has it too."
+msgstr "Lo que muestra la pestaña Inicio: carpetas y libros juntos, o los libros para continuar y después las carpetas. El botón de ajustes de Inicio también tiene esta opción."
+
+msgid "Folders and books together"
+msgstr "Carpetas y libros juntos"
+
+msgid "Continue and folders"
+msgstr "Continuar y carpetas"
+
+msgid "The books you are reading, and the folders under them"
+msgstr "Los libros que estás leyendo y, debajo, las carpetas"
+
+msgid "Folders in the Library"
+msgstr "Carpetas en la Biblioteca"
+
+msgid "How the folders look in the Library. With the index, the tab is called Folders and it is turned on."
+msgstr "Cómo aparecen las carpetas en la Biblioteca. Con el índice, la pestaña se llama Carpetas y se activa."
+
+msgid "One folder inside the other"
+msgstr "Una carpeta dentro de otra"
+
+msgid "Index beside the books"
+msgstr "Índice junto a los libros"
+
+msgid "The folders on the left, always in sight"
+msgstr "Las carpetas a la izquierda, siempre a la vista"
+
+msgid "Books in no folder too"
+msgstr "Mostrar también los libros sueltos"
+
+msgid "On Home, after the folders. Off: these books are only in the Library."
+msgstr "En Inicio, después de las carpetas. Desactivado: esos libros están solo en la Biblioteca."
+
+msgid "Loose books"
+msgstr "Libros sueltos"
+
+msgid "1 folder"
+msgstr "1 carpeta"
+
+msgid "%d folders"
+msgstr "%d carpetas"
+
+msgid "Continue"
+msgstr "Continuar"

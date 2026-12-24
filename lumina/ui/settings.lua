@@ -202,6 +202,18 @@ local LOOKS = {
         { "dense", _("Compact list"), _("Twice as many on a page, without the time left") },
         { "roomy", _("Roomy list"), _("A big cover and the start of the synopsis, or the titles of the group") },
     },
+    home_folders = {
+        title = _("Folders on Home"), icon = "home.svg", card = true,
+        desc = _("What the Home tab shows: folders and books together, or the books to continue with and then the folders. The adjust button of Home has it too."),
+        { "mixed", _("Normal"), _("Folders and books together") },
+        { "continue", _("Continue and folders"), _("The books you are reading, and the folders under them") },
+    },
+    library_folders = {
+        title = _("Folders in the Library"), icon = "folder.svg", card = true,
+        desc = _("How the folders look in the Library. With the index, the tab is called Folders and it is turned on."),
+        { "inside", _("Normal"), _("One folder inside the other") },
+        { "index", _("Index beside the books"), _("The folders on the left, always in sight") },
+    },
 }
 local SLEEP_LABELS = {
     cover = _("Featured cover"), quote = _("Highlight of the day"), reading = _("My reading"),
@@ -626,6 +638,14 @@ function LuminaSettings:getPageDefinition(page_id)
                     setting = "group_show", default = true,
                     desc = _("How much of each series, author, genre and collection you have read: the bar and \"1 of 3 read\". Off: only how many books it has."),
                 },
+                { section = _("Folders") },
+                lookRow("home_folders"),
+                {
+                    text = _("Books in no folder too"), icon = "my-books.svg", kind = "toggle",
+                    setting = "home_loose", default = false,
+                    desc = _("On Home, after the folders. Off: these books are only in the Library."),
+                },
+                lookRow("library_folders"),
                 { section = _("Covers") },
                 {
                     text = _("Cover outline"), icon = "image.svg", kind = "toggle",
@@ -646,6 +666,11 @@ function LuminaSettings:getPageDefinition(page_id)
             },
         }
         if LuminaPrefs.progressLook() ~= "off" then page.items[#page.items + 1] = lookRow("progress_look") end
+        if LuminaPrefs.choice("home_folders") ~= "continue" then      -- (they are there already)
+            for i, item in ipairs(page.items) do
+                if item.setting == "home_loose" then table.remove(page.items, i) break end
+            end
+        end
         return page
     end
 
@@ -1500,6 +1525,10 @@ function LuminaSettings:getPageDefinition(page_id)
                     if name == "home_top_layout" then
                         local also = LuminaPrefs.setHomeTopLayout(id)
                         if also then Toast.show(string.format(_("Also turned on: %s"), HOME_TOP_LABELS[also])) end
+                    elseif name == "library_folders" then
+                        if LuminaTabs.setFolders(id) then
+                            Toast.show(string.format(_("Also turned on: %s"), _("Folders")))
+                        end
                     else
                         LuminaPrefs.set(name, id)
                     end

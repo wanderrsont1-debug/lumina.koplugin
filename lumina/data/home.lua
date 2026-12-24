@@ -79,6 +79,40 @@ function LuminaHomeData.addNextInSeries(data)
     data.next_book = ok and book or nil
 end
 
+-- What there is to go on with, for "Continue and folders" (see ui/home_folders.lua). `recent`: files, the last one
+-- opened first. At most `room` of { file, status = "reading" | "next" | "onhold", percent }: the ones being read, with
+-- one place kept for the next volume of a series whose last one was finished, then more of these, then the ones on hold.
+function LuminaHomeData.toContinue(recent, room)
+    local MyBooksData = require("lumina.data.mybooks")
+    local entries = {}
+    for i, file in ipairs(recent) do entries[i] = { file = file } end
+    MyBooksData.resolve(entries)
+    local by = { reading = {}, onhold = {}, finished = {} }
+    for _i, e in ipairs(entries) do
+        if by[e.status] then table.insert(by[e.status], e) end
+    end
+    local nexts, seen = {}, {}
+    for _i, e in ipairs(by.finished) do
+        if #nexts >= room then break end
+        local b = MyBooksData.nextInSeries(e.file)
+        if b and not seen[b.file] and b.status == "unread" then
+            seen[b.file] = true
+            nexts[#nexts + 1] = { file = b.file, status = "next" }
+        end
+    end
+    local out = {}
+    local function take(list, most)
+        for _i, e in ipairs(list) do
+            if #out >= most then return end
+            out[#out + 1] = { file = e.file, status = e.status, percent = e.percent }
+        end
+    end
+    take(by.reading, #nexts > 0 and room - 1 or room)
+    take(nexts, room)
+    take(by.onhold, room)
+    return out
+end
+
 -- Everything the home screen needs in one call:
 --   reading  = { { file, percent }, ... }   (up to 12, newest first)
 --   next_book = the next volume when the first of `reading` is finished (it is in

@@ -13,6 +13,8 @@
 --                     Sort & Filter (status, sort, A-Z, language)
 --   other tabs        author / series / collection / genre rows; adjust has
 --                     Grid / List and A-Z / Z-A
+--   Files tab         the folders one inside the other, or an index of them
+--                     beside the books (folder_index.lua)
 --   a tapped group    that group's book rows; the tabs give their place to a
 --                     header with a back button and the group's name
 -- Filters that are on show as black pills after a round X button that turns
@@ -76,6 +78,8 @@ local LuminaWidgets   = require("lumina.ui.widgets")
 local Rounded         = require("lumina.ui.rounded")
 local BookRow         = require("lumina.ui.book_row")
 local FolderCard      = require("lumina.ui.folder_card")
+local FolderIndex     = require("lumina.ui.folder_index")
+local Folders         = require("lumina.data.folders")
 local GroupCard       = require("lumina.ui.group_card")
 local CoverProgress   = require("lumina.ui.cover_progress")
 local CoverRow        = require("lumina.ui.cover_row")
@@ -332,7 +336,7 @@ function LuminaMyBooks:layoutRows()
     -- (aiming for the width a cover has held upright, so landscape does not
     -- fit twice the columns with covers half the size)
     local group_gap_y = Screen:scaleBySize(10)   -- (the name is under the cover: it already sets the rows apart)
-    L.grid_cols   = LuminaMetrics.gridCols(L.content_w, L.grid_gap_x, L.grid_h, group_gap_y,
+    L.grid_cols   = LuminaMetrics.gridCols(L.list_w, L.grid_gap_x, L.grid_h, group_gap_y,
         L.grid_text_gap + 2 * L.grid_status_h, 0, nil,
         LuminaMetrics.portraitCoverW(L.W - L.content_w, L.grid_gap_x))
     -- Settings > Library options > Covers per page: the columns and rows chosen there.
@@ -347,6 +351,9 @@ function LuminaMyBooks:layoutRows()
         end
         if grid then L.grid_cols, chosen_rows, chosen_size, custom = LuminaPrefs.gridParts(grid) end
         L.grid_chosen = grid ~= nil
+        if grid and L.index_w then      -- (beside the index: as many as keep the covers of about that size)
+            L.grid_cols = math.max(2, math.floor(L.grid_cols * L.list_w / L.content_w + 0.5))
+        end
     end
     L.grid_cell_w = math.floor((L.grid_w - (L.grid_cols - 1) * L.grid_gap_x) / L.grid_cols)
     -- Cover height, cell height, rows and cells per page for a cell with
@@ -514,6 +521,7 @@ local function bands()
         margin     = margin,
         top        = bar.top,
         content_w  = W - 2 * margin,
+        list_x     = margin,
         status_h   = bar.h,
         tabs_gap   = Screen:scaleBySize(12),
         tabs_h     = Screen:scaleBySize(40),
@@ -571,9 +579,8 @@ function LuminaMyBooks:setupLayout()
     local W, H = Screen:getWidth(), Screen:getHeight()
     self.dimen.w, self.dimen.h = W, H
 
-    self.L = bands()
+    self:measureAll()
     local L = self.L
-    self:layoutRows()
     self.prefs_rev = LuminaPrefs.revision()
     self.bars_sig = LuminaPrefs.barsSignature()
 
@@ -595,9 +602,11 @@ function LuminaMyBooks:setupLayout()
         if i then self.pill_actions[i](self.pill_hits[i]) end
     end)
     LuminaTaps.add(self, "LuminaList", 0, L.y_list, W, L.list_h, function(ges)
+        if self:showsIndex() and FolderIndex.tap(self, ges.pos) then return end
         self:onListTap(ges.pos)
     end)
     LuminaTaps.hold(self, "LuminaListHold", 0, L.y_list, W, L.list_h, function(ges)
+        if self:showsIndex() and FolderIndex.hold(self, ges.pos) then return end
         self:onListHold(ges.pos)
     end)
     self:registerTouchZones({
@@ -615,6 +624,7 @@ function LuminaMyBooks:setupLayout()
                 -- Other directions (diagonals) are left for KOReader's own
                 -- gestures (see addScreenEvents).
                 local d = ges.direction
+                if (d == "north" or d == "south") and self:showsIndex() and FolderIndex.swipe(self, ges) then return true end
                 if d == "north" then
                     self:goToPage(self.page + 1)
                 elseif d == "south" then
@@ -659,11 +669,37 @@ function LuminaMyBooks:setupLayout()
     })
 end
 
+-- The measures of the screen. The Files tab with its index has its own (see pickLayout), made when they are needed.
+function LuminaMyBooks:measureAll()
+    self.full, self.beside = bands(), nil
+    self.L = self.full
+    self:layoutRows()
+end
+
+-- True when the Files tab is open and has its index (see folder_index.lua).
+function LuminaMyBooks:showsIndex()
+    return self.tab == "files" and FolderIndex.on()
+end
+
+function LuminaMyBooks:pickLayout()
+    if self:showsIndex() then
+        if not self.beside then
+            self.beside = FolderIndex.bands(self.full)
+            self.L = self.beside
+            self:layoutRows()
+        end
+        self.L = self.beside
+    else
+        self.L = self.full
+    end
+end
+
 -- The screen was rotated or resized: lay it out again at the new size and
 -- build the page. The first item on screen stays on screen.
 function LuminaMyBooks:relayout()
     local first = (self.page - 1) * self:perPage()
     self:setupLayout()
+    self:pickLayout()
     self.page = math.floor(first / math.max(1, self:perPage())) + 1
     self:applyList()
     self[1] = self:build()
@@ -679,6 +715,7 @@ function LuminaMyBooks:getReturnState()
         case = self.case,
         group_page = self.group_page,
         folder = self.folder,
+        loose = self.loose,
     }
 end
 
@@ -693,6 +730,7 @@ function LuminaMyBooks:restoreState(state)
         self.group = self:findGroup(self.tab, state.group_key)
     end
     self.folder = type(state.folder) == "string" and state.folder or nil
+    self.loose = state.loose == true or nil
     self.case = type(state.case) == "table" and self:hasCases() and state.case or nil
     self.page = tonumber(state.page) or 1
     self.group_page = tonumber(state.group_page)
@@ -849,15 +887,75 @@ function LuminaMyBooks:hasCases()
     return self.tab == "books" or (self.group ~= nil and (self.tab == "authors" or self.tab == "genres"))
 end
 
+-- What the index and the folder that is open in it have (see folder_index.lua). With no order chosen the books are by
+-- folder and by volume.
+function LuminaMyBooks:indexList()
+    local root, dir = self:filesRoot(), self:currentFolder()
+    local dirs = {}
+    for _i, e in ipairs(self:listFolder(root)) do
+        if e.is_dir then dirs[#dirs + 1] = e end
+    end
+    self.index = FolderIndex.read(self.books, root, dirs)
+    if self.loose and #self.index.loose == 0 then self.loose = nil end
+    local place = {}
+    for i, file in ipairs(self.index.all) do place[file] = i end
+    local entries = {}
+    if dir == root then
+        for _i, b in ipairs(self.books) do entries[#entries + 1] = place[b.file] and b or nil end
+        if self.loose then
+            local _on, files = FolderIndex.scope(self.index, root, dir, true)
+            local loose = {}
+            for _i, file in ipairs(files) do loose[file] = true end
+            for i = #entries, 1, -1 do
+                if not loose[entries[i].file] then table.remove(entries, i) end
+            end
+        end
+    else
+        entries = self:listFolder(dir)
+    end
+    local at = {}
+    for i, e in ipairs(entries) do at[e] = (e.is_dir and 0 or place[e.file] or math.huge) + i / 1e6 end
+    table.sort(entries, function(a, b) return at[a] < at[b] end)
+    return self:arrangeFolder(entries)
+end
+
+-- The folder `dir`, or the one its books are in when there is nothing else in it (with the index only).
+function LuminaMyBooks:indexFolder(dir)
+    self.loose = nil
+    if not self:showsIndex() or dir == self:filesRoot() then return dir end
+    local files = {}
+    for i, b in ipairs(self.books) do files[i] = b.file end
+    return (Folders.through(dir, files))
+end
+
+-- All books, or the ones in no folder.
+function LuminaMyBooks:openRoot(loose)
+    self.folder, self.loose, self.page = nil, loose or nil, 1
+    self:applyList()
+    self:refresh()
+end
+
+-- With the index: out of a folder that is inside another one; out of the others, to all the books.
+function LuminaMyBooks:folderUp()
+    local files = {}
+    for i, b in ipairs(self.books) do files[i] = b.file end
+    local root = self:filesRoot()
+    local up = Folders.up(root == "/" and "" or root, self:currentFolder(), files)
+    if #up <= #root then self:openRoot() else self:openFolder(up) end
+end
+
 -- Recomputes the list for the current view and clamps the page to it.
 function LuminaMyBooks:applyList()
+    self:pickLayout()
     -- The first time by length, the books are measured: say so when there are many.
     local working
     if (self.sort == "shortest" or self.sort == "longest") and not self:showsGroups()
         and BookLen.unknown(self.books) > 40 then
         working = Toast.working(_("Working…"))
     end
-    if self.tab == "files" then
+    if self:showsIndex() then
+        self.list = self:indexList()
+    elseif self.tab == "files" then
         self.list = self:arrangeFolder(self:listFolder(self:currentFolder()))
     elseif self.tab == "books" then
         local list = LuminaMyBooksData.matching(self.books, self:filters())
@@ -918,6 +1016,8 @@ function LuminaMyBooks:build()
         end
     end
 
+    local list = self:isGrid() and self:buildGrid() or self:buildList()
+    if self:showsIndex() then list = FolderIndex.build(self, list) end
     local body = FrameContainer:new{
         width = L.W, bordersize = 0,
         padding_left = L.margin, padding_right = L.margin,
@@ -935,7 +1035,7 @@ function LuminaMyBooks:build()
                 self:buildPills(),
             },
             VerticalSpan:new{ width = L.list_gap },
-            self:isGrid() and self:buildGrid() or self:buildList(),
+            list,
         },
     }
 
@@ -1166,6 +1266,7 @@ function LuminaMyBooks:statusText()
         -- (a case is as many books as it holds)
         local books = 0
         for _i, item in ipairs(self.list) do books = books + (item.case and #item.books or 1) end
+        if self.tab == "files" then books = #self.index.all end      -- (with the index: else a button is there)
         count = countText(books)
         local labels = {
             recent = _("Recent"), oldest = _("Oldest"),
@@ -1180,6 +1281,9 @@ function LuminaMyBooks:statusText()
             order = table.concat(parts, ", ")
         elseif self.tab == "books" and not self.case then
             order = labels.added_newest      -- nothing chosen: newest added first
+        elseif self.tab == "files" then
+            local n_folders = #self.index.folders
+            order = n_folders == 1 and _("1 folder") or string.format(_("%d folders"), n_folders)
         elseif self.tab == "collections" then
             order = _("A-Z")                 -- a collection's books are in title order
         end                                  -- (a series or an author keeps its own order)
@@ -1194,7 +1298,9 @@ end
 -- sit beside it); on the other tabs the pills take its place and it goes to the
 -- More menu (see movedItems and buildPills).
 function LuminaMyBooks:leftSpecs()
-    if self.tab == "files" then
+    if self:showsIndex() then
+        return {}  -- the folders are in the index
+    elseif self.tab == "files" then
         -- Back pill to the parent folder, also above the home folder; at
         -- the top of the file system a plain label.
         local dir = self:currentFolder()
@@ -1930,6 +2036,20 @@ end
 -- series too. nil when the book has neither.
 function LuminaMyBooks:authorLine(item, w)
     local author, used
+    if self.L.index_w and item.authors and item.series then
+        -- Beside the index there is seldom room for both: the author in "All books", the series in a folder.
+        local function width(text, face)
+            local t = TextWidget:new{ text = text, face = face }
+            local tw = t:getSize().w
+            t:free()
+            return tw
+        end
+        if width(item.authors .. "  \u{00B7}  ", LuminaWidgets.secondaryFace(14))
+                + width(seriesLine(item, seriesFace(14), math.huge), seriesFace(14)) > w then
+            local all = self:currentFolder() == self:filesRoot()
+            item = all and { authors = item.authors } or { series = item.series, series_index = item.series_index }
+        end
+    end
     if item.authors then
         author = TextWidget:new{
             text = item.authors, face = LuminaWidgets.secondaryFace(14),
@@ -2166,8 +2286,8 @@ end
 
 -- Message shown when the current view has nothing to list.
 function LuminaMyBooks:emptyText()
-    if self.tab == "files" then return _("This folder is empty.") end
     local filtering = LuminaMyBooksData.isFiltering(self:filters())
+    if self.tab == "files" and not (filtering and self:showsIndex()) then return _("This folder is empty.") end
     if self.tab == "books" then
         if not filtering then return _("No books found in your home folder.") end
         return _("No books match this filter.")
@@ -2477,7 +2597,7 @@ end
 function LuminaMyBooks:gridCellAt(pos)
     local L = self.L
     if pos.y >= L.y_grid_end then return nil end
-    local rel_x, rel_y = pos.x - L.margin, pos.y - L.y_list - L.grid_lead
+    local rel_x, rel_y = pos.x - L.list_x, pos.y - L.y_list - L.grid_lead
     if rel_x < 0 or rel_y < 0 then return nil end
     local row = math.floor(rel_y / (L.grid_cell_h + L.grid_gap_y))
     local places = self.grid_places and self.grid_places[row + 1]
@@ -2488,7 +2608,7 @@ function LuminaMyBooks:gridCellAt(pos)
         if rel_x >= place.x and rel_x <= place.x + place.w then
             local item = self.page_items[row * L.grid_cols + c]
             if not item then return nil end
-            return item, c - 1, L.margin + place.x, cell_y, place.w
+            return item, c - 1, L.list_x + place.x, cell_y, place.w
         end
     end
     return nil
@@ -2574,14 +2694,14 @@ function LuminaMyBooks:onListTap(pos)
     elseif self:selecting() and item.file then
         -- Selection mode: a tap on a book ticks it (a folder still opens).
         self:toggleSelect(item.file)
-    elseif not self:isNames() and pos.x >= L.margin + L.list_w - L.dots_w then
+    elseif not self:isNames() and pos.x >= L.list_x + L.list_w - L.dots_w then
         -- (Names has no "...": there a hold opens the menu)
         -- The book menu, pointing right at the "..." (see buildBookRow). Inside a
         -- collection it also has "Remove from collection".
         local dots_h = Screen:scaleBySize(20)
         local dy = item.dots_y or math.floor(slot_h / 2)
         self:openBookMenu(item.file, Geom:new{
-            x = L.margin + L.list_w - L.dots_w, y = L.y_list + (i - 1) * slot_h + dy - math.floor(dots_h / 2),
+            x = L.list_x + L.list_w - L.dots_w, y = L.y_list + (i - 1) * slot_h + dy - math.floor(dots_h / 2),
             w = L.dots_w, h = dots_h,
         }, "side", item)
     else
@@ -2661,9 +2781,10 @@ function LuminaMyBooks:showTab(id)
         -- The Files tab always opens at the user's home folder, also when it
         -- is tapped again from inside a subfolder: the way back to home.
         local at_home = self.tab == "files" and not self.group
-            and self:currentFolder() == self:filesRoot()
+            and self:currentFolder() == self:filesRoot() and not self.loose
         if at_home then return end
         self.folder = nil   -- currentFolder() falls back to the home folder
+        self.loose, self.index_page = nil, nil
         self.folder_pages = nil
     elseif id == self.tab and not self.group and not self.case then
         return
@@ -2764,6 +2885,7 @@ function LuminaMyBooks:showViewDialog()
             UIManager:setDirty(self, "ui")
         end,
         cases = self:hasCases(),
+        folders = self.tab == "files" and "library_folders" or nil,
     }
     local o = { layout = layout, on_clear = function() self:clearSortAndFilters() end }
     if self:filtersApply() then
@@ -2853,7 +2975,7 @@ function LuminaMyBooks:rowRect(pos)
     local L = self.L
     local _n, slot_h, row_h = self:rowSize()
     local i = math.floor((pos.y - L.y_list) / slot_h)
-    return Geom:new{ x = L.margin + L.list_w - L.dots_w, y = L.y_list + i * slot_h, w = L.dots_w, h = row_h }
+    return Geom:new{ x = L.list_x + L.list_w - L.dots_w, y = L.y_list + i * slot_h, w = L.dots_w, h = row_h }
 end
 
 function LuminaMyBooks:showBookMenu(file)
@@ -2923,7 +3045,7 @@ function LuminaMyBooks:paintTo(bb, x, y)
     if self.prefs_rev ~= nil and LuminaPrefs.revision() ~= self.prefs_rev then
         self.prefs_rev = LuminaPrefs.revision()
         self:keepTabOn()
-        self:layoutRows()
+        self:measureAll()
         self:applyList()
         self[1] = self:build()
     end
@@ -2959,6 +3081,10 @@ function LuminaMyBooks:onBack()
     end
     if self.group or self.case then
         self:closeGroup()
+        return true
+    end
+    if self:showsIndex() and (self.loose or self:currentFolder() ~= self:filesRoot()) then
+        self:folderUp()
         return true
     end
     if self.tab == "files" and self:currentFolder() ~= self:filesRoot() then

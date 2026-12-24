@@ -293,6 +293,7 @@ end
 -- Shows folder `dir`; the page of the folder being left is remembered for
 -- coming back to it.
 function Methods:openFolder(dir)
+    if self.indexFolder then dir = self:indexFolder(dir) end
     self.folder_pages = self.folder_pages or {}
     self.folder_pages[self:currentFolder()] = self.page
     self.folder = dir

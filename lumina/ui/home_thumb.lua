@@ -2,7 +2,7 @@
 -- The small drawings beside the choices of Settings > Home > Top of Home: a tiny Home with that top (Format,
 -- Current book) or a tiny card (the buttons of the current book and the other views). And beside the ones of the
 -- two bars (Settings > General): the top or the bottom of a tiny screen. And of the covers, their progress, the
--- pictures of the groups and the formats of the list (Settings > Appearance).
+-- pictures of the groups, the formats of the list and the ways of showing the folders (Settings > Appearance).
 --
 --   HomeThumb.of(id, w, h)   id: one of the words of CHOICES in data/prefs.lua
 
@@ -130,6 +130,22 @@ do
     repeated("rows", rows)
     repeated("dense", dense)
     repeated("roomy", roomy)
+    -- the folders: cards and covers; covers and then tiles; a folder with books; an index beside the books
+    local mixed, continue, index = {}, {}, {}
+    for i = 0, 3 do
+        local x = 10 + i * 21
+        add(mixed, { x, 26, 17, 48, i < 2 and EDGE or MID })
+        if i < 2 then add(mixed, { x, 56, 17, 18, WHITE }, { x + 3, 61, 10, 4, BLACK }) end
+        if i < 3 then add(continue, { 10 + i * 17, 17, 13, 32, i == 0 and BLACK or MID }) end
+        add(continue, { 10 + i % 2 * 41, 56 + math.floor(i / 2) * 15, 38, 12, WHITE }, { 13 + i % 2 * 41, 60 + math.floor(i / 2) * 15, 20, 4, MID })
+    end
+    add(index, { 9, 18, 28, 13, BLACK, false }, { 12, 22.5, 16, 4, WHITE }, { 41, 17, 1, 66, EDGE })
+    for i = 0, 3 do add(index, { 12, 37 + i * 12, 18, 4, MID }) end
+    for i = 0, 5 do add(index, { 47 + i % 3 * 15, 18 + math.floor(i / 3) * 34, 12, 30, i % 2 == 0 and MID or EDGE }) end
+    repeated("mixed", mixed)
+    repeated("continue", continue)
+    repeated("index", index)
+    repeated("inside", { { 18, 18, 24, 12, MID }, { 18, 24, 64, 58, MID }, { 25, 36, 14, 34, WHITE }, { 43, 36, 14, 34, PALE }, { 61, 36, 14, 34, WHITE } })
 end
 
 local HomeThumb = Widget:extend{ width = 0, height = 0, id = nil }

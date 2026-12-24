@@ -8,7 +8,8 @@
 --   ViewSheet.show{
 --       layout = { selected = "grid", names = true, on_pick = function(id) end,  -- names: offer it too
 --                  on_format = function() end,    -- optional: offers the format of the lists, saved before it is called;
---                                                 -- cases: and for a grid, the series in a case
+--                                                 -- cases: and for a grid, the series in a case; folders: and how
+--                                                 -- the folders are shown, "home_folders" or "library_folders"
 --                  all = { is_on = function() end, on_pick = function() end } },  -- optional: the same view everywhere
 --       status = { selected = nil,    on_pick = function(id) end },  -- id or nil
 --       kind   = { list = { "book", "document" }, selected = nil, on_pick = function(id) end },
@@ -18,6 +19,7 @@
 --       alpha  = { selected = nil,    on_pick = function(id) end, toggle = true },
 --       lang   = { list = { "EN", "ES" }, selected = nil, on_pick = function(id) end },
 --       on_clear = function() end,   -- optional: "Clear all" (sorts and filters)
+--       arranges = function() end,   -- optional: false while there is nothing to sort or filter (that part is not shown)
 --   }
 --
 -- status, kind, sort, alpha and lang are toggles: tapping the chosen one again clears
@@ -126,6 +128,46 @@ function ViewSheet.show(o)
             }
         end
     end
+    if o.layout and o.layout.folders then
+        local at_home = o.layout.folders == "home_folders"
+        local view = {
+            label = _("Folders"),
+            options = at_home and {
+                { id = "mixed",    label = _("Normal") },
+                { id = "continue", label = _("Continue and folders") },
+            } or {
+                { id = "inside", label = _("Normal") },
+                { id = "index",  label = _("Index beside the books") },
+            },
+            selected = LuminaPrefs.choice(o.layout.folders),
+        }
+        function view.on_pick(id)
+            LuminaPrefs.set(o.layout.folders, id)
+            o.layout.on_format()
+        end
+        -- In the Library, beside the format of the list when there is room (the sheet is tall, and a screen held
+        -- sideways is not): the two rows are the same, one for each case.
+        local format = not at_home and rows[2]
+        if format and format.shown then
+            local in_list = format.shown
+            rows[2] = { cols = { format, view }, shown = in_list }
+            rows[#rows + 1] = { cols = { view }, shown = function() return not in_list() end }
+        else
+            rows[#rows + 1] = view
+        end
+        if at_home then
+            rows[#rows + 1] = {
+                shown = function() return view.selected == "continue" end, toggle = true, stays = true,
+                options = { { id = "loose", label = _("Books in no folder too"), icon = "check" } },
+                selected = LuminaPrefs.get("home_loose") and "loose" or nil,
+                on_pick = function(id)
+                    LuminaPrefs.set("home_loose", id == "loose")
+                    o.layout.on_format()
+                end,
+            }
+        end
+    end
+    local first = #rows + 1
     -- With a View part, Sort & Filter is a second section under it; on its own
     -- it is the sheet's title (no empty "View" above it).
     if o.layout and (o.status or o.kind or o.sort or o.alpha or o.lang) then
@@ -194,6 +236,9 @@ function ViewSheet.show(o)
         end
     end
     if #cols > 0 then rows[#rows + 1] = { cols = cols } end
+    if o.arranges then
+        for i = first, #rows do rows[i].shown = o.arranges end
+    end
     return OptionSheet.show{
         title = o.layout and _("View") or _("Sort & Filter"), rows = rows,
         on_clear = o.on_clear,

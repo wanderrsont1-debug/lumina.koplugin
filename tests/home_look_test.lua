@@ -83,6 +83,7 @@ for _i, c in ipairs({
     { "progress_show", false }, { "group_look", "sheets" }, { "group_look", "mosaic" },
     { "group_look", "pile" }, { "group_look", "four" }, { "group_look", "fan" }, { "group_look", "box" }, { "group_look", "plain" },
     { "list_look", "dense" }, { "list_look", "roomy" }, { "group_show", false }, { "series_case", true },
+    { "home_folders", "continue" }, { "home_loose", true },
 }) do
     saved(nil)
     Prefs.set(c[1], c[2])
@@ -124,7 +125,24 @@ for setting, block in source:match("local LOOKS = (%b{})"):gmatch("([%w_]+) = (%
         assert(drawings:find("\n    " .. id .. "%s+= {") or drawings:find('repeated("' .. id .. '"', 1, true)
             or drawings:find('bar("' .. id .. '"', 1, true), "no drawing for " .. id)
     end
-    local count = { clock_look = 2, clock_place = 2, bar_icons = 2, group_look = 8, cover_look = 2 }
+    local count = { clock_look = 2, clock_place = 2, bar_icons = 2, group_look = 8, cover_look = 2,
+        home_folders = 2, library_folders = 2 }
     assert(n == (count[setting] or 3), setting .. " has all its choices")
+end
+
+-- The index of the Library turns the Files tab on, and going back turns it off only when that is how it came on.
+do
+    package.loaded["lumina.i18n"] = package.loaded["lumina.i18n"] or function(t) return t end
+    local Tabs = require("lumina.data.tabs")
+    saved({})
+    Tabs.setEnabled("files", false)
+    assert(Tabs.setFolders("index") and Tabs.isEnabled("files"), "turned on")
+    assert(not Tabs.setFolders("index"), "it was on already")
+    Tabs.setFolders("inside")
+    assert(not Tabs.isEnabled("files") and Prefs.choice("library_folders") == "inside", "as it was")
+    Tabs.setEnabled("files", true)
+    assert(not Tabs.setFolders("index"))
+    Tabs.setFolders("inside")
+    assert(Tabs.isEnabled("files"), "it was on before the index: it stays")
 end
 print("ok")

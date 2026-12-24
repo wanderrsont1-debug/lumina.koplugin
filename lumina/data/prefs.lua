@@ -56,6 +56,11 @@ local DEFAULTS = {
     group_show         = true,           -- how much of each group of books was read
     list_look          = "rows",         -- the lists of books and of groups: the usual "rows", "dense" (twice as many) or "roomy" (with
                                          -- the synopsis), see ui/book_row.lua
+    -- The folders (Settings > Appearance > Folders):
+    home_folders       = "mixed",        -- the Home chip: folders and books "mixed", or what to "continue" with and the folders
+    home_loose         = false,          -- (with "continue") the books that are in no folder too
+    library_folders    = "inside",       -- the Files tab of the Library: one folder "inside" the other, or an "index" beside the books
+    files_tab_added    = false,          -- (that index turned the Files tab on, see Tabs.setFolders)
     -- Status bar clock (see data/clock.lua). The 12 / 24-hour choice is not
     -- here: the clock follows KOReader's own setting.
     clock_layout       = "time",         -- "time", "day_time", "time_date", "time_numeric", "date", "two_lines" or "custom"
@@ -98,6 +103,8 @@ local CHOICES = {
     progress_look   = { under = true, foot = true, seal = true },
     group_look      = { auto = true, sheets = true, mosaic = true, pile = true, four = true, fan = true, box = true, plain = true },
     list_look       = { rows = true, dense = true, roomy = true },
+    home_folders    = { mixed = true, continue = true },
+    library_folders = { inside = true, index = true },
 }
 
 local function all()
@@ -313,6 +320,7 @@ function LuminaPrefs.shelfSignature()
         LuminaPrefs.choice("cover_look"), LuminaPrefs.progressLook(), LuminaPrefs.choice("group_look"),
         LuminaPrefs.choice("list_look"), tostring(LuminaPrefs.get("group_show")),
         tostring(LuminaPrefs.get("series_case")),
+        LuminaPrefs.choice("home_folders"), tostring(LuminaPrefs.get("home_loose")),
     }, "|")
 end
 

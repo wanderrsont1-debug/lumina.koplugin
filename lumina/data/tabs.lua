@@ -10,6 +10,9 @@
 --   Tabs.move(id, dir)    dir = -1 (up) or 1 (down)
 --   Tabs.first()          id of the first tab that is on
 --   Tabs.signature()      a string that changes when the tabs change
+--   Tabs.setFolders(look) how the Files tab shows the folders (library_folders in data/prefs.lua). With the index
+--                         it is called Folders, and it is turned on: true when it was off. Going back turns it
+--                         off again, when that is how it came on
 
 local _ = require("lumina.i18n")
 
@@ -25,7 +28,9 @@ local function labelOf(id)
     if id == "series" then return _("Series") end
     if id == "collections" then return _("Collections") end
     if id == "genres" then return _("Genres") end
-    if id == "files" then return _("Files") end
+    if id == "files" then
+        return require("lumina.data.prefs").choice("library_folders") == "index" and _("Folders") or _("Files")
+    end
 end
 
 local function readSaved()
@@ -116,6 +121,21 @@ function M.move(id, dir)
     list[idx], list[target] = list[target], list[idx]
     writeSaved(list)
     return true
+end
+
+function M.setFolders(look)
+    local Prefs = require("lumina.data.prefs")
+    Prefs.set("library_folders", look)
+    if look == "index" then
+        if M.isEnabled("files") or not M.setEnabled("files", true) then return false end
+        Prefs.set("files_tab_added", true)
+        return true
+    end
+    if Prefs.get("files_tab_added") then
+        M.setEnabled("files", false)
+        Prefs.set("files_tab_added", false)
+    end
+    return false
 end
 
 function M.signature()

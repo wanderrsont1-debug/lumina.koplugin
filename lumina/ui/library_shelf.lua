@@ -3,7 +3,8 @@
 -- Authors) and, under them, covers standing on wooden shelves.
 --
 --   Home         the file browser: your home folder, with folders as cards
---                and books on shelves; it never goes above the home folder
+--                and books on shelves; it never goes above the home folder. Or
+--                what to continue with and the folders (home_folders.lua)
 --   Library      every book, newest file first
 --   Series       one card per series (a stack of covers); tap to open it
 --   Authors      one card per author; tap to open it
@@ -65,6 +66,8 @@ local SeriesCase      = require("lumina.data.series_case")
 local ProgressTag     = require("lumina.ui.progress_tag")
 local Rounded         = require("lumina.ui.rounded")
 local Chips           = require("lumina.data.chips")
+local Folders         = require("lumina.data.folders")
+local HomeFolders     = require("lumina.ui.home_folders")
 local CustomActions   = require("lumina.data.custom_actions")
 local ActionIcon      = require("lumina.ui.action_icon")
 local BookLang        = require("lumina.data.booklang")
@@ -671,6 +674,10 @@ function LibraryShelf:computeFolder()
             end
         end
     end
+    if HomeFolders.on() then
+        -- (with the folder its books are in, when there is only that one inside, and the books by volume)
+        folders = Folders.split(path, self.files or {}, function(file) return readMeta(file).series_index end)
+    end
     table.sort(folders, function(a, b) return Alphabet.key(a.name) < Alphabet.key(b.name) end)
     table.sort(books, function(a, b)
         local fa, fb = Alphabet.key(baseName(a)), Alphabet.key(baseName(b))
@@ -1046,6 +1053,11 @@ function LibraryShelf:inFiles()
     return self.tab == "folders" and not self.drill
 end
 
+-- The home folder is open and it shows what to continue with and the folders (see home_folders.lua).
+function LibraryShelf:showsContinue()
+    return self:inFiles() and (self.path == nil or self.path == self:rootDir()) and HomeFolders.on()
+end
+
 -- Inside a real collection of the Collections chip. "Uncollected" is not one.
 function LibraryShelf:inCollection()
     return self.tab == "collections" and self.drill ~= nil and not self.drill.no_collection
@@ -1164,6 +1176,7 @@ function LibraryShelf:openGroup(group)
     self.back_pages[self.path or ""] = self.page
     if group.path then  -- a folder (the selection goes on inside it)
         self.path, self.page = group.path, 1
+        if HomeFolders.on() then self.path = Folders.through(group.path, self.files or {}) end
     else
         Clipboard.exitSelect()
         self.drill = { kind = self.tab, name = group.name, files = group.files, no_collection = group.no_collection }
@@ -1193,6 +1206,7 @@ function LibraryShelf:goBack()
         local root = self:rootDir()
         local parent = self.path:match("^(.*)/[^/]+$")
         if not parent or #parent < #root then parent = root end
+        if HomeFolders.on() then parent = Folders.up(root, self.path, self.files or {}) end
         self.path = parent
     end
     self.page = self.back_pages[self.path or ""] or 1
@@ -1221,6 +1235,8 @@ function LibraryShelf:openLayoutMenu(_anchor)
     end
     ViewSheet.show{
         on_clear = function() self:clearSortAndFilters() end,
+        -- (with the folders alone on the page, there is nothing to put in order)
+        arranges = function() return not self:showsContinue() or LuminaPrefs.get("home_loose") end,
         layout = {
             selected = layoutFor(self:layoutKey()),
             on_pick = function(id)
@@ -1235,6 +1251,7 @@ function LibraryShelf:openLayoutMenu(_anchor)
                 if self.home then self.home.shelf_sig = LuminaPrefs.shelfSignature() end
             end,
             cases = self:hasCases() or (self.drill ~= nil and self.drill.case ~= nil),
+            folders = self:inFiles() and "home_folders" or nil,
             all = {
                 is_on = function() return allHave(layoutFor(self:layoutKey())) end,
                 on_pick = function() setAll(layoutFor(self:layoutKey())) end,
@@ -1578,11 +1595,12 @@ end
 -- the chips (`w` is the room they have): a row of its own would leave less
 -- height for the shelf, and the covers changed size on opening a folder.
 function LibraryShelf:buildHeader(w)
-    local title, count
+    local title, count, trail
     if self.drill then
         title, count = shownName(self.drill.name, self.drill.kind), #self.drill.files
     elseif self.tab == "folders" and self.path and self.path ~= self:rootDir() then
         title, count = flipArticle(baseName(self.path)), self.folder_total or 0
+        if HomeFolders.on() then trail = Folders.trail(self:rootDir(), self.path) end
     else
         return nil
     end
@@ -1593,12 +1611,20 @@ function LibraryShelf:buildHeader(w)
     }
     self.back_w = back:getSize().w + Screen:scaleBySize(28)
     local name_w = math.max(w - self.back_w - Screen:scaleBySize(20), 50)
-    local label = title .. "  \u{00B7}  " .. (count == 1 and _("1 book") or (count .. _(" books")))
+    local books = "  \u{00B7}  " .. (count == 1 and _("1 book") or (count .. _(" books")))
+    local label
+    if trail and trail ~= title then      -- the whole way to the folder, when there is room for it
+        label = TextWidget:new{ text = trail .. books, face = LuminaWidgets.face(17), fgcolor = LuminaWidgets.subtitleColor() }
+        if label:getSize().w > name_w then
+            label:free()
+            label = nil
+        end
+    end
     return HorizontalGroup:new{
         back,
         HorizontalSpan:new{ width = Screen:scaleBySize(28) },
-        TextWidget:new{
-            text = label, face = LuminaWidgets.face(17),
+        label or TextWidget:new{
+            text = title .. books, face = LuminaWidgets.face(17),
             fgcolor = LuminaWidgets.subtitleColor(), max_width = name_w,
         },
     }
@@ -2469,10 +2495,18 @@ function LibraryShelf:rebuild()
             VerticalSpan:new{ width = Screen:scaleBySize(24) },
             TextWidget:new{ text = msg, face = LuminaWidgets.secondaryFace(16), max_width = self.body_w },
         }
-    elseif layoutFor(self:layoutKey()) == "list" then
-        body = self:buildList(entries, avail, kind ~= "actions" and BookRow.look() or "rows")
     else
-        body = self:buildShelves(entries, avail)
+        local function draw(list, room)
+            if layoutFor(self:layoutKey()) == "list" then
+                return self:buildList(list, room, kind ~= "actions" and BookRow.look() or "rows")
+            end
+            return self:buildShelves(list, room)
+        end
+        if kind == "mixed" and self:showsContinue() and items.folders[1] then
+            body = HomeFolders.build(self, items, avail, function(books, room) return draw(toEntries("books", books), room) end)
+        else
+            body = draw(entries, avail)
+        end
     end
     LuminaPerf.log("shelf body", t_body, "entries=%d", #entries)
 
@@ -2949,7 +2983,8 @@ function LibraryShelf:registerTaps()
                 LuminaTaps.hold(home, "shelf_grid_hold_" .. i, x, y, w, h, function()
                     local anchor = Geom:new{ x = x, y = y, w = w, h = h }
                     if self:selecting() then self:toggleSelect(item) return end
-                    if self:inFiles() or self:inCollection() or self:inUncollected() then
+                    -- (a book to continue with is in a folder: it is not for the actions of this one)
+                    if kind ~= "reading" and (self:inFiles() or self:inCollection() or self:inUncollected()) then
                         self:holdBook(item, anchor)
                     elseif self.onHoldFile then
                         self.onHoldFile(item, anchor)
