@@ -14,6 +14,7 @@ Algumas partes têm licença própria, indicada abaixo, e continuam sob ela.
 | [Kobold](https://github.com/unitreign/kobold) | unitreign | GPL-3.0 | a base do KiKome |
 | [Bookshelf](https://github.com/AndyHazz/bookshelf.koplugin) | AndyHazz | AGPL-3.0 | copiar e mover livros (`lumina/data/fileops.lua`) |
 | [Literary Clock](https://github.com/readinpixels/literary-clock) | readinpixels | AGPL-3.0 | relógio literário (`lumina/data/literary.lua`, `lumina/ui/quote_layout.lua`, `lumina/data/quotes/fallbacks.lua` e `timewords.lua`) |
+| ZenOS | ZenLabs | AGPL-3.0 | como o card da biblioteca do Kindle abre o KOReader (`kindle/Lumina.sh`) |
 | [Rebind](https://github.com/rameezk/rebind.koplugin) | Rameez Khan | MIT | gravar metadados no EPUB (`lumina/data/epub_writer.lua`) |
 | [SLAXML](https://github.com/Phrogz/SLAXML) | Gavin Kistner | MIT | leitor de XML (`lumina/vendor/`) |
 | [Lucide](https://github.com/lucide-icons/lucide) | Lucide Icons and Contributors | ISC e MIT | a maior parte dos ícones (`icons/`) |
