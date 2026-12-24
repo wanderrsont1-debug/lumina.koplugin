@@ -76,12 +76,13 @@ local LuminaWidgets   = require("lumina.ui.widgets")
 local Rounded         = require("lumina.ui.rounded")
 local MosaicCover     = require("lumina.ui.mosaic_cover")
 local FolderCard      = require("lumina.ui.folder_card")
-local LuminaMeta      = require("lumina.meta")
+local GroupProgress   = require("lumina.ui.group_progress")
 local Toast           = require("lumina.ui.toast")
 
 local Screen = Device.screen
 
 local COVER_RATIO = 1.5  -- height / width of a book cover
+local GROUP_RATIO = 1.38 -- the least of it for the cover of a group in grid view
 local PAGE_TURNS_PER_FLASH = 10  -- see refreshList
 
 -- Status, rating, type, language, sort and A-Z / Z-A belong to the tab they were chosen on:
@@ -281,8 +282,8 @@ function LuminaMyBooks:layoutRows()
 
     -- Grid (Books tab, grid view): 4 covers a row, as many rows as fit down to
     -- the nav bar. A book cell is its cover and, under it, how far
-    -- the book is (see progress_tag.lua). A series cell has its name under the
-    -- cover, and on it how many books it has.
+    -- the book is (see progress_tag.lua). A series cell has under the cover how
+    -- much of it was read (see group_progress.lua) and its name.
     L.grid_gap_x  = Screen:scaleBySize(18)
     L.grid_tag_h  = Screen:scaleBySize(18)
     -- Room kept free under the grid, so it does not sit right on the nav bar.
@@ -291,6 +292,11 @@ function LuminaMyBooks:layoutRows()
     L.grid_top = Screen:scaleBySize(FolderCard.ABOVE_DP)
     L.grid_text_gap = Screen:scaleBySize(6)
     L.grid_status_h = TextWidget:new{ text = "Ag", face = LuminaWidgets.face(14) }:getSize().h
+    -- Under the cover of a group: how much of it was read, and its name on up to two lines.
+    L.gcount_h = Screen:scaleBySize(20)
+    local name = TextBoxWidget:new{ text = "A\nA", face = LuminaWidgets.face(13), width = L.content_w, line_height = 0 }
+    L.gname_h = name:getSize().h
+    name:free()
     L.grid_h      = L.list_h - L.grid_bottom_gap
     -- Names: rows as low as a finger can still hit, down to the same place.
     do
@@ -327,8 +333,9 @@ function LuminaMyBooks:layoutRows()
     end
     L.grid_cell_w = math.floor((L.grid_w - (L.grid_cols - 1) * L.grid_gap_x) / L.grid_cols)
     -- Cover height, cell height, rows and cells per page for a cell with
-    -- `extra` of height under its cover and `gap` between rows.
-    local function gridSet(extra, gap)
+    -- `extra` of height under its cover and `gap` between rows. `least_size`: how small
+    -- (of their full size) the covers may get to make room for one more row.
+    local function gridSet(extra, gap, least_size)
         local nat_cover = math.floor(L.grid_cell_w * COVER_RATIO)
         local nat_cell = nat_cover + extra
         local avail = L.grid_h + gap
@@ -361,7 +368,7 @@ function LuminaMyBooks:layoutRows()
             local up = math.ceil(avail / (nat_cell + gap))
             if up > rows then
                 local sc = (avail / up - gap - extra) / nat_cover
-                if sc >= 0.80 and sc < 1 then
+                if sc >= (least_size or 0.80) and sc < 1 then
                     rows = up
                     cover_h = math.floor((L.grid_h - (rows - 1) * gap) / rows) - extra
                 end
@@ -385,7 +392,10 @@ function LuminaMyBooks:layoutRows()
     end
     -- (what is under a book's cover already sets the rows apart)
     local function bookSet() return gridSet(L.grid_tag_h, Screen:scaleBySize(5)) end
-    local function groupSet() return gridSet(L.grid_text_gap + L.grid_status_h, group_gap_y) end
+    -- (its text is taller than a book's: the covers shrink a little more before a row is lost)
+    local function groupSet()
+        return gridSet(L.gcount_h + L.gname_h + Screen:scaleBySize(2), Screen:scaleBySize(4), 0.70)
+    end
     L.grid_books  = bookSet()
     L.grid_groups = groupSet()
     -- The covers are often narrower than their cell: the rows have to fit the
@@ -1791,7 +1801,8 @@ local function seriesLine(item, face, max_w)
 end
 
 -- The reading state, as in Home's list: a tag (On hold with its percentage,
--- or Read), a bar with its percentage, or "Unread" for a book not started.
+-- or Read) or a bar with its percentage. nil for a book not started: a list of
+-- new books would say the same on every row.
 function LuminaMyBooks:listState(item, w)
     local function grey(text)
         return TextWidget:new{ text = text, face = LuminaWidgets.secondaryFace(13),
@@ -1827,13 +1838,13 @@ function LuminaMyBooks:listState(item, w)
             label,
         }
     end
-    return grey(_("Unread"))
 end
 
 -- The last line of a row, w px wide: the reading state and, at the right end,
 -- the time left to finish the book. The time is left out when it is not known
 -- (see LuminaStats.secondsLeft) or when there is no room for it. In the order by
--- rating or by length, the stars or the pages are there instead.
+-- rating or by length, the stars or the pages are there instead. nil when there is
+-- nothing to tell.
 function LuminaMyBooks:listStatus(item, w)
     local state = self:listState(item, w)
     local text
@@ -1847,6 +1858,7 @@ function LuminaMyBooks:listStatus(item, w)
         text = string.format(_("%s left"), LuminaDates.duration(item.seconds_left))
     end
     if not text then return state end
+    state = state or HorizontalSpan:new{ width = 0 }
     local left = TextWidget:new{
         text = text,
         face = LuminaWidgets.secondaryFace(13), fgcolor = LuminaWidgets.subtitleColor(),
@@ -1994,15 +2006,12 @@ local function emptyCollectionTile(w, h, cell_h)
     })
 end
 
--- The arrow at the end of an author / series / collection row: the long one when
--- icons/arrow-right.svg is in the plugin, else the chevron.
-local group_arrow
-local function groupArrow()
-    if not group_arrow then
-        local path = LuminaMeta.icon("arrow-right.svg")
-        group_arrow = (path and lfs.attributes(path, "mode") == "file") and "arrow-right" or "chevron-right"
-    end
-    return group_arrow
+-- How much of an author, a series, a collection or a genre was read, or nil to tell only how many books
+-- it has: the books with no author or in no collection are nothing to finish, and with a filter on some
+-- of the books of the group are left out.
+function LuminaMyBooks:progressOf(group)
+    if group.unknown or group.no_collection or LuminaMyBooksData.isFiltering(self:filters()) then return nil end
+    return GroupProgress.of(group.books, self.tab == "series")
 end
 
 -- One author / series / collection row, the same for all three, as on the
@@ -2040,8 +2049,7 @@ function LuminaMyBooks:buildSeriesRow(group)
     -- Authors of a series: the first book's, which the others share in
     -- almost every series. (An author's or a collection's row has no such line.)
     local authors = self.tab == "series" and first and first.authors or nil
-    -- The arrow at the end of the row (the long one when icons/arrow-right.svg is
-    -- there, else the chevron) takes its own room.
+    -- The arrow at the end of the row takes its own room.
     local arrow_w = Screen:scaleBySize(36)
     local text_w = L.list_w - L.thumb_w - L.col_gap - arrow_w
     local top = VerticalGroup:new{
@@ -2052,12 +2060,10 @@ function LuminaMyBooks:buildSeriesRow(group)
         top[#top + 1] = VerticalSpan:new{ width = Screen:scaleBySize(4) }
         top[#top + 1] = TextWidget:new{ text = authors, face = LuminaWidgets.secondaryFace(14), max_width = text_w }
     end
-    -- the count goes right under the name (and the author), the whole block
-    -- centred in the row, exactly as in a folder's row
-    local count = TextWidget:new{
-        text = countText(#group.books), face = LuminaWidgets.secondaryFace(14),
-        fgcolor = LuminaWidgets.subtitleColor(), max_width = text_w,
-    }
+    -- how much of it was read (or how many books it has) goes right under the
+    -- name (and the author), the whole block centred in the row, exactly as in
+    -- a folder's row
+    local count = GroupProgress.line(self:progressOf(group), #group.books, text_w)
     top[#top + 1] = VerticalSpan:new{ width = Screen:scaleBySize(4) }
     top[#top + 1] = count
 
@@ -2073,7 +2079,7 @@ function LuminaMyBooks:buildSeriesRow(group)
         },
         RightContainer:new{
             dimen = Geom:new{ w = arrow_w, h = row_h },
-            OptionSheet.iconWidget(groupArrow(), Screen:scaleBySize(20), Blitbuffer.Color8(0x55)),
+            OptionSheet.iconWidget("chevron-right", Screen:scaleBySize(18), Blitbuffer.Color8(0x55)),
         },
     })
 end
@@ -2272,7 +2278,7 @@ function LuminaMyBooks:buildCollectionTile(item)
     local L = self.L
     local first = item.books[1] and item.books[1].file
     return FolderCard.build(item.name, #item.books, first, L.grid_cell_w, L.grid_cover_h,
-        { icon = "book-marked", above = true })
+        { icon = "book-marked", above = true, progress = self:progressOf(item) })
 end
 
 -- Where the cover is inside a cell whose top left is (x, y): it fills the top of it, as all the
@@ -2283,8 +2289,8 @@ function LuminaMyBooks:coverRect(x, y)
 end
 
 -- Grid view: rows of covers. A book is its cover, with nothing on it, and how far
--- it is under it; an author, series or collection (all alike) has the
--- stack lines above its first cover, its count on it and its name under it.
+-- it is under it; an author, a series or a genre has its first covers, and under
+-- them how much of it was read and its name; a collection is a card.
 -- Covers stand on a common bottom line. Exactly grid_h tall.
 function LuminaMyBooks:buildGrid()
     local L = self.L
@@ -2308,9 +2314,13 @@ function LuminaMyBooks:buildGrid()
             if c > 1 then row[#row + 1] = HorizontalSpan:new{ width = L.grid_gap_x } end
             if item then
                 any = true
-                -- A series shows its first books' covers, its count on them and its name;
-                -- a book its cover and its progress.
+                -- A series shows its first books' covers, how much of it was read and its
+                -- name; a book its cover and its progress.
                 local is_group = item.books ~= nil
+                -- (the text under a group takes height from its cover, which then gets
+                -- narrower than the cell too, or too much of the picture would be cut)
+                local cw = L.grid_cell_w
+                if is_group then cw = math.min(cw, math.floor(L.grid_cover_h / GROUP_RATIO)) end
                 local file = is_group and item.books[1] and item.books[1].file or item.file
                 local cover
                 if item.is_dir then
@@ -2322,14 +2332,13 @@ function LuminaMyBooks:buildGrid()
                     -- mosaic of its first three covers (see mosaic_cover.lua).
                     local files = { file, item.books[2].file }
                     if item.books[3] and item.books[3].file then files[3] = item.books[3].file end
-                    cover = LuminaWidgets.fixed(L.grid_cell_w, L.grid_cover_h,
-                        MosaicCover.build(files, L.grid_cell_w, L.grid_cover_h))
+                    cover = MosaicCover.build(files, cw, L.grid_cover_h)
                 elseif file then
-                    cover = LuminaWidgets.fixed(L.grid_cell_w, L.grid_cover_h,
-                        Rounded.cover(file, L.grid_cell_w, L.grid_cover_h, { fill = true }))
+                    cover = LuminaWidgets.fixed(cw, L.grid_cover_h,
+                        Rounded.cover(file, cw, L.grid_cover_h, { fill = true }))
                 else
                     -- a collection with no books yet: the grey tile with its icon
-                    cover = emptyCollectionTile(L.grid_cell_w, L.grid_cover_h, L.grid_cover_h)
+                    cover = emptyCollectionTile(cw, L.grid_cover_h, L.grid_cover_h)
                 end
                 if item.is_dir then
                     row[#row + 1] = self:buildFolderTile(item)
@@ -2338,9 +2347,13 @@ function LuminaMyBooks:buildGrid()
                 elseif is_group then
                     row[#row + 1] = VerticalGroup:new{
                         align = "left",
-                        CoverBadge.withCount(cover, #item.books, L.grid_cell_w, L.grid_cover_h),
-                        VerticalSpan:new{ width = L.grid_text_gap },
-                        TextWidget:new{ text = item.name, face = LuminaWidgets.face(14), max_width = L.grid_cell_w },
+                        HorizontalGroup:new{ cover, HorizontalSpan:new{ width = L.grid_cell_w - cw } },
+                        LeftContainer:new{
+                            dimen = Geom:new{ w = L.grid_cell_w, h = L.gcount_h },
+                            GroupProgress.line(self:progressOf(item), #item.books, cw, true),
+                        },
+                        TextBoxWidget:new{ text = item.name, face = LuminaWidgets.face(13), width = L.grid_cell_w,
+                            line_height = 0, height = L.gname_h, height_adjust = true, height_overflow_show_ellipsis = true },
                     }
                 else
                     local rect = self:coverRect(0, 0)

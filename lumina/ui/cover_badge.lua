@@ -4,7 +4,6 @@
 --   * in selection mode, a square in the bottom right corner (`more`);
 --   * while a book opens, an "Opening" bar along the foot of its cover, flush
 --     with the cover's edges and its bottom corners (it covers that square);
---   * on an author, a series or a genre, how many books it has (CoverBadge.withCount);
 --   * the same black pill, on its own, for the "Closing" message and under
 --     the cover splash (CoverBadge.pill).
 --
@@ -179,58 +178,6 @@ end
 function CoverBadge.Overlay:free()
     if self.opening_pill then self.opening_pill:free() end
     seen[self] = nil
-end
-
--- ── How many books ──────────────────────────────────────────────────────────
--- A small white label with the book and the number a folder's card has (see folder_card.lua), for the
--- bottom right corner of the cover of an author, a series or a genre. No wider than `max_w`: a narrow
--- cover shows only the number.
-local Count = Widget:extend{ count = 0, max_w = nil }
-
-function Count:init()
-    local count = tonumber(self.count) or 0
-    self.num = TextWidget:new{
-        text = count > 999 and "999+" or tostring(count), face = LuminaWidgets.face(12), fgcolor = BLACK,
-    }
-    self.pad = Screen:scaleBySize(6)
-    self.h = Screen:scaleBySize(20)
-    self.icon_size = Screen:scaleBySize(13)
-    self.icon_w = self.icon_size + Screen:scaleBySize(3)
-    local num_w = self.num:getSize().w
-    self.w = 2 * self.pad + self.icon_w + num_w
-    if self.max_w and self.w > self.max_w then
-        self.icon_w = 0
-        self.w = math.max(self.h, 2 * self.pad + num_w)
-    else
-        self.icon = require("lumina.ui.option_sheet").iconWidget("book-marked", self.icon_size, BLACK)
-    end
-end
-
-function Count:getSize() return Geom:new{ w = self.w, h = self.h } end
-
-function Count:paintTo(bb, x, y)
-    self.dimen = Geom:new{ x = x, y = y, w = self.w, h = self.h }
-    local line = math.max(1, Screen:scaleBySize(1))
-    local r = Rounded.enabled() and Screen:scaleBySize(6) or 0
-    bb:paintRoundedRect(x, y, self.w, self.h, Blitbuffer.COLOR_DARK_GRAY, r)
-    bb:paintRoundedRect(x + line, y + line, self.w - 2 * line, self.h - 2 * line, WHITE, math.max(0, r - line))
-    local ns = self.num:getSize()
-    local left = x + math.floor((self.w - self.icon_w - ns.w) / 2)
-    if self.icon then self.icon:paintTo(bb, left, y + math.floor((self.h - self.icon_size) / 2)) end
-    self.num:paintTo(bb, left + self.icon_w, y + math.floor((self.h - ns.h) / 2))
-end
-
-function Count:free()
-    self.num:free()
-    if self.icon and self.icon.free then self.icon:free() end
-end
-
--- `cover` (w x h) with that label on it.
-function CoverBadge.withCount(cover, count, w, h)
-    local inset = CoverBadge.inset()
-    local label = Count:new{ count = count, max_w = math.floor(w * 0.6) }
-    label.overlap_offset = { w - label.w - inset, h - label.h - inset }
-    return OverlapGroup:new{ dimen = Geom:new{ w = w, h = h }, cover, label }
 end
 
 return CoverBadge

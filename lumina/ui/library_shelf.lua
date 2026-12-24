@@ -45,7 +45,6 @@ local TextBoxWidget   = require("ui/widget/textboxwidget")
 local UIManager       = require("ui/uimanager")
 local LuminaLibrary   = require("lumina.data.library")
 local lfs             = require("libs/libkoreader-lfs")
-local LuminaMeta      = require("lumina.meta")
 local LuminaMetrics   = require("lumina.ui.metrics")
 local LuminaPrefs     = require("lumina.data.prefs")
 local LuminaDates     = require("lumina.data.dates")
@@ -55,6 +54,7 @@ local LuminaFonts     = require("lumina.data.fonts")
 local LuminaWidgets   = require("lumina.ui.widgets")
 local OptionSheet     = require("lumina.ui.option_sheet")
 local FolderCard      = require("lumina.ui.folder_card")
+local GroupProgress   = require("lumina.ui.group_progress")
 local CoverBadge      = require("lumina.ui.cover_badge")
 local ProgressTag     = require("lumina.ui.progress_tag")
 local Rounded         = require("lumina.ui.rounded")
@@ -367,6 +367,20 @@ local function flipArticle(name)
     if not stem then stem, article = name:match("^(.-),%s+(A)$") end
     if stem and stem ~= "" then return article .. " " .. stem end
     return name
+end
+
+-- The name a collection shows: its own, or "Favorites" for KOReader's default one.
+local function collectionTitle(key)
+    local ok, RC = pcall(require, "readcollection")
+    if ok and RC and key == (RC.default_collection_name or "favorites") then
+        return require("lumina.i18n")("Favorites")
+    end
+    return key
+end
+
+-- The name of a group as it is shown (`kind`: the chip it is on).
+local function shownName(name, kind)
+    return flipArticle(kind == "collections" and collectionTitle(name) or name)
 end
 
 local LibraryShelf = Widget:extend{
@@ -1485,9 +1499,9 @@ end
 function LibraryShelf:buildHeader(w)
     local title, count
     if self.drill then
-        title, count = self.drill.name, #self.drill.files
+        title, count = shownName(self.drill.name, self.drill.kind), #self.drill.files
     elseif self.tab == "folders" and self.path and self.path ~= self:rootDir() then
-        title, count = baseName(self.path), self.folder_total or 0
+        title, count = flipArticle(baseName(self.path)), self.folder_total or 0
     else
         return nil
     end
@@ -1498,7 +1512,7 @@ function LibraryShelf:buildHeader(w)
     }
     self.back_w = back:getSize().w + Screen:scaleBySize(28)
     local name_w = math.max(w - self.back_w - Screen:scaleBySize(20), 50)
-    local label = flipArticle(title) .. "  \u{00B7}  " .. (count == 1 and _("1 book") or (count .. _(" books")))
+    local label = title .. "  \u{00B7}  " .. (count == 1 and _("1 book") or (count .. _(" books")))
     return HorizontalGroup:new{
         back,
         HorizontalSpan:new{ width = Screen:scaleBySize(28) },
@@ -1516,15 +1530,11 @@ local function cardIcon(group, tab)
     return group.path and "folder" or CARD_ICONS[tab] or "book-marked"
 end
 
--- The name of the arrow at the end of a folder row: the long arrow when its
--- svg is in the icons folder, else the chevron.
-local arrow_name
-local function rowArrow()
-    if not arrow_name then
-        local path = LuminaMeta.icon("arrow-right.svg")
-        arrow_name = (path and lfs.attributes(path, "mode") == "file") and "arrow-right" or "chevron-right"
-    end
-    return arrow_name
+-- How much of a group was read, or nil for a folder and for the books with no author or in no collection:
+-- they are nothing to finish.
+local function cardProgress(group, tab)
+    if group.path or group.no_collection or (tab == "authors" and group.name == UNKNOWN_AUTHOR) then return nil end
+    return GroupProgress.of(group.files, tab == "series")
 end
 
 function LibraryShelf:makeCaption(name, cell_w)
@@ -1856,8 +1866,8 @@ function LibraryShelf:buildShelves(entries, avail)
                 slot = slot + 1
                 self.page_items[slot], self.page_kinds[slot] = e.data, "cards"
                 self.item_rects[slot] = { x = x, y = y + top_gap, w = w, h = r.cell_h }
-                cells[#cells + 1] = FolderCard.build(flipArticle(e.data.name), #files, files[1], w, r.cell_h,
-                    { icon = cardIcon(e.data, self.tab), above = true })
+                cells[#cells + 1] = FolderCard.build(shownName(e.data.name, self.tab), #files, files[1], w, r.cell_h,
+                    { icon = cardIcon(e.data, self.tab), above = true, progress = cardProgress(e.data, self.tab) })
             elseif e.kind == "book" then
                 local sw, sh = w, m.book.h      -- all the covers are the same size
                 slot = slot + 1
@@ -2067,9 +2077,9 @@ function LibraryShelf:buildList(entries, avail)
                 { icon = cardIcon(e.data, self.tab), compact = true, above = true })
             texts = VerticalGroup:new{
                 align = "left",
-                titleWidget(flipArticle(e.data.name), card_text_w),
+                titleWidget(shownName(e.data.name, self.tab), card_text_w),
                 VerticalSpan:new{ width = gap },
-                grey(count == 1 and _("1 book") or (count .. _(" books")), 14, card_text_w, true),
+                GroupProgress.line(cardProgress(e.data, self.tab), count, card_text_w),
             }
             thumb_box = CenterContainer:new{ dimen = Geom:new{ w = col_w, h = thumb_h }, thumb }
             self.page_kinds[r] = "cards"
@@ -2203,7 +2213,7 @@ function LibraryShelf:buildList(entries, avail)
         if e.kind == "card" then
             row[#row + 1] = RightContainer:new{
                 dimen = Geom:new{ w = arrow_w, h = thumb_h },
-                iconWidget(rowArrow(), U(rowArrow() == "arrow-right" and 20 or 16), C_SECONDARY),
+                iconWidget("chevron-right", U(16), C_SECONDARY),
             }
         elseif e.kind == "book" and selecting then
             -- selection mode: a box, ticked when the book is selected
@@ -2454,15 +2464,6 @@ end
 -- The shelf that is on Home now: Home makes a new one whenever it reloads.
 function LibraryShelf:live()
     return (self.home and self.home.library_shelf) or self
-end
-
--- The name a collection shows: its own, or "Favorites" for KOReader's default one.
-local function collectionTitle(key)
-    local ok, RC = pcall(require, "readcollection")
-    if ok and RC and key == (RC.default_collection_name or "favorites") then
-        return require("lumina.i18n")("Favorites")
-    end
-    return key
 end
 
 -- The Library's folder, collection and selection actions are methods of its

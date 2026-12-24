@@ -2845,3 +2845,12 @@ msgstr "No se pudo guardar la imagen."
 
 msgid "%e %B %Y"
 msgstr "%e de %B de %Y"
+
+msgid "%d of %d read"
+msgstr "%d de %d leídos"
+
+msgid "1 book, read"
+msgstr "1 libro, leído"
+
+msgid "1 book, being read"
+msgstr "1 libro, leyendo"

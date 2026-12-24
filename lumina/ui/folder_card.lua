@@ -33,6 +33,7 @@
 --     file   path of the first book, or nil (grey body)
 --     opts   icon    "folder" (default), "book-marked" (collections)...: shown when there is no cover
 --            compact true: no band
+--            progress  how much of it was read (GroupProgress.of): a bar along the foot of the band
 --            above   true: the card itself is w x h, as tall as the cover of a book beside it, and the
 --                    sheets peek out over it (the caller leaves ABOVE_DP of air there); else they
 --                    are inside w x h
@@ -43,6 +44,7 @@ local Geom            = require("ui/geometry")
 local TextBoxWidget   = require("ui/widget/textboxwidget")
 local TextWidget      = require("ui/widget/textwidget")
 local Widget          = require("ui/widget/widget")
+local GroupProgress   = require("lumina.ui.group_progress")
 local LuminaWidgets   = require("lumina.ui.widgets")
 local MosaicCover     = require("lumina.ui.mosaic_cover")
 local OptionSheet     = require("lumina.ui.option_sheet")
@@ -110,6 +112,7 @@ function FolderCard:init()
     local side_w = full_w - self.count_w - U(6)
     local _size, fits = nameSize(self.name, side_w)
     self.stacked = side_w < U(46) or not fits
+    local bar_h = self.progress and U(9) or 0       -- how much of it was read, along the foot
     if self.stacked then
         self.pad = U(4)              -- every bit of width goes to the name
         full_w = math.max(U(20), self.w - 2 * self.pad - 2 * self.lw)
@@ -119,13 +122,18 @@ function FolderCard:init()
             self.band_h = self.name_widget:getSize().h + count_h + 2 * U(3)
         end
         build(2)
-        if self.band_h > self.card_h * 0.68 then   -- the cover must stay in sight
+        if self.band_h + bar_h > self.card_h * 0.68 then   -- the cover must stay in sight
             self.name_widget:free()
             build(1)
         end
     else
         self.name_widget = nameWidget(self.name, side_w, 2)
         self.band_h = self.name_widget:getSize().h + 2 * U(5)
+    end
+    self.band_h = self.band_h + bar_h
+    if self.progress then
+        self.bar = GroupProgress.bar(self.progress, self.w - 2 * self.pad - 2 * self.lw, U(4))
+        self.bar_h = bar_h
     end
 end
 
@@ -163,6 +171,10 @@ end
 function FolderCard:paintBand(bb, x, y)
     local w, h, left = self.w, self.band_h, x + self.pad + self.lw
     bb:paintRect(x, y, w, h, Blitbuffer.COLOR_WHITE)
+    if self.bar then
+        h = h - self.bar_h
+        self.bar:paintTo(bb, left, y + h)
+    end
     bb:paintRect(x, y, w, self.lw, Blitbuffer.COLOR_DARK_GRAY)
     local name_h, num_h = self.name_widget:getSize().h, self.num:getSize().h
     local cx, mid                 -- where the count starts, and the middle of its line
@@ -229,7 +241,7 @@ function M.build(name, count, file, w, h, opts)
     opts = opts or {}
     return FolderCard:new{
         w = w, h = h, name = name, count = count, file = file,
-        icon_name = opts.icon, compact = opts.compact, above = opts.above,
+        icon_name = opts.icon, progress = opts.progress, compact = opts.compact, above = opts.above,
     }
 end
 
