@@ -23,7 +23,7 @@ local LuminaWidgets   = require("lumina.ui.widgets")
 local Kit             = require("lumina.ui.home_kit")
 
 local U = Kit.U
-local PANEL = Blitbuffer.COLOR_GRAY_E or Blitbuffer.COLOR_LIGHT_GRAY
+local PANEL = Kit.PANEL
 
 local HomeQuote = {}
 
@@ -44,13 +44,27 @@ local function source(file, max_w)
     return HorizontalGroup:new{ align = "center", name, Kit.grey("  ·  " .. author, 15, left) }
 end
 
+-- The sentence alone in two lines, for the top of Home in one line (home_strip.lua).
+function HomeQuote.line(w, _h, highlight)
+    local probe = TextBoxWidget:new{ text = "A\nA", face = LuminaWidgets.titleFace(15), width = w }
+    local max_h = probe:getSize().h
+    probe:free()
+    local args = { text = highlight.text, face = LuminaWidgets.titleFace(15), width = w, bgcolor = PANEL }
+    local box = TextBoxWidget:new(args)
+    if box:getSize().h <= max_h then return box end
+    box:free()
+    args.height, args.height_overflow_show_ellipsis = max_h, true
+    return TextBoxWidget:new(args)
+end
+
 function HomeQuote.build(o)
     local W, H = o.w, o.h
+    local narrow = W < U(330)      -- two cards side by side
     local mark = TextWidget:new{
-        text = "\u{201C}", face = LuminaWidgets.titleFace(72), fgcolor = Blitbuffer.COLOR_DARK_GRAY,
+        text = "\u{201C}", face = LuminaWidgets.titleFace(narrow and 48 or 72), fgcolor = Blitbuffer.COLOR_DARK_GRAY,
     }
     local mark_w = mark:getSize().w
-    local x = mark_w + U(12)
+    local x = mark_w + U(narrow and 8 or 12)
     local text_w = W - x - U(4)
     local from = source(o.highlight.file, text_w)
     local from_h = from:getSize().h

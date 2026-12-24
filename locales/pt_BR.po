@@ -2856,3 +2856,96 @@ msgstr "1 livro, lido"
 
 msgid "1 book, being read"
 msgstr "1 livro, lendo"
+
+msgid "%d of %d min"
+msgstr "%d de %d min"
+
+msgid "of %s"
+msgstr "de %s"
+
+msgid "to finish"
+msgstr "para terminar"
+
+msgid "Also turned on: %s"
+msgstr "Também ativado: %s"
+
+msgid "Show the top of Home"
+msgstr "Mostrar o topo do Início"
+
+msgid "The grey block over the shelves. Off: the shelves take the whole screen."
+msgstr "O bloco cinza acima das estantes. Desativado: as estantes ocupam a tela toda."
+
+msgid "The shelves take the whole screen."
+msgstr "As estantes ocupam a tela toda."
+
+msgid "One view at a time, two side by side, or everything in one line."
+msgstr "Um cartão por vez, dois lado a lado ou tudo em uma linha."
+
+msgid "One view at a time"
+msgstr "Um cartão por vez"
+
+msgid "Swipe it or tap its arrows to see the others"
+msgstr "Deslize ou toque nas setas para ver os outros"
+
+msgid "Two views side by side"
+msgstr "Dois lado a lado"
+
+msgid "The views you turned on, two by two"
+msgstr "Os cartões que você ativou, de dois em dois"
+
+msgid "In one line"
+msgstr "Em uma linha"
+
+msgid "The first two views, short; more room for the shelves"
+msgstr "Os dois primeiros, resumidos; mais espaço para as estantes"
+
+msgid "The size of its card and what it shows."
+msgstr "O tamanho do cartão e o que ele mostra."
+
+msgid "Cover beside the text"
+msgstr "Capa ao lado do texto"
+
+msgid "Title, page, time left and buttons"
+msgstr "Título, página, tempo que falta e botões"
+
+msgid "Compact"
+msgstr "Compacto"
+
+msgid "Title, percentage and one button to read"
+msgstr "Título, porcentagem e um botão para ler"
+
+msgid "Showcase"
+msgstr "Vitrine"
+
+msgid "A big cover in the middle, with the screen upright"
+msgstr "Capa grande no centro, com a tela em pé"
+
+msgid "The buttons on the card of the current book."
+msgstr "Os botões do cartão do livro atual."
+
+msgid "Three buttons"
+msgstr "Três botões"
+
+msgid "Read now, annotations and edit"
+msgstr "Ler agora, anotações e editar"
+
+msgid "Only Read now"
+msgstr "Só “Ler agora”"
+
+msgid "Hold the card for the annotations and to edit"
+msgstr "Segure o cartão para ver anotações e editar"
+
+msgid "No buttons"
+msgstr "Sem botões"
+
+msgid "Tap the card to read; hold it for the rest"
+msgstr "Toque no cartão para ler; segure para o resto"
+
+msgid "Turn on the views you want and put them in order: they are shown two by two."
+msgstr "Ative as visualizações que quiser e coloque-as em ordem: elas aparecem de duas em duas."
+
+msgid "Turn on the views you want and put them in order: the line shows the first two."
+msgstr "Ative as visualizações que quiser e coloque-as em ordem: a linha mostra as duas primeiras."
+
+msgid "%d days in a row"
+msgstr "%d dias seguidos"

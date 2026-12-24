@@ -1,0 +1,66 @@
+-- Run from the plugin folder: luajit tests/home_look_test.lua
+-- How the top of Home looks (Settings > Home > Top of Home): what is saved, and what Home notices of it.
+package.path = "./?.lua;" .. package.path
+package.preload["lumina.i18n"] = function() return setmetatable({}, { __call = function(_, s) return s end }) end
+local data = {}
+G_reader_settings = {
+    readSetting = function(_, k) return data[k] end,
+    saveSetting = function(_, k, v) data[k] = v end,
+    delSetting = function(_, k) data[k] = nil end,
+}
+local Prefs = require("lumina.data.prefs")
+local function on() return table.concat(Prefs.homeTopEnabled(), ",") end
+local function saved(t) data = { lumina_settings = t } end
+
+-- Nothing chosen: Home as it always was.
+saved(nil)
+assert(Prefs.get("home_top_show") == true, "the top is there")
+assert(Prefs.choice("home_top_layout") == "one" and Prefs.choice("current_layout") == "cover"
+    and Prefs.choice("current_buttons") == "all", "one view at a time, the cover beside the text, three buttons")
+
+-- A word this version does not know is not used.
+saved({ home_top_layout = "circle", current_layout = 7, current_buttons = false })
+assert(Prefs.choice("home_top_layout") == "one" and Prefs.choice("current_layout") == "cover"
+    and Prefs.choice("current_buttons") == "all", "unknown words count as the default")
+
+-- Two views need two: the second one is turned on with the choice, and only when it is missing.
+for _i, layout in ipairs({ "pair", "strip" }) do
+    saved(nil)
+    assert(Prefs.setHomeTopLayout(layout) == "goal" and on() == "current,goal", layout .. ": the goal comes with it")
+    assert(Prefs.setHomeTopLayout(layout) == nil and on() == "current,goal", layout .. ": and only once")
+    saved({ home_top_items = { { id = "goal", enabled = true } } })
+    assert(Prefs.setHomeTopLayout(layout) == "current" and on() == "goal,current", layout .. ": the goal was alone: the book")
+    saved({ home_top_items = { { id = "clock", enabled = true }, { id = "week", enabled = true } } })
+    assert(Prefs.setHomeTopLayout(layout) == nil and on() == "clock,week", layout .. ": two are on already")
+end
+saved(nil)
+assert(Prefs.setHomeTopLayout("one") == nil and on() == "current", "one at a time turns nothing on")
+
+-- Home is drawn again when any of them changes: its signature says so.
+saved(nil)
+local seen = { [Prefs.homeTopSignature()] = true }
+for _i, c in ipairs({
+    { "home_top_show", false }, { "home_top_layout", "pair" }, { "home_top_layout", "strip" },
+    { "current_layout", "compact" }, { "current_layout", "showcase" }, { "current_buttons", "read" }, { "current_buttons", "none" },
+}) do
+    saved(nil)
+    Prefs.set(c[1], c[2])
+    local sig = Prefs.homeTopSignature()
+    assert(not seen[sig], c[1] .. " = " .. tostring(c[2]) .. " changes the signature")
+    seen[sig] = true
+end
+
+-- Every choice of Settings has its drawing and is one that is known.
+local source = assert(io.open("lumina/ui/settings.lua")):read("*a")
+local drawings = assert(io.open("lumina/ui/home_thumb.lua")):read("*a")
+for setting, block in source:match("local HOME_LOOKS = (%b{})"):gmatch("([%w_]+) = (%b{})") do
+    local n = 0
+    for id in block:gmatch('{ "([%w_]+)", _%(') do
+        n = n + 1
+        saved({ [setting] = id })
+        assert(Prefs.choice(setting) == id, setting .. ": " .. id .. " is not known")
+        assert(drawings:find("\n    " .. id .. "%s+= {"), "no drawing for " .. id)
+    end
+    assert(n == 3, setting .. " has three choices")
+end
+print("ok")

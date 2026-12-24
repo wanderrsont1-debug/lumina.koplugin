@@ -19,10 +19,12 @@
 -- centred in the height of the block, well under them. Tapping the card opens the Goals screen of the
 -- statistics (home.lua).
 --
--- HomeGoal.build{ w, h } returns the widget (w x h).
+-- On a card that is not wide (two of them side by side) there is the ring and, beside it, the goal over the
+-- streak. HomeGoal.line(h) is the ring and "13 of 30 min", for the top of Home in one line (home_strip.lua).
+--
+-- HomeGoal.build{ w, h, clear } returns the widget (w x h).
 
 local Blitbuffer      = require("ffi/blitbuffer")
-local CenterContainer = require("ui/widget/container/centercontainer")
 local Geom            = require("ui/geometry")
 local HorizontalGroup = require("ui/widget/horizontalgroup")
 local HorizontalSpan  = require("ui/widget/horizontalspan")
@@ -31,7 +33,6 @@ local OverlapGroup    = require("ui/widget/overlapgroup")
 local RightContainer  = require("ui/widget/container/rightcontainer")
 local VerticalGroup   = require("ui/widget/verticalgroup")
 local VerticalSpan    = require("ui/widget/verticalspan")
-local Widget          = require("ui/widget/widget")
 local logger          = require("logger")
 local _               = require("lumina.i18n")
 local LuminaPrefs     = require("lumina.data.prefs")
@@ -40,45 +41,13 @@ local LuminaWidgets   = require("lumina.ui.widgets")
 local OptionSheet     = require("lumina.ui.option_sheet")
 local Kit             = require("lumina.ui.home_kit")
 
-local BLACK, WHITE = Blitbuffer.COLOR_BLACK, Blitbuffer.COLOR_WHITE
-local LINE = Blitbuffer.COLOR_LIGHT_GRAY                              -- the empty part of the ring
+local BLACK = Blitbuffer.COLOR_BLACK
 
 local HomeGoal = {}
 
 local U, grey, fitText, durationText, daysText, messageCard =
     Kit.U, Kit.grey, Kit.fit, Kit.duration, Kit.days, Kit.message
 local function clamp(v, lo, hi) return math.max(lo, math.min(hi, v)) end
-
--- ── Small shapes (the same as in ui/general_stats.lua, which keeps its own copies) ──
-
--- The ring: a grey track and, over it, the part reached in black, from the top, clockwise.
-local Ring = Widget:extend{ size = 0, thickness = 0, fraction = 0 }
-
-function Ring:getSize() return Geom:new{ w = self.size, h = self.size } end
-
-function Ring:paintTo(bb, x, y)
-    self.dimen = Geom:new{ x = x, y = y, w = self.size, h = self.size }
-    local t = math.max(2, self.thickness)
-    local outer = math.floor(self.size / 2)
-    local cx, cy = x + outer, y + outer
-    pcall(function()
-        bb:paintCircle(cx, cy, outer, LINE, t)
-        local f = clamp(self.fraction or 0, 0, 1)
-        if f <= 0 then return end
-        if f >= 1 then
-            bb:paintCircle(cx, cy, outer, BLACK, t)
-            return
-        end
-        local r = outer - t / 2
-        local n = math.max(24, math.ceil(2 * math.pi * r / math.max(1, t / 3)))
-        local steps = math.max(1, math.floor(n * f))
-        local dot = math.max(1, math.floor(t / 2))
-        for i = 0, steps do
-            local a = -math.pi / 2 + 2 * math.pi * f * (i / steps)
-            bb:paintCircle(math.floor(cx + r * math.cos(a) + 0.5), math.floor(cy + r * math.sin(a) + 0.5), dot, BLACK)
-        end
-    end)
-end
 
 -- ── The card ──
 
@@ -155,28 +124,80 @@ local function rightColumn(text_w, today_s, goal_s, books)
     return col
 end
 
--- The ring, the numbers, the streak and the books of the year, centred in a `W` x `area_h` area.
-local function statsArea(W, area_h, wk, books)
-    local st = LuminaStats.streaks()
-    local streak = st and tonumber(st.current) or 0
-
+-- What was read today, the goal (both in seconds) and how much of it that is.
+local function today(wk)
     local goal_s = (tonumber(LuminaPrefs.get("goal_daily_min")) or 30) * 60
     local today_s = 0
-    for _i, b in ipairs(wk.buckets) do
+    for _i, b in ipairs(wk and wk.buckets or {}) do
         if b.current then today_s = b.seconds end
     end
-    local frac = math.min(1, today_s / goal_s)
+    return today_s, goal_s, math.min(1, today_s / goal_s)
+end
+
+local function currentStreak()
+    local st = LuminaStats.streaks()
+    return st and tonumber(st.current) or 0
+end
+
+local function percentOf(frac) return math.floor(frac * 100 + 0.5) .. "%" end
+
+-- The card when it is not wide.
+local function narrow(o, wk)
+    local W, H, clear = o.w, o.h, o.clear or 0
+    local today_s, goal_s, frac = today(wk)
+    local size = clamp(math.min(H - 2 * clear, math.floor(W * 0.42)), U(44), U(120))
+    local thick = math.max(U(5), math.floor(size / 9))
+    local pct = fitText(percentOf(frac), { 22, 20, 18, 16, 14, 12 }, size - 2 * thick - U(6), { bold = true })
+    local w = W - size - U(16)
+    local flame, days = U(18), currentStreak()
+    -- "7 days in a row", or only "7 days" where there is no room for it
+    local streak
+    for size = 14, 12, -1 do
+        if streak then streak:free() end
+        streak = Kit.text(string.format(days == 1 and _("%d day") or _("%d days in a row"), days), size, { bold = true })
+        if streak:getSize().w <= w - flame - U(4) then break end
+    end
+    if streak:getSize().w > w - flame - U(4) then
+        streak:free()
+        streak = fitText(daysText(days), { 16, 15, 14, 13 }, w - flame - U(4), { bold = true })
+    end
+    local col = VerticalGroup:new{
+        align = "left",
+        grey(_("Daily goal"), 14, w),
+        VerticalSpan:new{ width = U(1) },
+        fitText(durationText(today_s), { 26, 24, 22, 20, 18, 16 }, w, { bold = true }),
+        grey(string.format(_("of %s"), durationText(goal_s)), 14, w),
+        VerticalSpan:new{ width = U(9) },
+        HorizontalGroup:new{
+            align = "center", Kit.icon("flame", flame), HorizontalSpan:new{ width = U(4) }, streak,
+        },
+    }
+    return LuminaWidgets.fixed(W, H, HorizontalGroup:new{
+        align = "top",
+        Kit.middle(H, Kit.ring(size, thick, frac, pct)), HorizontalSpan:new{ width = U(16) }, Kit.middle(H, col),
+    })
+end
+
+function HomeGoal.line(_h)
+    local ok, wk = pcall(function() return LuminaStats.exists() and LuminaStats.general("week", nil, 0) or nil end)
+    local today_s, goal_s, frac = today(ok and wk or nil)
+    return HorizontalGroup:new{
+        align = "center", Kit.ring(U(30), U(5), frac), HorizontalSpan:new{ width = U(8) },
+        Kit.text(string.format(_("%d of %d min"), math.floor(today_s / 60 + 0.5), math.floor(goal_s / 60 + 0.5)), 14),
+    }
+end
+
+-- The ring, the numbers, the streak and the books of the year, centred in a `W` x `area_h` area.
+local function statsArea(W, area_h, wk, books)
+    local streak = currentStreak()
+    local today_s, goal_s, frac = today(wk)
 
     -- a medium ring: what the card has, never wider than 37% of it and never bigger than 158 dp
     local ring_size = clamp(math.min(area_h - U(4), math.floor(W * 0.37)), U(44), U(158))
     local thick = math.max(U(5), math.floor(ring_size / 9))
-    local pct = fitText(math.floor(frac * 100 + 0.5) .. "%", { 26, 24, 22, 20, 18, 16, 14, 12 },
+    local pct = fitText(percentOf(frac), { 26, 24, 22, 20, 18, 16, 14, 12 },
         ring_size - 2 * thick - U(6), { bold = true })
-    local ring_box = OverlapGroup:new{
-        dimen = Geom:new{ w = ring_size, h = ring_size },
-        Ring:new{ size = ring_size, thickness = thick, fraction = frac },
-        CenterContainer:new{ dimen = Geom:new{ w = ring_size, h = ring_size }, pct },
-    }
+    local ring_box = Kit.ring(ring_size, thick, frac, pct)
 
     local streak_t = streakBlock(streak, U(110))
     local streak_w = streak_t:getSize().w
@@ -226,6 +247,7 @@ function HomeGoal.build(o)
         if not wk or not wk.buckets or #wk.buckets == 0 then
             return messageCard(W, H, _("Nothing to show yet."))
         end
+        if W < U(420) then return narrow(o, wk) end
         return LuminaWidgets.fixed(W, H, statsArea(W, H, wk, booksThisYear()))
     end)
     if ok and card then return card end

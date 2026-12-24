@@ -42,6 +42,7 @@ function CoverBadge.inset() return Screen:scaleBySize(5) end
 CoverBadge.Overlay = Widget:extend{
     w = 0, h = 0, rect = nil, more = nil, more_size = 0,
     path = nil,  -- the book's file; used to show the "Opening" pill
+    group = nil, -- a name for CoverBadge.forget
 }
 
 -- ── The pill ────────────────────────────────────────────────────────────────
@@ -121,6 +122,14 @@ function CoverBadge.setOpening(path, screen, pos)
         return true
     end
     return false
+end
+
+-- The overlays of a `group` are not on the screen any more: whoever drew them draws something else
+-- there now. (Until the memory is cleaned they would still be found, and get a pill nobody sees.)
+function CoverBadge.forget(group)
+    for ov in pairs(seen) do
+        if ov.group == group then seen[ov] = nil end
+    end
 end
 
 -- The screen area of the cover that shows the "Opening" pill, or nil.

@@ -9,6 +9,8 @@
 
 local Blitbuffer    = require("ffi/blitbuffer")
 local Geom          = require("ui/geometry")
+local HorizontalGroup = require("ui/widget/horizontalgroup")
+local HorizontalSpan = require("ui/widget/horizontalspan")
 local Widget        = require("ui/widget/widget")
 local _             = require("lumina.i18n")
 local LuminaDates   = require("lumina.data.dates")
@@ -17,6 +19,7 @@ local LuminaStats   = require("lumina.data.stats")
 local Kit           = require("lumina.ui.home_kit")
 
 local U = Kit.U
+local EDGE = Blitbuffer.Color8(0xC4)      -- a day that has not come yet
 local LEVELS = {
     [0] = Blitbuffer.COLOR_WHITE,
     Blitbuffer.Color8(0xBB), Blitbuffer.Color8(0x77), Blitbuffer.COLOR_BLACK,
@@ -25,6 +28,8 @@ local LEVELS = {
 local HomeCalendar = {}
 
 HomeCalendar.signature = Kit.statsSignature
+
+local function goalSeconds() return (tonumber(LuminaPrefs.get("goal_daily_min")) or 30) * 60 end
 
 -- 0 nothing, 1 some reading, 2 half of the goal, 3 the goal.
 local function levelOf(seconds, goal)
@@ -101,11 +106,40 @@ local function weeksData(count, goal)
     return weeks, read_days
 end
 
+-- The seven days of this week side by side: what is still to come, only its edge.
+local Days = Widget:extend{ cell = 0, gap = 0, days = nil }
+
+function Days:getSize() return Geom:new{ w = 7 * self.cell + 6 * self.gap, h = self.cell } end
+
+function Days:paintTo(bb, x, y)
+    self.dimen = Geom:new{ x = x, y = y, w = 7 * self.cell + 6 * self.gap, h = self.cell }
+    local radius, line = math.max(2, math.floor(self.cell / 5)), math.max(2, U(1.5))
+    for i = 1, 7 do
+        local day, left = self.days[i], x + (i - 1) * (self.cell + self.gap)
+        local edge = not day and EDGE or (day.today and day.level < 3 and LEVELS[3]) or nil
+        bb:paintRoundedRect(left, y, self.cell, self.cell, edge or LEVELS[day.level], radius)
+        if edge then
+            bb:paintRoundedRect(left + line, y + line, self.cell - 2 * line, self.cell - 2 * line,
+                day and LEVELS[day.level] or Kit.PANEL, math.max(1, radius - line))
+        end
+    end
+end
+
+-- This week and how many of its days had reading, for the top of Home in one line (home_strip.lua).
+function HomeCalendar.line(_h)
+    local weeks, read_days
+    if LuminaStats.exists() then weeks, read_days = weeksData(1, goalSeconds()) end
+    return HorizontalGroup:new{
+        align = "center", Days:new{ cell = U(16), gap = U(4), days = weeks and weeks[1] or {} },
+        HorizontalSpan:new{ width = U(10) }, Kit.text(Kit.days(read_days or 0), 14, { bold = true }),
+    }
+end
+
 function HomeCalendar.build(o)
     if not (LuminaStats.exists() and LuminaStats.hasData()) then
         return Kit.message(o.w, o.h, _("Nothing to show yet."))
     end
-    local goal = (tonumber(LuminaPrefs.get("goal_daily_min")) or 30) * 60
+    local goal = goalSeconds()
     local count, read_days
     return (Kit.split(o, function(w, h)
         local probe = Kit.grey("Ag", 12)

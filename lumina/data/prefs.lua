@@ -30,6 +30,11 @@ local DEFAULTS = {
     -- that mentions the time (off by default),
     -- "goal" the daily goal with the last 7 days and the streak (see ui/home_goal.lua; off by default).
     home_top           = "current",
+    -- How it looks (the same page of Settings; see CHOICES below for what each one can be):
+    home_top_show      = true,           -- off: no top, the shelves take the whole screen
+    home_top_layout    = "one",          -- one view at a time, a "pair" side by side, or a "strip" of one line
+    current_layout     = "cover",        -- the Current book card: "cover" beside the text, "compact" or "showcase"
+    current_buttons    = "all",          -- its buttons: "all" three, "read" (only Read now) or "none"
     -- Status bar clock (see data/clock.lua). The 12 / 24-hour choice is not
     -- here: the clock follows KOReader's own setting.
     clock_layout       = "time",         -- "time", "day_time", "time_date", "time_numeric", "date", "two_lines" or "custom"
@@ -54,6 +59,14 @@ local DEFAULTS = {
     end_of_book        = true,           -- Lumina's page when a book ends (see ui/end_of_book.lua)
 }
 
+-- The settings that are one of a few words. A saved word that is not one of them (an older or a newer
+-- Lumina wrote it) counts as the default.
+local CHOICES = {
+    home_top_layout = { one = true, pair = true, strip = true },
+    current_layout  = { cover = true, compact = true, showcase = true },
+    current_buttons = { all = true, read = true, none = true },
+}
+
 local function all()
     local t = G_reader_settings and G_reader_settings:readSetting(KEY)
     if type(t) ~= "table" then t = {} end
@@ -64,6 +77,12 @@ function LuminaPrefs.get(name)
     local v = all()[name]
     if v == nil then return DEFAULTS[name] end
     return v
+end
+
+-- The same for one of CHOICES: always a word that is known.
+function LuminaPrefs.choice(name)
+    local v = LuminaPrefs.get(name)
+    return CHOICES[name][v] and v or DEFAULTS[name]
 end
 
 -- Saves one setting. nil goes back to the default.
@@ -184,6 +203,16 @@ function LuminaPrefs.setHomeTopEnabled(id, on)
     return false
 end
 
+-- How the top of Home shows its views. Two at a time need two: with only one on, another is turned on
+-- with it (the daily goal, or the current book). Returns the one that was, or nil.
+function LuminaPrefs.setHomeTopLayout(layout)
+    LuminaPrefs.set("home_top_layout", layout)
+    local on = LuminaPrefs.homeTopEnabled()
+    if layout == "one" or #on > 1 then return nil end
+    local other = on[1] == "goal" and "current" or "goal"
+    return LuminaPrefs.setHomeTopEnabled(other, true) and other or nil
+end
+
 function LuminaPrefs.moveHomeTop(id, dir)
     local list = LuminaPrefs.homeTopList()
     local idx
@@ -202,6 +231,10 @@ function LuminaPrefs.homeTopSignature()
     local parts = {}
     for _i, e in ipairs(LuminaPrefs.homeTopList()) do
         parts[#parts + 1] = e.id .. (e.enabled and "+" or "-")
+    end
+    parts[#parts + 1] = tostring(LuminaPrefs.get("home_top_show"))
+    for _i, name in ipairs({ "home_top_layout", "current_layout", "current_buttons" }) do
+        parts[#parts + 1] = LuminaPrefs.choice(name)
     end
     return table.concat(parts, "|")
 end

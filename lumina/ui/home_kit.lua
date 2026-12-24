@@ -9,24 +9,41 @@
 --   Kit.big(str, max_w)            the number that matters, in bold
 --   Kit.duration(seconds), Kit.days(n)   "1 h 5 min", "3 days"
 --   Kit.message(w, h, message)     a card with only a message
---   Kit.split(o, chart, rows)      a drawing at the left and a column of texts beside it
+--   Kit.split(o, chart, rows)      a drawing at the left and a column of texts beside it (over it, on a
+--                                  card that is not wide)
+--   Kit.pill(w, h, color, child), Kit.bar(w, h, frac)   a rounded box; how far something is
+--   Kit.ring(size, thick, frac, child)                  the same as a ring, with something inside
+--   Kit.icon(name, size, white)    an icon
+--   Kit.title(str, tries, w, align)   a title in the first of { size, lines } that shows it whole
+--   Kit.middle(h, child)           centred in the height, at the left
 --   Kit.statsSignature()           changes when the numbers of a card may have
 
+local Blitbuffer      = require("ffi/blitbuffer")
 local CenterContainer = require("ui/widget/container/centercontainer")
 local Device          = require("device")
+local FrameContainer  = require("ui/widget/container/framecontainer")
 local Geom            = require("ui/geometry")
+local HorizontalSpan  = require("ui/widget/horizontalspan")
 local OverlapGroup    = require("ui/widget/overlapgroup")
+local TextBoxWidget   = require("ui/widget/textboxwidget")
 local TextWidget      = require("ui/widget/textwidget")
 local VerticalGroup   = require("ui/widget/verticalgroup")
 local VerticalSpan    = require("ui/widget/verticalspan")
+local Widget          = require("ui/widget/widget")
 local lfs             = require("libs/libkoreader-lfs")
 local _               = require("lumina.i18n")
 local LuminaPrefs     = require("lumina.data.prefs")
 local LuminaWidgets   = require("lumina.ui.widgets")
+local OptionSheet     = require("lumina.ui.option_sheet")
 
 local Screen = Device.screen
+local BLACK  = Blitbuffer.COLOR_BLACK
 
-local Kit = {}
+local Kit = {
+    PANEL = Blitbuffer.COLOR_GRAY_E or Blitbuffer.COLOR_LIGHT_GRAY,   -- the block the cards stand on
+    PILL  = Blitbuffer.Color8(0xD6),                                  -- a grey button on it
+    TRACK = Blitbuffer.Color8(0xC4),                                  -- the empty part of a bar on it
+}
 
 local function U(n) return Screen:scaleBySize(n) end
 Kit.U = U
@@ -85,6 +102,123 @@ function Kit.message(w, h, message)
     return CenterContainer:new{ dimen = Geom:new{ w = w, h = h }, t }
 end
 
+-- ── Small shapes ──
+
+function Kit.middle(h, child)
+    return VerticalGroup:new{
+        align = "left", VerticalSpan:new{ width = math.max(0, math.floor((h - child:getSize().h) / 2)) }, child,
+    }
+end
+
+function Kit.icon(name, size, white)
+    local icon = OptionSheet.iconWidget(name, size, BLACK)
+    return white and LuminaWidgets.inverted(icon) or icon
+end
+
+function Kit.pill(w, h, color, child)
+    return FrameContainer:new{
+        bordersize = 0, padding = 0, radius = math.floor(h / 2), background = color,
+        CenterContainer:new{ dimen = Geom:new{ w = w, h = h }, child or HorizontalSpan:new{ width = 0 } },
+    }
+end
+
+function Kit.bar(w, h, frac, color)
+    local track = Kit.pill(w, h, color or Kit.TRACK)
+    if frac <= 0 then return track end
+    return OverlapGroup:new{
+        dimen = Geom:new{ w = w, h = h }, track, Kit.pill(math.max(h, math.floor(w * math.min(1, frac))), h, BLACK),
+    }
+end
+
+-- A grey track and, over it, the part reached in black, from the top, clockwise.
+local Ring = Widget:extend{ size = 0, thickness = 0, fraction = 0 }
+
+function Ring:getSize() return Geom:new{ w = self.size, h = self.size } end
+
+function Ring:paintTo(bb, x, y)
+    self.dimen = Geom:new{ x = x, y = y, w = self.size, h = self.size }
+    local t = math.max(2, self.thickness)
+    local outer = math.floor(self.size / 2)
+    local cx, cy = x + outer, y + outer
+    pcall(function()
+        bb:paintCircle(cx, cy, outer, Blitbuffer.COLOR_LIGHT_GRAY, t)
+        local f = math.max(0, math.min(1, self.fraction or 0))
+        if f <= 0 then return end
+        if f >= 1 then
+            bb:paintCircle(cx, cy, outer, BLACK, t)
+            return
+        end
+        local r = outer - t / 2
+        local n = math.max(24, math.ceil(2 * math.pi * r / math.max(1, t / 3)))
+        local steps = math.max(1, math.floor(n * f))
+        local dot = math.max(1, math.floor(t / 2))
+        for i = 0, steps do
+            local a = -math.pi / 2 + 2 * math.pi * f * (i / steps)
+            bb:paintCircle(math.floor(cx + r * math.cos(a) + 0.5), math.floor(cy + r * math.sin(a) + 0.5), dot, BLACK)
+        end
+    end)
+end
+
+function Kit.ring(size, thickness, fraction, child)
+    local dimen = Geom:new{ w = size, h = size }
+    return OverlapGroup:new{
+        dimen = dimen, Ring:new{ size = size, thickness = thickness, fraction = fraction },
+        CenterContainer:new{ dimen = dimen:copy(), child or HorizontalSpan:new{ width = 0 } },
+    }
+end
+
+-- A title in the serif of the titles, in the first of `tries` ({ size, lines }) that shows it whole; in the
+-- last one it is cut. Returns the widget and whether it was.
+function Kit.title(str, tries, w, align)
+    for i, try in ipairs(tries) do
+        local args = {
+            text = str, face = LuminaWidgets.titleFace(try[1]), bold = true, width = w,
+            bgcolor = Kit.PANEL, alignment = align or "left",
+        }
+        local probe = TextBoxWidget:new{ text = "A" .. ("\nA"):rep(try[2] - 1), face = args.face, bold = true, width = w }
+        local max_h = probe:getSize().h
+        probe:free()
+        local box = TextBoxWidget:new(args)
+        if box:getSize().h <= max_h then return box, false end
+        box:free()
+        if i == #tries then
+            args.height, args.height_overflow_show_ellipsis = max_h, true
+            return TextBoxWidget:new(args), true
+        end
+    end
+end
+
+-- The same in one line, as wide as its text.
+function Kit.titleLine(str, sizes, max_w)
+    for i, size in ipairs(sizes) do
+        local last = i == #sizes
+        local t = TextWidget:new{
+            text = str, face = LuminaWidgets.titleFace(size), bold = true, max_width = last and max_w or nil,
+        }
+        if last or t:getSize().w <= max_w then return t end
+        t:free()
+    end
+end
+
+-- A card that is not wide: the two texts that matter the most over the drawing.
+local function stacked(o, chart, rows)
+    local W, H, clear = o.w, o.h, o.clear or 0
+    local gap = U(8)
+    local a, b = Kit.grey("Ag", 15), Kit.big("0", W)
+    local head = a:getSize().h + b:getSize().h
+    a:free()
+    b:free()
+    local drawing = chart(W, H - clear - head - gap)
+    local ds = drawing:getSize()
+    local list = rows(W)
+    local col = VerticalGroup:new{ align = "left", list[1], list[2] }
+    for i = 3, #list do list[i]:free() end
+    local y = clear + math.floor(math.max(0, H - clear - head - gap - ds.h) / 2)
+    col.overlap_offset = { 0, y }
+    drawing.overlap_offset = { math.floor((W - ds.w) / 2), y + head + gap }
+    return OverlapGroup:new{ dimen = Geom:new{ w = W, h = H }, col, drawing }
+end
+
 -- A drawing at the left, 62% of the card, and beside it a column of texts, both centred.
 --   o            { w, h, clear }: `clear` is what the marks of the views take at the top right
 --   chart(w, h)  the drawing, at most this big
@@ -92,6 +226,7 @@ end
 -- (chart is called first: rows can say what it found.)
 function Kit.split(o, chart, rows)
     local W, H = o.w, o.h
+    if W < 2 * H then return stacked(o, chart, rows) end
     local gap = U(22)
     local drawing = chart(math.floor(W * 0.62), H)
     local ds = drawing:getSize()

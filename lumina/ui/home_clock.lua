@@ -15,9 +15,12 @@
 local Blitbuffer      = require("ffi/blitbuffer")
 local Device          = require("device")
 local Geom            = require("ui/geometry")
+local HorizontalGroup = require("ui/widget/horizontalgroup")
+local HorizontalSpan  = require("ui/widget/horizontalspan")
 local LineWidget      = require("ui/widget/linewidget")
 local OverlapGroup    = require("ui/widget/overlapgroup")
 local TextWidget      = require("ui/widget/textwidget")
+local VerticalGroup   = require("ui/widget/verticalgroup")
 local _               = require("lumina.i18n")
 local LuminaClock     = require("lumina.data.clock")
 local LuminaFonts     = require("lumina.data.fonts")
@@ -117,7 +120,16 @@ end
 local function plain(W, H, now)
     -- as big as the height lets it be: the card is lower with the screen held sideways
     local time, top, digits = timeWidget(now, math.min(104, math.floor(H / U(100) * 70)), W * 0.8)
-    local date = TextWidget:new{ text = dateText(_("%A, %B %e"), now), face = LuminaWidgets.face(20), max_width = W }
+    local date
+    for _i, size in ipairs({ 20, 18, 16, 15, 14 }) do     -- (smaller on a narrow card, before it is cut)
+        if date then free(date) end
+        date = TextWidget:new{ text = dateText(_("%A, %B %e"), now), face = LuminaWidgets.face(size) }
+        if date:getSize().w <= W then break end
+    end
+    if date:getSize().w > W then
+        free(date)
+        date = TextWidget:new{ text = dateText(_("%A, %B %e"), now), face = LuminaWidgets.face(14), max_width = W }
+    end
     return timeOver(W, H, time, top, digits, { date }, U(18), true)
 end
 
@@ -149,6 +161,20 @@ local function withQuote(W, H, now)
     return OverlapGroup:new{ dimen = Geom:new{ w = W, h = H }, left, rule, quote }
 end
 
+-- The time and the day beside it, for the top of Home in one line (home_strip.lua).
+function HomeClock.line(now, max_w)
+    local time = TextWidget:new{ text = LuminaClock.timeText(now), face = LuminaWidgets.titleFace(26) }
+    local left = max_w and math.max(U(20), max_w - time:getSize().w - U(12)) or nil
+    return HorizontalGroup:new{
+        align = "center", time, HorizontalSpan:new{ width = U(12) },
+        VerticalGroup:new{
+            align = "left",
+            TextWidget:new{ text = LuminaClock.expand("%A", now), face = LuminaWidgets.face(14), bold = true, max_width = left },
+            TextWidget:new{ text = dateText(_("%B %e"), now), face = LuminaWidgets.secondaryFace(13), max_width = left },
+        },
+    }
+end
+
 function HomeClock.signature()
     return table.concat({
         LuminaFonts.signature(), tostring(LuminaPrefs.get("clock_quote") == true), tostring(LuminaClock.clock24()),
@@ -157,7 +183,8 @@ end
 
 -- Options (o): w, h (the size of the card), now (default: now).
 function HomeClock.build(o)
-    local card = LuminaPrefs.get("clock_quote") == true and withQuote or plain
+    -- (beside another card there is no room for the line from a book)
+    local card = LuminaPrefs.get("clock_quote") == true and o.w >= U(420) and withQuote or plain
     return LuminaWidgets.fixed(o.w, o.h, card(o.w, o.h, o.now or os.time()))
 end
 

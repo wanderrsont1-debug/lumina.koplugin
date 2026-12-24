@@ -43,6 +43,7 @@
 -- what order). "action_center" is the Action center's switch (off by default) and
 -- "center_items" what it shows and in what order: its buttons, its sliders, your actions
 -- (with "center_action:<id>": shown on Home, shown in documents) and the Hide button.
+-- "look:<setting>" is one choice of how the top of Home looks (see HOME_LOOKS).
 -- "koreader_menus" lists the tabs of KOReader's menu and "kor:..." are their pages, drawn
 -- from KOReader's own rows (ui/koreader_pages.lua), so all its settings are here too.
 
@@ -89,6 +90,30 @@ local BATTERY_LABELS = { fill = _("Fill"), percent = _("Percentage") }
 local HOME_TOP_LABELS = {
     current = _("Current book"), goal = _("Daily goal"), quote = _("Highlight of the day"),
     week = _("Your week"), calendar = _("Reading calendar"), clock = _("Clock"),
+}
+-- The choices of how the top of Home looks: { setting, what it is called, its explanation, { id, name, under it } }
+local HOME_LOOKS = {
+    home_top_layout = {
+        title = _("Format"), icon = "adjust.svg",
+        desc = _("One view at a time, two side by side, or everything in one line."),
+        { "one", _("One view at a time"), _("Swipe it or tap its arrows to see the others") },
+        { "pair", _("Two views side by side"), _("The views you turned on, two by two") },
+        { "strip", _("In one line"), _("The first two views, short; more room for the shelves") },
+    },
+    current_layout = {
+        title = _("Current book"), icon = "book-open-text.svg",
+        desc = _("The size of its card and what it shows."),
+        { "cover", _("Cover beside the text"), _("Title, page, time left and buttons") },
+        { "compact", _("Compact"), _("Title, percentage and one button to read") },
+        { "showcase", _("Showcase"), _("A big cover in the middle, with the screen upright") },
+    },
+    current_buttons = {
+        title = _("Buttons"), icon = "square.svg",
+        desc = _("The buttons on the card of the current book."),
+        { "all", _("Three buttons"), _("Read now, annotations and edit") },
+        { "read", _("Only Read now"), _("Hold the card for the annotations and to edit") },
+        { "none", _("No buttons"), _("Tap the card to read; hold it for the rest") },
+    },
 }
 local SLEEP_LABELS = {
     cover = _("Featured cover"), quote = _("Highlight of the day"), reading = _("My reading"),
@@ -418,6 +443,7 @@ function LuminaSettings:getPageDefinition(page_id)
                 {
                     text = _("Top of Home"), icon = "house.svg", kind = "submenu", target = "home_top",
                     value = (function()
+                        if LuminaPrefs.get("home_top_show") == false then return _("Off") end
                         local out = {}
                         for _i, id in ipairs(LuminaPrefs.homeTopEnabled()) do
                             if HOME_TOP_LABELS[id] then out[#out + 1] = HOME_TOP_LABELS[id] end
@@ -1272,12 +1298,38 @@ function LuminaSettings:getPageDefinition(page_id)
         return { title = _("Stable pages"), items = items }
     elseif page_id == "home_top" then
         local list = LuminaPrefs.homeTopList()
+        local layout = LuminaPrefs.choice("home_top_layout")
         local items = {
             {
-                kind = "note",
-                text = _("Turn on the views you want and put them in order. The first one is shown when Home opens; swipe it or tap its arrows to switch."),
+                text = _("Show the top of Home"), icon = "house.svg", kind = "toggle", setting = "home_top_show", default = true,
+                desc = _("The grey block over the shelves. Off: the shelves take the whole screen."),
             },
-            { section = _("Views") },
+        }
+        if LuminaPrefs.get("home_top_show") == false then
+            items[2] = { kind = "note", text = _("The shelves take the whole screen.") }
+            return { title = _("Top of Home"), items = items }
+        end
+        -- Only the choices that change something: the card of the current book has other shapes when it is
+        -- alone, and the compact one has its own button.
+        local looks = { "home_top_layout" }
+        if layout == "one" then looks[2] = "current_layout" end
+        if layout == "one" and LuminaPrefs.choice("current_layout") ~= "compact" then looks[3] = "current_buttons" end
+        for _i, name in ipairs(looks) do
+            local look = HOME_LOOKS[name]
+            local value
+            for _j, o in ipairs(look) do
+                if o[1] == LuminaPrefs.choice(name) then value = o[2] end
+            end
+            items[#items + 1] = {
+                text = look.title, icon = look.icon, kind = "submenu", target = "look:" .. name, value = value, desc = look.desc,
+            }
+        end
+        items[#items + 1] = { section = _("Views") }
+        items[#items + 1] = {
+            kind = "note",
+            text = layout == "one" and _("Turn on the views you want and put them in order. The first one is shown when Home opens; swipe it or tap its arrows to switch.")
+                or layout == "pair" and _("Turn on the views you want and put them in order: they are shown two by two.")
+                or _("Turn on the views you want and put them in order: the line shows the first two."),
         }
         for i, entry in ipairs(list) do
             items[#items + 1] = {
@@ -1300,6 +1352,27 @@ function LuminaSettings:getPageDefinition(page_id)
             text = _("Beside the clock, a line from a book that mentions the time. The lines are only in English."),
         }
         return { title = _("Top of Home"), items = items }
+    elseif page_id:sub(1, 5) == "look:" then
+        local name = page_id:sub(6)
+        local look, items = HOME_LOOKS[name], {}
+        for _i, o in ipairs(look) do
+            local id = o[1]
+            items[#items + 1] = {
+                text = o[2], sub = o[3], kind = "radio", stay = true, checked = id == LuminaPrefs.choice(name),
+                thumb = function(w, h) return require("lumina.ui.home_thumb").of(id, w, h) end,
+                thumb_w = name == "current_buttons" and 72 or 48, thumb_h = name == "current_buttons" and 48 or 64,
+                on_pick = function()
+                    if name == "home_top_layout" then
+                        local also = LuminaPrefs.setHomeTopLayout(id)
+                        if also then Toast.show(string.format(_("Also turned on: %s"), HOME_TOP_LABELS[also])) end
+                    else
+                        LuminaPrefs.set(name, id)
+                    end
+                    self:refresh()
+                end,
+            }
+        end
+        return { title = look.title, items = items }
     elseif page_id == "sleep_screen" then
         local items = {}
         local current = LuminaPrefs.get("sleep_screen")

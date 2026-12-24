@@ -10,6 +10,8 @@
 
 local Blitbuffer    = require("ffi/blitbuffer")
 local Geom          = require("ui/geometry")
+local HorizontalGroup = require("ui/widget/horizontalgroup")
+local HorizontalSpan = require("ui/widget/horizontalspan")
 local Widget        = require("ui/widget/widget")
 local _             = require("lumina.i18n")
 local LuminaPrefs   = require("lumina.data.prefs")
@@ -27,12 +29,13 @@ HomeWeek.signature = Kit.statsSignature
 
 function HomeWeek.load() LuminaStats.general("week", true, 0) end
 
-local Bars = Widget:extend{ width = 0, height = 0, days = nil, goal = 0 }
+-- (plain: only the bars, without the line of the goal and the letters of the days)
+local Bars = Widget:extend{ width = 0, height = 0, days = nil, goal = 0, plain = false }
 
 function Bars:init()
     self.dimen = Geom:new{ w = self.width, h = self.height }
     self.labels = {}
-    for i, d in ipairs(self.days) do
+    for i, d in ipairs(self.plain and {} or self.days) do
         self.labels[i] = d.current and Kit.text(d.label, 14, { bold = true }) or Kit.grey(d.label, 14)
     end
 end
@@ -44,14 +47,15 @@ function Bars:paintTo(bb, x, y)
     local n = #self.days
     local col = self.width / n
     local bar_w = math.min(U(24), math.floor(col * 0.62))
-    local base = y + self.height - self.labels[1]:getSize().h - U(4)
+    local base = y + self.height - (self.plain and 0 or self.labels[1]:getSize().h + U(4))
     local room = base - y
     -- the goal is never at the very top, so its line does not look like the edge of the card
-    local max_v = self.goal * 1.15
+    -- (without the line, the best day is what the others are measured by)
+    local max_v = self.plain and 1 or self.goal * 1.15
     for _i, d in ipairs(self.days) do max_v = math.max(max_v, d.seconds) end
     local goal_y = base - math.floor(room * self.goal / max_v)
     local dash = U(3)
-    for dx = 0, self.width - dash, 2 * dash do
+    for dx = 0, self.plain and -1 or self.width - dash, 2 * dash do
         bb:paintRect(x + dx, goal_y, dash, math.max(2, U(1)), Blitbuffer.COLOR_DARK_GRAY)
     end
     for i, d in ipairs(self.days) do
@@ -61,16 +65,32 @@ function Bars:paintTo(bb, x, y)
             local h = math.max(bar_w, math.floor(room * d.seconds / max_v))
             bb:paintRoundedRect(left, base - h, bar_w, h, d.current and BLACK or BAR, math.floor(bar_w / 2))
         else
-            local dot = U(6)
+            local dot = math.min(U(6), bar_w)
             bb:paintRoundedRect(cx - math.floor(dot / 2), base - dot, dot, dot, EMPTY, math.floor(dot / 2))
         end
         local label = self.labels[i]
-        label:paintTo(bb, cx - math.floor(label:getSize().w / 2), y + self.height - label:getSize().h)
+        if label then
+            label:paintTo(bb, cx - math.floor(label:getSize().w / 2), y + self.height - label:getSize().h)
+        end
     end
 end
 
 function Bars:free()
     for _i, l in ipairs(self.labels or {}) do l:free() end
+end
+
+local function goalSeconds() return (tonumber(LuminaPrefs.get("goal_daily_min")) or 30) * 60 end
+
+-- The bars and the time read, for the top of Home in one line (home_strip.lua).
+function HomeWeek.line(_h)
+    local wk = LuminaStats.exists() and LuminaStats.general("week", nil, 0) or nil
+    local row = HorizontalGroup:new{ align = "center" }
+    if wk and wk.buckets and #wk.buckets > 0 then
+        row[1] = Bars:new{ width = U(78), height = U(32), days = wk.buckets, goal = goalSeconds(), plain = true }
+        row[2] = HorizontalSpan:new{ width = U(10) }
+    end
+    row[#row + 1] = Kit.text(Kit.duration(wk and wk.seconds), 14, { bold = true })
+    return row
 end
 
 function HomeWeek.build(o)
@@ -81,7 +101,7 @@ function HomeWeek.build(o)
     local card = Kit.split(o, function(w, h)
         return Bars:new{
             width = w, height = h, days = wk.buckets,
-            goal = (tonumber(LuminaPrefs.get("goal_daily_min")) or 30) * 60,
+            goal = goalSeconds(),
         }
     end, function(w)
         local rows = {

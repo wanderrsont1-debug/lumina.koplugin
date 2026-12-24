@@ -1698,7 +1698,8 @@ end
 -- The height a shelf `width` wide needs to show its grid with covers as wide as their
 -- columns let them be: what Home leaves for it before the block above grows.
 -- `grid`: "5x2" (see LuminaPrefs.homeGrid), or nil for the automatic one.
-function LibraryShelf.heightFor(width, grid)
+-- `max_rows`: no more rows than that.
+function LibraryShelf.heightFor(width, grid, max_rows)
     local gap = U(14)
     local cols, rows
     if grid then
@@ -1706,6 +1707,7 @@ function LibraryShelf.heightFor(width, grid)
     else
         cols, rows = automaticGrid(width, gap)
     end
+    if max_rows then rows = math.min(rows, max_rows) end
     local cover_h = math.floor(math.floor((width - gap * (cols - 1)) / cols) * COVER_RATIO)
     return U(CHIP_DP) + 2 * U(CHIP_PAD_DP) + rows * (cover_h + U(TOP_DP) + U(TAG_DP) + U(BOARD_DP) + 2)
 end
