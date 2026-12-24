@@ -7,7 +7,9 @@
 --
 --   ViewSheet.show{
 --       layout = { selected = "grid", names = true, on_pick = function(id) end,  -- names: offer it too
---                  on_format = function() end,    -- optional: offers the format of the lists, saved before it is called
+--                  on_format = function() end,    -- optional: offers the format of the lists, saved before it is called;
+--                                                 -- cases: and for a grid, the series in a case; spines: and how thick
+--                                                 -- the spines are, when they are what is on the shelf
 --                  all = { is_on = function() end, on_pick = function() end } },  -- optional: the same view everywhere
 --       status = { selected = nil,    on_pick = function(id) end },  -- id or nil
 --       kind   = { list = { "book", "document" }, selected = nil, on_pick = function(id) end },
@@ -111,6 +113,33 @@ function ViewSheet.show(o)
                 selected = all.is_on() and "all" or nil, on_pick = all.on_pick,
             }
             rows[#rows + 1] = everywhere
+        end
+        local function inGrid() return view.selected == "grid" end
+        if o.layout.on_format and o.layout.cases then
+            rows[#rows + 1] = {
+                shown = inGrid, toggle = true, stays = true,
+                options = { { id = "case", label = _("Series in a case"), icon = "square-library" } },
+                selected = LuminaPrefs.get("series_case") and "case" or nil,
+                on_pick = function(id)
+                    LuminaPrefs.set("series_case", id == "case")
+                    o.layout.on_format()
+                end,
+            }
+        end
+        if o.layout.on_format and o.layout.spines and LuminaPrefs.choice("cover_look") == "spines" then
+            rows[#rows + 1] = {
+                label = _("Thickness of the spines"), shown = inGrid,
+                options = {
+                    { id = "slim",  label = _("Slim") },
+                    { id = "usual", label = _("Medium") },
+                    { id = "wide",  label = _("Thick") },
+                },
+                selected = LuminaPrefs.choice("spine_width"),
+                on_pick = function(id)
+                    LuminaPrefs.set("spine_width", id)
+                    o.layout.on_format()
+                end,
+            }
         end
     end
     -- With a View part, Sort & Filter is a second section under it; on its own

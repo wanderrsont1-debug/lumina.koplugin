@@ -65,6 +65,19 @@ function LuminaWidgets.titleFace(size)
     return LuminaFonts.titleFace(size)
 end
 
+-- A text in the first of `sizes` (from the largest) in which it is no wider than max_w; cut with "..." when it is not
+-- in any. opts: what else the TextWidget takes; title: in the letters of the titles.
+function LuminaWidgets.fitText(text, sizes, max_w, opts)
+    for i, size in ipairs(sizes) do
+        local o = { text = text, face = LuminaFonts[opts.title and "titleFace" or "face"](opts.title and size or "primary", size) }
+        for k, v in pairs(opts) do if k ~= "title" then o[k] = v end end
+        if i == #sizes then o.max_width = max_w end
+        local t = TextWidget:new(o)
+        if i == #sizes or t:getSize().w <= max_w then return t end
+        t:free()
+    end
+end
+
 function LuminaWidgets.bookTitle(file)
     local t = file:match("([^/]+)%.[^%.]+$") or file
     if #t > 40 then t = t:sub(1, 37) .. "..." end

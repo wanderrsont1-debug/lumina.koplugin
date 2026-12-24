@@ -48,6 +48,9 @@ local DEFAULTS = {
     -- The books and the groups on Home and in the Library (Settings > Appearance):
     cover_look         = "same",         -- covers in grid view: all the "same" size, "even" (one height, each its own width)
                                          -- or, on the shelves of Home, their "spines"
+    spine_width        = "usual",        -- how thick the spines are: "slim" (more of them in a row), "usual" or "wide"
+    spine_finish       = "smooth",       -- "smooth", or "bound" as a hardback: the pages at the top and the volume on a plate
+    series_case        = false,          -- in grid view, the volumes of a series together in a case (see data/series_case.lua)
     progress_show      = true,           -- how far each book is, on the covers of the grids
     progress_look      = "under",        -- where: "under" the cover, along its "foot" or in a round "seal"
     group_look         = "auto",         -- the picture of an author, a series, a genre, a collection or a folder (see
@@ -95,6 +98,8 @@ local CHOICES = {
     bar_icons       = { each = true, button = true },
     nav_look        = { icons = true, names = true, pill = true },
     cover_look      = { same = true, even = true, spines = true },
+    spine_width     = { slim = true, usual = true, wide = true },
+    spine_finish    = { smooth = true, bound = true },
     progress_look   = { under = true, foot = true, seal = true },
     group_look      = { auto = true, sheets = true, mosaic = true, pile = true, four = true, fan = true, box = true, plain = true },
     list_look       = { rows = true, dense = true, roomy = true },
@@ -312,6 +317,7 @@ function LuminaPrefs.shelfSignature()
     return table.concat({
         LuminaPrefs.choice("cover_look"), LuminaPrefs.progressLook(), LuminaPrefs.choice("group_look"),
         LuminaPrefs.choice("list_look"), tostring(LuminaPrefs.get("group_show")),
+        LuminaPrefs.choice("spine_width"), LuminaPrefs.choice("spine_finish"), tostring(LuminaPrefs.get("series_case")),
     }, "|")
 end
 

@@ -3274,3 +3274,51 @@ msgstr "Autores, series, colecciones y carpetas"
 
 msgid "Progress of the group"
 msgstr "Progreso del grupo"
+
+msgid "Thickness of the spines"
+msgstr "Grosor de los lomos"
+
+msgid "The more pages, the thicker, always. The adjust button of Home has it too."
+msgstr "Cuantas más páginas, más grueso, siempre. El botón de ajustes de Inicio también tiene esta opción."
+
+msgid "Slim"
+msgstr "Fino"
+
+msgid "More books in a row, with smaller titles"
+msgstr "Más libros por fila, con títulos más pequeños"
+
+msgid "Medium"
+msgstr "Medio"
+
+msgid "Titles on one or two lines"
+msgstr "Títulos en una o dos líneas"
+
+msgid "Thick"
+msgstr "Grueso"
+
+msgid "Fewer books, with the largest titles"
+msgstr "Menos libros, con los títulos más grandes"
+
+msgid "Finish of the spines"
+msgstr "Acabado de los lomos"
+
+msgid "How the spines on the shelf are drawn."
+msgstr "Cómo se dibujan los lomos de la estantería."
+
+msgid "Smooth"
+msgstr "Liso"
+
+msgid "Two thin lines at each end"
+msgstr "Dos líneas finas en cada extremo"
+
+msgid "Hardback"
+msgstr "Tapa dura"
+
+msgid "The pages at the top and the volume on a plate; on hold, without colours"
+msgstr "Las páginas arriba y el volumen en una placa; en pausa, sin color"
+
+msgid "Series in a case"
+msgstr "Series en un estuche"
+
+msgid "The volumes of a series together in a case, with a numbered trail that shows the ones you read. Tap it to open the series. On Home (not in Recent) and in the Library."
+msgstr "Los volúmenes de una serie juntos en un estuche, con un rastro numerado que muestra cuáles leíste. Tócalo para abrir la serie. En Inicio (excepto Recientes) y en la Biblioteca."

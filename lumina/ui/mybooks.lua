@@ -79,6 +79,9 @@ local FolderCard      = require("lumina.ui.folder_card")
 local GroupCard       = require("lumina.ui.group_card")
 local CoverProgress   = require("lumina.ui.cover_progress")
 local CoverRow        = require("lumina.ui.cover_row")
+local CaseCard        = require("lumina.ui.case_card")
+local SeriesCase      = require("lumina.data.series_case")
+local Spine           = require("lumina.ui.spine")
 local GroupProgress   = require("lumina.ui.group_progress")
 local Toast           = require("lumina.ui.toast")
 
@@ -673,6 +676,7 @@ function LuminaMyBooks:getReturnState()
         tab = self.tab,
         group_key = self.group and self.group.key,
         page = self.page,
+        case = self.case,
         group_page = self.group_page,
         folder = self.folder,
     }
@@ -689,6 +693,7 @@ function LuminaMyBooks:restoreState(state)
         self.group = self:findGroup(self.tab, state.group_key)
     end
     self.folder = type(state.folder) == "string" and state.folder or nil
+    self.case = type(state.case) == "table" and self:hasCases() and state.case or nil
     self.page = tonumber(state.page) or 1
     self.group_page = tonumber(state.group_page)
 end
@@ -837,6 +842,13 @@ function LuminaMyBooks:arrangeFolder(entries)
     return dirs
 end
 
+local function seriesOf(entry) return entry.series, entry.series_index end
+
+-- Can the books on show be in the cases of their series?
+function LuminaMyBooks:hasCases()
+    return self.tab == "books" or (self.group ~= nil and (self.tab == "authors" or self.tab == "genres"))
+end
+
 -- Recomputes the list for the current view and clamps the page to it.
 function LuminaMyBooks:applyList()
     -- The first time by length, the books are measured: say so when there are many.
@@ -868,6 +880,17 @@ function LuminaMyBooks:applyList()
         self.list = LuminaMyBooksData.sortGroups(groups, self.group_sort)
     end
     if working then Toast.dismiss(working) end
+    -- The volumes of a series in its case (see data/series_case.lua): only the ones of the case that is open, or, in a
+    -- grid of books, a case for each series. (In a collection the books are chosen and taken out one by one.)
+    if self.case and not self:hasCases() then self.case = nil end
+    if self.case then
+        self.list = SeriesCase.members(self.list, self.case.key, seriesOf)
+    elseif self:hasCases() and self:isGrid() and SeriesCase.on() then
+        self.list = SeriesCase.gather(self.list, seriesOf)
+        for _i, item in ipairs(self.list) do
+            if item.case then item.books = item.members end
+        end
+    end
     self.pages = math.max(1, math.ceil(#self.list / self:perPage()))
     self.page = math.max(1, math.min(self.page, self.pages))
 end
@@ -885,7 +908,7 @@ function LuminaMyBooks:build()
     if not self:showsGroups() then
         local books = {}
         for _i, item in ipairs(self.page_items) do
-            if not item.is_dir then books[#books + 1] = item end
+            if not (item.is_dir or item.case) then books[#books + 1] = item end
         end
         LuminaMyBooksData.resolve(books)
         -- the time left is shown in the list only
@@ -965,7 +988,7 @@ function LuminaMyBooks:ensureCovers()
     local files = {}
     for _i, item in ipairs(self.page_items) do
         if item.books then
-            for k = 1, GroupCard.covers(self.tab ~= "collections") do
+            for k = 1, item.case and #item.books or GroupCard.covers(self.tab ~= "collections") do
                 local file = item.books[k] and item.books[k].file
                 if file then files[#files + 1] = file end
             end
@@ -987,7 +1010,7 @@ end
 -- True inside an author, series, collection or genre (Files has no groups):
 -- the tabs give their place to the header of that group (buildGroupHeader).
 function LuminaMyBooks:inGroupView()
-    return self.group ~= nil and self.tab ~= "files"
+    return (self.group ~= nil or self.case ~= nil) and self.tab ~= "files"
 end
 
 -- Inside an author, series, collection or genre the tabs give their place to a
@@ -1008,7 +1031,7 @@ function LuminaMyBooks:buildGroupHeader()
     }
     local gap = Screen:scaleBySize(12)
     local title = TextWidget:new{
-        text = tostring(self.group.name or ""), face = LuminaWidgets.titleFace(20), bold = true,
+        text = tostring((self.case or self.group).name or ""), face = LuminaWidgets.titleFace(20), bold = true,
         max_width = L.content_w - d - gap,
     }
     self.tab_hits = { Geom:new{ x = L.margin, y = L.y_tabs, w = L.content_w, h = L.tabs_h } }
@@ -1140,18 +1163,22 @@ function LuminaMyBooks:statusText()
         -- these lists are always in A-Z order unless Z-A is chosen
         order = (self.group_sort == "name_desc") and _("Z-A") or _("A-Z")
     else
-        count = countText(n)
+        -- (a case is as many books as it holds)
+        local books = 0
+        for _i, item in ipairs(self.list) do books = books + (item.case and #item.books or 1) end
+        count = countText(books)
         local labels = {
             recent = _("Recent"), oldest = _("Oldest"),
             added_newest = _("Newest added"), added_oldest = _("Oldest added"),
             author = _("Author"), rating = _("Best rated"), shortest = _("Shortest"), longest = _("Longest"),
         }
         local parts = {}
-        if self.sort and labels[self.sort] then parts[#parts + 1] = labels[self.sort] end
-        if self.alpha then parts[#parts + 1] = (self.alpha == "za") and _("Z-A") or _("A-Z") end
+        local by_volume = self.case ~= nil   -- (always, whatever the order of the list it is in)
+        if self.sort and labels[self.sort] and not by_volume then parts[#parts + 1] = labels[self.sort] end
+        if self.alpha and not by_volume then parts[#parts + 1] = (self.alpha == "za") and _("Z-A") or _("A-Z") end
         if #parts > 0 then
             order = table.concat(parts, ", ")
-        elseif self.tab == "books" then
+        elseif self.tab == "books" and not self.case then
             order = labels.added_newest      -- nothing chosen: newest added first
         elseif self.tab == "collections" then
             order = _("A-Z")                 -- a collection's books are in title order
@@ -2307,6 +2334,13 @@ function LuminaMyBooks:buildGroupTile(item)
         { icon = GroupCard.icon(self.tab), above = true, progress = self:progressOf(item) })
 end
 
+-- The case of a series among the books: as tall as a cover (what goes under the covers has nothing to tell of it).
+function LuminaMyBooks:buildCaseTile(item, w)
+    local members = {}
+    for i, b in ipairs(item.books) do members[i] = { file = b.file, title = b.title, volume = Spine.volume(b.series_index) } end
+    return CaseCard.build({ name = item.name, members = members }, w, self.L.grid_cover_h)
+end
+
 -- Where the cover is inside a cell whose top left is (x, y): it fills the top of it, as all the
 -- covers are the same size. `w`: the width of the cell, when each one has its own (see gridPlaces).
 function LuminaMyBooks:coverRect(x, y, w)
@@ -2323,7 +2357,7 @@ function LuminaMyBooks:gridPlaces(r)
     for c = 1, L.grid_cols do
         places[c] = { x = (c - 1) * (L.grid_cell_w + L.grid_gap_x), w = L.grid_cell_w }
         local item = even and self.page_items[(r - 1) * L.grid_cols + c]
-        if item then widths[c] = item.is_dir and L.grid_cell_w or CoverRow.width(item.file, L.grid_cover_h) end
+        if item then widths[c] = (item.is_dir or item.case) and L.grid_cell_w or CoverRow.width(item.file, L.grid_cover_h) end
     end
     if #widths == 0 then return places end
     return CoverRow.fit(widths, L.grid_w, L.grid_gap_x, #widths == L.grid_cols)
@@ -2368,7 +2402,7 @@ function LuminaMyBooks:buildGrid()
                 if is_group then cw = math.min(cw, math.floor(L.grid_cover_h / GROUP_RATIO)) end
                 local file = item.file
                 local cover, seal
-                if item.is_dir or (is_group and group_cards) then
+                if item.is_dir or item.case or (is_group and group_cards) then
                     cover = nil   -- a folder tile and a card are built whole below
                 elseif is_group then
                     cover = GroupCard.build(item.name, #item.books, firstFiles(item.books), cw, L.grid_cover_h,
@@ -2382,6 +2416,8 @@ function LuminaMyBooks:buildGrid()
                 end
                 if item.is_dir then
                     row[#row + 1] = self:buildFolderTile(item)
+                elseif item.case then
+                    row[#row + 1] = self:buildCaseTile(item, cell_w)
                 elseif is_group and group_cards then
                     row[#row + 1] = self:buildGroupTile(item)
                 elseif is_group then
@@ -2629,11 +2665,11 @@ function LuminaMyBooks:showTab(id)
         if at_home then return end
         self.folder = nil   -- currentFolder() falls back to the home folder
         self.folder_pages = nil
-    elseif id == self.tab and not self.group then
+    elseif id == self.tab and not self.group and not self.case then
         return
     end
     self:setTab(id)
-    self.group = nil
+    self.group, self.case = nil, nil
     self.page = 1
     self:applyList()
     self:refresh()
@@ -2644,7 +2680,7 @@ end
 function LuminaMyBooks:keepTabOn()
     if LuminaTabs.isEnabled(self.tab) then return end
     self:setTab(LuminaTabs.first())
-    self.group, self.group_page, self.page = nil, nil, 1
+    self.group, self.case, self.group_page, self.page = nil, nil, nil, 1
     Clipboard.exitSelect()
 end
 
@@ -2652,6 +2688,13 @@ end
 -- is remembered so the back pill returns to it.
 function LuminaMyBooks:openGroup(group)
     Clipboard.exitSelect()
+    if group.case then
+        self.case = { key = group.case, name = group.name, page = self.page }
+        self.page = 1
+        self:applyList()
+        self:refresh()
+        return
+    end
     self.group = group
     self.group_page = self.page
     self.page = 1
@@ -2661,8 +2704,12 @@ end
 
 function LuminaMyBooks:closeGroup()
     Clipboard.exitSelect()
-    self.group = nil
-    self.page = self.group_page or 1
+    if self.case then
+        self.page, self.case = self.case.page or 1, nil
+    else
+        self.group = nil
+        self.page = self.group_page or 1
+    end
     self:applyList()
     self:refresh()
 end
@@ -2716,6 +2763,7 @@ function LuminaMyBooks:showViewDialog()
             self.page = 1
             UIManager:setDirty(self, "ui")
         end,
+        cases = self:hasCases(),
     }
     local o = { layout = layout, on_clear = function() self:clearSortAndFilters() end }
     if self:filtersApply() then
@@ -2860,7 +2908,7 @@ function LuminaMyBooks:reload()
         local key = self.group.key
         self.group = nil
         self.group = self:findGroup(self.tab, key)
-        if not self.group then self.page = self.group_page or 1 end
+        if not self.group then self.page, self.case = self.group_page or 1, nil end
     end
     self:applyList()
     self:refresh()
@@ -2909,7 +2957,7 @@ function LuminaMyBooks:onBack()
         self:exitSelect()
         return true
     end
-    if self.group then
+    if self.group or self.case then
         self:closeGroup()
         return true
     end

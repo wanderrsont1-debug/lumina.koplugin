@@ -117,6 +117,22 @@ do
         spines[i + 1] = { 10.5 + (i - 1) * 8.9, 77 - h, 7.4, h, ({ MID, EDGE, WHITE, MID, PALE })[i % 5 + 1] }
     end
     repeated("spines", spines)
+    -- the same shelf with spines of other widths, and the two finishes
+    local function row(id, n, wide, step)
+        local list = { { 8, 77, 84, 5, BLACK } }
+        for i = 1, n do
+            local h = ({ 52, 56, 50, 54 })[i % 4 + 1]
+            list[i + 1] = { 10.5 + (i - 1) * step, 77 - h, wide, h, ({ MID, EDGE, WHITE, MID, PALE })[i % 5 + 1] }
+        end
+        repeated(id, list)
+    end
+    row("slim", 13, 5, 6.15)
+    row("usual", 9, 7.4, 8.9)
+    row("wide", 6, 11.6, 13.3)
+    repeated("smooth", { { 8, 80, 84, 5, BLACK }, { 38, 17, 24, 63, MID }, { 38, 22, 24, 2, BLACK }, { 38, 27, 24, 2, BLACK },
+        { 38, 69, 24, 2, BLACK }, { 38, 74, 24, 2, BLACK }, { 47, 34, 6, 30, BLACK } })
+    repeated("bound", { { 8, 80, 84, 5, BLACK }, { 38, 17, 24, 63, MID }, { 41, 17, 18, 5, WHITE }, { 41, 27, 18, 11, BLACK },
+        { 48, 30, 4, 5, WHITE }, { 38, 42, 24, 3, PALE }, { 47, 49, 6, 19, BLACK }, { 38, 72, 24, 3, PALE } })
     -- a page of a list: covers with the title and the author beside them
     local rows, dense, roomy = {}, {}, {}
     local function add(list, ...) for _i, b in ipairs({ ... }) do list[#list + 1] = b end end

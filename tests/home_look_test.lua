@@ -119,9 +119,9 @@ for setting, block in source:match("local LOOKS = (%b{})"):gmatch("([%w_]+) = (%
         saved({ [setting] = id })
         assert(Prefs.choice(setting) == id, setting .. ": " .. id .. " is not known")
         assert(drawings:find("\n    " .. id .. "%s+= {") or drawings:find('repeated("' .. id .. '"', 1, true)
-            or drawings:find('bar("' .. id .. '"', 1, true), "no drawing for " .. id)
+            or drawings:find('bar("' .. id .. '"', 1, true) or drawings:find('row("' .. id .. '"', 1, true), "no drawing for " .. id)
     end
-    local count = { clock_look = 2, clock_place = 2, bar_icons = 2, group_look = 8 }
+    local count = { clock_look = 2, clock_place = 2, bar_icons = 2, group_look = 8, spine_finish = 2 }
     assert(n == (count[setting] or 3), setting .. " has all its choices")
 end
 print("ok")

@@ -150,7 +150,7 @@ end
 function CoverProgress.under(w, h, state)
     local label
     if not (state.done or state.onhold or state.next) then
-        label = TextWidget:new{ text = CoverProgress.text(state), face = LuminaWidgets.face(12), bold = true }
+        label = LuminaWidgets.fitText(CoverProgress.text(state), { 12, 11, 10, 9, 8 }, w, { bold = true })
     end
     return Under:new{ w = w, h = h, state = state, label = label }
 end

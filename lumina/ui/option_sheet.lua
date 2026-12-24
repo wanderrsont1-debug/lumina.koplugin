@@ -190,7 +190,7 @@ end
 
 -- True when a toggle row (or a column of one) has a choice on.
 function Sheet:hasSelection()
-    local function chosen(src) return src.toggle and src.selected ~= nil end
+    local function chosen(src) return src.toggle and not src.stays and src.selected ~= nil end
     for _i, row in ipairs(self.rows) do
         if row.cols then
             for _j, col in ipairs(row.cols) do
@@ -207,7 +207,7 @@ end
 -- to what is behind the sheet (once, not once per row), and the sheet is drawn
 -- again with nothing chosen.
 function Sheet:clearAll()
-    local function reset(src) if src.toggle then src.selected = nil end end
+    local function reset(src) if src.toggle and not src.stays then src.selected = nil end end
     for _i, row in ipairs(self.rows) do
         if row.cols then
             for _j, col in ipairs(row.cols) do reset(col) end
@@ -553,6 +553,7 @@ end
 -- or several choices side by side: { cols = { <row>, <row> } }, each with its own
 -- label (they stack when they do not fit on one line)
 -- toggle: tapping the chosen option again clears it; on_pick receives nil.
+-- stays: "Clear all" leaves that toggle row alone (a switch, not something chosen to narrow the list).
 -- opts.on_clear (optional): shows "Clear all", underlined, at the right of the
 -- title (or of a heading row with clear = true) while a toggle row has a choice on; tapping it clears every toggle row
 -- and calls on_clear once (it clears what the choices changed behind the sheet).

@@ -177,6 +177,19 @@ local LOOKS = {
         { "even", _("Same height"), _("Each cover as wide as it really is") },
         { "spines", _("Spines on the shelf"), _("Only on Home, with many more books on a page") },
     },
+    spine_width = {
+        title = _("Thickness of the spines"), icon = "adjust.svg", card = true,
+        desc = _("The more pages, the thicker, always. The adjust button of Home has it too."),
+        { "slim", _("Slim"), _("More books in a row, with smaller titles") },
+        { "usual", _("Medium"), _("Titles on one or two lines") },
+        { "wide", _("Thick"), _("Fewer books, with the largest titles") },
+    },
+    spine_finish = {
+        title = _("Finish of the spines"), icon = "book-marked.svg", card = true,
+        desc = _("How the spines on the shelf are drawn."),
+        { "smooth", _("Smooth"), _("Two thin lines at each end") },
+        { "bound", _("Hardback"), _("The pages at the top and the volume on a plate; on hold, without colours") },
+    },
     progress_look = {
         title = _("Where it shows"), icon = "stats.svg", card = true,
         desc = _("Under the cover, along its foot, or in a round seal in its corner."),
@@ -613,6 +626,11 @@ function LuminaSettings:getPageDefinition(page_id)
                 },
                 { section = _("View: grid") },
                 lookRow("cover_look"),
+                {
+                    text = _("Series in a case"), icon = "square-library.svg", kind = "toggle",
+                    setting = "series_case", default = false,
+                    desc = _("The volumes of a series together in a case, with a numbered trail that shows the ones you read. Tap it to open the series. On Home (not in Recent) and in the Library."),
+                },
                 { section = _("View: list") },
                 lookRow("list_look"),
                 { section = _("Authors, series, collections and folders") },
@@ -642,6 +660,15 @@ function LuminaSettings:getPageDefinition(page_id)
             },
         }
         if LuminaPrefs.progressLook() ~= "off" then page.items[#page.items + 1] = lookRow("progress_look") end
+        if LuminaPrefs.choice("cover_look") == "spines" then
+            for i, item in ipairs(page.items) do
+                if item.target == "look:cover_look" then
+                    table.insert(page.items, i + 1, lookRow("spine_width"))
+                    table.insert(page.items, i + 2, lookRow("spine_finish"))
+                    break
+                end
+            end
+        end
         return page
     end
 
