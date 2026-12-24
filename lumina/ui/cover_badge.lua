@@ -157,7 +157,7 @@ function CoverBadge.Overlay:paintOpening(bb, x, y)
     if not self.opening_pill then
         self.opening_pill = CoverBadge.pill(_("Opening"), nil, r.w - 2 * CoverBadge.inset(), 13)
     end
-    if self.opening_pill.label:getSize().w > r.w then       -- (a spine is too narrow for the word)
+    if self.opening_pill.label:getSize().w > r.w then       -- (a very narrow cover has no room for the word)
         self.opening_pill:free()
         self.opening_pill = CoverBadge.pill("…", nil, nil, 13)
     end

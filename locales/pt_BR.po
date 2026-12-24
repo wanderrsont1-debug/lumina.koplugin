@@ -3130,8 +3130,8 @@ msgstr "Os botões juntos no centro, com a tela atual em preto"
 msgid "Covers in grid view"
 msgstr "Capas na grade"
 
-msgid "Covers all alike, each one as wide as it really is, or the spines of the books."
-msgstr "Capas todas iguais, cada uma com a sua largura, ou as lombadas dos livros."
+msgid "Covers all alike, or each one as wide as it really is."
+msgstr "Capas todas iguais, ou cada uma com a sua largura."
 
 msgid "All alike"
 msgstr "Todas iguais"
@@ -3145,12 +3145,6 @@ msgstr "Mesma altura"
 msgid "Each cover as wide as it really is"
 msgstr "Cada capa com a sua largura"
 
-msgid "Spines on the shelf"
-msgstr "Lombadas na estante"
-
-msgid "Only on Home, with many more books on a page"
-msgstr "Só no Início, com muito mais livros por página"
-
 msgid "Where it shows"
 msgstr "Onde aparece"
 
@@ -3160,20 +3154,20 @@ msgstr "Embaixo da capa, no pé dela ou em um selo redondo no canto."
 msgid "Under the cover"
 msgstr "Embaixo da capa"
 
-msgid "A bar and the percentage. Under a spine, the number"
-msgstr "Uma barra e a porcentagem. Na lombada, só o número"
+msgid "A bar and the percentage"
+msgstr "Uma barra e a porcentagem"
 
 msgid "Along the foot of the cover"
 msgstr "No pé da capa"
 
-msgid "A bar over the cover. On a spine, a label"
-msgstr "Uma barra sobre a capa. Na lombada, uma etiqueta"
+msgid "A bar over the cover"
+msgstr "Uma barra sobre a capa"
 
 msgid "Round seal"
 msgstr "Selo redondo"
 
-msgid "The percentage in the corner. On a spine, a label"
-msgstr "A porcentagem no canto. Na lombada, uma etiqueta"
+msgid "The percentage in the corner"
+msgstr "A porcentagem no canto"
 
 msgid "Card"
 msgstr "Cartão"
@@ -3276,48 +3270,6 @@ msgstr "Autores, séries, coleções e pastas"
 
 msgid "Progress of the group"
 msgstr "Progresso do grupo"
-
-msgid "Thickness of the spines"
-msgstr "Espessura das lombadas"
-
-msgid "The more pages, the thicker, always. The adjust button of Home has it too."
-msgstr "Quanto mais páginas, mais grossa, sempre. O botão de ajustes do Início também tem esta opção."
-
-msgid "Slim"
-msgstr "Fina"
-
-msgid "More books in a row, with smaller titles"
-msgstr "Mais livros por fileira, com títulos menores"
-
-msgid "Medium"
-msgstr "Média"
-
-msgid "Titles on one or two lines"
-msgstr "Títulos em uma ou duas linhas"
-
-msgid "Thick"
-msgstr "Grossa"
-
-msgid "Fewer books, with the largest titles"
-msgstr "Menos livros, com os maiores títulos"
-
-msgid "Finish of the spines"
-msgstr "Acabamento das lombadas"
-
-msgid "How the spines on the shelf are drawn."
-msgstr "Como as lombadas da estante são desenhadas."
-
-msgid "Smooth"
-msgstr "Liso"
-
-msgid "Two thin lines at each end"
-msgstr "Duas linhas finas em cada ponta"
-
-msgid "Hardback"
-msgstr "Capa dura"
-
-msgid "The pages at the top and the volume on a plate; on hold, without colours"
-msgstr "As páginas no alto e o volume numa plaqueta; em pausa, sem cor"
 
 msgid "Series in a case"
 msgstr "Séries no estojo"

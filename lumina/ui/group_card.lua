@@ -145,7 +145,7 @@ local function drawBox(books, count, w, h)
     bb:paintRect(pad, pad, bw - 2 * pad, h - 2 * pad, grey(INSIDE))
     local top, tall = pad + U(5), h - 2 * pad - U(5)
     for i = 1, n do
-        local pic = Spine.draw({ file = books[i].file, title = books[i].title, plain = true, under = INSIDE }, each, tall)
+        local pic = Spine.draw({ file = books[i].file, title = books[i].title, under = INSIDE }, each, tall)
         bb:blitFrom(pic, pad + (i - 1) * (each + line), top, 0, 0, each, tall)
         pic:free()
     end

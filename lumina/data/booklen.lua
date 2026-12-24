@@ -10,10 +10,6 @@
 --
 --   BookLen.fill(entries)      sets e.length (pages, or nil) and e.length_approx on list entries
 --   BookLen.unknown(entries)   how many of them have to be measured (for a "Working…" message)
---   BookLen.guess(file)        the pages a book has by its text, if it was measured already: nothing is read
---   BookLen.measureLater(files, go_on, done)
---                              measures the ones that were not, a few at a time while nothing else happens and go_on()
---                              is true; done() only when there is something new to guess
 
 local lfs = require("libs/libkoreader-lfs")
 
@@ -109,60 +105,6 @@ function BookLen.fill(entries)
         end
     end
     if changed then save() end
-end
-
--- ── A few at a time ──
-local SLICE_MS, REST, SOON = 60, 0.15, 1.5     -- how long it works, how long it rests (s) and when it starts (s)
-local looked = {}                              -- the files looked at since KOReader started
-local measuring
-
-function BookLen.guess(file)
-    local m = load()[file]
-    return m and m[3] > 0 and m[3] or nil
-end
-
--- Is the measure kept of that book still good? A file that is not a book of text counts as measured.
-local function needsMeasure(file)
-    local ext = (file:match("%.([^%./]+)$") or ""):lower()
-    if ext ~= "epub" and not PLAIN[ext] then return false end
-    local size, mtime = lfs.attributes(file, "size"), lfs.attributes(file, "modification")
-    local m = load()[file]
-    if not size or (m and m[1] == size and m[2] == mtime) then return false end
-    return true, size, mtime or 0, PLAIN[ext]
-end
-
-function BookLen.measureLater(files, go_on, done)
-    if measuring then return end
-    local queue = {}
-    for _i, file in ipairs(files) do
-        if not looked[file] then queue[#queue + 1] = file end
-    end
-    if #queue == 0 then return end
-    measuring = true
-    local UIManager, time = require("ui/uimanager"), require("ui/time")
-    local at, found = 1, {}
-    -- (what was measured is used only at the end: the books must not change places while pages are being turned)
-    local function finish()
-        measuring = false
-        if next(found) == nil then return end
-        for file, m in pairs(found) do load()[file] = m end
-        save()
-        done()
-    end
-    local function slice()
-        if not go_on() then return finish() end
-        local start = time.now()
-        while at <= #queue and time.to_ms(time.now() - start) < SLICE_MS do
-            local file = queue[at]
-            local needed, size, mtime, plain = needsMeasure(file)
-            if needed then found[file] = { size, mtime, plain and toPages(size) or epubPages(file) } end
-            looked[file] = true
-            at = at + 1
-        end
-        if at > #queue then return finish() end
-        UIManager:scheduleIn(REST, slice)
-    end
-    UIManager:scheduleIn(SOON, slice)
 end
 
 return BookLen

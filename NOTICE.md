@@ -12,7 +12,7 @@ Algumas partes têm licença própria, indicada abaixo, e continuam sob ela.
 |---|---|---|---|
 | [KiKome](https://github.com/lautaroelkin/KiKomeScrubber.koplugin) | lautaroelkin | GPL-3.0 | o plugin em que o Lumina se baseia |
 | [Kobold](https://github.com/unitreign/kobold) | unitreign | GPL-3.0 | a base do KiKome |
-| [Bookshelf](https://github.com/AndyHazz/bookshelf.koplugin) | AndyHazz | AGPL-3.0 | copiar e mover livros (`lumina/data/fileops.lua`); a ideia da série em uma caixa e do acabamento e da espessura das lombadas, com código e desenho próprios |
+| [Bookshelf](https://github.com/AndyHazz/bookshelf.koplugin) | AndyHazz | AGPL-3.0 | copiar e mover livros (`lumina/data/fileops.lua`); a ideia da série em uma caixa, com código e desenho próprios |
 | [Literary Clock](https://github.com/readinpixels/literary-clock) | readinpixels | AGPL-3.0 | relógio literário (`lumina/data/literary.lua`, `lumina/ui/quote_layout.lua`, `lumina/data/quotes/fallbacks.lua` e `timewords.lua`) |
 | ZenOS | ZenLabs | AGPL-3.0 | a ideia do card na biblioteca do Kindle e o tamanho da capa dele (`kindle/Lumina.sh`) |
 | [Rebind](https://github.com/rameezk/rebind.koplugin) | Rameez Khan | MIT | gravar metadados no EPUB (`lumina/data/epub_writer.lua`) |

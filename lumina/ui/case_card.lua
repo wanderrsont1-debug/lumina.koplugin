@@ -5,8 +5,6 @@
 -- and only an outline when it is still to be read. With too many volumes for it, "3 of 14".
 --
 --   CaseCard.build(case, w, h)     a w x h widget. case: { name, members }, the members with file, title and volume
---   CaseCard.width(files, most)    how wide it is among spines, where each volume is as thick as it is; no wider than
---                                  `most`
 
 local Blitbuffer    = require("ffi/blitbuffer")
 local Device        = require("device")
@@ -57,13 +55,6 @@ local function widthsOf(files)
     local widths = {}
     for i, file in ipairs(files) do widths[i] = Spine.width(file) end
     return widths
-end
-
-function CaseCard.width(files, most)
-    local sum, n = 2 * U(WALL), min(#files, MOST)
-    for i = 1, n do sum = sum + floor(Spine.width(files[i]) * 0.88) + max(1, U(1)) end
-    if #files > n then sum = sum + U(REST) end
-    return max(U(84), min(most, sum))
 end
 
 -- ── The trail ──
@@ -137,10 +128,9 @@ local function draw(o, w, h)
     local widths, more = share(widthsOf(o.files), w - 2 * wall)
     local x = wall
     for i, sw in ipairs(widths) do
-        local m, e = o.members[i], o.entries[i]
+        local m = o.members[i]
         local sh = Spine.height(m.title, tall)
-        local pic = Spine.draw({ file = m.file, title = m.title, plain = true, under = INSIDE, foot = band - wall,
-            bound = o.bound, onhold = e.status == "onhold" }, sw, sh)       -- (its volume is on the trail)
+        local pic = Spine.draw({ file = m.file, title = m.title, under = INSIDE, foot = band - wall }, sw, sh)
         bb:blitFrom(pic, x, h - wall - sh, 0, 0, sw, sh)
         pic:free()
         x = x + sw + line
@@ -191,9 +181,8 @@ function Card:init()
     self.files = files
     self.o = {
         name = self.case.name, members = self.case.members, files = files, entries = entries,
-        bound = LuminaPrefs.choice("spine_finish") == "bound",
     }
-    local key = { "case", self.w, self.h, self.o.name, tostring(self.o.bound), tostring(LuminaPrefs.get("group_show")) }
+    local key = { "case", self.w, self.h, self.o.name, tostring(LuminaPrefs.get("group_show")) }
     for i, m in ipairs(self.case.members) do
         local e = entries[i]
         key[#key + 1] = table.concat({ m.title, m.volume or "", Spine.width(m.file), e.status or "",

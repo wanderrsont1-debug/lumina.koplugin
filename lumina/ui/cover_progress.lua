@@ -10,7 +10,6 @@
 --   CoverProgress.cover(file, w, h, state)         its cover (w x h, corners and all) and, when the seal is the one
 --                                                  chosen, the seal: it goes to CoverBadge.Overlay as its `more`
 --   CoverProgress.sealSize()                       (and this as its `more_size`)
---   CoverProgress.under(w, h, state)               for under a spine, which has no room for a bar: the number or the mark
 --   CoverProgress.text(state)                      "62%"
 
 local Blitbuffer    = require("ffi/blitbuffer")
@@ -125,34 +124,6 @@ function CoverProgress.cover(file, w, h, state)
         return Rounded.wrap(cover, LuminaWidgets.outlineWidth())
     end
     return Rounded.cover(file, w, h, { fill = true }), look == "seal" and Seal:new{ state = state } or nil
-end
-
--- ── Under a spine ──
-local Under = Widget:extend{ w = 0, h = 0, state = nil, label = nil }
-
-function Under:getSize() return Geom:new{ w = self.w, h = self.h } end
-
-function Under:paintTo(bb, x, y)
-    self.dimen = Geom:new{ x = x, y = y, w = self.w, h = self.h }
-    local cx, cy = x + self.w / 2, y + self.h / 2
-    if self.label then
-        local size = self.label:getSize()
-        self.label:paintTo(bb, floor(cx - size.w / 2 + 0.5), floor(cy - size.h / 2 + 0.5))
-    else
-        Marks.state(bb, cx, cy, U(9), max(2, U(2)), self.state, 0)
-    end
-end
-
-function Under:free()
-    if self.label then self.label:free() end
-end
-
-function CoverProgress.under(w, h, state)
-    local label
-    if not (state.done or state.onhold or state.next) then
-        label = LuminaWidgets.fitText(CoverProgress.text(state), { 12, 11, 10, 9, 8 }, w, { bold = true })
-    end
-    return Under:new{ w = w, h = h, state = state, label = label }
 end
 
 return CoverProgress

@@ -79,10 +79,10 @@ assert(Prefs.choice("cover_look") == "same" and Prefs.progressLook() == "under" 
     "the shelves as they always were")
 seen = { [Prefs.shelfSignature()] = true }
 for _i, c in ipairs({
-    { "cover_look", "even" }, { "cover_look", "spines" }, { "progress_look", "foot" }, { "progress_look", "seal" },
+    { "cover_look", "even" }, { "progress_look", "foot" }, { "progress_look", "seal" },
     { "progress_show", false }, { "group_look", "sheets" }, { "group_look", "mosaic" },
     { "group_look", "pile" }, { "group_look", "four" }, { "group_look", "fan" }, { "group_look", "box" }, { "group_look", "plain" },
-    { "list_look", "dense" }, { "list_look", "roomy" }, { "group_show", false },
+    { "list_look", "dense" }, { "list_look", "roomy" }, { "group_show", false }, { "series_case", true },
 }) do
     saved(nil)
     Prefs.set(c[1], c[2])
@@ -92,6 +92,9 @@ for _i, c in ipairs({
 end
 saved({ progress_show = false, progress_look = "seal" })
 assert(Prefs.progressLook() == "off", "not shown, wherever it was")
+-- (the shelf of spines was taken out: whoever had it chosen gets the covers)
+saved({ cover_look = "spines" })
+assert(Prefs.choice("cover_look") == "same", "no spines on the shelf any more")
 saved({ cover_look = "real", progress_look = "strip", group_look = 3 })
 assert(Prefs.choice("cover_look") == "same" and Prefs.progressLook() == "under" and Prefs.choice("group_look") == "auto",
     "unknown words count as the default")
@@ -119,9 +122,9 @@ for setting, block in source:match("local LOOKS = (%b{})"):gmatch("([%w_]+) = (%
         saved({ [setting] = id })
         assert(Prefs.choice(setting) == id, setting .. ": " .. id .. " is not known")
         assert(drawings:find("\n    " .. id .. "%s+= {") or drawings:find('repeated("' .. id .. '"', 1, true)
-            or drawings:find('bar("' .. id .. '"', 1, true) or drawings:find('row("' .. id .. '"', 1, true), "no drawing for " .. id)
+            or drawings:find('bar("' .. id .. '"', 1, true), "no drawing for " .. id)
     end
-    local count = { clock_look = 2, clock_place = 2, bar_icons = 2, group_look = 8, spine_finish = 2 }
+    local count = { clock_look = 2, clock_place = 2, bar_icons = 2, group_look = 8, cover_look = 2 }
     assert(n == (count[setting] or 3), setting .. " has all its choices")
 end
 print("ok")

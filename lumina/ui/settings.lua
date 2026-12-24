@@ -172,30 +172,16 @@ local LOOKS = {
     -- The books and the groups (Settings > Appearance):
     cover_look = {
         title = _("Covers in grid view"), icon = "image.svg", card = true,
-        desc = _("Covers all alike, each one as wide as it really is, or the spines of the books."),
+        desc = _("Covers all alike, or each one as wide as it really is."),
         { "same", _("All alike"), _("The covers in even columns") },
         { "even", _("Same height"), _("Each cover as wide as it really is") },
-        { "spines", _("Spines on the shelf"), _("Only on Home, with many more books on a page") },
-    },
-    spine_width = {
-        title = _("Thickness of the spines"), icon = "adjust.svg", card = true,
-        desc = _("The more pages, the thicker, always. The adjust button of Home has it too."),
-        { "slim", _("Slim"), _("More books in a row, with smaller titles") },
-        { "usual", _("Medium"), _("Titles on one or two lines") },
-        { "wide", _("Thick"), _("Fewer books, with the largest titles") },
-    },
-    spine_finish = {
-        title = _("Finish of the spines"), icon = "book-marked.svg", card = true,
-        desc = _("How the spines on the shelf are drawn."),
-        { "smooth", _("Smooth"), _("Two thin lines at each end") },
-        { "bound", _("Hardback"), _("The pages at the top and the volume on a plate; on hold, without colours") },
     },
     progress_look = {
         title = _("Where it shows"), icon = "stats.svg", card = true,
         desc = _("Under the cover, along its foot, or in a round seal in its corner."),
-        { "under", _("Under the cover"), _("A bar and the percentage. Under a spine, the number") },
-        { "foot", _("Along the foot of the cover"), _("A bar over the cover. On a spine, a label") },
-        { "seal", _("Round seal"), _("The percentage in the corner. On a spine, a label") },
+        { "under", _("Under the cover"), _("A bar and the percentage") },
+        { "foot", _("Along the foot of the cover"), _("A bar over the cover") },
+        { "seal", _("Round seal"), _("The percentage in the corner") },
     },
     group_look = {
         title = _("Picture of the group"), icon = "square-library.svg", card = true,
@@ -660,15 +646,6 @@ function LuminaSettings:getPageDefinition(page_id)
             },
         }
         if LuminaPrefs.progressLook() ~= "off" then page.items[#page.items + 1] = lookRow("progress_look") end
-        if LuminaPrefs.choice("cover_look") == "spines" then
-            for i, item in ipairs(page.items) do
-                if item.target == "look:cover_look" then
-                    table.insert(page.items, i + 1, lookRow("spine_width"))
-                    table.insert(page.items, i + 2, lookRow("spine_finish"))
-                    break
-                end
-            end
-        end
         return page
     end
 

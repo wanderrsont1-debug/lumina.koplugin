@@ -62,7 +62,6 @@ local CoverRow        = require("lumina.ui.cover_row")
 local Spine           = require("lumina.ui.spine")
 local CaseCard        = require("lumina.ui.case_card")
 local SeriesCase      = require("lumina.data.series_case")
-local BookLen         = require("lumina.data.booklen")
 local ProgressTag     = require("lumina.ui.progress_tag")
 local Rounded         = require("lumina.ui.rounded")
 local Chips           = require("lumina.data.chips")
@@ -276,9 +275,6 @@ local BOARD_DP = 10       -- the board, as in the statistics
 local NO_BOARD_DP = 4     -- what is left in its place when the chip draws no boards
 local TAG_DP = 15         -- the line for how far each book is
 local TOP_DP = 7          -- the least air above a row (the three together decide how big the covers are)
-local SPINE_GAP_DP = 2    -- between two spines
-local CASE_GAP_DP = 6     -- between the case of a series and a spine
-local THICKER_DP = 14     -- the most a spine grows to fill its row when there are cases
 
 -- The height of that line: none when the progress is on the covers, or not shown (Settings > Appearance).
 local function tagHeight() return LuminaPrefs.progressLook() == "under" and U(TAG_DP) or 0 end
@@ -1238,7 +1234,7 @@ function LibraryShelf:openLayoutMenu(_anchor)
                 -- (only the shelf changed: Home does not have to be built again for it)
                 if self.home then self.home.shelf_sig = LuminaPrefs.shelfSignature() end
             end,
-            cases = self:hasCases() or (self.drill ~= nil and self.drill.case ~= nil), spines = true,
+            cases = self:hasCases() or (self.drill ~= nil and self.drill.case ~= nil),
             all = {
                 is_on = function() return allHave(layoutFor(self:layoutKey())) end,
                 on_pick = function() setAll(layoutFor(self:layoutKey())) end,
@@ -1837,38 +1833,18 @@ local function readState(file)
     return nil, false
 end
 
--- The space between two things of a row: spines stand side by side.
-local function gapAfter(e, next_one, gap)
-    if (e.spine or e.case) and (next_one.spine or next_one.case) and (e.spine or next_one.spine or e.among_spines) then
-        return U((e.case or next_one.case) and CASE_GAP_DP or SPINE_GAP_DP)
-    end
-    return gap
-end
-
 -- Where each thing of a row starts and how wide it is ({ x, w } for each), from the width of each one (`w` of the
--- entry). `last`: nothing comes after this row, so it may be left half empty.
-function LibraryShelf:placeRow(items, gap, cols, last)
-    local look, n = LuminaPrefs.choice("cover_look"), #items
-    if look == "even" and items[1].kind ~= "empty" and items[1].kind ~= "tile" then
+-- entry).
+function LibraryShelf:placeRow(items, gap, cols)
+    if LuminaPrefs.choice("cover_look") == "even" and items[1].kind ~= "empty" and items[1].kind ~= "tile" then
         local widths = {}
         for i, e in ipairs(items) do widths[i] = e.w end
-        return CoverRow.fit(widths, self.body_w, gap, n >= cols)
-    end
-    -- A full row of spines goes to the end of the board: what is left over makes them a little thicker.
-    local spines, left, most = 0, self.body_w, self.with_cases and U(THICKER_DP) or math.huge
-    for i, e in ipairs(items) do
-        if e.spine then spines = spines + 1 end
-        left = left - e.w - (i < n and gapAfter(e, items[i + 1], gap) or 0)
+        return CoverRow.fit(widths, self.body_w, gap, #items >= cols)
     end
     local out, x = {}, 0
     for i, e in ipairs(items) do
-        local w = e.w
-        if e.spine and not last then
-            local more = math.min(most, math.floor(left / spines))
-            w, left, spines = w + more, left - more, spines - 1
-        end
-        out[i] = { x = x, w = w }
-        x = x + w + (i < n and gapAfter(e, items[i + 1], gap) or 0)
+        out[i] = { x = x, w = e.w }
+        x = x + e.w + gap
     end
     return out
 end
@@ -1883,28 +1859,11 @@ local function caseMembers(files)
     return out
 end
 
--- The books that were never opened are as thick as their text says, and that is found out little by little while nobody
--- touches the screen (see BookLen.measureLater): the shelf is drawn again when it is known.
-function LibraryShelf:measureBooks(entries)
-    local home, files = self.home, {}
-    if not home then return end
-    for _i, e in ipairs(entries) do
-        if e.kind == "book" then files[#files + 1] = e.data end
-        if e.case then for _j, file in ipairs(e.data.files) do files[#files + 1] = file end end
-    end
-    local function onScreen()
-        local stack = UIManager._window_stack or {}
-        return home.library_shelf == self and #stack > 0 and stack[#stack].widget == home
-    end
-    BookLen.measureLater(files, onScreen, function() if onScreen() then self:rebuild() end end)
-end
-
 -- Grid: covers and cards over boards, with how far each book is between the two. They flow left to right and a
 -- row takes whatever fits, so a lone folder shares its shelf with books
 -- instead of leaving the rest of the row empty. Pages are filled row by row,
 -- the space left on a page becomes empty shelves, and what remains is shared
--- out as air above each row. With spines (Settings > Appearance > Covers) the books are their spines instead of
--- their covers, and a row takes many more of them.
+-- out as air above each row.
 function LibraryShelf:buildShelves(entries, avail)
     local selecting = self:selecting()
     local boards = Chips.shelvesOn(self.tab)   -- false: the boards are not drawn
@@ -1923,31 +1882,18 @@ function LibraryShelf:buildShelves(entries, avail)
     local look = LuminaPrefs.choice("cover_look")
 
     local rows, cur, curw = {}, nil, 0
-    local bound = LuminaPrefs.choice("spine_finish") == "bound"
-    self.with_cases = false
     for _i, e in ipairs(entries) do
         e.w = (e.kind == "card") and m.card.w or m.book.w
-        if e.kind == "book" and look == "spines" then e.spine, e.w = true, Spine.width(e.data) end
         e.case = e.kind == "card" and e.data.case ~= nil
-        if e.case and look == "spines" then
-            self.with_cases, e.among_spines = true, true
-            e.w = CaseCard.width(e.data.files, math.floor(self.body_w * 0.6))
-        end
-        local space = cur and gapAfter(cur.items[#cur.items], e, gap)
-        -- (a case that almost fits in what is left of the row gets a little narrower)
-        if e.among_spines and cur and curw + space + e.w > self.body_w and self.body_w - curw - space >= 0.72 * e.w then
-            e.w = self.body_w - curw - space
-        end
-        if not cur or curw + space + e.w > self.body_w then
+        if not cur or curw + gap + e.w > self.body_w then
             cur = { items = { e } }
             rows[#rows + 1] = cur
             curw = e.w
         else
             cur.items[#cur.items + 1] = e
-            curw = curw + space + e.w
+            curw = curw + gap + e.w
         end
     end
-    if look == "spines" then self:measureBooks(entries) end
     for _i, r in ipairs(rows) do
         local has_card, has_book = false, false
         for _j, e in ipairs(r.items) do
@@ -2036,7 +1982,7 @@ function LibraryShelf:buildShelves(entries, avail)
                 if e.kind == "book" then e.w = CoverRow.width(e.data, m.book.h) end
             end
         end
-        local places = self:placeRow(slots, gap, m.book_cols, r == rows[#rows])
+        local places = self:placeRow(slots, gap, m.book_cols)
         local cells, caps = HorizontalGroup:new{}, HorizontalGroup:new{}
         local tags = {}   -- how far each book of the row is, for the line over the board
         for k, e in ipairs(slots) do
@@ -2059,21 +2005,13 @@ function LibraryShelf:buildShelves(entries, avail)
                 local state = progress ~= "off" and CoverProgress.state(pct, done, onhold, is_next) or nil
                 -- (in selection mode the corner of the cover is for the square)
                 local on_cover = progress ~= "under" and not selecting and state or nil
-                local cover, seal, tag
-                if e.spine then
-                    local meta = readMeta(e.data)
-                    cover = Spine.build{ file = e.data, title = meta.title, author = meta.authors[1], w = w, h = sh, state = on_cover,
-                        volume = bound and Spine.volume(meta.series and meta.series_index) or nil, onhold = onhold }
-                    sh = Spine.height(meta.title, sh)
-                    if progress == "under" and state then tag = CoverProgress.under(w, self.tag_h, state) end
-                else
-                    cover, seal = CoverProgress.cover(e.data, w, sh, on_cover)
-                    if progress == "under" then
-                        tag = ProgressTag.make{
-                            w = sw, h = self.tag_h, pct = pct, done = done, onhold = onhold,
-                            track = C_TRACK, next = is_next,
-                        }
-                    end
+                local cover, seal = CoverProgress.cover(e.data, w, sh, on_cover)
+                local tag
+                if progress == "under" then
+                    tag = ProgressTag.make{
+                        w = sw, h = self.tag_h, pct = pct, done = done, onhold = onhold,
+                        track = C_TRACK, next = is_next,
+                    }
                 end
                 slot = slot + 1
                 self.page_items[slot], self.page_kinds[slot] = e.data, "books"
@@ -2972,7 +2910,7 @@ function LibraryShelf:registerTaps()
     -- top-left of the shelves.
     local ox = self.dimen.x
     local oy = self.dimen.y + self.grid_y
-    home.shelf_zones = math.max(MAX_GRID, home.shelf_zones or 0, #self.item_rects)   -- (many spines fit in a page)
+    home.shelf_zones = math.max(MAX_GRID, home.shelf_zones or 0, #self.item_rects)
     for i = 1, home.shelf_zones do
         local rc   = self.item_rects[i]
         local item = self.page_items and self.page_items[i]
