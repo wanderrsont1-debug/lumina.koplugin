@@ -102,6 +102,35 @@ local function physicalMove(from, to)
     return false
 end
 
+-- KOReader names the sidecar folder after the book without its extension, so two books of a folder
+-- that only differ in it ("Dune.epub" and "Dune.pdf") keep their progress and notes in the same one,
+-- "Dune.sdr", each in its own metadata.<ext>.lua.
+-- Whether `name` (inside a sidecar folder) is the one of another book than `path`.
+local function isOthersMetadata(name, path)
+    if not name:match("^metadata%..+%.lua$") and not name:match("^metadata%..+%.lua%.old$") then return false end
+    local own = require("docsettings").getSidecarFilename(path)
+    return name ~= own and name ~= own .. ".old"
+end
+
+-- Whether the sidecar folder `dir` of the book `path` is also the one of another book: then nothing
+-- may be done to the folder as a whole.
+local function isShared(dir, path)
+    if lfs.attributes(dir, "mode") ~= "directory" then return false end
+    local ok, iter, state = pcall(lfs.dir, dir)
+    if not ok then return false end
+    local shared = false
+    for name in iter, state do
+        if isOthersMetadata(name, path) then shared = true end
+    end
+    return shared
+end
+
+-- Takes this book's own settings out of its sidecar, leaving the custom cover and metadata, which
+-- KOReader keeps without the name of the book, to the other one that shares the folder.
+local function purgeOwn(path)
+    require("docsettings"):open(path):purge(nil, { doc_settings = true })
+end
+
 -- Moves a book's sidecar by renaming its folder: one syscall that carries
 -- the metadata, a custom cover and anything other plugins keep in there.
 -- True when the sidecar is dealt with (moved, or there was none); false means
@@ -127,10 +156,25 @@ local function renameSidecar(old_path, new_path)
     local old_sdr = DocSettings:getSidecarDir(old_path, location)
     local new_sdr = DocSettings:getSidecarDir(new_path, location)
     if old_sdr == "" or new_sdr == "" or old_sdr == new_sdr then return false end
-    if lfs.attributes(new_sdr, "mode") then return false end
+    if lfs.attributes(new_sdr, "mode") or isShared(old_sdr, old_path) then return false end
     local parent = new_sdr:match("^(.*)/[^/]+$")
     if parent then pcall(function() require("util").makePath(parent) end) end
     return os.rename(old_sdr, new_sdr) and true or false
+end
+
+-- The sidecar of a book follows it: its folder is renamed or, when it cannot be, KOReader moves the
+-- files. From a folder shared with another book it is copied, and only what is this book's is taken out.
+local function followSidecar(old_path, new_path)
+    if renameSidecar(old_path, new_path) then return end
+    local DocSettings = require("docsettings")
+    local shared = false
+    for _i, loc in ipairs({ "doc", "dir" }) do
+        local dir = DocSettings:getSidecarDir(old_path, loc)
+        if dir ~= "" and isShared(dir, old_path) then shared = true end
+    end
+    if not shared then return DocSettings.updateLocation(old_path, new_path) end
+    DocSettings.updateLocation(old_path, new_path, true)
+    if DocSettings:hasSidecarFile(new_path) then purgeOwn(old_path) end
 end
 
 -- Files KOReader keeps BESIDE a book as "<book filename>.<ext>": the
@@ -144,9 +188,7 @@ local function relocateSiblings(old_path, new_path)
         if lfs.attributes(old_sib, "mode") == "file" and not exists(new_sib)
             and physicalMove(old_sib, new_sib) then
             -- A converted html is a book of its own: its sidecar follows.
-            if not renameSidecar(old_sib, new_sib) then
-                pcall(function() require("docsettings").updateLocation(old_sib, new_sib) end)
-            end
+            pcall(followSidecar, old_sib, new_sib)
             if ext == "txt" then
                 local DocSettings = require("docsettings")
                 if DocSettings:hasSidecarFile(new_path) then
@@ -238,16 +280,68 @@ local function moveMissing(old_dir, new_dir)
     if lfs.rmdir then lfs.rmdir(old_dir) end   -- fails (and stays) unless empty
 end
 
+-- Copies in 1 MB pieces and checks the size at the end; a failed copy leaves
+-- nothing behind.
+local function physicalCopy(from, to)
+    local src = io.open(from, "rb")
+    if not src then return false end
+    local dst = io.open(to, "wb")
+    if not dst then src:close() return false end
+    local ok = true
+    while true do
+        local chunk = src:read(1024 * 1024)
+        if not chunk then break end
+        if not dst:write(chunk) then ok = false break end
+    end
+    src:close()
+    local closed = dst:close()
+    if not ok or not closed or lfs.attributes(from, "size") ~= lfs.attributes(to, "size") then
+        os.remove(to)
+        return false
+    end
+    return true
+end
+
+-- Copies into `dst` whatever `src` has that `dst` lacks, subfolders included:
+-- the files other plugins keep in a sidecar folder come along, but not the settings of another book
+-- than `path` that shares it. Never overwrites and never touches `src`.
+local function copyMissing(src, dst, path)
+    if lfs.attributes(dst, "mode") ~= "directory" then
+        pcall(function() require("util").makePath(dst) end)
+        if lfs.attributes(dst, "mode") ~= "directory" then return end
+    end
+    local ok, iter, state = pcall(lfs.dir, src)
+    if not ok then return end
+    local names = {}
+    for name in iter, state do
+        if name ~= "." and name ~= ".." then names[#names + 1] = name end
+    end
+    for _i, name in ipairs(names) do
+        local from, to = joinDir(src, name), joinDir(dst, name)
+        local mode = lfs.symlinkattributes(from, "mode")
+        if path and isOthersMetadata(name, path) then
+            mode = nil
+        elseif mode == "directory" then
+            copyMissing(from, to)
+        elseif mode == "file" and not exists(to) then
+            physicalCopy(from, to)
+        end
+    end
+end
+
 -- What follows a book after its file has moved. Each step on its own, so one
 -- failing never undoes the move (worst case a stale cache entry).
 local function fixupMoved(old_path, new_path, db)
-    safe("sidecar", old_path, function()
-        if not renameSidecar(old_path, new_path) then
-            require("docsettings").updateLocation(old_path, new_path)
-        end
-    end)
+    safe("sidecar", old_path, function() followSidecar(old_path, new_path) end)
     safe("sidecar-leftovers", old_path, function()
-        for _i, pair in ipairs(sidecarPairs(old_path, new_path)) do moveMissing(pair.old, pair.new) end
+        for _i, pair in ipairs(sidecarPairs(old_path, new_path)) do
+            if isShared(pair.old, old_path) then
+                -- nothing says which of the two books the files of other plugins are of: both have them
+                if lfs.attributes(pair.new, "mode") == "directory" then copyMissing(pair.old, pair.new, old_path) end
+            else
+                moveMissing(pair.old, pair.new)
+            end
+        end
     end)
     safe("siblings", old_path, function() relocateSiblings(old_path, new_path) end)
     safe("booklist-cache", old_path, function()
@@ -284,53 +378,6 @@ end
 
 -- Copying --------------------------------------------------------------
 
--- Copies in 1 MB pieces and checks the size at the end; a failed copy leaves
--- nothing behind.
-local function physicalCopy(from, to)
-    local src = io.open(from, "rb")
-    if not src then return false end
-    local dst = io.open(to, "wb")
-    if not dst then src:close() return false end
-    local ok = true
-    while true do
-        local chunk = src:read(1024 * 1024)
-        if not chunk then break end
-        if not dst:write(chunk) then ok = false break end
-    end
-    src:close()
-    local closed = dst:close()
-    if not ok or not closed or lfs.attributes(from, "size") ~= lfs.attributes(to, "size") then
-        os.remove(to)
-        return false
-    end
-    return true
-end
-
--- Copies into `dst` whatever `src` has that `dst` lacks, subfolders included:
--- the files other plugins keep in a sidecar folder come along. Never
--- overwrites and never touches `src`.
-local function copyMissing(src, dst)
-    if lfs.attributes(dst, "mode") ~= "directory" then
-        pcall(function() require("util").makePath(dst) end)
-        if lfs.attributes(dst, "mode") ~= "directory" then return end
-    end
-    local ok, iter, state = pcall(lfs.dir, src)
-    if not ok then return end
-    local names = {}
-    for name in iter, state do
-        if name ~= "." and name ~= ".." then names[#names + 1] = name end
-    end
-    for _i, name in ipairs(names) do
-        local from, to = joinDir(src, name), joinDir(dst, name)
-        local mode = lfs.symlinkattributes(from, "mode")
-        if mode == "directory" then
-            copyMissing(from, to)
-        elseif mode == "file" and not exists(to) then
-            physicalCopy(from, to)
-        end
-    end
-end
-
 -- Gives the copy its own sidecar (reading progress, notes, custom cover).
 -- Only when DocSettings.updateLocation takes the "copy" flag: without it the
 -- call would MOVE the original's sidecar, so then the copy simply starts clean.
@@ -365,7 +412,7 @@ function FileOps.run(plan, mode)
             -- KOReader copies only the files it knows; the rest of the sidecar
             -- folder (other plugins' files) is copied here, without overwriting.
             safe("copy-sidecar-rest", m.from, function()
-                for _i, pair in ipairs(sidecarPairs(m.from, m.to)) do copyMissing(pair.old, pair.new) end
+                for _i, pair in ipairs(sidecarPairs(m.from, m.to)) do copyMissing(pair.old, pair.new, m.from) end
             end)
             return true
         end)
@@ -445,9 +492,10 @@ end
 -- KOReader's docsettings folder. Looked up BEFORE the file is deleted, and
 -- only the folders named after this very book. None in hash mode: there the
 -- folder is named by the content, and an identical copy of the book elsewhere
--- would lose its progress with it.
+-- would lose its progress with it. Second result: whether one of them is also
+-- another book's (it is left out, see isShared).
 local function sidecarDirsOf(path)
-    local out = {}
+    local out, shared = {}, false
     -- Never lets a failed lookup stop the delete itself: worst case the
     -- folder stays, as before.
     safe("sidecar-dirs", path, function()
@@ -459,11 +507,11 @@ local function sidecarDirsOf(path)
             if ok and type(dir) == "string" and dir:match("%.sdr/?$") and not seen[dir]
                 and lfs.symlinkattributes(dir, "mode") == "directory" then
                 seen[dir] = true
-                out[#out + 1] = dir
+                if isShared(dir, path) then shared = true else out[#out + 1] = dir end
             end
         end
     end)
-    return out
+    return out, shared
 end
 
 -- What goes with a book once its file is gone: reading progress and notes
@@ -472,10 +520,11 @@ end
 -- stops the others. `sidecar_dirs` (from sidecarDirsOf, taken before the file
 -- went) are removed whole afterwards: KOReader's purge only takes the files
 -- it knows, and the files other plugins keep in there would stay behind.
-local function forgetDeleted(path, db, sidecar_dirs)
+-- `shared`: a sidecar folder is another book's too, and keeps everything that is not this one's.
+local function forgetDeleted(path, db, sidecar_dirs, shared)
     safe("sidecar", path, function()
-        local DocSettings = require("docsettings")
-        DocSettings:open(path):purge()
+        if shared then return purgeOwn(path) end
+        require("docsettings"):open(path):purge()
     end)
     safe("sidecar-leftovers", path, function()
         for _i, dir in ipairs(sidecar_dirs or {}) do removeTree(dir) end
@@ -506,17 +555,17 @@ function FileOps.delete(plan)
             for _j, ext in ipairs(DERIVED_SIBLING_EXTS) do
                 local sib = path .. "." .. ext
                 if lfs.attributes(sib, "mode") == "file" then
-                    local sib_dirs = sidecarDirsOf(sib)
-                    if os.remove(sib) then forgetDeleted(sib, db, sib_dirs) end
+                    local sib_dirs, sib_shared = sidecarDirsOf(sib)
+                    if os.remove(sib) then forgetDeleted(sib, db, sib_dirs, sib_shared) end
                 end
             end
-            local dirs = sidecarDirsOf(path)
+            local dirs, shared = sidecarDirsOf(path)
             -- a finished book goes on counting among the books of the year
             safe("finished", path, function()
                 require("lumina.data.finished").note(path, require("lumina.data.library").getDocInfoCached(path))
             end)
             if not os.remove(path) then return false end
-            forgetDeleted(path, db, dirs)
+            forgetDeleted(path, db, dirs, shared)
             return true
         end)
         if ok_call and ok then

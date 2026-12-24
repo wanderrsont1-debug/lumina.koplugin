@@ -52,13 +52,12 @@ local function updateSummary(file, fn)
         had_sidecar = require("lumina.data.library").sidecarStamp(file) ~= nil
     end)
     local ds = liveSettings(file)
-    local own = false
     if not ds then
         local ok, DocSettings = pcall(require, "docsettings")
         if not (ok and DocSettings) then return false end
         local ok_open, opened = pcall(function() return DocSettings:open(file) end)
         if not (ok_open and opened) then return false end
-        ds, own = opened, true
+        ds = opened
     end
     local ok = pcall(function()
         local summary = ds:readSetting("summary")
@@ -68,7 +67,6 @@ local function updateSummary(file, fn)
         ds:saveSetting("summary", summary)
         ds:flush()
     end)
-    if own then pcall(function() ds:close() end) end
     if ok then pcall(function() require("lumina.data.library").forgetBook(file) end) end
     if ok and not had_sidecar then
         pcall(function() require("lumina.data.library").invalidate() end)
@@ -76,18 +74,18 @@ local function updateSummary(file, fn)
     return ok
 end
 
+-- Only reads: DocSettings:close() is not called, since it writes the sidecar (and makes one for a
+-- book that was never opened, which KOReader then shows as being read).
 local function readSummary(file)
     local ds = liveSettings(file)
-    local own = false
     if not ds then
         local ok, DocSettings = pcall(require, "docsettings")
         if not (ok and DocSettings) then return {} end
         local ok_open, opened = pcall(function() return DocSettings:open(file) end)
         if not (ok_open and opened) then return {} end
-        ds, own = opened, true
+        ds = opened
     end
     local summary = ds:readSetting("summary")
-    if own then pcall(function() ds:close() end) end
     return type(summary) == "table" and summary or {}
 end
 
@@ -127,6 +125,8 @@ function Review.setFavorite(file, on)
     local method = on and RC.addItem or RC.removeItem
     if not method then return false end
     local ok = pcall(method, RC, file, name)
+    -- KOReader's addItem only changes the list in memory (removeItem saves by itself)
+    if ok and on and RC.write then ok = pcall(RC.write, RC, { [name] = true }) end
     return ok and (Review.isFavorite(file) == (on and true or false))
 end
 

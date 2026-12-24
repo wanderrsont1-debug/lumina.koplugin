@@ -93,16 +93,19 @@ local function patchStartWithMenu()
     end
 end
 
--- Every Lumina window in KOReader's window stack: the screens (Home, My
--- Books, ...) and whatever sits on them (book details, menus, a toast). They
--- are all named "lumina_*". Also forgets the book parked under them.
+-- Lumina's windows are all named "lumina_*".
+local function isLuminaWindow(w)
+    return w.lumina_tab or (type(w.name) == "string" and w.name:sub(1, 7) == "lumina_")
+end
+
+-- Closes every Lumina window in KOReader's window stack: the screens (Home, My
+-- Books, ...) and whatever sits on them (book details, menus, a toast). Also
+-- forgets the book parked under them.
 local function closeAllLuminaWindows()
     local found = {}
     for _i, entry in ipairs(UIManager._window_stack or {}) do
         local w = entry.widget
-        if w and (w.lumina_tab or (type(w.name) == "string" and w.name:sub(1, 7) == "lumina_")) then
-            found[#found + 1] = w
-        end
+        if w and isLuminaWindow(w) then found[#found + 1] = w end
     end
     for i = #found, 1, -1 do
         local w = found[i]
@@ -261,6 +264,23 @@ function Lumina:showWithFileManager(open)
     end)
 end
 
+-- "Exit KOReader?" of KOReader's Back key (or gesture) in a book only closes the book: KOReader then
+-- quits by itself, having no window left. The Lumina screen that waits under the book would keep it
+-- running, so it is closed too. Every other way of closing a book has a file browser or a book again
+-- by now, or some window of KOReader on the screen.
+local function quitWithTheBook()
+    if not require("lumina.ui.session").returning() then return end
+    for _i, name in ipairs({ "apps/reader/readerui", "apps/filemanager/filemanager" }) do
+        local module = package.loaded[name]
+        if module and module.instance then return end
+    end
+    for _i, entry in ipairs(UIManager._window_stack or {}) do
+        local w = entry.widget
+        if w and not (w.toast or isLuminaWindow(w)) then return end
+    end
+    closeAllLuminaWindows()
+end
+
 -- In the reader: the book is closing. When it was opened from Lumina (so
 -- Lumina comes back), show the "Closing" pill while KOReader closes it.
 function Lumina:onCloseDocument()
@@ -282,6 +302,7 @@ function Lumina:onCloseDocument()
     -- close to the library never sets it. (After the Park block so
     -- Park.noteRealClose() above still runs.)
     if self.ui and self.ui.tearing_down then return end
+    if Session.returning() then UIManager:scheduleIn(0.5, quitWithTheBook) end
     local Splash = package.loaded["lumina.ui.cover_splash"]
     if Splash and Splash.region() then return end
     if Session.returning() then

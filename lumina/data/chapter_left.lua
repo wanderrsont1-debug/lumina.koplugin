@@ -24,12 +24,12 @@ local ChapterLeft = {}
 -- same position.
 local TOLERANCE = 0.01
 
--- The seconds in a time as KOReader writes it ("12m", "1h 5m", "1:05", also
--- with its words translated), or nil when it cannot be read.
+-- The seconds in a time as KOReader writes it ("12m", "1h 5m", "1h05'", "1:05",
+-- also with its words translated), or nil when it cannot be read.
 function ChapterLeft.parseDuration(text)
     if type(text) ~= "string" then return nil end
     local h = tonumber(text:match("(%d+)%s*h"))
-    local m = tonumber(text:match("(%d+)%s*m"))
+    local m = tonumber(text:match("(%d+)%s*[m']"))
     if h or m then return ((h or 0) * 60 + (m or 0)) * 60 end
     local a, b = text:match("^%s*(%d+):(%d+)")
     if a then return (tonumber(a) * 60 + tonumber(b)) * 60 end

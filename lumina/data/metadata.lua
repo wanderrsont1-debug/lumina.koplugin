@@ -109,8 +109,7 @@ function Metadata.originals(file)
     end
     local ok_open, ds = pcall(function() return DocSettings:open(file) end)
     if ok_open and ds then
-        local props = ds:readSetting("doc_props")
-        pcall(function() ds:close() end)
+        local props = ds:readSetting("doc_props")   -- (no ds:close(): it would write the sidecar)
         if type(props) == "table" then return copyFields(props) end
     end
     return {}

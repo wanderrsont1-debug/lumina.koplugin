@@ -295,6 +295,9 @@ msgstr "Detalles del libro"
 msgid "%d of %d pages"
 msgstr "%d de %d páginas"
 
+msgid "Continue reading"
+msgstr "Seguir leyendo"
+
 msgid "Read now"
 msgstr "Leer ahora"
 
@@ -2674,6 +2677,9 @@ msgstr "Junto al reloj, una frase de un libro que menciona la hora. Las frases e
 
 msgid "%B %e"
 msgstr "%e de %B"
+
+msgid "%B %e, %Y"
+msgstr "%e de %B de %Y"
 
 msgid "%A, %B %e"
 msgstr "%A, %e de %B"

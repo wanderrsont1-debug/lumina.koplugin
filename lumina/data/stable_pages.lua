@@ -99,7 +99,9 @@ function StablePages.liveUi(file)
     return nil
 end
 
--- The settings of a book: the live ones when it is open, else its sidecar.
+-- The settings of a book: the live ones when it is open, else its sidecar. Nobody calls ds:close() on
+-- them: in KOReader that writes the sidecar, so only looking at a book would write it (what changes
+-- something calls flush).
 local function openSettings(file)
     local ui = StablePages.liveUi(file)
     if ui then return ui.doc_settings, false end
@@ -111,10 +113,6 @@ local function openSettings(file)
         return ds, true
     end
     return nil
-end
-
-local function release(ds, own)
-    if own and ds then pcall(function() ds:close() end) end
 end
 
 -- The book's own choice, or nil when it has none. (Two earlier versions kept it
@@ -217,7 +215,7 @@ end
 -- to what it had before; any other has what it really has (stable pages turned on from
 -- KOReader's own menu show as "koreader").
 local function choiceOf(file)
-    local ds, was_own = openSettings(file)
+    local ds = openSettings(file)
     local saved = savedMode(ds)
     local effective = saved
     if not effective then
@@ -237,7 +235,6 @@ local function choiceOf(file)
             end
         end
     end
-    release(ds, was_own)
     return effective, saved
 end
 
@@ -281,7 +278,6 @@ function StablePages.setMode(file, mode)
         if own and mode == "koreader" then ds:saveSetting("pagemap_use_page_labels", true) end
         ds:flush()
     end)
-    release(ds, own)
     if ok and not had_sidecar then pcall(function() require("lumina.data.library").invalidate() end) end
     return ok
 end
@@ -289,7 +285,7 @@ end
 -- The book follows the setting again: its own choice goes. Apply it afterwards, so that
 -- the book gets what the setting says (with the setting off, what it had before).
 function StablePages.clearMode(file)
-    local ds, own = openSettings(file)
+    local ds = openSettings(file)
     if not ds then return false end
     local ok = pcall(function()
         ds:delSetting(MODE_KEY)
@@ -297,7 +293,6 @@ function StablePages.clearMode(file)
         ds:delSetting("lumina_pages_off")
         ds:flush()
     end)
-    release(ds, own)
     return ok
 end
 
@@ -652,10 +647,9 @@ function StablePages.shown(file)
         end
     end
     -- closed: the last total KOReader had
-    local ds, own = openSettings(file)
+    local ds = openSettings(file)
     local saved
     if ds then pcall(function() saved = ds:readSetting(COUNT_KEY) end) end
-    release(ds, own)
     if type(saved) == "number" and saved > 0 then return saved, "stable" end
     return nil
 end

@@ -60,8 +60,12 @@ function CurrentBook.pages(file, known)
 end
 
 function CurrentBook.secondsLeft(file, pct, pages)
-    local md5 = docInfo(file).md5
+    local info = docInfo(file)
+    local md5 = info.md5
     if not md5 then return nil end
+    -- KOReader's statistics time the pages of the layout: a count of stable pages (or the one of the
+    -- Metadata), which is what `pages` can be, would give another time
+    pages = tonumber(info.pages) or pages
     local ok, left = pcall(function()
         return require("lumina.data.stats").secondsLeft({ { md5 = md5, pages = pages, percent = pct } })
     end)

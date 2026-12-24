@@ -32,6 +32,7 @@
 
 local Blitbuffer = require("ffi/blitbuffer")
 local _          = require("lumina.i18n")
+local LuminaDates = require("lumina.data.dates")
 
 local Annotations = {}
 
@@ -64,8 +65,7 @@ local function sidecarAnnotations(file)
     end
     local ok_open, ds = pcall(function() return DocSettings:open(file) end)
     if not (ok_open and ds) then return nil end
-    local list = ds:readSetting("annotations")
-    pcall(function() ds:close() end)
+    local list = ds:readSetting("annotations")   -- (no ds:close(): it would write the sidecar)
     return type(list) == "table" and list or nil
 end
 
@@ -226,14 +226,9 @@ end
 
 -- ── Dates ──────────────────────────────────────────────────────────────────
 
-local MONTHS
--- "2026-01-05 21:15:03" (or a timestamp) as "January 5, 2026 · 21:15".
+-- "2026-01-05 21:15:03" (or a timestamp) as "January 5, 2026 · 21:15", in the order of the language.
 function Annotations.formatDate(raw)
     if raw == nil or raw == "" then return nil end
-    if not MONTHS then
-        MONTHS = { _("January"), _("February"), _("March"), _("April"), _("May"), _("June"),
-                   _("July"), _("August"), _("September"), _("October"), _("November"), _("December") }
-    end
     local y, m, d, hh, mm
     if type(raw) == "number" then
         local t = os.date("*t", raw)
@@ -247,8 +242,10 @@ function Annotations.formatDate(raw)
         hh, mm = s:match("[%sT_](%d%d):(%d%d)")
     end
     y, m, d = tonumber(y), tonumber(m), tonumber(d)
-    if not (y and m and d and MONTHS[m]) then return tostring(raw) end
-    local out = string.format("%s %d, %d", MONTHS[m], d, y)
+    local ts = y and m and d and m >= 1 and m <= 12 and os.time{ year = y, month = m, day = d, hour = 12 }
+    if not ts then return tostring(raw) end
+    local out = LuminaDates.format(_("%B %e, %Y"), ts):gsub("%s+", " "):gsub("^ ", "")
+    out = out:gsub(" de (%u)", function(c) return " de " .. c:lower() end)   -- "5 de janeiro", as in home_clock.lua
     if hh and mm then out = out .. string.format(" · %02d:%02d", tonumber(hh), tonumber(mm)) end
     return out
 end
