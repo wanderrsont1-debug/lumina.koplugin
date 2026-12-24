@@ -106,6 +106,7 @@ local DEFAULT_LAYOUT = {
     favorites = "grid", tbr = "grid", genres = "grid", actions = "grid",
 }
 local LAYOUT_KEY = "lumina_shelf_layouts"
+local TAB_KEY = "lumina_shelf_tab"         -- the chip that was open last
 
 -- The order and the filters of each chip (Sort & Filter), kept until they are changed:
 -- { views = { [chip] = id }, alphas = ..., langs = ..., statuses = ..., kinds = ... }
@@ -442,10 +443,11 @@ end
 
 function LibraryShelf:init()
     local st = self.state or {}
-    -- A fresh shelf (coming back from Library, first start) opens on the first
-    -- chip the reader has on in Settings > Shelves, not on a fixed one.
+    -- A fresh shelf (coming back from Library, first start) opens on the chip that
+    -- was open last; if there is none, on the first one that is on in Settings > Shelves.
     self.chips = Chips.enabledList()
-    self.tab  = st.tab or (self.chips[1] and self.chips[1].id) or "folders"
+    local last = G_reader_settings:readSetting(TAB_KEY)
+    self.tab  = st.tab or (type(last) == "string" and last) or (self.chips[1] and self.chips[1].id) or "folders"
     -- The view (Recent, Oldest, Newest added, Oldest added), the alphabetical order (az / za) and
     -- the filters (language, reading status, type) are kept per chip: everything opened inside a
     -- chip follows them. A shelf that is built again brings them; a fresh one reads the saved ones.
@@ -1038,6 +1040,7 @@ function LibraryShelf:setTab(id)
     -- The selection survives only a tap on Home (Files) while already on it.
     if id ~= "folders" or self.tab ~= "folders" then Clipboard.exitSelect() end
     self.tab, self.drill, self.page, self.path = id, nil, 1, nil
+    G_reader_settings:saveSetting(TAB_KEY, id)
     self.back_pages = {}
     self:rebuild()
 end
