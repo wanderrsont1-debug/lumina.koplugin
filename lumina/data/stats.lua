@@ -740,7 +740,7 @@ function LuminaStats.general(range, wait, offset)
         target_m_year = mt.year
         local days_in_month = os.date("*t", os.time{ year = mt.year, month = mt.month + 1, day = 0 }).day
         local first_t = os.date("*t", from)
-        first_wday = (first_t.wday + 5) % 7 + 1  -- 1 = Monday .. 7 = Sunday
+        first_wday = LuminaDates.weekColumn(first_t.wday)   -- the column of the first day of the month
         elapsed_days = is_current_month and now.day or days_in_month
         for day = 1, days_in_month do
             local ts = os.time{ year = mt.year, month = mt.month, day = day, hour = 12 }
@@ -861,14 +861,14 @@ function LuminaStats.general(range, wait, offset)
 end
 
 -- Seconds read on each day of the last `weeks` weeks (and the days of this week so far):
--- { by_day = { ["2026-12-07"] = seconds }, first = os.time() of the Monday it starts on }
+-- { by_day = { ["2026-12-07"] = seconds }, first = os.time() of the day it starts on, the first of a week }
 function LuminaStats.heatmap(weeks)
     weeks = math.max(1, math.floor(weeks or 26))
     local p = pass()
     if not p then return nil end
     local now = os.date("*t")
-    local since_monday = (now.wday + 5) % 7
-    return { by_day = p.secs, first = dayStart(since_monday + (weeks - 1) * 7) }
+    local since_start = LuminaDates.weekColumn(now.wday) - 1
+    return { by_day = p.secs, first = dayStart(since_start + (weeks - 1) * 7) }
 end
 
 -- Days in a row with reading: { current, longest } (days). The streak that is

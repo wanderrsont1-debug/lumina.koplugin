@@ -45,6 +45,11 @@ function LuminaDates.weekStart()
     return (lang:match("^pt_BR") or lang == "en" or lang:match("^en_US")) and 1 or 2
 end
 
+-- The column (1 to 7) of a day in a calendar: `wday` as os.date("*t") has it (1 = Sunday).
+function LuminaDates.weekColumn(wday)
+    return (wday - LuminaDates.weekStart()) % 7 + 1
+end
+
 -- "5 h 12 min", "42 min", "3 h", "< 1 min"
 function LuminaDates.duration(seconds)
     seconds = math.floor((tonumber(seconds) or 0) + 0.5)

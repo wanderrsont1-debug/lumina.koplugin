@@ -10,11 +10,14 @@
 -- sleep screen as if it were a cover: turning the screen, how it goes away on waking up and the
 -- cleaning of the e-ink stay KOReader's. One that has nothing to show (no book, no highlight, no
 -- statistics) gives its place to another; with none left KOReader's shows. So it does when the device
--- is turned off or restarted, and for a book the reader left out of the sleep screen in KOReader.
+-- is turned off or restarted, and for a book the reader left out of the sleep screen in KOReader. The
+-- books KOReader is told not to show the cover of (on hold, finished, or any while none is open) are
+-- not shown: as if there were no book.
 --
 --   SleepScreen.picture()        -> the one to show now (a Blitbuffer) and KOReader's current screen, or
 --                                nil when KOReader's own has to show (koreader_hooks.lua hands it over)
---   SleepScreen.render(id)       -> the picture of one, and which one it was in the end; or nil
+--   SleepScreen.render(id, no_book) -> the picture of one, and which one it was in the end; or nil
+--   SleepScreen.hidesBook(ui)    whether those options of KOReader leave the current book out
 --   SleepScreen.thumb(id, w, h)  a small drawing of it, for the row in Settings
 
 local Blitbuffer    = require("ffi/blitbuffer")
@@ -385,9 +388,10 @@ local function placeOf(id)
     return 0
 end
 
--- The picture of `id` or, when it has nothing to show, the one of the next that has.
-function SleepScreen.render(id)
-    local file = CurrentBook.file()
+-- The picture of `id` or, when it has nothing to show, the one of the next that has. With `no_book`
+-- the current book is left out of it.
+function SleepScreen.render(id, no_book)
+    local file = not no_book and CurrentBook.file()
     local book = file and CurrentBook.get(file) or nil
     local n, first = #SleepScreen.ORDER, placeOf(id)
     for i = 0, n - 1 do
@@ -399,16 +403,36 @@ end
 
 local LAST = "lumina_sleep_last"     -- the one "rotate" showed last
 
+-- What KOReader keeps about the current book, or nil when it was never opened.
+local function bookSettings(ui)
+    if ui.document then return ui.doc_settings end
+    local file = CurrentBook.file()
+    if not file then return nil end
+    local ok, settings = pcall(function()
+        local BookList = require("ui/widget/booklist")
+        return BookList.hasBookBeenOpened(file) and BookList.getDocSettings(file)
+    end)
+    return ok and settings or nil
+end
+
 -- KOReader lets a book be left out of the sleep screen ("Exclude this book's content and cover").
 local function excluded(ui)
-    if ui.document then return ui.doc_settings and ui.doc_settings:isTrue("exclude_screensaver") end
-    local file = CurrentBook.file()
-    if not file then return false end
-    local ok, out = pcall(function()
-        local BookList = require("ui/widget/booklist")
-        return BookList.hasBookBeenOpened(file) and BookList.getDocSettings(file):isTrue("exclude_screensaver")
-    end)
-    return ok and out
+    local settings = bookSettings(ui)
+    return settings and settings:isTrue("exclude_screensaver")
+end
+
+function SleepScreen.hidesBook(ui)
+    local function on(name) return G_reader_settings:isTrue("screensaver_" .. name) end
+    if on("hide_cover_in_filemanager") then
+        -- (a parked book is still open for KOReader, but it was left: a screen of Lumina is on show)
+        local Park = package.loaded["lumina.ui.park"]
+        if not ui.document or (Park and Park.isParked()) then return true end
+    end
+    local finished, on_hold = on("exclude_finished_books"), on("exclude_on_hold_books")
+    local settings = (finished or on_hold) and bookSettings(ui)
+    local summary = settings and settings:readSetting("summary")
+    local status = type(summary) == "table" and summary.status
+    return (finished and status == "complete") or (on_hold and status == "abandoned") or false
 end
 
 function SleepScreen.picture()
@@ -420,7 +444,7 @@ function SleepScreen.picture()
     if not DRAW[id] then return nil end
     local ui = require("apps/reader/readerui").instance or require("apps/filemanager/filemanager").instance
     if not ui or excluded(ui) then return nil end
-    local bb, shown = SleepScreen.render(id)
+    local bb, shown = SleepScreen.render(id, SleepScreen.hidesBook(ui))
     if rotate and bb then G_reader_settings:saveSetting(LAST, shown) end
     -- KOReader shows a picture with its own colours in night mode, by turning it over before the
     -- screen does; this one is a page, which goes dark as the others (its covers do not).

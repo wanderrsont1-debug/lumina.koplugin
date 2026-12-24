@@ -1,6 +1,6 @@
 -- lumina/ui/home_calendar.lua — Lumina
 -- The "Reading calendar" card: a view of the top of Home (Settings > Home > Top of Home), off by
--- default. A square for each day of the last weeks, a column a week from Monday down, darker the
+-- default. A square for each day of the last weeks, a column a week (LuminaDates.weekStart), darker the
 -- closer the day came to the daily goal (black: reached), with the months over them; beside it how
 -- many of those days had reading and the longest streak. A tap opens the Year tab of the
 -- statistics.
@@ -69,7 +69,7 @@ function Grid:paintTo(bb, x, y)
     end
 end
 
--- The weeks, oldest first: each a list of days { level, today } from Monday (this week ends today),
+-- The weeks, oldest first: each a list of days { level, today } (this week ends today),
 -- with `month` (its short name) on the one a month starts in. And how many days had reading.
 local function weeksData(count, goal)
     local map = LuminaStats.heatmap(count)

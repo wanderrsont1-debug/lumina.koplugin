@@ -182,7 +182,7 @@ function ClipRow:free()
     if self.child and self.child.free then self.child:free() end
 end
 
--- Vertical yearly consistency grid (7 columns Mon..Sun x ~53 week rows):
+-- Vertical yearly consistency grid (7 columns, one a day of the week, x ~53 week rows):
 -- cells[yday] = { level = 0..5, month = 1..12 }
 -- level 0 = past unread, 1..4 = reading intensity, 5 = future day of the year.
 local YearHeat = Widget:extend{
@@ -454,7 +454,7 @@ function Heat:paintTo(bb, x, y)
     end
 end
 
--- Current-month calendar grid (7 columns Mon..Sun): cells[day] = { level = 0..5 }
+-- Current-month calendar grid (7 columns, one a day of the week): cells[day] = { level = 0..5 }
 -- level 0 = past unread, 1..4 = reading intensity, 5 = future day of the month.
 local MonthCalendar = Widget:extend{
     rows = 0, cell_w = 0, cell_h = 0, gap = 0, first_wday = 1, cells = nil, sel = nil,
@@ -1758,10 +1758,10 @@ function GeneralStats:cardHabits(w, h, x, y)
         left[#left + 1] = VerticalSpan:new{ width = U(6) }
         local bar_h = clamp(bottom_min - line_h - U(6) - U(3) - day_label_h, U(18), U(64))
         local items, day_labels = {}, {}
-        for i = 1, 7 do
-            local is_fav = (i == fav)
-            items[i] = { v = wd.secs[i], color = is_fav and BLACK or MID, zero_color = LINE }
-            day_labels[i] = {
+        for i = 1, 7 do   -- (1 is Monday, whatever day the week starts on)
+            local is_fav, col = (i == fav), LuminaDates.weekColumn(i % 7 + 1)
+            items[col] = { v = wd.secs[i], color = is_fav and BLACK or MID, zero_color = LINE }
+            day_labels[col] = {
                 text = firstLetter(weekdayName(i)), bold = is_fav, color = is_fav and BLACK or nil,
             }
         end
@@ -1928,10 +1928,10 @@ function GeneralStats:cardMonth(w, h, x, y)
     local g = U(5)
     local cell_w = math.floor((inner - 6 * g) / 7)
     local wday_labels = {}
-    -- 2026-12-07 is a Monday
-    local mon_ts = os.time{ year = 2026, month = 12, day = 7, hour = 12 }
-    for col = 1, 7 do
-        local lbl = LuminaDates.format("%a", mon_ts + (col - 1) * 86400)
+    -- 2026-12-06 is a Sunday
+    for wday = 1, 7 do
+        local col = LuminaDates.weekColumn(wday)
+        local lbl = LuminaDates.format("%a", os.time{ year = 2026, month = 12, day = 5 + wday, hour = 12 })
         local c = lbl:match("^[%z\1-\127\194-\244][\128-\191]*") or ""
         wday_labels[col] = { text = c:upper() }
     end
@@ -2515,7 +2515,7 @@ function GeneralStats:cardYearGrid(w, h, x, y)
     local is_cur_year = (yr == (d.current_year or now.year))
     local jan1_ts = os.time{ year = yr, month = 1, day = 1, hour = 12 }
     local dec31_ts = os.time{ year = yr, month = 12, day = 31, hour = 12 }
-    local first_wday = (os.date("*t", jan1_ts).wday + 5) % 7 + 1
+    local first_wday = LuminaDates.weekColumn(os.date("*t", jan1_ts).wday)
     local days_in_year = os.date("*t", dec31_ts).yday
     local heat_rows = math.ceil(((first_wday - 1) + days_in_year) / 7)
     local today_yday = is_cur_year and now.yday or days_in_year
@@ -2950,6 +2950,14 @@ function GeneralStats:cardGoalFinished(w, h, x, y)
     return self:finishedShelf(w, h, x, y, yr.finished_books, year, false, "goals:" .. year)
 end
 
+-- Year on a low screen (held sideways): the shelf of the books finished in that year, see cards().
+function GeneralStats:cardYearFinished(w, h, x, y)
+    local d = self:general()
+    if not d or d.finished_books == nil then return emptyCard(w, h, _("Nothing to show yet.")) end
+    local year = d.year or os.date("*t").year
+    return self:finishedShelf(w, h, x, y, d.finished_books, year, false, "year:" .. year)
+end
+
 -- The first card of Week (overview) and of Year (year_summary) have the same, fixed height, so
 -- switching between the two tabs does not move what is under the tab bar.
 local SUMMARY_H = 124
@@ -2975,17 +2983,25 @@ function GeneralStats:topCard()
     return { id = "top", min = dp, max = dp, build = GeneralStats.cardTop }
 end
 
--- The covers card of Goals, as tall (in dp) as its covers need for the width of the screen.
-function GeneralStats:finishedCard()
+-- The card with the covers of the finished books (Goals, Year), as tall (in dp) as they need for the
+-- width of the screen.
+function GeneralStats:finishedCard(id, build)
     local dp = math.ceil(finishedLayout(self.content_w).h / (Screen:scaleBySize(1000) / 1000)) + 1
-    return { id = "goal_finished", min = dp, max = dp, build = GeneralStats.cardGoalFinished }
+    return { id = id, min = dp, max = dp, build = build }
 end
 
--- The cards of the tab in view, in the order they appear.
-function GeneralStats:cards()
+-- The height the cards take at their least.
+local function leastHeight(cards, gap)
+    local h = (#cards - 1) * gap
+    for _i, c in ipairs(cards) do h = h + U(c.min) end
+    return h
+end
+
+-- The cards of the tab in view, in the order they appear. `room`: the height for them on one page.
+function GeneralStats:cards(room, gap)
     local top = self:topCard()
     if self.goals then
-        return { CARD.goal_day, CARD.goal_books, self:finishedCard() }
+        return { CARD.goal_day, CARD.goal_books, self:finishedCard("goal_finished", GeneralStats.cardGoalFinished) }
     end
     if self.range == "all" then
         return {
@@ -3000,7 +3016,11 @@ function GeneralStats:cards()
         return { CARD.month, top }
     end
     if self.range == "year" then
-        return { CARD.year_summary, CARD.year_grid, CARD.year_review }
+        local cards = { CARD.year_summary, CARD.year_grid, CARD.year_review }
+        if leastHeight(cards, gap) <= room then return cards end
+        -- a low screen: the months take a page of their own, so the summary would be alone on the first
+        return { CARD.year_summary, self:finishedCard("year_finished", GeneralStats.cardYearFinished),
+            CARD.year_review, CARD.year_grid }
     end
     return { CARD.overview, CARD.chart, top }
 end
@@ -3221,8 +3241,13 @@ function GeneralStats:build()
     elseif self.lazy then
         self.npages = 1
     else
+        -- one page has no dots, so the cards may take the room of those too
+        local one_page_h = body_h + dots_h + U(20)
+        local all_cards = self:cards(one_page_h, gap)
+        local least = leastHeight(all_cards, gap)
+        if least > body_h and least <= one_page_h then body_h = one_page_h end
         self.body_h = body_h
-        local pages = paginate(self:cards(), body_h, gap)
+        local pages = paginate(all_cards, body_h, gap)
         npages = #pages
         self.npages = npages
         self.page = clamp(self.page, 1, npages)
