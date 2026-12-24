@@ -45,6 +45,7 @@ local LuminaTaps      = require("lumina.ui.taps")
 local LuminaWidgets   = require("lumina.ui.widgets")
 local OptionSheet     = require("lumina.ui.option_sheet")
 local Rounded         = require("lumina.ui.rounded")
+local ShareImage      = require("lumina.ui.share_image")
 local CoverBadge      = require("lumina.ui.cover_badge")
 local Review          = require("lumina.data.review")
 local Metadata        = require("lumina.data.metadata")
@@ -5441,20 +5442,31 @@ function LuminaBookDetails:buildAnnotation(level)
     -- The foot: the link to the book and the dots.
     local link_h = U(36)
     local nav_h = U(40)
-    local link_text = _("Show in book")
-    if e.page then link_text = link_text .. " - " .. _("Page") .. " " .. e.page end
-    local link_label = TextWidget:new{
-        text = link_text, face = LuminaWidgets.face(M.font + 1), bold = true, max_width = inner_w,
-    }
+    local function linkLabel(str, max_w)
+        return TextWidget:new{ text = str, face = LuminaWidgets.face(M.font + 1), bold = true, max_width = max_w }
+    end
+    -- (a bookmark has no text to make a picture of)
+    local save_label = e.text and linkLabel(_("Save as image"), math.floor(inner_w / 2)) or nil
+    local save_w, links_gap = save_label and save_label:getSize().w or 0, save_label and U(24) or 0
+    local link_room = inner_w - save_w - links_gap
+    local link_label = linkLabel(_("Show in book") .. (e.page and (" - " .. _("Page") .. " " .. e.page) or ""), link_room)
+    if save_label and e.page and link_label:getSize().w >= link_room then     -- without the page, then
+        link_label:free()
+        link_label = linkLabel(_("Show in book"), link_room)
+    end
     local link_label_w = link_label:getSize().w
-    local link_row = CenterContainer:new{
-        dimen = Geom:new{ w = inner_w, h = link_h },
-        VerticalGroup:new{
-            align = "center",
-            link_label,
-            LineWidget:new{ dimen = Geom:new{ w = link_label_w, h = math.max(1, U(2)) }, background = BLACK },
-        },
-    }
+    local function underlined(label)
+        return VerticalGroup:new{
+            align = "center", label,
+            LineWidget:new{ dimen = Geom:new{ w = label:getSize().w, h = math.max(1, U(2)) }, background = BLACK },
+        }
+    end
+    local links = HorizontalGroup:new{ align = "center", underlined(link_label) }
+    if save_label then
+        links[2] = HorizontalSpan:new{ width = links_gap }
+        links[3] = underlined(save_label)
+    end
+    local link_row = CenterContainer:new{ dimen = Geom:new{ w = inner_w, h = link_h }, links }
 
     local top_used = top_h + (date_w and (sub_gap + date_h) or 0) + gap + head_h + gap
     local avail = inner_h - top_used - link_h - nav_h
@@ -5595,6 +5607,11 @@ function LuminaBookDetails:buildAnnotation(level)
         end
     end
     rects.link = Geom:new{ x = x0, y = nav_y - link_h, w = inner_w, h = link_h }
+    if save_label then      -- (the row is shared out at the middle of the gap between the two)
+        local split = math.floor((inner_w + link_label_w - save_w) / 2)
+        rects.link.w = split
+        rects.save = Geom:new{ x = x0 + split, y = nav_y - link_h, w = inner_w - split, h = link_h }
+    end
 
     local column = VerticalGroup:new{ align = "left", top_bar }
     if date_w then
@@ -5613,6 +5630,17 @@ function LuminaBookDetails:buildAnnotation(level)
         column,
     }
     return LuminaPopup.place(self.dimen, R.x, R.y, panel)
+end
+
+-- The highlight on show as a picture, in the folder of the screenshots.
+function LuminaBookDetails:saveAnnotationImage()
+    local e = (self.ann_list or {})[self.ann_idx or 1]
+    if not e or not e.text then return end
+    local name = self.file:match("([^/]+)%.[^.]+$") or self.file:match("[^/]+$")
+    if e.page then name = name .. " - " .. _("Page") .. " " .. e.page end
+    return ShareImage.save(name, function()
+        return require("lumina.ui.sleep_screen").quotePicture{ file = self.file, text = e.text, date = e.date }
+    end)
 end
 
 -- The list shows entry `i`.
@@ -5673,6 +5701,7 @@ function LuminaBookDetails:onAnnotationTap(pos)
     if hit(r.filter) then return self:openAnnotationFilter() end
     if hit(self.close_rect) then return self:dismiss() end
     if hit(r.back) then return self:closeAnnotation() end
+    if hit(r.save) then return self:saveAnnotationImage() end
     if hit(r.link) then
         local e = (self.ann_list or {})[self.ann_idx or 1]
         if e then self:openBook(e.item) end

@@ -2833,3 +2833,12 @@ msgstr "Ninguna lectura en %d."
 
 msgid "%s, %s"
 msgstr "%s de %s"
+
+msgid "Save as image"
+msgstr "Guardar como imagen"
+
+msgid "Image saved in %s"
+msgstr "Imagen guardada en %s"
+
+msgid "The image could not be saved."
+msgstr "No se pudo guardar la imagen."

@@ -18,6 +18,7 @@
 --                                nil when KOReader's own has to show (koreader_hooks.lua hands it over)
 --   SleepScreen.render(id, no_book) -> the picture of one, and which one it was in the end; or nil
 --   SleepScreen.hidesBook(ui)    whether those options of KOReader leave the current book out
+--   SleepScreen.quotePicture(h)  the picture of one highlight, to save as an image
 --   SleepScreen.thumb(id, w, h)  a small drawing of it, for the row in Settings
 
 local Blitbuffer    = require("ffi/blitbuffer")
@@ -188,10 +189,8 @@ local function highlightDate(raw)
     return string.format(_("Highlighted on %s"), day)
 end
 
-function DRAW.quote(bb, W, H)
-    local h = require("lumina.data.daily_highlight").pick()
-    if not h then return false end
-    local bottom = foot(bb, W, H) - U(26)
+-- A highlight { file, text, date } and its book, down to `bottom`.
+local function drawQuote(bb, W, h, bottom)
     local pad = U(56)
     local inner = W - 2 * pad
 
@@ -238,6 +237,23 @@ function DRAW.quote(bb, W, H)
         end
     end
     put(bb, box, pad, y1 + math.floor(math.max(0, room - box:getSize().h) / 2))
+end
+
+function DRAW.quote(bb, W, H)
+    local h = require("lumina.data.daily_highlight").pick()
+    if not h then return false end
+    drawQuote(bb, W, h, foot(bb, W, H) - U(26))
+end
+
+-- The picture of any highlight { file, text, date }, to save (ui/share_image.lua): no taller than 5:4, the
+-- shape the pictures shared on a phone have.
+function SleepScreen.quotePicture(h)
+    local W = math.min(Screen:getWidth(), Screen:getHeight())
+    local H = math.min(math.max(Screen:getWidth(), Screen:getHeight()), math.floor(W * 1.25))
+    local bb = Blitbuffer.new(W, H, Screen.bb:getType())
+    bb:fill(WHITE)
+    drawQuote(bb, W, h, H - U(44))
+    return bb
 end
 
 -- The seconds read on each day of this month, the total and the days with reading.

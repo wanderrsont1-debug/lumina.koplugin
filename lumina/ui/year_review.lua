@@ -2,7 +2,7 @@
 -- "Your year of reading": a year on one screen, opened from the Year tab of the statistics. The year
 -- in big, the books read, the hours and the days with reading, the twelve months as bars with the
 -- best one in black, and the covers of the books finished in it. The arrows (or a swipe) go to the
--- years before.
+-- years before; "Save as image" keeps it as a picture.
 --
 --   YearReview.show(back)   `back`: how many years ago (0, this one)
 --
@@ -24,6 +24,7 @@ local LuminaDates     = require("lumina.data.dates")
 local LuminaStats     = require("lumina.data.stats")
 local LuminaWidgets   = require("lumina.ui.widgets")
 local Rounded         = require("lumina.ui.rounded")
+local ShareImage      = require("lumina.ui.share_image")
 
 local Screen = Device.screen
 local function U(n) return Screen:scaleBySize(n) end
@@ -44,6 +45,7 @@ local Page = InputContainer:extend{
     covers_fullscreen = true,
     dithered = true,
     back = 0,
+    export = false,     -- to be saved as an image: nothing to tap on it
 }
 
 -- ── Pieces ──
@@ -153,6 +155,7 @@ function Page:build()
 
     local d = LuminaStats.exists() and LuminaStats.hasData() and LuminaStats.general("year", true, self.back) or nil
     local year = d and d.year or tonumber(os.date("%Y")) - self.back
+    self.year = year
     self.can_prev, self.can_next = d ~= nil and year > (d.min_year or year), self.back > 0
 
     -- the black band: at the top, or at the left on a screen held sideways
@@ -178,15 +181,26 @@ function Page:build()
     else
         ax, ay = W - pad - arrows_w + U(8), number_y + math.floor((number_h - arrow) / 2)
     end
-    if self.can_prev or self.can_next then
+    if not self.export and (self.can_prev or self.can_next) then
         add(Arrow:new{ size = arrow, left = true, color = self.can_prev and WHITE or DIM }, ax, ay)
         add(Arrow:new{ size = arrow, left = false, color = self.can_next and WHITE or DIM }, ax + arrow + arrow_gap, ay)
         onTap(ax - U(8), ay - U(12), arrow + arrow_gap / 2 + U(8), arrow + U(24), function() self:go(1) end)
         onTap(ax + arrow + arrow_gap / 2, ay - U(12), arrow + arrow_gap / 2 + U(12), arrow + U(24), function() self:go(-1) end)
     end
     local close = U(30)
-    add(Cross:new{ size = close, color = wide and BLACK or WHITE }, W - U(24) - close, U(22))
-    onTap(W - U(72), 0, U(72), U(68), function() self:onClose() end)
+    if not self.export then
+        add(Cross:new{ size = close, color = wide and BLACK or WHITE }, W - U(24) - close, U(22))
+        onTap(W - U(72), 0, U(72), U(68), function() self:onClose() end)
+        if d and d.seconds > 0 then
+            local save = text(_("Save as image"), 15, { bold = true, color = wide and WHITE or BLACK })
+            local ss, bh = save:getSize(), U(32)
+            local bw = ss.w + 2 * U(14)
+            local bx, by = W - U(80) - bw, U(22) + math.floor((close - bh) / 2)
+            add(Fill:new{ w = bw, h = bh, color = wide and BAND or WHITE, radius = math.floor(bh / 2) }, bx, by)
+            add(save, bx + U(14), by + math.floor((bh - ss.h) / 2))
+            onTap(bx - U(8), 0, bw + U(16), U(64), function() self:saveImage() end)
+        end
+    end
 
     local x0 = wide and band_w + U(36) or pad
     local inner = W - x0 - (wide and U(36) or pad)
@@ -286,6 +300,17 @@ function Page:build()
     self[1] = FrameContainer:new{
         width = W, height = H, bordersize = 0, padding = 0, margin = 0, background = WHITE, layer,
     }
+end
+
+-- The page as a picture, without what is there to be tapped.
+function Page:saveImage()
+    return ShareImage.save(_("Your year of reading") .. " " .. self.year, function()
+        local page = Page:new{ back = self.back, export = true }
+        local bb = Blitbuffer.new(page.dimen.w, page.dimen.h, Screen.bb:getType())
+        page:paintTo(bb, 0, 0)
+        page:free()
+        return bb
+    end)
 end
 
 -- `n` years back (or forward, -1).
