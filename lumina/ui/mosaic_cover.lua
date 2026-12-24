@@ -1,19 +1,18 @@
 -- lumina/ui/mosaic_cover.lua — Lumina
--- The picture of a folder / author / series / collection in the Library: ONE
+-- The picture of an author / series / genre in the Library, and of any group of
+-- books when it is chosen (see group_card.lua, which asks for it): ONE
 -- cover-shaped box (the caller gives it a book's proportion) with a mosaic of
 -- up to three covers inside, as Google Play Books shows its collections: the
 -- first book big on the left, the second and the third stacked on the right.
 -- With only two books the second fills the whole right column.
 --
--- Settings > Appearance > Mosaic of covers has three more pictures:
+-- There are two more pictures:
 --
 --   pile    the first cover whole, and the edges of the next two behind it
 --   four    the first four covers, two by two (with fewer books, the mosaic: empty places would look like books
 --           that have no cover)
---   first   only the first cover
 --
---   MosaicCover.build(files, w, h)   files: 2 paths or more (a book's cover each)
---   MosaicCover.count()              how many of them the picture can show
+--   MosaicCover.build(look, files, w, h)   look: "mosaic", "pile" or "four"; files: 2 paths or more (a book's cover each)
 --
 -- Every tile is a cover scaled and cropped from the middle to fill its slot
 -- (a tile that has no cover yet is a light grey one, and the page redraws when
@@ -25,7 +24,6 @@ local Device        = require("device")
 local Geom          = require("ui/geometry")
 local Widget        = require("ui/widget/widget")
 local LuminaCovers  = require("lumina.data.covers")
-local LuminaPrefs   = require("lumina.data.prefs")
 local Pictures      = require("lumina.ui.pictures")
 local LuminaWidgets = require("lumina.ui.widgets")
 local Rounded       = require("lumina.ui.rounded")
@@ -184,11 +182,7 @@ local M = {}
 -- (also used by folder_card.lua for the folder's one cover)
 M.tileBitmap = tileBitmap
 
-function M.count() return LuminaPrefs.choice("mosaic_look") == "four" and 4 or 3 end
-
-function M.build(files, w, h, opts)
-    local look = LuminaPrefs.choice("mosaic_look")
-    if look == "first" then return Rounded.cover(files[1], w, h, { fill = true }) end
+function M.build(look, files, w, h, opts)
     if look == "pile" then return Pile:new{ w = w, h = h, files = { files[1], files[2], files[3] } } end
     return MosaicCover:new{
         w = w, h = h, files = files, line = LuminaWidgets.outlineWidth(opts), four = look == "four" and files[4] ~= nil,

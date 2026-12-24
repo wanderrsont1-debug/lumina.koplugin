@@ -122,6 +122,20 @@ local function setLayout(tab, value)
     end)
 end
 
+-- The chips of books and groups (Actions has tiles, with a view of its own): do all of them have the view `value`?
+local function allHave(value)
+    for _i, c in ipairs(Chips.list()) do
+        if c.id ~= "actions" and layoutFor(c.id) ~= value then return false end
+    end
+    return true
+end
+
+local function setAll(value)
+    for _i, c in ipairs(Chips.list()) do
+        if c.id ~= "actions" then setLayout(c.id, value) end
+    end
+end
+
 -- ── Look ───────────────────────────────────────────────────────────────────
 -- Greys and metrics follow the reference Kindle-style UI: thin mid-grey
 -- outlines, black only for what is chosen, secondary text in dark grey.
@@ -1141,7 +1155,8 @@ end
 -- The adjust button opens the View sheet (view_sheet.lua, the same as in
 -- Library): Grid / List for the open chip, then Sort & Filter: Status, Sort,
 -- Alphabetical and, only when the library has more than one language,
--- Language. Tapping a chosen option again clears it.
+-- Language. Tapping a chosen option again clears it. The format of the lists is
+-- one for all of them; the view is the chip's own, unless it is given to all.
 function LibraryShelf:openLayoutMenu(_anchor)
     if self.tab == "actions" then
         -- Actions are not books: only Grid / List apply to them.
@@ -1166,6 +1181,16 @@ function LibraryShelf:openLayoutMenu(_anchor)
                 self.page = 1
                 self:rebuild()
             end,
+            on_format = function()
+                self.page = 1
+                self:rebuild()
+                -- (only the shelf changed: Home does not have to be built again for it)
+                if self.home then self.home.shelf_sig = LuminaPrefs.shelfSignature() end
+            end,
+            all = {
+                is_on = function() return allHave(layoutFor(self:layoutKey())) end,
+                on_pick = function() setAll(layoutFor(self:layoutKey())) end,
+            },
         },
         status = { selected = self.status, on_pick = function(id) self:setStatus(id) end },
         kind   = { list = self:kindsOfFiles(), selected = self.kind, on_pick = function(id) self:setKind(id) end },
@@ -1533,9 +1558,8 @@ end
 
 
 -- The icon on a card, which tells what kind of group it is.
-local CARD_ICONS = { series = "square-library", authors = "pencil", genres = "palette" }
 local function cardIcon(group, tab)
-    return group.path and "folder" or CARD_ICONS[tab] or "book-marked"
+    return GroupCard.icon(group.path and "files" or tab)
 end
 
 -- How much of a group was read, or nil for a folder and for the books with no author or in no collection:
@@ -2157,12 +2181,21 @@ function LibraryShelf:buildList(entries, avail, look)
             thumb = GroupCard.build(e.data.name, count, e.data.files,
                 GroupCard.thumbWidth(math.floor(thumb_h / COVER_RATIO), col_w), thumb_h,
                 { icon = cardIcon(e.data, self.tab), compact = true, above = true })
-            texts = VerticalGroup:new{
-                align = "left",
-                titleWidget(shownName(e.data.name, self.tab), card_text_w),
-                VerticalSpan:new{ width = gap },
-                GroupProgress.line(cardProgress(e.data, self.tab), count, card_text_w),
-            }
+            local name, progress = shownName(e.data.name, self.tab), cardProgress(e.data, self.tab)
+            if look == "rows" then
+                texts = VerticalGroup:new{
+                    align = "left",
+                    titleWidget(name, card_text_w),
+                    VerticalSpan:new{ width = gap },
+                    GroupProgress.line(progress, count, card_text_w),
+                }
+            else
+                local author = self.tab == "series" and readMeta(e.data.files[1]).authors[1]
+                texts = BookRow.group(look, {
+                    w = card_text_w, h = thumb_h, name = name, files = e.data.files, progress = progress,
+                    author = author and function(w) return grey(author, 14, w, true) end or nil,
+                })
+            end
             thumb_box = CenterContainer:new{ dimen = Geom:new{ w = col_w, h = thumb_h }, thumb }
             self.page_kinds[r] = "cards"
         elseif e.kind == "tile" then
@@ -2392,7 +2425,7 @@ function LibraryShelf:rebuild()
             TextWidget:new{ text = msg, face = LuminaWidgets.secondaryFace(16), max_width = self.body_w },
         }
     elseif layoutFor(self:layoutKey()) == "list" then
-        body = self:buildList(entries, avail, (kind == "books" or kind == "mixed") and BookRow.look() or "rows")
+        body = self:buildList(entries, avail, kind ~= "actions" and BookRow.look() or "rows")
     else
         body = self:buildShelves(entries, avail)
     end

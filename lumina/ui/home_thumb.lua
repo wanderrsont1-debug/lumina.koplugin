@@ -2,7 +2,7 @@
 -- The small drawings beside the choices of Settings > Home > Top of Home: a tiny Home with that top (Format,
 -- Current book) or a tiny card (the buttons of the current book and the other views). And beside the ones of the
 -- two bars (Settings > General): the top or the bottom of a tiny screen. And of the covers, their progress, the
--- cards and the mosaics of the groups and the lists of books (Settings > Appearance).
+-- pictures of the groups and the formats of the list (Settings > Appearance).
 --
 --   HomeThumb.of(id, w, h)   id: one of the words of CHOICES in data/prefs.lua
 
@@ -47,14 +47,14 @@ local DRAWINGS = {
     under    = { { 4, 10, 92, 80, PANEL }, { 38, 17, 24, 52, MID }, { 38, 74, 24, 7, WHITE, true }, { 38, 74, 15, 7, BLACK, true } },
     foot     = { { 4, 10, 92, 80, PANEL }, { 36, 17, 28, 64, MID }, { 36, 71, 28, 10, WHITE }, { 36, 71, 17, 10, BLACK } },
     seal     = { { 4, 10, 92, 80, PANEL }, { 36, 17, 28, 64, MID }, { 47, 53, 16, 24, BLACK, true }, { 49.5, 57, 11, 16, WHITE, true } },
-    -- groups of books
+    -- groups of books (auto: a card and a mosaic, the ones of Home and of the Library)
+    auto     = { { 4, 10, 92, 80, PANEL }, { 16, 17, 27, 66, MID }, { 16, 62, 27, 21, WHITE }, { 19, 67, 16, 4, BLACK }, { 19, 75, 9, 4, MID }, { 57, 17, 16, 66, MID }, { 74.5, 17, 9.5, 32, PALE }, { 74.5, 51, 9.5, 32, EDGE } },
     sheets   = { { 4, 10, 92, 80, PANEL }, { 38, 15, 24, 8, EDGE }, { 36, 18, 28, 8, MID }, { 34, 22, 32, 60, EDGE }, { 34, 61, 32, 21, WHITE }, { 37, 66, 18, 4, BLACK }, { 37, 74, 10, 4, MID } },
     fan      = { { 4, 10, 92, 80, PANEL }, { 22, 25, 22, 46, EDGE }, { 56, 25, 22, 46, EDGE }, { 27, 21, 22, 50, PALE }, { 51, 21, 22, 50, PALE }, { 37, 17, 26, 54, MID }, { 32, 77, 36, 5, BLACK } },
     plain    = { { 4, 10, 92, 80, PANEL }, { 37, 17, 26, 54, MID }, { 37, 77, 26, 5, BLACK } },
     mosaic   = { { 4, 10, 92, 80, PANEL }, { 34, 17, 19, 66, MID }, { 54.5, 17, 11.5, 32, PALE }, { 54.5, 51, 11.5, 32, EDGE } },
     pile     = { { 4, 10, 92, 80, PANEL }, { 44, 16, 24, 54, EDGE }, { 39, 21, 25.5, 55, PANEL }, { 39, 23, 24, 54, PALE }, { 34, 28, 25.5, 55, PANEL }, { 34, 30, 24, 54, MID } },
     four     = { { 4, 10, 92, 80, PANEL }, { 34, 17, 15, 32, MID }, { 51, 17, 15, 32, PALE }, { 34, 51, 15, 32, EDGE }, { 51, 51, 15, 32, MID } },
-    first    = { { 4, 10, 92, 80, PANEL }, { 34, 17, 32, 66, MID } },
     box      = { { 4, 10, 92, 80, PANEL }, { 25, 17, 50, 54, WHITE }, { 27.5, 21, 45, 46, BLACK }, { 29, 25, 9.5, 42, PALE }, { 39.7, 25, 9.5, 42, MID }, { 50.4, 25, 9.5, 42, WHITE }, { 61.1, 25, 9.5, 42, EDGE }, { 25, 77, 32, 5, BLACK } },
 }
 -- The two bars: the edge of a screen, with the card that is under the status bar or the covers that are over the

@@ -1,17 +1,22 @@
 -- lumina/ui/group_card.lua — Lumina
--- The picture of a series, an author, a collection, a genre or a folder, the way it was chosen in Settings >
--- Appearance > Series, collections and folders:
+-- The picture of a series, an author, a collection, a genre or a folder, on Home and in the Library, the way it was
+-- chosen in Settings > Appearance > Picture of the group:
 --
 --   sheets   the cover of the first book, two sheets behind it and a white band (folder_card.lua)
+--   mosaic, pile, four   its first covers together (mosaic_cover.lua)
 --   fan      its first three covers, open as a fan
 --   plain    the cover of its first book
 --   box      a box with the spines of its books; with one book only, its cover
 --
--- The last three have under them how much of the group was read (or how many books it has) and its name.
+-- All but the first have under them how much of the group was read (or how many books it has) and its name.
 --
 --   GroupCard.build(name, count, files, w, h, opts)   a w x h widget. files: its first books, in order (MOST of them
 --                                                     are enough). opts: the ones of FolderCard.build; with
---                                                     compact (a row of a list) there is only the picture
+--                                                     compact (a row of a list, or a cell that has its own text)
+--                                                     there is only the picture, and with fill too the covers
+--                                                     are as wide as it is; mosaic: see LuminaPrefs.groupLook
+--   GroupCard.covers(mosaic)                          how many covers the picture that was chosen shows
+--   GroupCard.icon(tab)                               what a group of that tab has when there is no cover
 
 local Blitbuffer      = require("ffi/blitbuffer")
 local Device          = require("device")
@@ -23,6 +28,7 @@ local Widget          = require("ui/widget/widget")
 local LuminaPrefs     = require("lumina.data.prefs")
 local LuminaWidgets   = require("lumina.ui.widgets")
 local FolderCard      = require("lumina.ui.folder_card")
+local MosaicCover     = require("lumina.ui.mosaic_cover")
 local GroupProgress   = require("lumina.ui.group_progress")
 local OptionSheet     = require("lumina.ui.option_sheet")
 local Pictures        = require("lumina.ui.pictures")
@@ -36,6 +42,12 @@ local function U(n) return Screen:scaleBySize(n) end
 local function grey(v) return Blitbuffer.Color8(v) end
 
 local GroupCard = { MOST = 6 }       -- the spines that fit in the box
+
+local COVERS = { sheets = 1, plain = 1, fan = 3, mosaic = 3, pile = 3, four = 4, box = GroupCard.MOST }
+function GroupCard.covers(mosaic) return COVERS[LuminaPrefs.groupLook(mosaic)] end
+
+local ICONS = { series = "square-library", authors = "pencil", genres = "palette", files = "folder" }
+function GroupCard.icon(tab) return ICONS[tab] or "book-marked" end
 
 -- ── The fan ──
 local TURN = math.rad(9)             -- how far the covers behind are turned
@@ -150,7 +162,7 @@ local function drawBox(books, count, w, h)
 end
 
 -- ── The widget ──
-local Card = Widget:extend{ w = 0, h = 0, name = "", count = 0, files = nil, look = "plain", icon = nil, compact = nil }
+local Card = Widget:extend{ w = 0, h = 0, name = "", count = 0, files = nil, look = "plain", icon = nil, compact = nil, fill = nil }
 
 function Card:init()
     self.pic_h = self.h
@@ -168,9 +180,13 @@ function Card:init()
         self.line = GroupProgress.line(self.progress, self.count, self.w, true)
     end
     if #self.files < 2 or self.count < 2 then self.look = "plain" end
-    if self.look == "plain" then
-        self.pic_w = min(self.w, floor(self.pic_h / COVER_RATIO))
-        if self.files[1] then self.cover = Rounded.cover(self.files[1], self.pic_w, self.pic_h, { fill = true }) end
+    if self.look ~= "box" and self.look ~= "fan" then
+        self.pic_w = self.fill and self.w or min(self.w, floor(self.pic_h / COVER_RATIO))
+        if self.look ~= "plain" then
+            self.cover = MosaicCover.build(self.look, self.files, self.pic_w, self.pic_h)
+        elseif self.files[1] then
+            self.cover = Rounded.cover(self.files[1], self.pic_w, self.pic_h, { fill = true })
+        end
     elseif self.look == "box" then
         local _n, _more, _each, bw = boxSizes(self.count, #self.files, self.w)
         self.pic_w = bw
@@ -209,12 +225,10 @@ function Card:paintTo(bb, x, y)
     self.dimen = Geom:new{ x = x, y = y, w = self.w, h = self.h }
     if self.freed then return end          -- a repaint still waiting for a row that was thrown away
     local left = x + (self.compact and floor((self.w - self.pic_w) / 2) or 0)
-    if self.look == "plain" then
-        if self.cover then
-            self.cover:paintTo(bb, left, y)
-        else
-            self:paintEmpty(bb, left, y, self.pic_w, self.pic_h)
-        end
+    if self.cover then
+        self.cover:paintTo(bb, left, y)
+    elseif self.look == "plain" then
+        self:paintEmpty(bb, left, y, self.pic_w, self.pic_h)
     else
         local pic = self:picture()
         if pic then bb:blitFrom(pic, left, y, 0, 0, self.pic_w, self.pic_h) end
@@ -234,18 +248,18 @@ function Card:free()
 end
 
 function GroupCard.build(name, count, files, w, h, opts)
-    local look = LuminaPrefs.choice("card_look")
+    local look = LuminaPrefs.groupLook(opts.mosaic)
     if look == "sheets" then return FolderCard.build(name, count, files[1], w, h, opts) end
     return Card:new{
         name = name, count = tonumber(count) or 0, files = files, w = w, h = h, look = look,
-        icon = opts.icon, progress = opts.progress, compact = opts.compact,
+        icon = opts.icon, progress = opts.progress, compact = opts.compact, fill = opts.fill,
     }
 end
 
 -- How wide the picture of a group may be in a row of a list, where a cover is `cover_w` and there is room for `room`:
--- several covers (or a box) use all of it.
+-- the fan and the box use all of it.
 function GroupCard.thumbWidth(cover_w, room)
-    local look = LuminaPrefs.choice("card_look")
+    local look = LuminaPrefs.groupLook()
     return (look == "fan" or look == "box") and room or cover_w
 end
 

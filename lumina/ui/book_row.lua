@@ -1,10 +1,11 @@
 -- lumina/ui/book_row.lua — Lumina
--- The rows of the lists of books, on Home and in the Library, when they are not the usual ones (Settings >
--- Appearance > List of books):
+-- The rows of the lists, on Home and in the Library, when they are not the usual ones (the adjust button of each
+-- screen, or Settings > Appearance > List format):
 --
---   dense   twice as many books on a page: a small cover, the title and the author, and at the right how it is
+--   dense   twice as many on a page: a small cover, the title and the author, and at the right how it is
 --   roomy   a few on a page: a big cover, the title, the author, the start of the synopsis and how it is
 --
+-- An author, a series, a genre, a collection or a folder has the titles of its books in the place of the synopsis.
 -- ("rows", the usual ones, are built by library_shelf.lua and mybooks.lua.) Here are only their measures and the text
 -- beside the cover; the cover, the button at the right and the taps are the same for all of them.
 --
@@ -15,6 +16,9 @@
 --   BookRow.text(look, o)            the text, o.w x o.h. o: title; author, a function that gives its line, no wider
 --                                    than what it is asked; state, a widget (or nil); note, a widget that goes under
 --                                    the state in a dense row; file, the book the synopsis is of
+--   BookRow.group(look, o)           the text of a group of books, o.w x o.h. o: name; files, its books in order, or the
+--                                    first of them, with total, how many there are; progress, the one of GroupProgress
+--                                    (or nil); author, a function as above, for a series
 
 local Device          = require("device")
 local Geom            = require("ui/geometry")
@@ -25,6 +29,7 @@ local TextBoxWidget   = require("ui/widget/textboxwidget")
 local TextWidget      = require("ui/widget/textwidget")
 local VerticalGroup   = require("ui/widget/verticalgroup")
 local VerticalSpan    = require("ui/widget/verticalspan")
+local GroupProgress   = require("lumina.ui.group_progress")
 local LuminaPrefs     = require("lumina.data.prefs")
 local LuminaWidgets   = require("lumina.ui.widgets")
 local Synopsis        = require("lumina.data.synopsis")
@@ -124,7 +129,7 @@ local function roomy(o)
     end
     local room = o.h - title:getSize().h - rest - gap
     local lines = floor(room / one)
-    local synopsis = lines > 0 and Synopsis.of(o.file)
+    local synopsis = lines > 0 and (o.words or Synopsis.of(o.file))
     if synopsis then
         local words = box(synopsis, face, nil, o.w, lines)
         if words:getSize().h > room then      -- (the last line of a box takes a little more, for the tails of its letters)
@@ -145,6 +150,33 @@ end
 
 function BookRow.text(look, o)
     return look == "dense" and dense(o) or roomy(o)
+end
+
+local TITLES = 12        -- of the books of a group, more than the widest row shows
+local GROUP_W = 118      -- dp for the bar and the "1 of 3" of a dense row
+
+-- The titles of the first books, one after the other.
+local function titlesOf(files)
+    local meta = require("lumina.ui.library_shelf").bookMeta
+    local titles = {}
+    for i = 1, min(#files, TITLES) do titles[i] = meta(files[i]).title end
+    return table.concat(titles, "  \u{00B7}  ")
+end
+
+function BookRow.group(look, o)
+    local total, p = o.total or #o.files, o.progress
+    if look == "dense" then
+        local several = p and total > 1
+        local function count(w) return GroupProgress.line(not several and p or nil, total, w) end
+        local state = several and GroupProgress.line(p, total, U(GROUP_W), true) or nil
+        -- (a series has its author under the name: how many books it has goes to the right)
+        if o.author and not state then state = count(U(GROUP_W)) end
+        return dense{ w = o.w, h = o.h, title = o.name, author = o.author or count, state = state }
+    end
+    return roomy{
+        w = o.w, h = o.h, title = o.name, author = o.author or function() end, words = titlesOf(o.files),
+        state = GroupProgress.line(p, total, o.w),
+    }
 end
 
 return BookRow

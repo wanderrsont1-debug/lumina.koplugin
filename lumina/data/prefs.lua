@@ -50,12 +50,11 @@ local DEFAULTS = {
                                          -- or, on the shelves of Home, their "spines"
     progress_show      = true,           -- how far each book is, on the covers of the grids
     progress_look      = "under",        -- where: "under" the cover, along its "foot" or in a round "seal"
-    card_look          = "sheets",       -- a series, a collection, a folder: "sheets" behind a card, a "fan" of covers,
-                                         -- the "plain" cover of the first book, or a "box" with the spines
-    mosaic_look        = "mosaic",       -- an author, a series, a genre in the Library: a "mosaic" of three covers, a "pile"
-                                         -- of them, "four" (two by two) or only the "first" one
+    group_look         = "auto",         -- the picture of an author, a series, a genre, a collection or a folder (see
+                                         -- groupLook): "sheets" behind a card, a "mosaic" of three covers, a "pile" of them,
+                                         -- "four" (two by two), a "fan", a "box" with the spines or the "plain" first cover
     group_show         = true,           -- how much of each group of books was read
-    list_look          = "rows",         -- the lists of books: the usual "rows", "dense" (twice as many) or "roomy" (with
+    list_look          = "rows",         -- the lists of books and of groups: the usual "rows", "dense" (twice as many) or "roomy" (with
                                          -- the synopsis), see ui/book_row.lua
     -- Status bar clock (see data/clock.lua). The 12 / 24-hour choice is not
     -- here: the clock follows KOReader's own setting.
@@ -97,8 +96,7 @@ local CHOICES = {
     nav_look        = { icons = true, names = true, pill = true },
     cover_look      = { same = true, even = true, spines = true },
     progress_look   = { under = true, foot = true, seal = true },
-    card_look       = { sheets = true, fan = true, plain = true, box = true },
-    mosaic_look     = { mosaic = true, pile = true, four = true, first = true },
+    group_look      = { auto = true, sheets = true, mosaic = true, pile = true, four = true, fan = true, box = true, plain = true },
     list_look       = { rows = true, dense = true, roomy = true },
 }
 
@@ -108,8 +106,19 @@ local function all()
     return t
 end
 
+-- group_look was two settings before: mosaic_look (authors, series and genres in the Library) and card_look (all the
+-- others). Until group_look is chosen, the one of them that was changed counts for all, the mosaic first.
+local function oldGroupLook(t)
+    local mosaic, card = t.mosaic_look, t.card_look
+    if mosaic == "first" then return "plain" end
+    if mosaic == "pile" or mosaic == "four" then return mosaic end
+    if card == "fan" or card == "plain" or card == "box" then return card end
+end
+
 function LuminaPrefs.get(name)
-    local v = all()[name]
+    local t = all()
+    local v = t[name]
+    if v == nil and name == "group_look" then v = oldGroupLook(t) end
     if v == nil then return DEFAULTS[name] end
     return v
 end
@@ -290,11 +299,18 @@ function LuminaPrefs.progressLook()
     return LuminaPrefs.get("progress_show") == false and "off" or LuminaPrefs.choice("progress_look")
 end
 
--- The same for the books and the groups of the shelves. (Not the mosaic: Home does not have it, and the Library is
--- laid out again with any change.)
+-- The picture of the groups, one of CHOICES.group_look but never "auto", which is a card everywhere except where the
+-- Library has always had its mosaic (`mosaic`: its authors, series and genres).
+function LuminaPrefs.groupLook(mosaic)
+    local look = LuminaPrefs.choice("group_look")
+    if look == "auto" then return mosaic and "mosaic" or "sheets" end
+    return look
+end
+
+-- The same as homeTopSignature for the books and the groups of the shelves.
 function LuminaPrefs.shelfSignature()
     return table.concat({
-        LuminaPrefs.choice("cover_look"), LuminaPrefs.progressLook(), LuminaPrefs.choice("card_look"),
+        LuminaPrefs.choice("cover_look"), LuminaPrefs.progressLook(), LuminaPrefs.choice("group_look"),
         LuminaPrefs.choice("list_look"), tostring(LuminaPrefs.get("group_show")),
     }, "|")
 end

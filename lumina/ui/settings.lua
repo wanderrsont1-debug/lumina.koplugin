@@ -184,28 +184,24 @@ local LOOKS = {
         { "foot", _("Along the foot of the cover"), _("A bar over the cover. On a spine, a label") },
         { "seal", _("Round seal"), _("The percentage in the corner. On a spine, a label") },
     },
-    card_look = {
-        title = _("Series, collections and folders"), icon = "square-library.svg", card = true,
-        desc = _("The picture of a group of books: series, authors, collections, genres and folders."),
+    group_look = {
+        title = _("Picture of the group"), icon = "square-library.svg", card = true,
+        desc = _("The picture of authors, series, genres, collections and folders, the same on Home and in the Library."),
+        { "auto", _("Automatic"), _("A card on Home, a mosaic in the Library") },
         { "sheets", _("Card"), _("The first cover, with the name in a white band") },
-        { "fan", _("Fan of covers"), _("The first three covers, with the name under them") },
-        { "plain", _("Only the cover"), _("The first cover, with the name under it") },
-        { "box", _("Box of spines"), _("The spines in a box. With one book only, its cover") },
-    },
-    mosaic_look = {
-        title = _("Mosaic of covers"), icon = "grid.svg", card = true,
-        desc = _("The picture of an author, a series or a genre in the Library."),
         { "mosaic", _("Mosaic"), _("The first cover, with two more beside it") },
         { "pile", _("Pile of covers"), _("The first cover whole, the next two behind it") },
         { "four", _("Four covers"), _("Two by two. With two or three books, the mosaic") },
-        { "first", _("Only the first cover"), _("The text tells how many books there are") },
+        { "fan", _("Fan of covers"), _("The first three covers, open as a fan") },
+        { "box", _("Box of spines"), _("The spines in a box. With one book only, its cover") },
+        { "plain", _("Only the first cover"), _("The text tells how many books there are") },
     },
     list_look = {
-        title = _("List of books"), icon = "list.svg", card = true,
-        desc = _("How books look in list view, on Home and in the Library. The lists of authors, series, collections and genres stay the same."),
-        { "rows", _("Cover and three lines"), _("Title, author and progress") },
-        { "dense", _("Compact list"), _("Twice as many books on a page, without the time left") },
-        { "roomy", _("Roomy list"), _("A big cover and the start of the synopsis") },
+        title = _("List format"), icon = "list.svg", card = true,
+        desc = _("How books, authors, series, genres and collections look in list view. The adjust button of Home and of the Library has it too."),
+        { "rows", _("Normal"), _("Cover, title, author and progress") },
+        { "dense", _("Compact list"), _("Twice as many on a page, without the time left") },
+        { "roomy", _("Roomy list"), _("A big cover and the start of the synopsis, or the titles of the group") },
     },
 }
 local SLEEP_LABELS = {
@@ -535,7 +531,7 @@ function LuminaSettings:getPageDefinition(page_id)
                 },
                 {
                     text = _("Appearance"), icon = "palette.svg", kind = "submenu", target = "appearance",
-                    desc = _("Fonts, cover outline and rounded corners."),
+                    desc = _("Fonts, the grid and the list, the picture of the groups and how the covers look."),
                 },
                 {
                     text = _("Sleep screen"), icon = "moon.svg", kind = "submenu", target = "sleep_screen",
@@ -615,10 +611,18 @@ function LuminaSettings:getPageDefinition(page_id)
                     text = _("Fonts"), icon = { "type.svg", "pencil.svg" }, kind = "submenu", target = "fonts",
                     desc = _("A primary font for most of the text and a secondary one for the details. By default both are KOReader's font."),
                 },
-                { section = _("Covers") },
+                { section = _("View: grid") },
                 lookRow("cover_look"),
-                lookRow("card_look"),
-                lookRow("mosaic_look"),
+                { section = _("View: list") },
+                lookRow("list_look"),
+                { section = _("Authors, series, collections and folders") },
+                lookRow("group_look"),
+                {
+                    text = _("Progress of the group"), icon = "stats.svg", kind = "toggle",
+                    setting = "group_show", default = true,
+                    desc = _("How much of each series, author, genre and collection you have read: the bar and \"1 of 3 read\". Off: only how many books it has."),
+                },
+                { section = _("Covers") },
                 {
                     text = _("Cover outline"), icon = "image.svg", kind = "toggle",
                     setting = "cover_outline", default = true,
@@ -629,8 +633,6 @@ function LuminaSettings:getPageDefinition(page_id)
                     setting = "rounded_corners", default = true,
                     desc = _("Round the corners of the covers on Home and in the library, folders and empty collections included. Off: square corners."),
                 },
-                { section = _("View: list") },
-                lookRow("list_look"),
                 { section = _("Reading progress") },
                 {
                     text = _("Progress on the covers"), icon = "stats.svg", kind = "toggle",
@@ -640,11 +642,6 @@ function LuminaSettings:getPageDefinition(page_id)
             },
         }
         if LuminaPrefs.progressLook() ~= "off" then page.items[#page.items + 1] = lookRow("progress_look") end
-        page.items[#page.items + 1] = {
-            text = _("Progress of series and collections"), icon = "square-library.svg", kind = "toggle",
-            setting = "group_show", default = true,
-            desc = _("How much of each series, author, genre and collection you have read: the bar and \"1 of 3 read\". Off: only how many books it has."),
-        }
         return page
     end
 
@@ -705,31 +702,32 @@ function LuminaSettings:getPageDefinition(page_id)
             local v = tonumber(LuminaPrefs.get(key))
             return v and tostring(v) or _("Automatic")
         end
-        local rows_desc = _("Rows on lists with covers: Books, Series, Genres, and the books of an author, series, collection or genre. Automatic fits as many as the screen allows, as Home does.")
-        if LuminaPrefs.choice("list_look") ~= "rows" then
-            rows_desc = _("Rows on the lists of authors, series, collections and genres. The lists of books hold as many as fit in the format chosen in Appearance.")
-        end
-        return {
+        local page = {
             title = _("Library"),
             items = {
                 {
                     text = _("Tabs"), icon = { "my-books.svg", "grid.svg" }, kind = "submenu", target = "library_tabs",
                     desc = _("The tabs along the top of the Library: Books, Authors, Series, Collections, Genres and Files. Put them in the order you like and turn off the ones you do not use."),
                 },
-                { section = _("View: list") },
-                {
-                    text = _("Books per page"), icon = { "list.svg", "grid.svg" }, kind = "submenu",
-                    target = "library_list_rows", value = rowsValue("library_list_rows"),
-                    desc = rows_desc,
-                },
-                { section = _("View: grid") },
-                {
-                    text = _("Covers per page"), icon = "grid.svg", kind = "submenu",
-                    target = "library_grid", value = gridLabel(LuminaPrefs.libraryGrid(isLandscape())),
-                    desc = _("How many covers a page of the Library holds in grid view, as columns × rows. Fewer covers are bigger."),
-                },
             },
         }
+        local function add(item) page.items[#page.items + 1] = item end
+        -- (the other formats of the list hold as many rows as fit)
+        if LuminaPrefs.choice("list_look") == "rows" then
+            add{ section = _("View: list") }
+            add{
+                text = _("Books per page"), icon = { "list.svg", "grid.svg" }, kind = "submenu",
+                target = "library_list_rows", value = rowsValue("library_list_rows"),
+                desc = _("Rows on lists with covers: Books, Series, Genres, and the books of an author, series, collection or genre. Automatic fits as many as the screen allows, as Home does."),
+            }
+        end
+        add{ section = _("View: grid") }
+        add{
+            text = _("Covers per page"), icon = "grid.svg", kind = "submenu",
+            target = "library_grid", value = gridLabel(LuminaPrefs.libraryGrid(isLandscape())),
+            desc = _("How many covers a page of the Library holds in grid view, as columns × rows. Fewer covers are bigger."),
+        }
+        return page
     end
 
     -- The Library's tabs: switch, name and up / down arrows, as the chips of

@@ -10,6 +10,9 @@
 -- section. A row can hold several choices side by side, each with its own
 -- subtitle: { cols = { { label = "Alphabetical", ... }, { label = "Language", ... } } }.
 --
+-- A row with shown, a function, is there only while it returns true: it is asked
+-- again after every tap, so a choice can bring the ones that go with it.
+--
 -- With even = true every option of the row is as wide as the widest one (labels with
 -- no icons, such as single letters).
 --
@@ -221,6 +224,11 @@ end
 -- (many rows on a screen held sideways).
 function Sheet:build(tight)
     self:release()
+    self.every_row = self.every_row or self.rows
+    self.rows = {}
+    for _i, row in ipairs(self.every_row) do
+        if not row.shown or row.shown() then self.rows[#self.rows + 1] = row end
+    end
     self.widgets, self.chips = {}, {}
     self.labels, self.heads = {}, {}
     local function keep(w)
@@ -498,8 +506,10 @@ function Sheet:onTapSheet(_ev, ges)
             row.selected = value
             if row.on_pick then row.on_pick(value) end
             if row.close then return self:dismiss() end
+            local before = self:region()
             self:build()
-            UIManager:setDirty(self, "ui", self:region())
+            local lower = self:region().h < before.h      -- (a row went away: what was behind it shows again)
+            UIManager:setDirty(lower and "all" or self, "ui", lower and before or self:region())
             break
         end
     end

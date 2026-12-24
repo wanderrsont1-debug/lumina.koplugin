@@ -40,6 +40,13 @@ local function face(n) return { size = math.floor(n * scale + 0.5) } end
 package.preload["lumina.ui.widgets"] = function() return { face = face, titleFace = face, secondaryFace = face } end
 package.preload["lumina.data.prefs"] = function() return { choice = function(name) assert(name == "list_look") return look end } end
 package.preload["lumina.data.synopsis"] = function() return { of = function() return synopsis end } end
+-- (the bar takes what it is given, up to 150 dp; the words alone are shorter)
+local lines = {}
+package.preload["lumina.ui.group_progress"] = function() return { line = function(p, total, w, short)
+    lines[#lines + 1] = { p = p, total = total, w = w, short = short }
+    return { getSize = function() return { w = math.min(w, (p and 220 or 60) * scale), h = math.ceil(14 * scale * tall) } end, free = function() end }
+end } end
+package.preload["lumina.ui.library_shelf"] = function() return { bookMeta = function(file) return { title = file } end } end
 local BookRow = require("lumina.ui.book_row")
 
 assert(BookRow.look() == "rows")
@@ -80,4 +87,36 @@ for _i, kind in ipairs({ "dense", "roomy" }) do
     synopsis = nil
     assert(BookRow.text(kind, { w = 300, h = 60, title = "Emma", author = function() end }))
 end
+-- A group: its name, the author of a series, the titles of its books and how much of it was read.
+local P = { total = 3, read = 1, parts = { 1, 0.5, 0 } }
+for _i, s in ipairs({ 1, 1.3, 2.1 }) do
+    for _j, t in ipairs({ 1.2, 1.36, 1.7 }) do
+        scale, tall = s, t
+        for _k, kind in ipairs({ "dense", "roomy" }) do
+            for room = 186, 900, 51 do
+                local row_h = math.floor((room * s + 1) / BookRow.count(kind, room * s, 1)) - 1
+                for total = 0, 40, 5 do
+                    for _l, c in ipairs({ { p = nil }, { p = P }, { p = P, author = true }, { author = true } }) do
+                        local files = {}
+                        for i = 1, math.min(total, 6) do files[i] = "A title of some length " .. i end
+                        local h = kind == "dense" and row_h or row_h - 2 * BookRow.pad(kind)
+                        lines = {}
+                        local out = BookRow.group(kind, { w = 400 * s, h = h, name = "Science fiction", files = files, total = total, progress = c.p,
+                            author = c.author and function() return text("Someone", 80 * s) end or nil })
+                        local body = kind == "dense" and out[1][1] or out[1]
+                        local where = table.concat({ kind, s, t, room, total, tostring(c.p ~= nil), tostring(c.author) }, " ")
+                        assert(out:getSize().w == 400 * s and out:getSize().h == h, where .. ": it takes its place")
+                        assert(body:getSize().h <= h, where .. ": " .. body:getSize().h .. " of " .. h)
+                        assert(#lines >= 1, where .. ": it says how many books there are")
+                        for _m, l in ipairs(lines) do assert(l.total == total, where .. ": all of them, not only the first ones") end
+                    end
+                end
+            end
+        end
+    end
+end
+-- One book only: "1 book, read" goes under the name, with no bar at the right.
+lines = {}
+BookRow.group("dense", { w = 400, h = 54, name = "Emma", files = { "a" }, progress = P })
+assert(#lines == 1 and lines[1].p == P and not lines[1].short, "one line")
 print("ok")

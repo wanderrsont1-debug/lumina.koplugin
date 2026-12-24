@@ -2000,9 +2000,6 @@ msgstr "El libro y el autor de la frase, debajo de ella."
 msgid "Appearance"
 msgstr "Apariencia"
 
-msgid "Fonts, cover outline and rounded corners."
-msgstr "Fuentes, contorno de las portadas y esquinas redondeadas."
-
 msgid "%d of %d already added"
 msgstr "%d de %d ya añadidos"
 
@@ -3176,12 +3173,6 @@ msgstr "Sello redondo"
 msgid "The percentage in the corner. On a spine, a label"
 msgstr "El porcentaje en la esquina. En el lomo, una etiqueta"
 
-msgid "Series, collections and folders"
-msgstr "Series, colecciones y carpetas"
-
-msgid "The picture of a group of books: series, authors, collections, genres and folders."
-msgstr "La imagen de un grupo de libros: series, autores, colecciones, géneros y carpetas."
-
 msgid "Card"
 msgstr "Tarjeta"
 
@@ -3190,15 +3181,6 @@ msgstr "La primera portada, con el nombre en una franja blanca"
 
 msgid "Fan of covers"
 msgstr "Abanico de portadas"
-
-msgid "The first three covers, with the name under them"
-msgstr "Las tres primeras portadas, con el nombre debajo"
-
-msgid "Only the cover"
-msgstr "Solo la portada"
-
-msgid "The first cover, with the name under it"
-msgstr "La primera portada, con el nombre debajo"
 
 msgid "Box of spines"
 msgstr "Caja con lomos"
@@ -3217,12 +3199,6 @@ msgstr "Progreso en las portadas"
 
 msgid "How far each book is, in grid view, on Home and in the library: the percentage, Read or On hold. Off: only the covers."
 msgstr "Cuánto se ha leído de cada libro, en la cuadrícula, en Inicio y en la Biblioteca: el porcentaje, Leído o En pausa. Desactivado: solo las portadas."
-
-msgid "Mosaic of covers"
-msgstr "Mosaico de portadas"
-
-msgid "The picture of an author, a series or a genre in the Library."
-msgstr "La imagen de un autor, una serie o un género en la Biblioteca."
 
 msgid "Mosaic"
 msgstr "Mosaico"
@@ -3248,35 +3224,53 @@ msgstr "Solo la primera portada"
 msgid "The text tells how many books there are"
 msgstr "El texto dice cuántos libros hay"
 
-msgid "List of books"
-msgstr "Lista de libros"
-
-msgid "How books look in list view, on Home and in the Library. The lists of authors, series, collections and genres stay the same."
-msgstr "Cómo se ven los libros en la vista de lista, en Inicio y en la Biblioteca. Las listas de autores, series, colecciones y géneros no cambian."
-
-msgid "Cover and three lines"
-msgstr "Portada y tres líneas"
-
-msgid "Title, author and progress"
-msgstr "Título, autor y progreso"
-
 msgid "Compact list"
 msgstr "Compacta"
-
-msgid "Twice as many books on a page, without the time left"
-msgstr "El doble de libros por página, sin el tiempo restante"
 
 msgid "Roomy list"
 msgstr "Espaciosa"
 
-msgid "A big cover and the start of the synopsis"
-msgstr "Portada grande y el comienzo de la sinopsis"
-
-msgid "Progress of series and collections"
-msgstr "Progreso de series y colecciones"
-
 msgid "How much of each series, author, genre and collection you have read: the bar and \"1 of 3 read\". Off: only how many books it has."
 msgstr "Cuánto has leído de cada serie, autor, género y colección: la barra y \"1 de 3 leídos\". Desactivado: solo el número de libros."
 
-msgid "Rows on the lists of authors, series, collections and genres. The lists of books hold as many as fit in the format chosen in Appearance."
-msgstr "Filas en las listas de autores, series, colecciones y géneros. Las listas de libros muestran los que caben en el formato elegido en Apariencia."
+msgid "Picture of the group"
+msgstr "Imagen del grupo"
+
+msgid "The picture of authors, series, genres, collections and folders, the same on Home and in the Library."
+msgstr "La imagen de autores, series, géneros, colecciones y carpetas, la misma en Inicio y en la Biblioteca."
+
+msgid "A card on Home, a mosaic in the Library"
+msgstr "Tarjeta en Inicio, mosaico en la Biblioteca"
+
+msgid "The first three covers, open as a fan"
+msgstr "Las tres primeras portadas, abiertas en abanico"
+
+msgid "List format"
+msgstr "Formato de la lista"
+
+msgid "How books, authors, series, genres and collections look in list view. The adjust button of Home and of the Library has it too."
+msgstr "Cómo se ven los libros, autores, series, géneros y colecciones en la vista de lista. El botón de ajustes de Inicio y de la Biblioteca también tiene esta opción."
+
+msgid "Normal"
+msgstr "Normal"
+
+msgid "Cover, title, author and progress"
+msgstr "Portada, título, autor y progreso"
+
+msgid "Twice as many on a page, without the time left"
+msgstr "El doble por página, sin el tiempo que falta"
+
+msgid "A big cover and the start of the synopsis, or the titles of the group"
+msgstr "Portada grande y el comienzo de la sinopsis, o los títulos del grupo"
+
+msgid "Use in all tabs"
+msgstr "Usar en todas las pestañas"
+
+msgid "Fonts, the grid and the list, the picture of the groups and how the covers look."
+msgstr "Fuentes, la cuadrícula y la lista, la imagen de los grupos y el aspecto de las portadas."
+
+msgid "Authors, series, collections and folders"
+msgstr "Autores, series, colecciones y carpetas"
+
+msgid "Progress of the group"
+msgstr "Progreso del grupo"

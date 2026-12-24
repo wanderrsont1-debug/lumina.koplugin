@@ -1,12 +1,14 @@
 -- lumina/ui/view_sheet.lua — Lumina
 -- The Adjust sheet of Home and Library, the same on both: View (Grid / List, and
--- Names in the Library),
+-- Names in the Library) and, for a list, its format (Normal / Compact / Roomy: see book_row.lua),
 -- then a Sort & Filter section with Status (Reading / Unread / Finished / On hold), Sort (Recent, Oldest, Newest added, Oldest added) and, side by
 -- side, Alphabetical (A-Z / Z-A) and Language (only when the library has more
 -- than one). Every part is optional: pass only what the screen has.
 --
 --   ViewSheet.show{
---       layout = { selected = "grid", names = true, on_pick = function(id) end },  -- names: offer it too
+--       layout = { selected = "grid", names = true, on_pick = function(id) end,  -- names: offer it too
+--                  on_format = function() end,    -- optional: offers the format of the lists, saved before it is called
+--                  all = { is_on = function() end, on_pick = function() end } },  -- optional: the same view everywhere
 --       status = { selected = nil,    on_pick = function(id) end },  -- id or nil
 --       kind   = { list = { "book", "document" }, selected = nil, on_pick = function(id) end },
 --       rating = { selected = nil,    on_pick = function(id) end },  -- "5", "4", "3" (or more), "none" or nil
@@ -23,6 +25,7 @@
 local _ = require("lumina.i18n")
 local OptionSheet = require("lumina.ui.option_sheet")
 local BookType = require("lumina.data.booktype")
+local LuminaPrefs = require("lumina.data.prefs")
 
 local ViewSheet = {}
 
@@ -80,11 +83,35 @@ function ViewSheet.show(o)
             { id = "list", label = _("List"), icon = "list" },
         }
         if o.layout.names then layouts[3] = { id = "names", label = _("Names"), icon = "type" } end
-        rows[#rows + 1] = {
-            options = layouts,
-            selected = o.layout.selected,
-            on_pick = o.layout.on_pick,
-        }
+        local all = o.layout.all
+        local view, everywhere = { options = layouts, selected = o.layout.selected }, nil
+        function view.on_pick(id)
+            o.layout.on_pick(id)
+            if everywhere then everywhere.selected = all.is_on() and "all" or nil end
+        end
+        rows[#rows + 1] = view
+        if o.layout.on_format then
+            rows[#rows + 1] = {
+                label = _("List format"), shown = function() return view.selected == "list" end,
+                options = {
+                    { id = "rows",  label = _("Normal") },
+                    { id = "dense", label = _("Compact list") },
+                    { id = "roomy", label = _("Roomy list") },
+                },
+                selected = LuminaPrefs.choice("list_look"),
+                on_pick = function(id)
+                    LuminaPrefs.set("list_look", id)
+                    o.layout.on_format()
+                end,
+            }
+        end
+        if all then
+            everywhere = {
+                options = { { id = "all", label = _("Use in all tabs"), icon = "check" } },
+                selected = all.is_on() and "all" or nil, on_pick = all.on_pick,
+            }
+            rows[#rows + 1] = everywhere
+        end
     end
     -- With a View part, Sort & Filter is a second section under it; on its own
     -- it is the sheet's title (no empty "View" above it).

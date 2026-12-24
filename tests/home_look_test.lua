@@ -74,13 +74,14 @@ end
 
 -- The same for the covers of the shelves, their progress and the cards of the groups.
 saved(nil)
-assert(Prefs.choice("cover_look") == "same" and Prefs.progressLook() == "under" and Prefs.choice("card_look") == "sheets"
-    and Prefs.choice("mosaic_look") == "mosaic" and Prefs.choice("list_look") == "rows" and Prefs.get("group_show") == true,
+assert(Prefs.choice("cover_look") == "same" and Prefs.progressLook() == "under" and Prefs.choice("group_look") == "auto"
+    and Prefs.groupLook() == "sheets" and Prefs.groupLook(true) == "mosaic" and Prefs.choice("list_look") == "rows" and Prefs.get("group_show") == true,
     "the shelves as they always were")
 seen = { [Prefs.shelfSignature()] = true }
 for _i, c in ipairs({
     { "cover_look", "even" }, { "cover_look", "spines" }, { "progress_look", "foot" }, { "progress_look", "seal" },
-    { "progress_show", false }, { "card_look", "fan" }, { "card_look", "plain" }, { "card_look", "box" },
+    { "progress_show", false }, { "group_look", "sheets" }, { "group_look", "mosaic" },
+    { "group_look", "pile" }, { "group_look", "four" }, { "group_look", "fan" }, { "group_look", "box" }, { "group_look", "plain" },
     { "list_look", "dense" }, { "list_look", "roomy" }, { "group_show", false },
 }) do
     saved(nil)
@@ -91,9 +92,22 @@ for _i, c in ipairs({
 end
 saved({ progress_show = false, progress_look = "seal" })
 assert(Prefs.progressLook() == "off", "not shown, wherever it was")
-saved({ cover_look = "real", progress_look = "strip", card_look = 3 })
-assert(Prefs.choice("cover_look") == "same" and Prefs.progressLook() == "under" and Prefs.choice("card_look") == "sheets",
+saved({ cover_look = "real", progress_look = "strip", group_look = 3 })
+assert(Prefs.choice("cover_look") == "same" and Prefs.progressLook() == "under" and Prefs.choice("group_look") == "auto",
     "unknown words count as the default")
+
+-- The picture of the groups was two settings: the one that was changed counts, until group_look is chosen.
+for _i, c in ipairs({
+    { {}, "auto" }, { { card_look = "sheets", mosaic_look = "mosaic" }, "auto" }, { { card_look = "sheets", mosaic_look = "pile" }, "pile" },
+    { { mosaic_look = "four" }, "four" }, { { mosaic_look = "first" }, "plain" }, { { card_look = "fan" }, "fan" },
+    { { card_look = "box", mosaic_look = "mosaic" }, "box" }, { { card_look = "plain" }, "plain" },
+    { { card_look = "fan", mosaic_look = "pile" }, "pile" }, { { card_look = "real", mosaic_look = 7 }, "auto" },
+    { { mosaic_look = "pile", group_look = "auto" }, "auto" }, { { mosaic_look = "pile", group_look = "box" }, "box" },
+}) do
+    saved(c[1])
+    assert(Prefs.choice("group_look") == c[2], c[2] .. " and not " .. tostring(Prefs.choice("group_look")))
+    if c[2] ~= "auto" then assert(Prefs.groupLook() == c[2] and Prefs.groupLook(true) == c[2], "the same everywhere") end
+end
 
 -- Every choice of Settings has its drawing and is one that is known.
 local source = assert(io.open("lumina/ui/settings.lua")):read("*a")
@@ -107,7 +121,7 @@ for setting, block in source:match("local LOOKS = (%b{})"):gmatch("([%w_]+) = (%
         assert(drawings:find("\n    " .. id .. "%s+= {") or drawings:find('repeated("' .. id .. '"', 1, true)
             or drawings:find('bar("' .. id .. '"', 1, true), "no drawing for " .. id)
     end
-    local count = { clock_look = 2, clock_place = 2, bar_icons = 2, card_look = 4, mosaic_look = 4 }
+    local count = { clock_look = 2, clock_place = 2, bar_icons = 2, group_look = 8 }
     assert(n == (count[setting] or 3), setting .. " has all its choices")
 end
 print("ok")

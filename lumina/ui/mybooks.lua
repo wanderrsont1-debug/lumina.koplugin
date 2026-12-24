@@ -74,7 +74,6 @@ local LuminaReader    = require("lumina.ui.reader")
 local LuminaTaps      = require("lumina.ui.taps")
 local LuminaWidgets   = require("lumina.ui.widgets")
 local Rounded         = require("lumina.ui.rounded")
-local MosaicCover     = require("lumina.ui.mosaic_cover")
 local BookRow         = require("lumina.ui.book_row")
 local FolderCard      = require("lumina.ui.folder_card")
 local GroupCard       = require("lumina.ui.group_card")
@@ -280,15 +279,17 @@ function LuminaMyBooks:layoutRows()
     -- n rows fill the list exactly, with a separator between rows but none
     -- after the last, so the last row ends right at the bottom nav. A slot
     -- is a row plus the separator under it.
-    -- Book rows (with covers): the count set in Settings > Library > View: list,
-    -- or worked out to fit (see listRowsCount) when that is Automatic.
+    -- The usual rows (with covers): the count set in Settings > Library > View: list,
+    -- or worked out to fit (see listRowsCount) when that is Automatic. In the other
+    -- formats of the list, as many as fit (see book_row.lua).
     -- Group rows (authors etc., text only): as many as fit at 76 px.
     local function rowsOf(n)
         local row_h = math.floor((L.list_h - (n - 1) * L.line_h) / n)
         return n, row_h + L.line_h, row_h
     end
-    -- (the rows of books have their own size when they are not the usual ones, see useRowSet)
-    local rows_n, rows_slot, rows_h = rowsOf(self:listRowsCount(L))
+    L.row_look = BookRow.look()
+    L.per_page, L.slot_h, L.row_h = rowsOf(L.row_look == "rows" and self:listRowsCount(L)
+        or BookRow.count(L.row_look, L.list_h, L.line_h))
     L.gper_page, L.gslot_h, L.grow_h = rowsOf(math.max(1,
         math.floor((L.list_h + L.line_h) / (Screen:scaleBySize(76) + L.line_h))))
 
@@ -445,20 +446,9 @@ function LuminaMyBooks:layoutRows()
 
     -- Right column: only the "…" (or the box of selection mode).
     L.right_w  = Screen:scaleBySize(26)
-    local function rowSet(look, n, slot_h, row_h, pad)
-        local thumb_h = row_h - 2 * pad
-        local thumb_w = math.floor(thumb_h / COVER_RATIO)
-        return { row_look = look, per_page = n, slot_h = slot_h, row_h = row_h, thumb_h = thumb_h, thumb_w = thumb_w,
-            text_w = L.list_w - thumb_w - 2 * L.col_gap - L.right_w }
-    end
-    L.rows_groups = rowSet("rows", rows_n, rows_slot, rows_h, L.row_pad)
-    L.rows_books = L.rows_groups
-    local look = BookRow.look()
-    if look ~= "rows" then
-        local n, slot_h, row_h = rowsOf(BookRow.count(look, L.list_h, L.line_h))
-        L.rows_books = rowSet(look, n, slot_h, row_h, BookRow.pad(look))
-    end
-    for k, v in pairs(L.rows_groups) do L[k] = v end
+    L.thumb_h = L.row_h - 2 * (L.row_look == "rows" and L.row_pad or BookRow.pad(L.row_look))
+    L.thumb_w = math.floor(L.thumb_h / COVER_RATIO)
+    L.text_w  = L.list_w - L.thumb_w - 2 * L.col_gap - L.right_w
     -- Lines of a row, top to bottom: title (two lines at most, or one when the
     -- rows are too short), author (and series), and the reading state with the
     -- time left. This is their height (without the title).
@@ -737,15 +727,12 @@ end
 function LuminaMyBooks:rowSize()
     local L = self.L
     if self:isNames() then return L.nper_page, L.nslot_h, L.nrow_h end
-    self:useRowSet()
     return L.per_page, L.slot_h, L.row_h
 end
 
--- The row measures for what is shown: the lists of authors, series... keep the usual rows; the ones of books (and
--- the folders among them, in Files) are the ones chosen in Settings > Appearance.
-function LuminaMyBooks:useRowSet()
-    local L = self.L
-    for k, v in pairs(self:showsGroups() and L.rows_groups or L.rows_books) do L[k] = v end
+-- True when the picture of the groups of this tab is a card, with their name and count on it (see group_card.lua).
+function LuminaMyBooks:groupCards()
+    return LuminaPrefs.groupLook(self.tab ~= "collections") == "sheets"
 end
 
 function LuminaMyBooks:perPage()
@@ -760,11 +747,10 @@ end
 -- cells (cover and name).
 function LuminaMyBooks:useGridSet()
     local L = self.L
-    -- Collections are cards with their name and count on them (like a folder
-    -- of the Files tab), so they take the cover-only cells: with the room
-    -- for text under each, a card came out far taller than a book.
-    local cards = self.tab == "collections" and not self.group
-    local groups = self:showsGroups() and not cards
+    -- Cards have their name and count on them (like a folder of the Files
+    -- tab), so they take the cover-only cells: with the room for text under
+    -- each, a card came out far taller than a book.
+    local groups = self:showsGroups() and not self:groupCards()
     local set = groups and L.grid_groups or L.grid_books
     L.grid_cover_h, L.grid_cell_h = set.cover_h, set.cell_h
     L.grid_rows, L.grid_per_page, L.grid_gap_y = set.rows, set.per_page, set.gap
@@ -973,22 +959,19 @@ end
 
 -- Background extraction for covers on this page that the cover browser does
 -- not have yet (book rows, and the first books of each series / author /
--- collection row, as many as the mosaic shows).
+-- collection row, as many as their picture shows).
 function LuminaMyBooks:ensureCovers()
     if self:isNames() then return end   -- no covers there
     local files = {}
-    local card = LuminaPrefs.choice("card_look")
     for _i, item in ipairs(self.page_items) do
         if item.books then
-            -- a group shows a mosaic of its first books (a box shows the spines of more)
-            for k = 1, card == "box" and self.tab == "collections" and GroupCard.MOST or MosaicCover.count() do
+            for k = 1, GroupCard.covers(self.tab ~= "collections") do
                 local file = item.books[k] and item.books[k].file
                 if file then files[#files + 1] = file end
             end
         elseif item.is_dir and item.path then
-            -- a folder card shows its first book's cover (a fan three, a box the spines of more)
             local first = self:folderInfo(item.path).files
-            for k = 1, card == "box" and GroupCard.MOST or card == "fan" and 3 or 1 do files[#files + 1] = first[k] end
+            for k = 1, GroupCard.covers() do files[#files + 1] = first[k] end
         elseif item.file then
             files[#files + 1] = item.file
         end
@@ -1946,10 +1929,15 @@ function LuminaMyBooks:authorLine(item, w)
     return row
 end
 
+-- The height of the text of a dense or a roomy row: the lines of a dense one may go beside the edges of its cover.
+function LuminaMyBooks:rowTextHeight()
+    return self.L.row_look == "dense" and self.L.row_h or self.L.thumb_h
+end
+
 -- The text beside the cover of a book, in a dense or a roomy row (see book_row.lua).
 function LuminaMyBooks:styledText(item)
     local L = self.L
-    local o = { w = L.text_w, h = L.row_h, title = item.title, file = item.file }
+    local o = { w = L.text_w, h = self:rowTextHeight(), title = item.title, file = item.file }
     function o.author(w) return self:authorLine(item, w) end
     if L.row_look == "dense" then
         -- (on hold, only the tag: there is no room for its percentage too)
@@ -1959,7 +1947,6 @@ function LuminaMyBooks:styledText(item)
             o.note = TextWidget:new{ text = note, face = LuminaWidgets.secondaryFace(12), fgcolor = LuminaWidgets.subtitleColor() }
         end
     else
-        o.h = L.thumb_h
         o.state = self:listStatus(item, L.text_w)
     end
     return BookRow.text(L.row_look, o)
@@ -2047,34 +2034,6 @@ function LuminaMyBooks:buildBookRow(item)
     }
 end
 
--- A collection with no books yet: a light grey tile with the collections icon
--- (icons/book-marked.svg) in the middle, as the folder tiles of the Files tab
--- have. It is as tall as a cover of that width (not the whole cell), sitting on
--- the bottom of the cell like the covers do. The corners follow Settings >
--- Appearance > Rounded corners (square when it is off), with the covers' radius.
-local function emptyCollectionTile(w, h, cell_h)
-    h = math.min(h, math.floor(w * COVER_RATIO))
-    local radius = Rounded.enabled() and Screen:scaleBySize(10) or 0
-    radius = math.min(radius, math.floor(w / 2), math.floor(h / 2))
-    local icon_size = math.floor(math.min(w, h) * 0.45)
-    local tile = FrameContainer:new{
-        width = w, height = h,
-        bordersize = 0, margin = 0, padding = 0,
-        radius = radius,
-        background = Blitbuffer.Color8(0xDD),
-        CenterContainer:new{
-            dimen = Geom:new{ w = w, h = h },
-            OptionSheet.iconWidget("book-marked", icon_size, Blitbuffer.COLOR_BLACK),
-        },
-    }
-    if not cell_h or cell_h <= h then return tile end
-    return LuminaWidgets.fixed(w, cell_h, VerticalGroup:new{
-        align = "left",
-        VerticalSpan:new{ width = cell_h - h },
-        tile,
-    })
-end
-
 -- How much of an author, a series, a collection or a genre was read, or nil to tell only how many books
 -- it has: the books with no author or in no collection are nothing to finish, and with a filter on some
 -- of the books of the group are left out.
@@ -2093,25 +2052,10 @@ function LuminaMyBooks:buildSeriesRow(group)
     local _n, _slot, row_h = self:rowSize()
     local first = group.books[1]
 
-    -- The picture: with two or more books, ONE cover-shaped box (a book's
-    -- proportion) with a mosaic of up to three covers inside, as Google Play
-    -- Books shows its collections; with one book, its cover; with none (a
-    -- collection that is empty), the grey tile with its icon.
-    local second = group.books[2]
+    -- The picture, no wider than a cover (see group_card.lua).
     local box_w = math.floor(L.thumb_h / COVER_RATIO)
-    local thumb
-    if self.tab == "collections" then
-        -- the folders' card with the collections icon in its header in the
-        -- name's place (the text beside has the name and the count)
-        thumb = GroupCard.build(group.name, #group.books, firstFiles(group.books), box_w, L.thumb_h,
-            { icon = "book-marked", compact = true, above = true })
-    elseif first and first.file and second and second.file then
-        thumb = MosaicCover.build(firstFiles(group.books), box_w, L.thumb_h)
-    elseif first and first.file then
-        thumb = Rounded.cover(first.file, box_w, L.thumb_h, { fill = true })
-    else
-        thumb = emptyCollectionTile(box_w, L.thumb_h)
-    end
+    local thumb = GroupCard.build(group.name, #group.books, firstFiles(group.books), box_w, L.thumb_h,
+        { icon = GroupCard.icon(self.tab), mosaic = self.tab ~= "collections", compact = true, above = true })
 
     -- Authors of a series: the first book's, which the others share in
     -- almost every series. (An author's or a collection's row has no such line.)
@@ -2119,20 +2063,30 @@ function LuminaMyBooks:buildSeriesRow(group)
     -- The arrow at the end of the row takes its own room.
     local arrow_w = Screen:scaleBySize(36)
     local text_w = L.list_w - L.thumb_w - L.col_gap - arrow_w
-    local top = VerticalGroup:new{
-        align = "left",
-        TextWidget:new{ text = group.name, face = LuminaWidgets.face(17), max_width = text_w },
-    }
-    if authors then
-        top[#top + 1] = VerticalSpan:new{ width = Screen:scaleBySize(4) }
-        top[#top + 1] = TextWidget:new{ text = authors, face = LuminaWidgets.secondaryFace(14), max_width = text_w }
+    local function authorLine(w)
+        return TextWidget:new{ text = authors, face = LuminaWidgets.secondaryFace(14), max_width = w }
     end
-    -- how much of it was read (or how many books it has) goes right under the
-    -- name (and the author), the whole block centred in the row, exactly as in
-    -- a folder's row
-    local count = GroupProgress.line(self:progressOf(group), #group.books, text_w)
-    top[#top + 1] = VerticalSpan:new{ width = Screen:scaleBySize(4) }
-    top[#top + 1] = count
+    local progress, top = self:progressOf(group), nil
+    if L.row_look == "rows" then
+        top = VerticalGroup:new{
+            align = "left",
+            TextWidget:new{ text = group.name, face = LuminaWidgets.face(17), max_width = text_w },
+        }
+        if authors then
+            top[#top + 1] = VerticalSpan:new{ width = Screen:scaleBySize(4) }
+            top[#top + 1] = authorLine(text_w)
+        end
+        -- how much of it was read (or how many books it has) goes right under the
+        -- name (and the author), the whole block centred in the row, exactly as in
+        -- a folder's row
+        top[#top + 1] = VerticalSpan:new{ width = Screen:scaleBySize(4) }
+        top[#top + 1] = GroupProgress.line(progress, #group.books, text_w)
+    else
+        local files = {}
+        for i, b in ipairs(group.books) do files[i] = b.file end
+        top = BookRow.group(L.row_look, { w = text_w, h = self:rowTextHeight(), name = group.name, files = files,
+            progress = progress, author = authors and authorLine or nil })
+    end
 
     -- Exactly the list's width: rows sized by their text made the list
     -- narrower on a page with a single series (no separator lines to set
@@ -2344,14 +2298,13 @@ function LuminaMyBooks:buildFolderTile(item)
     return GroupCard.build(item.name, info.count, info.files, L.grid_cell_w, L.grid_cover_h, { above = true })
 end
 
--- A collection in grid view: the same card as a folder (name on the header,
--- first book's cover, a pill with the number of books), with the collections
--- icon in the place of the folder's. Its name and count are on the card, so
+-- A collection (or an author, a series, a genre) in grid view, when its picture
+-- is a card: the same as a folder's. Its name and count are on the card, so
 -- no text goes under it and it is as tall as a cover (the cover-only cell).
-function LuminaMyBooks:buildCollectionTile(item)
+function LuminaMyBooks:buildGroupTile(item)
     local L = self.L
     return GroupCard.build(item.name, #item.books, firstFiles(item.books), L.grid_cell_w, L.grid_cover_h,
-        { icon = "book-marked", above = true, progress = self:progressOf(item) })
+        { icon = GroupCard.icon(self.tab), above = true, progress = self:progressOf(item) })
 end
 
 -- Where the cover is inside a cell whose top left is (x, y): it fills the top of it, as all the
@@ -2377,8 +2330,8 @@ function LuminaMyBooks:gridPlaces(r)
 end
 
 -- Grid view: rows of covers. A book is its cover, with nothing on it, and how far
--- it is under it; an author, a series or a genre has its first covers, and under
--- them how much of it was read and its name; a collection is a card.
+-- it is under it; an author, a series, a genre or a collection has its picture, and
+-- under it how much of it was read and its name, or is a card (see groupCards).
 -- Covers stand on a common bottom line. Exactly grid_h tall.
 function LuminaMyBooks:buildGrid()
     local L = self.L
@@ -2395,6 +2348,7 @@ function LuminaMyBooks:buildGrid()
     local grid = VerticalGroup:new{ align = "left", VerticalSpan:new{ width = L.grid_lead } }
     local used = L.grid_lead
     local progress = LuminaPrefs.progressLook()
+    local group_cards = self:groupCards()
     self.grid_places = {}      -- by row, for the taps (see gridCellAt)
     for r = 1, L.grid_rows do
         local row = HorizontalGroup:new{ align = "top" }
@@ -2407,40 +2361,29 @@ function LuminaMyBooks:buildGrid()
             if c > 1 then row[#row + 1] = HorizontalSpan:new{ width = places[c].x - places[c - 1].x - places[c - 1].w } end
             if item then
                 any = true
-                -- A series shows its first books' covers, how much of it was read and its
-                -- name; a book its cover and its progress.
                 local is_group = item.books ~= nil
                 -- (the text under a group takes height from its cover, which then gets
                 -- narrower than the cell too, or too much of the picture would be cut)
                 local cw = L.grid_cell_w
                 if is_group then cw = math.min(cw, math.floor(L.grid_cover_h / GROUP_RATIO)) end
-                local file = is_group and item.books[1] and item.books[1].file or item.file
+                local file = item.file
                 local cover, seal
-                if item.is_dir then
-                    cover = nil   -- a folder tile is built whole below
-                elseif is_group and self.tab == "collections" then
-                    cover = nil   -- so is a collection's card
-                elseif file and is_group and #item.books > 1 and item.books[2].file then
-                    -- A group of several books: one cover-shaped box with a
-                    -- mosaic of its first covers (see mosaic_cover.lua).
-                    cover = MosaicCover.build(firstFiles(item.books), cw, L.grid_cover_h)
-                elseif file and is_group then
-                    cover = LuminaWidgets.fixed(cw, L.grid_cover_h,
-                        Rounded.cover(file, cw, L.grid_cover_h, { fill = true }))
-                elseif file then
+                if item.is_dir or (is_group and group_cards) then
+                    cover = nil   -- a folder tile and a card are built whole below
+                elseif is_group then
+                    cover = GroupCard.build(item.name, #item.books, firstFiles(item.books), cw, L.grid_cover_h,
+                        { icon = GroupCard.icon(self.tab), mosaic = self.tab ~= "collections", compact = true, fill = true })
+                else
                     -- (in selection mode the corner of the cover is for the square)
                     local state = (progress == "foot" or progress == "seal") and not self:selecting() and CoverProgress.state(
                         item.status == "reading" and item.percent or nil, item.status == "finished", item.status == "onhold") or nil
                     cover, seal = CoverProgress.cover(file, cell_w, L.grid_cover_h, state)
                     cover = LuminaWidgets.fixed(cell_w, L.grid_cover_h, cover)
-                else
-                    -- a collection with no books yet: the grey tile with its icon
-                    cover = emptyCollectionTile(cw, L.grid_cover_h, L.grid_cover_h)
                 end
                 if item.is_dir then
                     row[#row + 1] = self:buildFolderTile(item)
-                elseif is_group and self.tab == "collections" then
-                    row[#row + 1] = self:buildCollectionTile(item)
+                elseif is_group and group_cards then
+                    row[#row + 1] = self:buildGroupTile(item)
                 elseif is_group then
                     row[#row + 1] = VerticalGroup:new{
                         align = "left",
@@ -2640,6 +2583,23 @@ function LuminaMyBooks:buildFolderRow(item)
     local thumb = GroupCard.build(item.name, info.count, info.files, L.thumb_w, L.thumb_h,
         { compact = true, above = true })
     local text_w = L.list_w - L.thumb_w - 3 * L.col_gap - L.chevron
+    local text
+    if L.row_look == "rows" then
+        text = VerticalGroup:new{
+            align = "left",
+            TextWidget:new{ text = item.name, face = LuminaWidgets.face(17), max_width = text_w },
+            VerticalSpan:new{ width = Screen:scaleBySize(4) },
+            TextWidget:new{
+                text = itemsText(count),
+                face = LuminaWidgets.secondaryFace(14),
+                fgcolor = LuminaWidgets.subtitleColor(),
+                max_width = text_w,
+            },
+        }
+    else
+        text = BookRow.group(L.row_look, { w = text_w, h = self:rowTextHeight(), name = item.name,
+            files = info.files, total = info.count })
+    end
     return HorizontalGroup:new{
         CenterContainer:new{
             dimen = Geom:new{ w = L.thumb_w, h = row_h },
@@ -2648,17 +2608,7 @@ function LuminaMyBooks:buildFolderRow(item)
         HorizontalSpan:new{ width = L.col_gap },
         LeftContainer:new{
             dimen = Geom:new{ w = text_w, h = row_h },
-            VerticalGroup:new{
-                align = "left",
-                TextWidget:new{ text = item.name, face = LuminaWidgets.face(17), max_width = text_w },
-                VerticalSpan:new{ width = Screen:scaleBySize(L.row_look == "dense" and 1 or 4) },
-                TextWidget:new{
-                    text = itemsText(count),
-                    face = LuminaWidgets.secondaryFace(14),
-                    fgcolor = LuminaWidgets.subtitleColor(),
-                    max_width = text_w,
-                },
-            },
+            text,
         },
         HorizontalSpan:new{ width = L.col_gap },
         CenterContainer:new{
@@ -2761,6 +2711,11 @@ function LuminaMyBooks:showViewDialog()
     local layout = {
         selected = self.view, names = true,
         on_pick = function(id) self:setChoice("view", id, VIEW_KEY) end,
+        -- (the rows are measured again when the page is drawn, as after any change in Settings: see paintTo)
+        on_format = function()
+            self.page = 1
+            UIManager:setDirty(self, "ui")
+        end,
     }
     local o = { layout = layout, on_clear = function() self:clearSortAndFilters() end }
     if self:filtersApply() then
