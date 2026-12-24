@@ -5,6 +5,9 @@
 --                 17:11
 --       Wednesday, December 23
 --
+-- Settings > Home > Top of Home > Clock can change the numbers for a clock with hands ("clock_look",
+-- clock_dial.lua).
+--
 -- With "Line from a book" on (the setting `clock_quote`, on the same page) the time goes to the left
 -- and beside it is a line from a book that mentions it, with its title and author (data/literary.lua,
 -- based on the Literary Clock plugin; the lines are only in English).
@@ -13,6 +16,7 @@
 -- setting it depends on does.
 
 local Blitbuffer      = require("ffi/blitbuffer")
+local CenterContainer = require("ui/widget/container/centercontainer")
 local Device          = require("device")
 local Geom            = require("ui/geometry")
 local HorizontalGroup = require("ui/widget/horizontalgroup")
@@ -21,11 +25,14 @@ local LineWidget      = require("ui/widget/linewidget")
 local OverlapGroup    = require("ui/widget/overlapgroup")
 local TextWidget      = require("ui/widget/textwidget")
 local VerticalGroup   = require("ui/widget/verticalgroup")
+local VerticalSpan    = require("ui/widget/verticalspan")
 local _               = require("lumina.i18n")
 local LuminaClock     = require("lumina.data.clock")
 local LuminaFonts     = require("lumina.data.fonts")
 local LuminaPrefs     = require("lumina.data.prefs")
 local LuminaWidgets   = require("lumina.ui.widgets")
+local ClockDial       = require("lumina.ui.clock_dial")
+local Kit             = require("lumina.ui.home_kit")
 local Literary        = require("lumina.data.literary")
 local QuoteLayout     = require("lumina.ui.quote_layout")
 
@@ -117,6 +124,41 @@ local function timeOver(W, H, time, top, digits, lines, gap, centred)
     return out
 end
 
+-- The clock with hands over some lines, all of it centred. On a card too low for both only the clock is left.
+local function dialOver(W, H, now, lines)
+    local out = VerticalGroup:new{ align = "center" }
+    local size, gap = H - U(26), U(8)
+    for _i, l in ipairs(lines) do size = size - l:getSize().h end
+    if size - gap < U(80) then
+        free(unpack(lines))
+        size, lines = H - U(16), {}
+    else
+        size = size - gap
+        out[2] = VerticalSpan:new{ width = gap }
+    end
+    out[1] = ClockDial:new{ size = math.min(W, size), now = now }
+    for _i, l in ipairs(lines) do out[#out + 1] = l end
+    return CenterContainer:new{ dimen = Geom:new{ w = W, h = H }, out }
+end
+
+-- The clock with hands and, at its right, the day.
+local function withHands(W, H, now)
+    if W < U(420) then      -- beside another card
+        return dialOver(W, H, now, { Kit.fit(dateText(_("%A, %B %e"), now), { 14, 13, 12 }, W) })
+    end
+    local size, gap = math.floor(math.min(H - U(H < U(130) and 16 or 26), W * 0.45)), U(36)
+    local left = W - size - gap
+    local day = VerticalGroup:new{
+        align = "left",
+        Kit.titleLine(LuminaClock.expand("%A", now), { 34, 30, 26, 22 }, left),
+        Kit.text(dateText(_("%B %e"), now), 20, { secondary = true, max_width = left }),
+    }
+    return CenterContainer:new{
+        dimen = Geom:new{ w = W, h = H },
+        HorizontalGroup:new{ align = "center", ClockDial:new{ size = size, now = now }, HorizontalSpan:new{ width = gap }, day },
+    }
+end
+
 local function plain(W, H, now)
     -- as big as the height lets it be: the card is lower with the screen held sideways
     local time, top, digits = timeWidget(now, math.min(104, math.floor(H / U(100) * 70)), W * 0.8)
@@ -136,11 +178,17 @@ end
 local function withQuote(W, H, now)
     local text, title, author = Literary.pick(now)
     local left_w = math.floor(W * 0.34)
-    local time, top, digits = timeWidget(now, 60, left_w)
-    local left = timeOver(left_w, H, time, top, digits, {
+    local day = {
         TextWidget:new{ text = LuminaClock.expand("%A", now), face = LuminaWidgets.face(17), bold = true, max_width = left_w },
         TextWidget:new{ text = dateText(_("%B %e"), now), face = LuminaWidgets.secondaryFace(15), max_width = left_w },
-    }, U(14))
+    }
+    local left
+    if LuminaPrefs.choice("clock_look") == "analog" then
+        left = dialOver(left_w, H, now, day)
+    else
+        local time, top, digits = timeWidget(now, 60, left_w)
+        left = timeOver(left_w, H, time, top, digits, day, U(14))
+    end
 
     local x = left_w + U(24)
     local pad_top, pad_bottom = U(34), U(6)     -- (at the top are the marks of the views)
@@ -184,7 +232,8 @@ end
 -- Options (o): w, h (the size of the card), now (default: now).
 function HomeClock.build(o)
     -- (beside another card there is no room for the line from a book)
-    local card = LuminaPrefs.get("clock_quote") == true and o.w >= U(420) and withQuote or plain
+    local card = LuminaPrefs.get("clock_quote") == true and o.w >= U(420) and withQuote
+        or LuminaPrefs.choice("clock_look") == "analog" and withHands or plain
     return LuminaWidgets.fixed(o.w, o.h, card(o.w, o.h, o.now or os.time()))
 end
 

@@ -136,6 +136,19 @@ local HOME_LOOKS = {
         { "month", _("This month"), _("Larger, with the number of each day") },
         { "weeks", _("Week by week"), _("A bar with the time of each week") },
     },
+    quote_look = {
+        title = _("Highlight of the day"), icon = "highlight.svg", card = true,
+        desc = _("What goes with the sentence on its card."),
+        { "marks", _("Quotation mark"), _("A big one beside the sentence") },
+        { "beside", _("Book cover"), _("The cover of its book beside the sentence") },
+        { "black", _("Black background"), _("White letters, the card that stands out the most") },
+    },
+    clock_look = {
+        title = _("Clock"), icon = "clock.svg", card = true,
+        desc = _("How its card shows the time."),
+        { "digital", _("Digital"), _("The time in large numbers") },
+        { "analog", _("Analog"), _("A dial with hands and numbers, and the day") },
+    },
 }
 local SLEEP_LABELS = {
     cover = _("Featured cover"), quote = _("Highlight of the day"), reading = _("My reading"),
@@ -1340,7 +1353,7 @@ function LuminaSettings:getPageDefinition(page_id)
             looks[2] = "current_layout"
             if LuminaPrefs.choice("current_layout") ~= "compact" then looks[3] = "current_buttons" end
         end
-        for _i, id in ipairs(layout ~= "strip" and { "goal", "week", "calendar" } or {}) do
+        for _i, id in ipairs(layout ~= "strip" and { "goal", "quote", "week", "calendar", "clock" } or {}) do
             if on[id] then looks[#looks + 1] = id .. "_look" end
         end
         for _i, name in ipairs(looks) do

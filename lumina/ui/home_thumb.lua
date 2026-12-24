@@ -1,6 +1,6 @@
 -- lumina/ui/home_thumb.lua — Lumina
 -- The small drawings beside the choices of Settings > Home > Top of Home: a tiny Home with that top (Format,
--- Current book) or a tiny card (the buttons of the current book, Daily goal, Your week, Reading calendar).
+-- Current book) or a tiny card (the buttons of the current book and the other views).
 --
 --   HomeThumb.of(id, w, h)   id: one of the words of CHOICES in data/prefs.lua
 
@@ -15,10 +15,11 @@ local TextWidget = require("ui/widget/textwidget")
 local Screen = Device.screen
 local EDGE, PANEL = Blitbuffer.Color8(0x99), Blitbuffer.Color8(0xDD)
 local MID, BLACK = Blitbuffer.Color8(0x88), Blitbuffer.COLOR_BLACK
-local PALE = Blitbuffer.Color8(0xBB)
+local PALE, WHITE = Blitbuffer.Color8(0xBB), Blitbuffer.COLOR_WHITE
 
 -- Each drawing is a list of boxes { x, y, w, h, color, round } in hundredths of its width and height.
--- What is left under `shelf` is filled with covers, this many across.
+-- What is left under `shelf` is filled with covers, this many across. `text`: in the middle of the height, around
+-- `at` of the width; `path`: a line through these points.
 local DRAWINGS = {
     one      = { { 8, 6, 84, 34, PANEL }, { 13, 11, 18, 24, MID }, { 37, 13, 48, 5, BLACK }, { 37, 27, 48, 6, BLACK, true }, shelf = 47, across = 4 },
     pair     = { { 8, 6, 40, 34, PANEL }, { 52, 6, 40, 34, PANEL }, { 12, 11, 15, 24, MID }, { 31, 16, 13, 5, BLACK }, { 31, 27, 13, 3, MID }, { 57, 14, 24, 18, BLACK, true }, { 62, 18, 14, 10, PANEL, true }, shelf = 47, across = 4 },
@@ -33,6 +34,11 @@ local DRAWINGS = {
     bar      = { { 4, 10, 92, 80, PANEL }, { 12, 24, 36, 10, BLACK }, { 12, 46, 76, 14, PALE, true }, { 12, 46, 58, 14, BLACK, true }, { 12, 72, 24, 5, MID } },
     number   = { { 4, 10, 92, 80, PANEL }, { 62, 36, 26, 8, BLACK }, { 62, 55, 20, 5, MID }, text = "25" },
     line     = { { 4, 10, 92, 80, PANEL }, path = { 13, 42, 26, 58, 38, 72, 50, 26, 62, 56, 74, 36, 87, 45 } },
+    marks    = { { 4, 10, 92, 80, PANEL }, { 34, 30, 54, 8, BLACK }, { 34, 46, 46, 8, BLACK }, { 34, 66, 24, 5, MID }, text = "\u{201C}", at = 0.2 },
+    beside   = { { 4, 10, 92, 80, PANEL }, { 10, 19, 24, 62, MID }, { 41, 30, 47, 8, BLACK }, { 41, 46, 40, 8, BLACK }, { 41, 66, 24, 5, MID } },
+    black    = { { 4, 10, 92, 80, BLACK }, { 14, 30, 72, 8, WHITE }, { 14, 46, 60, 8, WHITE }, { 14, 66, 28, 5, MID } },
+    digital  = { { 4, 10, 92, 80, PANEL }, text = "9:41", at = 0.5 },
+    analog   = { { 4, 10, 92, 80, PANEL }, { 31, 21.5, 38, 57, BLACK, true }, { 34, 26, 32, 48, WHITE, true }, path = { 41, 38, 49, 49, 58, 41 } },
 }
 -- The ones with something for each day or week.
 local function repeated(id, list)
@@ -51,7 +57,7 @@ do
     end
     circles[#circles + 1] = { 10, 24, 34, 8, BLACK }
     circles[#circles + 1] = { 10, 68, 80, 4, PALE }
-    local shades = { MID, PALE, BLACK, MID, Blitbuffer.COLOR_WHITE, BLACK, PALE, MID, BLACK, Blitbuffer.COLOR_WHITE, MID }
+    local shades = { MID, PALE, BLACK, MID, WHITE, BLACK, PALE, MID, BLACK, WHITE, MID }
     for i = 0, 65 do      -- 11 weeks of 6 days
         squares[#squares + 1] = { 12 + math.floor(i / 6) * 7, 21 + i % 6 * 10, 5, 7.5, shades[(i * 7 + math.floor(i / 6) * 3) % #shades + 1] }
     end
@@ -97,7 +103,7 @@ function HomeThumb:paintTo(bb, x, y)
     if d.text then
         local text = TextWidget:new{ text = d.text, face = LuminaWidgets.face(24), bold = true }
         local size = text:getSize()
-        text:paintTo(bb, x + math.floor(W * 0.34 - size.w / 2), y + math.floor((H - size.h) / 2))
+        text:paintTo(bb, x + math.floor(W * (d.at or 0.34) - size.w / 2), y + math.floor((H - size.h) / 2))
         text:free()
     end
     if not d.shelf then return end

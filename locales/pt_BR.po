@@ -3027,3 +3027,39 @@ msgstr "%s / semana"
 
 msgid "Goal: %s"
 msgstr "Meta: %s"
+
+msgid "What goes with the sentence on its card."
+msgstr "O que acompanha a frase no cartão."
+
+msgid "Quotation mark"
+msgstr "Aspas"
+
+msgid "A big one beside the sentence"
+msgstr "Bem grandes, ao lado da frase"
+
+msgid "Book cover"
+msgstr "Capa do livro"
+
+msgid "The cover of its book beside the sentence"
+msgstr "A capa do livro ao lado da frase"
+
+msgid "Black background"
+msgstr "Fundo preto"
+
+msgid "White letters, the card that stands out the most"
+msgstr "Letras brancas, o cartão que mais chama atenção"
+
+msgid "How its card shows the time."
+msgstr "Como o cartão mostra a hora."
+
+msgid "Digital"
+msgstr "Digital"
+
+msgid "The time in large numbers"
+msgstr "A hora em números grandes"
+
+msgid "Analog"
+msgstr "Analógico"
+
+msgid "A dial with hands and numbers, and the day"
+msgstr "Ponteiros, números e o dia"

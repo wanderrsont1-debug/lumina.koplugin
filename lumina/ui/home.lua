@@ -47,7 +47,8 @@ LuminaWidgets.addScreenEvents(LuminaHome)
 -- The grey block behind the top of Home, whatever it shows. Its child is painted on
 -- it and cut at its rounded corners.
 local PANEL_COLOR = Blitbuffer.COLOR_GRAY_E or Blitbuffer.COLOR_LIGHT_GRAY
-local Panel = Widget:extend{ width = 0, height = 0, child = nil }
+-- (dark: with its greys turned around, white letters on black)
+local Panel = Widget:extend{ width = 0, height = 0, child = nil, dark = false }
 
 function Panel:getSize() return Geom:new{ w = self.width, h = self.height } end
 
@@ -68,6 +69,7 @@ function Panel:paintTo(bb, x, y)
     local snap = Rounded.snapCorners(bb, x, y, self.width, self.height, r)
     bb:paintRect(x, y, self.width, self.height, PANEL_COLOR)
     self.child:paintTo(bb, x, y)
+    if self.dark then bb:invertRect(x, y, self.width, self.height) end
     Rounded.finish(bb, x, y, self.width, self.height, r, 0, snap)
 end
 
@@ -474,7 +476,10 @@ function LuminaHome:build()
             inside[2] = pager
         end
         zones[#zones + 1] = { mode = mode, x = x, w = w }
-        return Panel:new{ width = w, height = read_h, child = inside }
+        return Panel:new{
+            width = w, height = read_h, child = inside,
+            dark = mode == "quote" and LuminaPrefs.choice("quote_look") == "black",
+        }
     end
 
     local top_widget
@@ -755,7 +760,9 @@ end
 function LuminaHome:buildTopCard(mode, L)
     local Card = require(TOP_CARDS[mode])
     self:rememberCard(mode)
-    local ok, card, pending = pcall(Card.build, { w = L.w, h = L.h, clear = L.clear, highlight = self.top_highlight })
+    local ok, card, pending = pcall(Card.build, {
+        w = L.w, h = L.h, clear = L.clear, pager_w = L.pager_w, highlight = self.top_highlight,
+    })
     if not ok or not card then
         logger.warn("Lumina: the", mode, "card of Home failed:", tostring(card))
         card = VerticalSpan:new{ width = 0 }

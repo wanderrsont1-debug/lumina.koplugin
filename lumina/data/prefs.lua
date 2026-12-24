@@ -38,6 +38,8 @@ local DEFAULTS = {
     goal_look          = "ring",         -- the Daily goal card: a "ring", a "bar" or a big "number"
     week_look          = "bars",         -- the Your week card: "bars", "circles" or a "line"
     calendar_look      = "squares",      -- the Reading calendar card: "squares", this "month" or a bar for each of the "weeks"
+    quote_look         = "marks",        -- the Highlight card: with quotation "marks", the cover "beside" it, or "black"
+    clock_look         = "digital",      -- the Clock card: "digital" or "analog"
     -- Status bar clock (see data/clock.lua). The 12 / 24-hour choice is not
     -- here: the clock follows KOReader's own setting.
     clock_layout       = "time",         -- "time", "day_time", "time_date", "time_numeric", "date", "two_lines" or "custom"
@@ -71,6 +73,8 @@ local CHOICES = {
     goal_look       = { ring = true, bar = true, number = true },
     week_look       = { bars = true, circles = true, line = true },
     calendar_look   = { squares = true, month = true, weeks = true },
+    quote_look      = { marks = true, beside = true, black = true },
+    clock_look      = { digital = true, analog = true },
 }
 
 local function all()
@@ -239,7 +243,10 @@ function LuminaPrefs.homeTopSignature()
         parts[#parts + 1] = e.id .. (e.enabled and "+" or "-")
     end
     parts[#parts + 1] = tostring(LuminaPrefs.get("home_top_show"))
-    for _i, name in ipairs({ "home_top_layout", "current_layout", "current_buttons", "goal_look", "week_look", "calendar_look" }) do
+    for _i, name in ipairs({
+        "home_top_layout", "current_layout", "current_buttons",
+        "goal_look", "week_look", "calendar_look", "quote_look", "clock_look",
+    }) do
         parts[#parts + 1] = LuminaPrefs.choice(name)
     end
     return table.concat(parts, "|")
