@@ -72,6 +72,27 @@ for _i, c in ipairs({
     seen[sig] = true
 end
 
+-- The same for the covers of the shelves, their progress and the cards of the groups.
+saved(nil)
+assert(Prefs.choice("cover_look") == "same" and Prefs.progressLook() == "under" and Prefs.choice("card_look") == "sheets",
+    "the shelves as they always were")
+seen = { [Prefs.shelfSignature()] = true }
+for _i, c in ipairs({
+    { "cover_look", "even" }, { "cover_look", "spines" }, { "progress_look", "foot" }, { "progress_look", "seal" },
+    { "progress_show", false }, { "card_look", "fan" }, { "card_look", "plain" }, { "card_look", "box" },
+}) do
+    saved(nil)
+    Prefs.set(c[1], c[2])
+    local sig = Prefs.shelfSignature()
+    assert(not seen[sig], c[1] .. " = " .. tostring(c[2]) .. " changes the signature")
+    seen[sig] = true
+end
+saved({ progress_show = false, progress_look = "seal" })
+assert(Prefs.progressLook() == "off", "not shown, wherever it was")
+saved({ cover_look = "real", progress_look = "strip", card_look = 3 })
+assert(Prefs.choice("cover_look") == "same" and Prefs.progressLook() == "under" and Prefs.choice("card_look") == "sheets",
+    "unknown words count as the default")
+
 -- Every choice of Settings has its drawing and is one that is known.
 local source = assert(io.open("lumina/ui/settings.lua")):read("*a")
 local drawings = assert(io.open("lumina/ui/home_thumb.lua")):read("*a")
@@ -84,7 +105,7 @@ for setting, block in source:match("local LOOKS = (%b{})"):gmatch("([%w_]+) = (%
         assert(drawings:find("\n    " .. id .. "%s+= {") or drawings:find('repeated("' .. id .. '"', 1, true)
             or drawings:find('bar("' .. id .. '"', 1, true), "no drawing for " .. id)
     end
-    local two = setting == "clock_look" or setting == "clock_place" or setting == "bar_icons"
-    assert(n == (two and 2 or 3), setting .. " has all its choices")
+    local count = { clock_look = 2, clock_place = 2, bar_icons = 2, card_look = 4 }
+    assert(n == (count[setting] or 3), setting .. " has all its choices")
 end
 print("ok")

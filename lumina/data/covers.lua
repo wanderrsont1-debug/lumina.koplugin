@@ -34,6 +34,7 @@ local cache_bytes = 0
 local use_counter = 0
 local last_fingerprint = nil
 local last_check = 0
+local versions = {}    -- [file] = how many times its cover may have changed (see LuminaCovers.version)
 
 local function bim()
     local ok, BIM = pcall(require, "bookinfomanager")
@@ -57,7 +58,10 @@ local function checkFingerprint()
     if fp ~= last_fingerprint then
         last_fingerprint = fp
         for file, entry in pairs(cache) do
-            if entry == false then cache[file] = nil end
+            if entry == false then
+                cache[file] = nil
+                versions[file] = (versions[file] or 0) + 1
+            end
         end
     end
 end
@@ -103,6 +107,13 @@ end
 -- Largest scale (<= 1 means shrink) that fits a cw x ch cover inside w x h.
 local function fitScale(cw, ch, w, h)
     return math.min(w / cw, h / ch)
+end
+
+-- A number that changes when the cover of the book may be another one (it was edited, or it was read at
+-- last), for what is drawn from the covers and kept (see ui/pictures.lua).
+function LuminaCovers.version(file)
+    checkFingerprint()
+    return versions[file] or 0
 end
 
 -- Cover bitmap for `file`, at least as large as its fit inside w x h (or the
@@ -248,6 +259,7 @@ function LuminaCovers.forget(file)
     local entry = cache[file]
     if type(entry) == "table" and entry.bytes then cache_bytes = cache_bytes - entry.bytes end
     cache[file] = nil
+    versions[file] = (versions[file] or 0) + 1
     requested[file] = nil
     LuminaCoverDisk.remove(file)
 end

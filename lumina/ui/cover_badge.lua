@@ -1,7 +1,8 @@
 -- lumina/ui/cover_badge.lua — Lumina
--- What is drawn on top of a book cover, in My Books (Library) and on Home. How far a
--- book is goes under the cover, not over it: see progress_tag.lua.
---   * in selection mode, a square in the bottom right corner (`more`);
+-- What is drawn on top of a book cover, in My Books (Library) and on Home. (How far a
+-- book is goes under the cover, see progress_tag.lua, unless Settings say otherwise.)
+--   * in selection mode, a square in the bottom right corner (`more`); else, in the same
+--     place, the round seal of how far the book is, when that is chosen (cover_progress.lua);
 --   * while a book opens, an "Opening" bar along the foot of its cover, flush
 --     with the cover's edges and its bottom corners (it covers that square);
 --   * the same black pill, on its own, for the "Closing" message and under
@@ -155,6 +156,10 @@ function CoverBadge.Overlay:paintOpening(bb, x, y)
     local r = self.rect
     if not self.opening_pill then
         self.opening_pill = CoverBadge.pill(_("Opening"), nil, r.w - 2 * CoverBadge.inset(), 13)
+    end
+    if self.opening_pill.label:getSize().w > r.w then       -- (a spine is too narrow for the word)
+        self.opening_pill:free()
+        self.opening_pill = CoverBadge.pill("…", nil, nil, 13)
     end
     local label = self.opening_pill.label
     local ts = label:getSize()

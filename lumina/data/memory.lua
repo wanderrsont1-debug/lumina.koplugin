@@ -137,6 +137,8 @@ function Memory.releaseForReader()
         if Covers and Covers.setBudget then
             Covers.setBudget(math.floor(Memory.coverBudget() * READER_SHARE))
         end
+        local Pictures = package.loaded["lumina.ui.pictures"]   -- what is drawn from the covers: drawn again when needed
+        if Pictures then Pictures.clear() end
         collect()
         read_at = nil  -- the next reading is fresh
         Memory.log("after release")

@@ -235,7 +235,7 @@ function FolderCard:free()
     end
 end
 
-local M = { ABOVE_DP = 6 }
+local M = { ABOVE_DP = 6, nameSize = nameSize }
 
 function M.build(name, count, file, w, h, opts)
     opts = opts or {}

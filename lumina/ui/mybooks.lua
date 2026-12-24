@@ -76,6 +76,9 @@ local LuminaWidgets   = require("lumina.ui.widgets")
 local Rounded         = require("lumina.ui.rounded")
 local MosaicCover     = require("lumina.ui.mosaic_cover")
 local FolderCard      = require("lumina.ui.folder_card")
+local GroupCard       = require("lumina.ui.group_card")
+local CoverProgress   = require("lumina.ui.cover_progress")
+local CoverRow        = require("lumina.ui.cover_row")
 local GroupProgress   = require("lumina.ui.group_progress")
 local Toast           = require("lumina.ui.toast")
 
@@ -215,6 +218,13 @@ local function hitIndex(hits, pos)
     return nil
 end
 
+-- The first books of a group, as many as its card can show.
+local function firstFiles(books)
+    local files = {}
+    for i = 1, math.min(#books, GroupCard.MOST) do files[i] = books[i].file end
+    return files
+end
+
 -- Rows per page chosen in Settings > Library, or nil for Automatic.
 local function rowsPref(key, lo, hi)
     local ok, v = pcall(LuminaPrefs.get, key)
@@ -285,7 +295,8 @@ function LuminaMyBooks:layoutRows()
     -- the book is (see progress_tag.lua). A series cell has under the cover how
     -- much of it was read (see group_progress.lua) and its name.
     L.grid_gap_x  = Screen:scaleBySize(18)
-    L.grid_tag_h  = Screen:scaleBySize(18)
+    -- (with the progress on the covers, or not shown, it is only what sets the rows apart)
+    L.grid_tag_h  = Screen:scaleBySize(LuminaPrefs.progressLook() == "under" and 18 or 9)
     -- Room kept free under the grid, so it does not sit right on the nav bar.
     L.grid_bottom_gap = Screen:scaleBySize(10)
     -- ...and over it (taken from the room under it, see gridLead).
@@ -945,17 +956,18 @@ end
 function LuminaMyBooks:ensureCovers()
     if self:isNames() then return end   -- no covers there
     local files = {}
+    local card = LuminaPrefs.choice("card_look")
     for _i, item in ipairs(self.page_items) do
         if item.books then
-            -- a group shows a mosaic of its first three books
-            for k = 1, 3 do
+            -- a group shows a mosaic of its first three books (a box shows the spines of more)
+            for k = 1, card == "box" and self.tab == "collections" and GroupCard.MOST or 3 do
                 local file = item.books[k] and item.books[k].file
                 if file then files[#files + 1] = file end
             end
         elseif item.is_dir and item.path then
-            -- a folder card shows its first book's cover
-            local first = self:folderInfo(item.path).file
-            if first then files[#files + 1] = first end
+            -- a folder card shows its first book's cover (a fan three, a box the spines of more)
+            local first = self:folderInfo(item.path).files
+            for k = 1, card == "box" and GroupCard.MOST or card == "fan" and 3 or 1 do files[#files + 1] = first[k] end
         elseif item.file then
             files[#files + 1] = item.file
         end
@@ -2035,7 +2047,7 @@ function LuminaMyBooks:buildSeriesRow(group)
     if self.tab == "collections" then
         -- the folders' card with the collections icon in its header in the
         -- name's place (the text beside has the name and the count)
-        thumb = FolderCard.build(group.name, #group.books, first and first.file, box_w, L.thumb_h,
+        thumb = GroupCard.build(group.name, #group.books, firstFiles(group.books), box_w, L.thumb_h,
             { icon = "book-marked", compact = true, above = true })
     elseif first and first.file and second and second.file then
         local files = { first.file, second.file }
@@ -2221,9 +2233,9 @@ local function itemsText(count)
 end
 
 -- What a folder of the Files grid shows: how many books it holds (those in its
--- subfolders too) and its first book, whose cover is the card's background.
--- The first book is the one that comes first by name among the books directly
--- in the folder; with none there, the first of its subfolders. Both come from
+-- subfolders too) and its first books, whose covers (or spines) are on the card.
+-- The first ones are those that come first by name among the books directly
+-- in the folder, and then the ones of its subfolders. All of it comes from
 -- the library scan (already in memory), never from reading the disk again.
 function LuminaMyBooks:folderInfo(path)
     self.folder_info = self.folder_info or {}
@@ -2233,13 +2245,13 @@ function LuminaMyBooks:folderInfo(path)
         local ok, books = pcall(LuminaLibrary.scan)
         self.folder_books = (ok and type(books) == "table") and books or false
     end
-    local info = { count = 0, file = nil }
+    local info = { count = 0, files = {} }
     if self.folder_books then
         local prefix = path .. "/"
         -- a home folder saved with a trailing "/" gives the scan paths with "//"
         local home = G_reader_settings and G_reader_settings:readSetting("home_dir")
         local doubled = type(home) == "string" and home:sub(-1) == "/"
-        local n, best, best_key = 0, nil, nil
+        local n, first = 0, {}       -- first: { key, file }, in order, no more than a card can show
         for _i, b in ipairs(self.folder_books) do
             local f = b.file
             local cmp = f
@@ -2249,10 +2261,17 @@ function LuminaMyBooks:folderInfo(path)
                 local rel = cmp:sub(#prefix + 1)
                 -- books in the folder itself ("0") before those in subfolders ("1")
                 local key = (rel:find("/", 1, true) and "1" or "0") .. rel:lower()
-                if not best_key or key < best_key then best, best_key = f, key end
+                local at = #first + 1
+                while at > 1 and key < first[at - 1].key do at = at - 1 end
+                if at <= GroupCard.MOST then
+                    table.insert(first, at, { key = key, file = f })
+                    first[GroupCard.MOST + 1] = nil
+                end
             end
         end
-        info.count, info.file = n, best
+        info.count = n
+        for i, e in ipairs(first) do info.files[i] = e.file end
+        info.file = info.files[1]
     else
         info.count = folderCount(path)
     end
@@ -2268,7 +2287,7 @@ end
 function LuminaMyBooks:buildFolderTile(item)
     local L = self.L
     local info = self:folderInfo(item.path)
-    return FolderCard.build(item.name, info.count, info.file, L.grid_cell_w, L.grid_cover_h, { above = true })
+    return GroupCard.build(item.name, info.count, info.files, L.grid_cell_w, L.grid_cover_h, { above = true })
 end
 
 -- A collection in grid view: the same card as a folder (name on the header,
@@ -2277,16 +2296,30 @@ end
 -- no text goes under it and it is as tall as a cover (the cover-only cell).
 function LuminaMyBooks:buildCollectionTile(item)
     local L = self.L
-    local first = item.books[1] and item.books[1].file
-    return FolderCard.build(item.name, #item.books, first, L.grid_cell_w, L.grid_cover_h,
+    return GroupCard.build(item.name, #item.books, firstFiles(item.books), L.grid_cell_w, L.grid_cover_h,
         { icon = "book-marked", above = true, progress = self:progressOf(item) })
 end
 
 -- Where the cover is inside a cell whose top left is (x, y): it fills the top of it, as all the
--- covers are the same size.
-function LuminaMyBooks:coverRect(x, y)
+-- covers are the same size. `w`: the width of the cell, when each one has its own (see gridPlaces).
+function LuminaMyBooks:coverRect(x, y, w)
     local L = self.L
-    return { x = x, y = y, w = L.grid_cell_w, h = L.grid_cover_h }
+    return { x = x, y = y, w = w or L.grid_cell_w, h = L.grid_cover_h }
+end
+
+-- Where each cell of a row of the grid starts and how wide it is ({ x, w } for each column). They are columns, all
+-- alike, unless the covers keep their own width (Settings > Appearance > Covers > Same height).
+function LuminaMyBooks:gridPlaces(r)
+    local L = self.L
+    local places, widths = {}, {}
+    local even = LuminaPrefs.choice("cover_look") == "even" and not self:showsGroups()
+    for c = 1, L.grid_cols do
+        places[c] = { x = (c - 1) * (L.grid_cell_w + L.grid_gap_x), w = L.grid_cell_w }
+        local item = even and self.page_items[(r - 1) * L.grid_cols + c]
+        if item then widths[c] = item.is_dir and L.grid_cell_w or CoverRow.width(item.file, L.grid_cover_h) end
+    end
+    if #widths == 0 then return places end
+    return CoverRow.fit(widths, L.grid_w, L.grid_gap_x, #widths == L.grid_cols)
 end
 
 -- Grid view: rows of covers. A book is its cover, with nothing on it, and how far
@@ -2307,12 +2340,17 @@ function LuminaMyBooks:buildGrid()
     end
     local grid = VerticalGroup:new{ align = "left", VerticalSpan:new{ width = L.grid_lead } }
     local used = L.grid_lead
+    local progress = LuminaPrefs.progressLook()
+    self.grid_places = {}      -- by row, for the taps (see gridCellAt)
     for r = 1, L.grid_rows do
         local row = HorizontalGroup:new{ align = "top" }
         local any = false
-        for c = 1, L.grid_cols do
+        local places = self:gridPlaces(r)
+        self.grid_places[r] = places
+        for c = 1, #places do
             local item = self.page_items[(r - 1) * L.grid_cols + c]
-            if c > 1 then row[#row + 1] = HorizontalSpan:new{ width = L.grid_gap_x } end
+            local cell_w = places[c].w
+            if c > 1 then row[#row + 1] = HorizontalSpan:new{ width = places[c].x - places[c - 1].x - places[c - 1].w } end
             if item then
                 any = true
                 -- A series shows its first books' covers, how much of it was read and its
@@ -2323,7 +2361,7 @@ function LuminaMyBooks:buildGrid()
                 local cw = L.grid_cell_w
                 if is_group then cw = math.min(cw, math.floor(L.grid_cover_h / GROUP_RATIO)) end
                 local file = is_group and item.books[1] and item.books[1].file or item.file
-                local cover
+                local cover, seal
                 if item.is_dir then
                     cover = nil   -- a folder tile is built whole below
                 elseif is_group and self.tab == "collections" then
@@ -2334,9 +2372,15 @@ function LuminaMyBooks:buildGrid()
                     local files = { file, item.books[2].file }
                     if item.books[3] and item.books[3].file then files[3] = item.books[3].file end
                     cover = MosaicCover.build(files, cw, L.grid_cover_h)
-                elseif file then
+                elseif file and is_group then
                     cover = LuminaWidgets.fixed(cw, L.grid_cover_h,
                         Rounded.cover(file, cw, L.grid_cover_h, { fill = true }))
+                elseif file then
+                    -- (in selection mode the corner of the cover is for the square)
+                    local state = (progress == "foot" or progress == "seal") and not self:selecting() and CoverProgress.state(
+                        item.status == "reading" and item.percent or nil, item.status == "finished", item.status == "onhold") or nil
+                    cover, seal = CoverProgress.cover(file, cell_w, L.grid_cover_h, state)
+                    cover = LuminaWidgets.fixed(cell_w, L.grid_cover_h, cover)
                 else
                     -- a collection with no books yet: the grey tile with its icon
                     cover = emptyCollectionTile(cw, L.grid_cover_h, L.grid_cover_h)
@@ -2357,20 +2401,21 @@ function LuminaMyBooks:buildGrid()
                             line_height = 0, height = L.gname_h, height_adjust = true, height_overflow_show_ellipsis = true },
                     }
                 else
-                    local rect = self:coverRect(0, 0)
+                    local rect = self:coverRect(0, 0, cell_w)
                     local cell = OverlapGroup:new{
-                        dimen = Geom:new{ w = L.grid_cell_w, h = L.grid_cell_h },
+                        dimen = Geom:new{ w = cell_w, h = L.grid_cell_h },
                         cover,
                         CoverBadge.Overlay:new{
-                            w = L.grid_cell_w, h = L.grid_cover_h,
+                            w = cell_w, h = L.grid_cover_h,
                             rect = rect,
-                            -- selection mode: a square (ticked when selected)
-                            more = self:selecting() and self:selectIcon(Clipboard.isSelected(file)) or nil,
-                            more_size = selectSize(),
+                            -- selection mode: a square (ticked when selected); else the
+                            -- round seal of how far it is, when that is chosen
+                            more = self:selecting() and self:selectIcon(Clipboard.isSelected(file)) or seal,
+                            more_size = self:selecting() and selectSize() or CoverProgress.sealSize(),
                             path = file,
                         },
                     }
-                    local tag = ProgressTag.make{
+                    local tag = progress == "under" and ProgressTag.make{
                         w = rect.w, h = L.grid_tag_h, pct = (item.status == "reading") and item.percent or nil,
                         done = item.status == "finished", onhold = item.status == "onhold",
                     }
@@ -2396,37 +2441,41 @@ function LuminaMyBooks:buildGrid()
     return grid
 end
 
--- The grid cell under `pos`: its item, its column, and its top left corner on
--- screen. nil outside the cells (gaps, empty places).
+-- The grid cell under `pos`: its item, its column, its top left corner on
+-- screen and its width. nil outside the cells (gaps, empty places).
 function LuminaMyBooks:gridCellAt(pos)
     local L = self.L
     if pos.y >= L.y_grid_end then return nil end
     local rel_x, rel_y = pos.x - L.margin, pos.y - L.y_list - L.grid_lead
     if rel_x < 0 or rel_y < 0 then return nil end
-    local col = math.floor(rel_x / (L.grid_cell_w + L.grid_gap_x))
     local row = math.floor(rel_y / (L.grid_cell_h + L.grid_gap_y))
-    if col >= L.grid_cols or row >= L.grid_rows then return nil end
-    local cell_x = L.margin + col * (L.grid_cell_w + L.grid_gap_x)
+    local places = self.grid_places and self.grid_places[row + 1]
+    if row >= L.grid_rows or not places then return nil end
     local cell_y = L.y_list + L.grid_lead + row * (L.grid_cell_h + L.grid_gap_y)
-    if pos.x - cell_x > L.grid_cell_w or pos.y - cell_y > L.grid_cell_h then return nil end
-    local item = self.page_items[row * L.grid_cols + col + 1]
-    if not item then return nil end
-    return item, col, cell_x, cell_y
+    if pos.y - cell_y > L.grid_cell_h then return nil end
+    for c, place in ipairs(places) do
+        if rel_x >= place.x and rel_x <= place.x + place.w then
+            local item = self.page_items[row * L.grid_cols + c]
+            if not item then return nil end
+            return item, c - 1, L.margin + place.x, cell_y, place.w
+        end
+    end
+    return nil
 end
 
 -- Where a menu of a whole grid cell (a collection, a folder) points: the cell,
 -- opening to its left or right edge depending on the column.
-function LuminaMyBooks:cellAnchor(col, cell_x, cell_y)
+function LuminaMyBooks:cellAnchor(col, cell_x, cell_y, cell_w)
     local L = self.L
-    return Geom:new{ x = cell_x, y = cell_y, w = L.grid_cell_w, h = L.grid_cell_h },
+    return Geom:new{ x = cell_x, y = cell_y, w = cell_w, h = L.grid_cell_h },
         (col < L.grid_cols / 2) and "left" or "right"
 end
 
 -- The book menu of a grid book, opened by a long-press. It points at the bottom
 -- right corner of the cover.
-function LuminaMyBooks:openGridMenu(item, col, cell_x, cell_y)
+function LuminaMyBooks:openGridMenu(item, col, cell_x, cell_y, cell_w)
     local L = self.L
-    local z = menuCorner(self:coverRect(cell_x, cell_y))
+    local z = menuCorner(self:coverRect(cell_x, cell_y, cell_w))
     self:openBookMenu(item.file, Geom:new{ x = z.x, y = z.y, w = z.w, h = z.h },
         col < L.grid_cols / 2 and "left" or "right", item)
 end
@@ -2454,11 +2503,11 @@ end
 
 -- A long-press on a grid book: its book menu.
 function LuminaMyBooks:onGridHold(pos)
-    local item, col, cell_x, cell_y = self:gridCellAt(pos)
+    local item, col, cell_x, cell_y, cell_w = self:gridCellAt(pos)
     if not item then return end
     if item.is_dir then
         if not self:selecting() then
-            local anchor, align = self:cellAnchor(col, cell_x, cell_y)
+            local anchor, align = self:cellAnchor(col, cell_x, cell_y, cell_w)
             self:showFolderMenu(item.path, anchor, align)
         end
         return
@@ -2470,13 +2519,13 @@ function LuminaMyBooks:onGridHold(pos)
     if item.books then
         -- a collection: its options, as in the list
         if self.tab == "collections" and not self.group then
-            local anchor, align = self:cellAnchor(col, cell_x, cell_y)
+            local anchor, align = self:cellAnchor(col, cell_x, cell_y, cell_w)
             self:showCollectionOptions(item, anchor, align)
         end
         return
     end
     -- a book, wherever it is: its menu (inside a collection it also has "Remove from collection")
-    self:openGridMenu(item, col, cell_x, cell_y)
+    self:openGridMenu(item, col, cell_x, cell_y, cell_w)
 end
 
 function LuminaMyBooks:onListTap(pos)
@@ -2536,7 +2585,7 @@ function LuminaMyBooks:buildFolderRow(item)
     -- the folders' card with the folder icon in its header in the name's
     -- place (the text beside has the name and the count)
     local info = self:folderInfo(item.path)
-    local thumb = FolderCard.build(item.name, info.count, info.file, L.thumb_w, L.thumb_h,
+    local thumb = GroupCard.build(item.name, info.count, info.files, L.thumb_w, L.thumb_h,
         { compact = true, above = true })
     local text_w = L.list_w - L.thumb_w - 3 * L.col_gap - L.chevron
     return HorizontalGroup:new{

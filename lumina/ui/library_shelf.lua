@@ -53,9 +53,12 @@ local LuminaTaps      = require("lumina.ui.taps")
 local LuminaFonts     = require("lumina.data.fonts")
 local LuminaWidgets   = require("lumina.ui.widgets")
 local OptionSheet     = require("lumina.ui.option_sheet")
-local FolderCard      = require("lumina.ui.folder_card")
+local GroupCard       = require("lumina.ui.group_card")
 local GroupProgress   = require("lumina.ui.group_progress")
 local CoverBadge      = require("lumina.ui.cover_badge")
+local CoverProgress   = require("lumina.ui.cover_progress")
+local CoverRow        = require("lumina.ui.cover_row")
+local Spine           = require("lumina.ui.spine")
 local ProgressTag     = require("lumina.ui.progress_tag")
 local Rounded         = require("lumina.ui.rounded")
 local Chips           = require("lumina.data.chips")
@@ -255,6 +258,10 @@ local BOARD_DP = 10       -- the board, as in the statistics
 local NO_BOARD_DP = 4     -- what is left in its place when the chip draws no boards
 local TAG_DP = 15         -- the line for how far each book is
 local TOP_DP = 7          -- the least air above a row (the three together decide how big the covers are)
+local SPINE_GAP_DP = 2    -- between two spines
+
+-- The height of that line: none when the progress is on the covers, or not shown (Settings > Appearance).
+local function tagHeight() return LuminaPrefs.progressLook() == "under" and U(TAG_DP) or 0 end
 local ShelfBoard = Widget:extend{ width = 0, height = 0 }
 
 local function boardLip(h) return math.max(2, math.floor(h * 0.21)) end
@@ -439,7 +446,7 @@ function LibraryShelf:init()
     self.chip_gap   = Screen:scaleBySize(8)
     self.gap        = Screen:scaleBySize(14)
     self.board_h    = Screen:scaleBySize(BOARD_DP)
-    self.tag_h      = Screen:scaleBySize(TAG_DP)
+    self.tag_h      = tagHeight()
     self.top_min    = Screen:scaleBySize(TOP_DP)
     self.cap_gap    = Screen:scaleBySize(4)
     self.cap_name_h = Screen:scaleBySize(26)
@@ -1611,12 +1618,16 @@ end
 function LibraryShelf:fitScale(entries, avail)
     local m = self:shelfMetrics(1)
     local fixed, flex = self.top_min + self.tag_h + self.board_h, m.book.h
-    local rows = math.ceil(avail / (fixed + flex))
+    -- (the rows are counted with the line of the progress, there or not: without it a page has the same rows, and
+    -- its height goes to the covers instead of to one more row of smaller ones)
+    local usual = fixed - self.tag_h + U(TAG_DP)
+    local rows = math.ceil(avail / (usual + flex))
     if rows < 1 then return 1 end
     -- 2 px of slack per row, so rounding never pushes the last row off the page
-    local sc = (avail / rows - fixed - 2) / flex
+    local sc = (avail / rows - usual - 2) / flex
     local min_scale = (rows == 2) and 0.55 or 0.80
     if sc >= min_scale and sc < 1 then
+        sc = math.min(1, (avail / rows - fixed - 2) / flex)
         -- If those smaller covers leave wide gaps and are not far from the size
         -- that lets one more column in, take that size: the covers are only a
         -- little smaller (the rows still fit) and the gaps stay tight.
@@ -1678,7 +1689,7 @@ end
 -- far the next one is, and what is under a cover (tag: how far the book is, then the board).
 function LibraryShelf.measureGrid(width, height, grid)
     local shelf = {
-        body_w = width, gap = U(14), top_min = U(TOP_DP), tag_h = U(TAG_DP), board_h = U(BOARD_DP),
+        body_w = width, gap = U(14), top_min = U(TOP_DP), tag_h = tagHeight(), board_h = U(BOARD_DP),
     }
     if not grid then
         local cols, rows = automaticGrid(width, shelf.gap)
@@ -1709,7 +1720,7 @@ function LibraryShelf.heightFor(width, grid, max_rows)
     end
     if max_rows then rows = math.min(rows, max_rows) end
     local cover_h = math.floor(math.floor((width - gap * (cols - 1)) / cols) * COVER_RATIO)
-    return U(CHIP_DP) + 2 * U(CHIP_PAD_DP) + rows * (cover_h + U(TOP_DP) + U(TAG_DP) + U(BOARD_DP) + 2)
+    return U(CHIP_DP) + 2 * U(CHIP_PAD_DP) + rows * (cover_h + U(TOP_DP) + tagHeight() + U(BOARD_DP) + 2)
 end
 
 -- The things to show as one flat list: { kind = "card" | "book", data }.
@@ -1743,11 +1754,45 @@ local function readState(file)
     return nil, false
 end
 
+-- The space between two things of a row: spines stand side by side.
+local function gapAfter(e, next_one, gap)
+    return (e.spine and next_one.spine) and U(SPINE_GAP_DP) or gap
+end
+
+-- Where each thing of a row starts and how wide it is ({ x, w } for each), from the width of each one (`w` of the
+-- entry). `last`: nothing comes after this row, so it may be left half empty.
+function LibraryShelf:placeRow(items, gap, cols, last)
+    local look, n = LuminaPrefs.choice("cover_look"), #items
+    if look == "even" and items[1].kind ~= "empty" and items[1].kind ~= "tile" then
+        local widths = {}
+        for i, e in ipairs(items) do widths[i] = e.w end
+        return CoverRow.fit(widths, self.body_w, gap, n >= cols)
+    end
+    -- A full row of spines goes to the end of the board: what is left over makes them a little thicker.
+    local spines, left = 0, self.body_w
+    for i, e in ipairs(items) do
+        if e.spine then spines = spines + 1 end
+        left = left - e.w - (i < n and gapAfter(e, items[i + 1], gap) or 0)
+    end
+    local out, x = {}, 0
+    for i, e in ipairs(items) do
+        local w = e.w
+        if e.spine and not last then
+            local more = math.floor(left / spines)
+            w, left, spines = w + more, left - more, spines - 1
+        end
+        out[i] = { x = x, w = w }
+        x = x + w + (i < n and gapAfter(e, items[i + 1], gap) or 0)
+    end
+    return out
+end
+
 -- Grid: covers and cards over boards, with how far each book is between the two. They flow left to right and a
 -- row takes whatever fits, so a lone folder shares its shelf with books
 -- instead of leaving the rest of the row empty. Pages are filled row by row,
 -- the space left on a page becomes empty shelves, and what remains is shared
--- out as air above each row.
+-- out as air above each row. With spines (Settings > Appearance > Covers) the books are their spines instead of
+-- their covers, and a row takes many more of them.
 function LibraryShelf:buildShelves(entries, avail)
     local selecting = self:selecting()
     local boards = Chips.shelvesOn(self.tab)   -- false: the boards are not drawn
@@ -1763,17 +1808,20 @@ function LibraryShelf:buildShelves(entries, avail)
         m = self:shelfMetrics(self:fitScale(entries, avail))
     end
     local gap = m.gap
+    local look = LuminaPrefs.choice("cover_look")
 
     local rows, cur, curw = {}, nil, 0
     for _i, e in ipairs(entries) do
-        local w = (e.kind == "card") and m.card.w or m.book.w
-        if not cur or curw + gap + w > self.body_w then
+        e.w = (e.kind == "card") and m.card.w or m.book.w
+        if e.kind == "book" and look == "spines" then e.spine, e.w = true, Spine.width(e.data) end
+        local space = cur and gapAfter(cur.items[#cur.items], e, gap)
+        if not cur or curw + space + e.w > self.body_w then
             cur = { items = { e } }
             rows[#rows + 1] = cur
-            curw = w
+            curw = e.w
         else
             cur.items[#cur.items + 1] = e
-            curw = curw + gap + w
+            curw = curw + space + e.w
         end
     end
     for _i, r in ipairs(rows) do
@@ -1848,6 +1896,7 @@ function LibraryShelf:buildShelves(entries, avail)
         end
     end
 
+    local progress = LuminaPrefs.progressLook()
     self.page_items, self.page_kinds, self.item_rects = {}, {}, {}
     local slot, y = 0, lead
     local rows_out = { VerticalSpan:new{ width = lead } }
@@ -1856,30 +1905,50 @@ function LibraryShelf:buildShelves(entries, avail)
         local slots = r.items
         if #slots == 0 then
             slots = {}
-            for k = 1, r.pad_n do slots[k] = { kind = "empty" } end
+            for k = 1, r.pad_n do slots[k] = { kind = "empty", w = r.pad_w } end
         end
-        local cells, caps, x = HorizontalGroup:new{}, HorizontalGroup:new{}, 0
+        if look == "even" then      -- (only now: a cover has to be read to know how wide it is)
+            for _k, e in ipairs(slots) do
+                if e.kind == "book" then e.w = CoverRow.width(e.data, m.book.h) end
+            end
+        end
+        local places = self:placeRow(slots, gap, m.book_cols, r == rows[#rows])
+        local cells, caps = HorizontalGroup:new{}, HorizontalGroup:new{}
         local tags = {}   -- how far each book of the row is, for the line over the board
         for k, e in ipairs(slots) do
-            local w = (e.kind == "card") and m.card.w
-                or (e.kind == "book" or e.kind == "tile") and m.book.w or r.pad_w
+            local x, w = places[k].x, places[k].w
             if e.kind == "card" then
                 local files = e.data.files
                 slot = slot + 1
                 self.page_items[slot], self.page_kinds[slot] = e.data, "cards"
                 self.item_rects[slot] = { x = x, y = y + top_gap, w = w, h = r.cell_h }
-                cells[#cells + 1] = FolderCard.build(shownName(e.data.name, self.tab), #files, files[1], w, r.cell_h,
+                cells[#cells + 1] = GroupCard.build(shownName(e.data.name, self.tab), #files, files, w, r.cell_h,
                     { icon = cardIcon(e.data, self.tab), above = true, progress = cardProgress(e.data, self.tab) })
             elseif e.kind == "book" then
-                local sw, sh = w, m.book.h      -- all the covers are the same size
+                local sw, sh = w, m.book.h      -- all the covers are as tall
+                local pct, done, onhold = readState(e.data)
+                local is_next = self:isNext(e.data)
+                local state = progress ~= "off" and CoverProgress.state(pct, done, onhold, is_next) or nil
+                -- (in selection mode the corner of the cover is for the square)
+                local on_cover = progress ~= "under" and not selecting and state or nil
+                local cover, seal, tag
+                if e.spine then
+                    local meta = readMeta(e.data)
+                    cover = Spine.build{ file = e.data, title = meta.title, author = meta.authors[1], w = w, h = sh, state = on_cover }
+                    sh = Spine.height(meta.title, sh)
+                    if progress == "under" and state then tag = CoverProgress.under(w, self.tag_h, state) end
+                else
+                    cover, seal = CoverProgress.cover(e.data, w, sh, on_cover)
+                    if progress == "under" then
+                        tag = ProgressTag.make{
+                            w = sw, h = self.tag_h, pct = pct, done = done, onhold = onhold,
+                            track = C_TRACK, next = is_next,
+                        }
+                    end
+                end
                 slot = slot + 1
                 self.page_items[slot], self.page_kinds[slot] = e.data, "books"
                 self.item_rects[slot] = { x = x, y = y + top_gap + (r.cell_h - sh), w = sw, h = sh }
-                local pct, done, onhold = readState(e.data)
-                local tag = ProgressTag.make{
-                    w = sw, h = self.tag_h, pct = pct, done = done, onhold = onhold,
-                    track = C_TRACK, next = self:isNext(e.data),
-                }
                 if tag then
                     tag.overlap_offset = { x, 0 }
                     tags[#tags + 1] = tag
@@ -1888,20 +1957,18 @@ function LibraryShelf:buildShelves(entries, avail)
                     dimen = Geom:new{ w = w, h = r.cell_h },
                     VerticalGroup:new{
                         align = "left",
-                        VerticalSpan:new{ width = r.cell_h - sh },
-                        LeftContainer:new{
-                            dimen = Geom:new{ w = w, h = sh },
-                            Rounded.cover(e.data, w, m.book.h, { fill = true }),
-                        },
+                        VerticalSpan:new{ width = r.cell_h - m.book.h },
+                        LeftContainer:new{ dimen = Geom:new{ w = w, h = m.book.h }, cover },
                     },
                     CoverBadge.Overlay:new{
                         w = w, h = r.cell_h,
                         rect = { x = 0, y = r.cell_h - sh, w = sw, h = sh },
                         -- selection mode: a square in the corner (ticked when
                         -- the book is selected). Home's covers have no "..."
-                        -- button: holding the book opens its menu.
-                        more = selecting and self:selectIcon(Clipboard.isSelected(e.data)) or nil,
-                        more_size = U(24),
+                        -- button: holding the book opens its menu. Else, the
+                        -- round seal of how far it is, when that is chosen.
+                        more = selecting and self:selectIcon(Clipboard.isSelected(e.data)) or seal,
+                        more_size = selecting and U(24) or CoverProgress.sealSize(),
                         path = e.data,
                     },
                 }
@@ -1947,10 +2014,10 @@ function LibraryShelf:buildShelves(entries, avail)
                 if r.cap_h > 0 then caps[#caps + 1] = emptySlot(w, r.cap_h) end
             end
             if k < #slots then
-                cells[#cells + 1] = HorizontalSpan:new{ width = gap }
-                if r.cap_h > 0 then caps[#caps + 1] = HorizontalSpan:new{ width = gap } end
+                local space = places[k + 1].x - x - w
+                cells[#cells + 1] = HorizontalSpan:new{ width = space }
+                if r.cap_h > 0 then caps[#caps + 1] = HorizontalSpan:new{ width = space } end
             end
-            x = x + w + gap
         end
         rows_out[#rows_out + 1] = VerticalSpan:new{ width = top_gap }
         rows_out[#rows_out + 1] = cells
@@ -2075,7 +2142,8 @@ function LibraryShelf:buildList(entries, avail)
         local thumb, texts, thumb_box
         if e.kind == "card" then
             local count = #e.data.files
-            thumb = FolderCard.build(e.data.name, count, e.data.files[1], math.floor(thumb_h / COVER_RATIO), thumb_h,
+            thumb = GroupCard.build(e.data.name, count, e.data.files,
+                GroupCard.thumbWidth(math.floor(thumb_h / COVER_RATIO), col_w), thumb_h,
                 { icon = cardIcon(e.data, self.tab), compact = true, above = true })
             texts = VerticalGroup:new{
                 align = "left",
@@ -2742,7 +2810,8 @@ function LibraryShelf:registerTaps()
     -- top-left of the shelves.
     local ox = self.dimen.x
     local oy = self.dimen.y + self.grid_y
-    for i = 1, MAX_GRID do
+    home.shelf_zones = math.max(MAX_GRID, home.shelf_zones or 0, #self.item_rects)   -- (many spines fit in a page)
+    for i = 1, home.shelf_zones do
         local rc   = self.item_rects[i]
         local item = self.page_items and self.page_items[i]
         local kind = self.page_kinds and self.page_kinds[i]

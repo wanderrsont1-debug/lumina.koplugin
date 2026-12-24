@@ -254,6 +254,10 @@ function LuminaHome:paintTo(bb, x, y)
     if self.bars_sig ~= nil and LuminaPrefs.barsSignature() ~= self.bars_sig then
         self:build()
     end
+    -- Settings > Appearance: the covers, their progress, the cards of the groups.
+    if self.shelf_sig ~= nil and LuminaPrefs.shelfSignature() ~= self.shelf_sig then
+        self:build()
+    end
     -- Settings > Covers per page.
     if self.grid_sig ~= nil and tostring(LuminaPrefs.homeGrid(LuminaMetrics.isLandscape())) ~= self.grid_sig then
         self:build()
@@ -438,6 +442,7 @@ function LuminaHome:build()
     -- The top: what is on in Settings > Home > Top of Home (see activeTopModes).
     self.top_sig = LuminaPrefs.homeTopSignature()
     self.bars_sig = LuminaPrefs.barsSignature()
+    self.shelf_sig = LuminaPrefs.shelfSignature()
     self.grid_sig = tostring(LuminaPrefs.homeGrid(LuminaMetrics.isLandscape()))
     self.card_hits, self.card_file = nil, nil
     -- Whatever the clock card had (and its minute tick) goes: it is made again below if it is on.

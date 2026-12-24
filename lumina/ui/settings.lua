@@ -169,6 +169,29 @@ local LOOKS = {
         { "names", _("Icons with names"), _("Home and Library written under them") },
         { "pill", _("Floating pill"), _("The buttons together in the middle, with the screen you are on in black") },
     },
+    -- The books and the groups (Settings > Appearance):
+    cover_look = {
+        title = _("Covers in grid view"), icon = "image.svg", card = true,
+        desc = _("Covers all alike, each one as wide as it really is, or the spines of the books."),
+        { "same", _("All alike"), _("The covers in even columns") },
+        { "even", _("Same height"), _("Each cover as wide as it really is") },
+        { "spines", _("Spines on the shelf"), _("Only on Home, with many more books on a page") },
+    },
+    progress_look = {
+        title = _("Where it shows"), icon = "stats.svg", card = true,
+        desc = _("Under the cover, along its foot, or in a round seal in its corner."),
+        { "under", _("Under the cover"), _("A bar and the percentage. Under a spine, the number") },
+        { "foot", _("Along the foot of the cover"), _("A bar over the cover. On a spine, a label") },
+        { "seal", _("Round seal"), _("The percentage in the corner. On a spine, a label") },
+    },
+    card_look = {
+        title = _("Series, collections and folders"), icon = "square-library.svg", card = true,
+        desc = _("The picture of a group of books: series, authors, collections, genres and folders."),
+        { "sheets", _("Card"), _("The first cover, with the name in a white band") },
+        { "fan", _("Fan of covers"), _("The first three covers, with the name under them") },
+        { "plain", _("Only the cover"), _("The first cover, with the name under it") },
+        { "box", _("Box of spines"), _("The spines in a box. With one book only, its cover") },
+    },
 }
 local SLEEP_LABELS = {
     cover = _("Featured cover"), quote = _("Highlight of the day"), reading = _("My reading"),
@@ -568,15 +591,18 @@ function LuminaSettings:getPageDefinition(page_id)
         }
     end
 
-    -- Appearance: fonts, cover outline and rounded corners.
+    -- Appearance: fonts, the covers, how far each book is on them, and the cards of the groups.
     if page_id == "appearance" then
-        return {
+        local page = {
             title = _("Appearance"),
             items = {
                 {
                     text = _("Fonts"), icon = { "type.svg", "pencil.svg" }, kind = "submenu", target = "fonts",
                     desc = _("A primary font for most of the text and a secondary one for the details. By default both are KOReader's font."),
                 },
+                { section = _("Covers") },
+                lookRow("cover_look"),
+                lookRow("card_look"),
                 {
                     text = _("Cover outline"), icon = "image.svg", kind = "toggle",
                     setting = "cover_outline", default = true,
@@ -587,8 +613,16 @@ function LuminaSettings:getPageDefinition(page_id)
                     setting = "rounded_corners", default = true,
                     desc = _("Round the corners of the covers on Home and in the library, folders and empty collections included. Off: square corners."),
                 },
+                { section = _("Reading progress") },
+                {
+                    text = _("Progress on the covers"), icon = "stats.svg", kind = "toggle",
+                    setting = "progress_show", default = true,
+                    desc = _("How far each book is, in grid view, on Home and in the library: the percentage, Read or On hold. Off: only the covers."),
+                },
             },
         }
+        if LuminaPrefs.progressLook() ~= "off" then page.items[#page.items + 1] = lookRow("progress_look") end
+        return page
     end
 
     -- General: opening and closing, books and the Status bar. (Fonts, cover outline
@@ -1445,7 +1479,8 @@ function LuminaSettings:getPageDefinition(page_id)
                 end,
             }
         end
-        return { title = name == "nav_look" and _("Bottom bar") or look.title, items = items }
+        local titles = { nav_look = _("Bottom bar"), progress_look = _("Progress on the covers") }
+        return { title = titles[name] or look.title, items = items }
     elseif page_id == "sleep_screen" then
         local items = {}
         local current = LuminaPrefs.get("sleep_screen")

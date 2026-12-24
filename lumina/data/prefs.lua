@@ -45,6 +45,13 @@ local DEFAULTS = {
     bar_icons          = "each",         -- brightness, Wi-Fi and search: "each" with its icon, or one "button" for the three
     nav_show           = true,           -- the bottom bar; off: its two tabs go to the status bar
     nav_look           = "icons",        -- the bottom bar: only "icons", with their "names", or a "pill"
+    -- The books and the groups on Home and in the Library (Settings > Appearance):
+    cover_look         = "same",         -- covers in grid view: all the "same" size, "even" (one height, each its own width)
+                                         -- or, on the shelves of Home, their "spines"
+    progress_show      = true,           -- how far each book is, on the covers of the grids
+    progress_look      = "under",        -- where: "under" the cover, along its "foot" or in a round "seal"
+    card_look          = "sheets",       -- a series, a collection, a folder: "sheets" behind a card, a "fan" of covers,
+                                         -- the "plain" cover of the first book, or a "box" with the spines
     -- Status bar clock (see data/clock.lua). The 12 / 24-hour choice is not
     -- here: the clock follows KOReader's own setting.
     clock_layout       = "time",         -- "time", "day_time", "time_date", "time_numeric", "date", "two_lines" or "custom"
@@ -83,6 +90,9 @@ local CHOICES = {
     clock_place     = { left = true, center = true },
     bar_icons       = { each = true, button = true },
     nav_look        = { icons = true, names = true, pill = true },
+    cover_look      = { same = true, even = true, spines = true },
+    progress_look   = { under = true, foot = true, seal = true },
+    card_look       = { sheets = true, fan = true, plain = true, box = true },
 }
 
 local function all()
@@ -266,6 +276,16 @@ function LuminaPrefs.barsSignature()
         tostring(LuminaPrefs.get("nav_show")), LuminaPrefs.choice("nav_look"),
         LuminaPrefs.choice("clock_place"), LuminaPrefs.choice("bar_icons"),
     }, "|")
+end
+
+-- Where the covers tell how far each book is: "under", "foot", "seal", or "off".
+function LuminaPrefs.progressLook()
+    return LuminaPrefs.get("progress_show") == false and "off" or LuminaPrefs.choice("progress_look")
+end
+
+-- The same for the books and the groups of the shelves.
+function LuminaPrefs.shelfSignature()
+    return table.concat({ LuminaPrefs.choice("cover_look"), LuminaPrefs.progressLook(), LuminaPrefs.choice("card_look") }, "|")
 end
 
 -- Books per page on cover lists, kept inside the allowed range.

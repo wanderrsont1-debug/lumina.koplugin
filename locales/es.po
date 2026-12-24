@@ -3127,3 +3127,93 @@ msgstr "Píldora flotante"
 
 msgid "The buttons together in the middle, with the screen you are on in black"
 msgstr "Los botones juntos en el centro, con la pantalla actual en negro"
+
+msgid "Covers in grid view"
+msgstr "Portadas en la cuadrícula"
+
+msgid "Covers all alike, each one as wide as it really is, or the spines of the books."
+msgstr "Portadas todas iguales, cada una con su ancho, o los lomos de los libros."
+
+msgid "All alike"
+msgstr "Todas iguales"
+
+msgid "The covers in even columns"
+msgstr "Las portadas en columnas iguales"
+
+msgid "Same height"
+msgstr "Misma altura"
+
+msgid "Each cover as wide as it really is"
+msgstr "Cada portada con su ancho"
+
+msgid "Spines on the shelf"
+msgstr "Lomos en la estantería"
+
+msgid "Only on Home, with many more books on a page"
+msgstr "Solo en Inicio, con muchos más libros por página"
+
+msgid "Where it shows"
+msgstr "Dónde aparece"
+
+msgid "Under the cover, along its foot, or in a round seal in its corner."
+msgstr "Debajo de la portada, al pie de ella o en un sello redondo en la esquina."
+
+msgid "Under the cover"
+msgstr "Debajo de la portada"
+
+msgid "A bar and the percentage. Under a spine, the number"
+msgstr "Una barra y el porcentaje. En el lomo, solo el número"
+
+msgid "Along the foot of the cover"
+msgstr "Al pie de la portada"
+
+msgid "A bar over the cover. On a spine, a label"
+msgstr "Una barra sobre la portada. En el lomo, una etiqueta"
+
+msgid "Round seal"
+msgstr "Sello redondo"
+
+msgid "The percentage in the corner. On a spine, a label"
+msgstr "El porcentaje en la esquina. En el lomo, una etiqueta"
+
+msgid "Series, collections and folders"
+msgstr "Series, colecciones y carpetas"
+
+msgid "The picture of a group of books: series, authors, collections, genres and folders."
+msgstr "La imagen de un grupo de libros: series, autores, colecciones, géneros y carpetas."
+
+msgid "Card"
+msgstr "Tarjeta"
+
+msgid "The first cover, with the name in a white band"
+msgstr "La primera portada, con el nombre en una franja blanca"
+
+msgid "Fan of covers"
+msgstr "Abanico de portadas"
+
+msgid "The first three covers, with the name under them"
+msgstr "Las tres primeras portadas, con el nombre debajo"
+
+msgid "Only the cover"
+msgstr "Solo la portada"
+
+msgid "The first cover, with the name under it"
+msgstr "La primera portada, con el nombre debajo"
+
+msgid "Box of spines"
+msgstr "Caja con lomos"
+
+msgid "The spines in a box. With one book only, its cover"
+msgstr "Los lomos en una caja. Con un solo libro, la portada"
+
+msgid "Covers"
+msgstr "Portadas"
+
+msgid "Reading progress"
+msgstr "Progreso de lectura"
+
+msgid "Progress on the covers"
+msgstr "Progreso en las portadas"
+
+msgid "How far each book is, in grid view, on Home and in the library: the percentage, Read or On hold. Off: only the covers."
+msgstr "Cuánto se ha leído de cada libro, en la cuadrícula, en Inicio y en la Biblioteca: el porcentaje, Leído o En pausa. Desactivado: solo las portadas."

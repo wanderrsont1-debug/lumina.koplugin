@@ -3129,3 +3129,93 @@ msgstr "Pílula flutuante"
 
 msgid "The buttons together in the middle, with the screen you are on in black"
 msgstr "Os botões juntos no centro, com a tela atual em preto"
+
+msgid "Covers in grid view"
+msgstr "Capas na grade"
+
+msgid "Covers all alike, each one as wide as it really is, or the spines of the books."
+msgstr "Capas todas iguais, cada uma com a sua largura, ou as lombadas dos livros."
+
+msgid "All alike"
+msgstr "Todas iguais"
+
+msgid "The covers in even columns"
+msgstr "As capas em colunas iguais"
+
+msgid "Same height"
+msgstr "Mesma altura"
+
+msgid "Each cover as wide as it really is"
+msgstr "Cada capa com a sua largura"
+
+msgid "Spines on the shelf"
+msgstr "Lombadas na estante"
+
+msgid "Only on Home, with many more books on a page"
+msgstr "Só no Início, com muito mais livros por página"
+
+msgid "Where it shows"
+msgstr "Onde aparece"
+
+msgid "Under the cover, along its foot, or in a round seal in its corner."
+msgstr "Embaixo da capa, no pé dela ou em um selo redondo no canto."
+
+msgid "Under the cover"
+msgstr "Embaixo da capa"
+
+msgid "A bar and the percentage. Under a spine, the number"
+msgstr "Uma barra e a porcentagem. Na lombada, só o número"
+
+msgid "Along the foot of the cover"
+msgstr "No pé da capa"
+
+msgid "A bar over the cover. On a spine, a label"
+msgstr "Uma barra sobre a capa. Na lombada, uma etiqueta"
+
+msgid "Round seal"
+msgstr "Selo redondo"
+
+msgid "The percentage in the corner. On a spine, a label"
+msgstr "A porcentagem no canto. Na lombada, uma etiqueta"
+
+msgid "Series, collections and folders"
+msgstr "Séries, coleções e pastas"
+
+msgid "The picture of a group of books: series, authors, collections, genres and folders."
+msgstr "A imagem de um grupo de livros: séries, autores, coleções, gêneros e pastas."
+
+msgid "Card"
+msgstr "Cartão"
+
+msgid "The first cover, with the name in a white band"
+msgstr "A primeira capa, com o nome em uma faixa branca"
+
+msgid "Fan of covers"
+msgstr "Leque de capas"
+
+msgid "The first three covers, with the name under them"
+msgstr "As três primeiras capas, com o nome embaixo"
+
+msgid "Only the cover"
+msgstr "Só a capa"
+
+msgid "The first cover, with the name under it"
+msgstr "A primeira capa, com o nome embaixo"
+
+msgid "Box of spines"
+msgstr "Box com lombadas"
+
+msgid "The spines in a box. With one book only, its cover"
+msgstr "As lombadas em uma caixa. Com um livro só, a capa"
+
+msgid "Covers"
+msgstr "Capas"
+
+msgid "Reading progress"
+msgstr "Progresso de leitura"
+
+msgid "Progress on the covers"
+msgstr "Progresso nas capas"
+
+msgid "How far each book is, in grid view, on Home and in the library: the percentage, Read or On hold. Off: only the covers."
+msgstr "Quanto já foi lido de cada livro, na visualização em grade, no Início e na Biblioteca: a porcentagem, Lido ou Em pausa. Desativado: só as capas."
