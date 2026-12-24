@@ -32,8 +32,8 @@
 --     --          sub = a second line, small   thumb = function(w, h): a drawing before the name
 --     --          stay = true                    ...unless `stay`: it stays on the page (KOReader's menus)
 --   }
--- Pages: "root" (the main screen), "general" (opening pill, instant exit, stable pages
--- and the status bar), "appearance" (fonts, cover outline, rounded corners), "fonts" (the
+-- Pages: "root" (the main screen), "general" (opening pill, instant exit, stable pages,
+-- the status bar and the bottom bar), "appearance" (fonts, cover outline, rounded corners), "fonts" (the
 -- primary and the secondary font, opened from Appearance), "advanced" and one choice page per setting
 -- (home_top, sleep_screen, battery, stable_pages, clock_layout, clock_date_format, clock_pattern, library_list_rows, library_grid,
 -- font_primary, font_secondary), "library", "library_tabs"
@@ -43,7 +43,7 @@
 -- what order). "action_center" is the Action center's switch (off by default) and
 -- "center_items" what it shows and in what order: its buttons, its sliders, your actions
 -- (with "center_action:<id>": shown on Home, shown in documents) and the Hide button.
--- "look:<setting>" is one choice of how the top of Home looks (see HOME_LOOKS).
+-- "look:<setting>" is one choice of how the top of Home or one of the two bars looks (see LOOKS).
 -- "koreader_menus" lists the tabs of KOReader's menu and "kor:..." are their pages, drawn
 -- from KOReader's own rows (ui/koreader_pages.lua), so all its settings are here too.
 
@@ -91,9 +91,9 @@ local HOME_TOP_LABELS = {
     current = _("Current book"), goal = _("Daily goal"), quote = _("Highlight of the day"),
     week = _("Your week"), calendar = _("Reading calendar"), clock = _("Clock"),
 }
--- The choices of how the top of Home looks: { setting, what it is called, its explanation, { id, name, under it } }
+-- The choices of how the top of Home and the two bars look: { setting, what it is called, its explanation, { id, name, under it } }
 -- (card: their drawings are a card, not a whole Home)
-local HOME_LOOKS = {
+local LOOKS = {
     home_top_layout = {
         title = _("Format"), icon = "adjust.svg",
         desc = _("One view at a time, two side by side, or everything in one line."),
@@ -148,6 +148,26 @@ local HOME_LOOKS = {
         desc = _("How its card shows the time."),
         { "digital", _("Digital"), _("The time in large numbers") },
         { "analog", _("Analog"), _("A dial with hands and numbers, and the day") },
+    },
+    -- The status bar and the bottom bar (Settings > General):
+    clock_place = {
+        title = _("Clock position"), icon = "clock.svg", card = true,
+        desc = _("Where the status bar shows the time."),
+        { "left", _("On the left"), _("In the corner, lined up with the cards") },
+        { "center", _("In the middle"), _("In the middle of the bar") },
+    },
+    bar_icons = {
+        title = _("Icons"), icon = "brightness.svg", card = true,
+        desc = _("Brightness, Wi-Fi and search in the status bar: three icons, or one button that lists them."),
+        { "each", _("Three icons"), _("Brightness, Wi-Fi and search, each with its own") },
+        { "button", _("A single button"), _("It opens a list with the three; the battery stays beside it") },
+    },
+    nav_look = {
+        title = _("Format"), icon = "adjust.svg", card = true,
+        desc = _("How the bar shows Home and Library."),
+        { "icons", _("Only icons"), _("A line marks the screen you are on") },
+        { "names", _("Icons with names"), _("Home and Library written under them") },
+        { "pill", _("Floating pill"), _("The buttons together in the middle, with the screen you are on in black") },
     },
 }
 local SLEEP_LABELS = {
@@ -429,7 +449,16 @@ function LuminaSettings:editClockPattern()
     }
 end
 
--- The clock row of Settings > General > Status bar. The date format and the
+-- The row that opens the page of one of the LOOKS, with the choice made now.
+local function lookRow(name)
+    local look, value = LOOKS[name], nil
+    for _i, o in ipairs(look) do
+        if o[1] == LuminaPrefs.choice(name) then value = o[2] end
+    end
+    return { text = look.title, icon = look.icon, kind = "submenu", target = "look:" .. name, value = value, desc = look.desc }
+end
+
+-- The clock rows of Settings > General > Status bar. The date format and the
 -- custom pattern are inside the Clock page (see "clock_layout").
 function LuminaSettings:clockItems()
     return {
@@ -438,6 +467,7 @@ function LuminaSettings:clockItems()
             value = LuminaClock.preview(),
             desc = _("What the status bar shows where the time is: the time alone, or with the weekday and the date. Tap the clock in the status bar to see the full date. The 12 / 24-hour format is KOReader's."),
         },
+        lookRow("clock_place"),
     }
 end
 
@@ -463,7 +493,7 @@ function LuminaSettings:getPageDefinition(page_id)
             items = {
                 {
                     text = _("General"), icon = { "settings.svg", "settings-2.svg" }, kind = "submenu", target = "general",
-                    desc = _("Opening pill, instant exit from books, stable pages and the status bar."),
+                    desc = _("Opening pill, instant exit from books, stable pages, the status bar and the bottom bar."),
                 },
                 {
                     text = _("Appearance"), icon = "palette.svg", kind = "submenu", target = "appearance",
@@ -600,8 +630,15 @@ function LuminaSettings:getPageDefinition(page_id)
                 },
             },
         }
-        -- The clock comes last: the Status bar section is the end of the page.
-        for _i, item in ipairs(self:clockItems()) do page.items[#page.items + 1] = item end
+        local function add(item) page.items[#page.items + 1] = item end
+        for _i, item in ipairs(self:clockItems()) do add(item) end
+        add(lookRow("bar_icons"))
+        add{ section = _("Bottom bar") }
+        add{
+            text = _("Show the bottom bar"), icon = "house.svg", kind = "toggle", setting = "nav_show", default = true,
+            desc = _("The bar with Home and Library. Off: their icons go to the status bar and there is more room for the books. Home does not show the page number then: swipe up or down to change page."),
+        }
+        if LuminaPrefs.get("nav_show") ~= false then add(lookRow("nav_look")) end
         return page
     end
 
@@ -1357,14 +1394,7 @@ function LuminaSettings:getPageDefinition(page_id)
             if on[id] then looks[#looks + 1] = id .. "_look" end
         end
         for _i, name in ipairs(looks) do
-            local look = HOME_LOOKS[name]
-            local value
-            for _j, o in ipairs(look) do
-                if o[1] == LuminaPrefs.choice(name) then value = o[2] end
-            end
-            items[#items + 1] = {
-                text = look.title, icon = look.icon, kind = "submenu", target = "look:" .. name, value = value, desc = look.desc,
-            }
+            items[#items + 1] = lookRow(name)
         end
         items[#items + 1] = { section = _("Views") }
         items[#items + 1] = {
@@ -1396,7 +1426,7 @@ function LuminaSettings:getPageDefinition(page_id)
         return { title = _("Top of Home"), items = items }
     elseif page_id:sub(1, 5) == "look:" then
         local name = page_id:sub(6)
-        local look, items = HOME_LOOKS[name], {}
+        local look, items = LOOKS[name], {}
         for _i, o in ipairs(look) do
             local id = o[1]
             items[#items + 1] = {
@@ -1410,11 +1440,12 @@ function LuminaSettings:getPageDefinition(page_id)
                     else
                         LuminaPrefs.set(name, id)
                     end
+                    if name == "clock_place" or name == "bar_icons" then broadcastChange() end
                     self:refresh()
                 end,
             }
         end
-        return { title = look.title, items = items }
+        return { title = name == "nav_look" and _("Bottom bar") or look.title, items = items }
     elseif page_id == "sleep_screen" then
         local items = {}
         local current = LuminaPrefs.get("sleep_screen")

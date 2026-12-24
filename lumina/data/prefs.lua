@@ -40,6 +40,11 @@ local DEFAULTS = {
     calendar_look      = "squares",      -- the Reading calendar card: "squares", this "month" or a bar for each of the "weeks"
     quote_look         = "marks",        -- the Highlight card: with quotation "marks", the cover "beside" it, or "black"
     clock_look         = "digital",      -- the Clock card: "digital" or "analog"
+    -- The two bars (Settings > General):
+    clock_place        = "left",         -- the clock of the status bar: at the "left" or in the "center"
+    bar_icons          = "each",         -- brightness, Wi-Fi and search: "each" with its icon, or one "button" for the three
+    nav_show           = true,           -- the bottom bar; off: its two tabs go to the status bar
+    nav_look           = "icons",        -- the bottom bar: only "icons", with their "names", or a "pill"
     -- Status bar clock (see data/clock.lua). The 12 / 24-hour choice is not
     -- here: the clock follows KOReader's own setting.
     clock_layout       = "time",         -- "time", "day_time", "time_date", "time_numeric", "date", "two_lines" or "custom"
@@ -75,6 +80,9 @@ local CHOICES = {
     calendar_look   = { squares = true, month = true, weeks = true },
     quote_look      = { marks = true, beside = true, black = true },
     clock_look      = { digital = true, analog = true },
+    clock_place     = { left = true, center = true },
+    bar_icons       = { each = true, button = true },
+    nav_look        = { icons = true, names = true, pill = true },
 }
 
 local function all()
@@ -250,6 +258,14 @@ function LuminaPrefs.homeTopSignature()
         parts[#parts + 1] = LuminaPrefs.choice(name)
     end
     return table.concat(parts, "|")
+end
+
+-- The same for the status bar and the bottom bar.
+function LuminaPrefs.barsSignature()
+    return table.concat({
+        tostring(LuminaPrefs.get("nav_show")), LuminaPrefs.choice("nav_look"),
+        LuminaPrefs.choice("clock_place"), LuminaPrefs.choice("bar_icons"),
+    }, "|")
 end
 
 -- Books per page on cover lists, kept inside the allowed range.

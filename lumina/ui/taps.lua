@@ -44,6 +44,11 @@ function LuminaTaps.add(screen, id, x, y, w, h, handler)
     })
 end
 
+-- Takes away the tap zone `id`, if there is one: it moves off the screen.
+function LuminaTaps.clear(screen, id)
+    if screen._zones and screen._zones[id] then LuminaTaps.add(screen, id, -10, -10, 0, 0, function() end) end
+end
+
 -- Like add(), for a long-press ("hold") instead of a tap.
 function LuminaTaps.hold(screen, id, x, y, w, h, handler)
     local sw, sh = Screen:getWidth(), Screen:getHeight()

@@ -145,6 +145,17 @@ function LuminaBrightness:buildSliders()
     return sliders
 end
 
+-- How far a slider is, from 0 to 1.
+local function fraction(s)
+    local base = s.base or s.min
+    return math.max(0, math.min(1, (s.get() - base) / math.max(s.max - base, 1)))
+end
+
+-- The brightness as the popup shows it, from 0 (off) to 100.
+function LuminaBrightness.level()
+    return math.floor(fraction(LuminaBrightness:buildSliders()[1]) * 100 + 0.5)
+end
+
 -- Builds the popup box and records each slider's touch rectangles, in screen
 -- coordinates. The box sits just under the status bar, right-aligned with it.
 function LuminaBrightness:build()
@@ -194,9 +205,7 @@ function LuminaBrightness:build()
 
     local sections = VerticalGroup:new{ align = "left" }
     for i, s in ipairs(self.sliders) do
-        local base = s.base or s.min
-        local frac = (s.get() - base) / math.max(s.max - base, 1)
-        frac = math.max(0, math.min(1, frac))
+        local frac = fraction(s)
         local row_y = y0 + (i - 1) * (title_h + row_h + sec_gap) + title_h
 
         -- Title row: name (with the frontlight switch beside it on the first

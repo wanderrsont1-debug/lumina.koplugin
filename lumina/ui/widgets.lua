@@ -882,29 +882,73 @@ end
 local STATUS_ICON = 26  -- status bar icon size, before screen scaling
 local STATUS_GAP  = 18
 
--- Widths of the status bar icons, left to right: contrast, Wi-Fi, battery,
--- search. The battery SVG only fills the middle of its square, so it is drawn
--- larger than the others. In percentage mode its slot is wider by the number
--- written to its right (the icon itself keeps its size). The fifth value is
--- the battery icon alone.
-local function statusIconWidths()
+-- What each icon of the status bar opens. Required on tap: the popups use these helpers themselves.
+local STATUS_ACTIONS = {
+    brightness = function() require("lumina.ui.brightness").show() end,
+    wifi       = function() require("lumina.ui.wifi").show() end,
+    battery    = function() require("lumina.ui.battery_popup").show() end,
+    search     = function() LuminaWidgets.showFileSearch() end,
+    more       = function() require("lumina.ui.quick_popup").show() end,
+    nav_home   = function(screen) require("lumina.ui.router").show("home", screen) end,
+    nav_books  = function(screen) require("lumina.ui.router").show("books", screen) end,
+}
+
+-- The icons of the status bar, left to right: { id, w, make }, and the gap between them. Brightness, Wi-Fi, battery
+-- and search; or, with "A single button" chosen, the battery and the button that lists the other three. Before
+-- them, on a screen with tabs (`tab`: "home" or "books") and the bottom bar turned off, its two tabs.
+local function statusIcons(tab)
     local size = Screen:scaleBySize(STATUS_ICON)
     local style = LuminaPrefs.get("battery")
+    local icons = {}
+    local function add(id, w, make) icons[#icons + 1] = { id = id, w = w, make = make } end
+    if tab and LuminaPrefs.get("nav_show") == false then
+        for _i, id in ipairs({ "home", "books" }) do
+            add("nav_" .. id, size, function() return require("lumina.ui.nav").icon(id, id == tab, size) end)
+        end
+    end
+    local each = LuminaPrefs.choice("bar_icons") == "each"
+    if each then
+        add("brightness", size, function() return LuminaWidgets.customIcon("brightness", size, "appbar.contrast") end)
+        add("wifi", size, function() return LuminaWidgets.customIcon(LuminaWidgets.wifiIconName(), size, "wifi.open.100") end)
+    end
+    -- The battery SVG only fills the middle of its square, so it is drawn larger than the others. In percentage
+    -- mode its slot is wider by the number written to its right (the icon itself keeps its size).
     -- Lumina's own battery fills more of its square than KOReader's old one, so
     -- it is drawn a little smaller for the same look.
     local own = LuminaWidgets.luminaIcons()
     local battery_icon = math.floor(size * (own and 1.15 or 1.3))
-    local battery = battery_icon + (style == "percent" and LuminaBattery.labelWidth() or 0)
-    return { size, size, battery, size }, size, Screen:scaleBySize(STATUS_GAP), style, battery_icon
+    add("battery", battery_icon + (style == "percent" and LuminaBattery.labelWidth() or 0), function()
+        return LuminaBattery:new{ size = battery_icon, slot_h = size, style = style }
+    end)
+    if each then
+        add("search", size, function()
+            return LuminaWidgets.customIcon("search", size, LuminaWidgets.hasIcon("lookup.search") and "lookup.search" or "appbar.search")
+        end)
+    else
+        add("more", size, function() return LuminaWidgets.chevronDown(size) end)
+    end
+    return icons, Screen:scaleBySize(STATUS_GAP)
+end
+
+-- How wide they are together.
+local function statusIconsWidth(icons, gap)
+    local total = (#icons - 1) * gap
+    for _i, icon in ipairs(icons) do total = total + icon.w end
+    return total
 end
 
 -- Width the clock may take: the bar up to the icons, with one gap left before
 -- them. The text is cut there (with "...") and never reaches the icons.
-local function clockMaxWidth(content_w)
-    local widths, _size, gap = statusIconWidths()
-    local total = (#widths - 1) * gap
-    for _i, w in ipairs(widths) do total = total + w end
-    return math.max(0, content_w - total - gap)
+local function clockMaxWidth(content_w, tab)
+    local icons, gap = statusIcons(tab)
+    return math.max(0, content_w - statusIconsWidth(icons, gap) - gap)
+end
+
+-- Where a clock `w` wide goes, from the left end of the bar, with `max_w` free before the icons: at that end, or
+-- in the middle of the bar (as near it as the icons let it be).
+local function clockX(w, content_w, max_w)
+    if LuminaPrefs.choice("clock_place") ~= "center" then return 0 end
+    return math.max(0, math.min(math.floor((content_w - w) / 2), max_w - w))
 end
 
 -- The clock of the status bar, at most `max_w` wide: one line in the usual
@@ -1039,21 +1083,15 @@ function LuminaWidgets.topPager(count, current)
     return TopPager:new{ count = count, current = current or 1 }
 end
 
--- Shared top status bar: the clock on the left (time, or time and date, as
--- chosen in Settings), optional centered page dots, then contrast, Wi-Fi,
--- battery and search icons on the right.
-function LuminaWidgets.statusBar(content_w, dots_cfg)
-    local widths, size, gap, style, battery_icon = statusIconWidths()
-    local icons = HorizontalGroup:new{
-        align = "center",
-        LuminaWidgets.customIcon("brightness", size, "appbar.contrast"),
-        HorizontalSpan:new{ width = gap },
-        LuminaWidgets.customIcon(LuminaWidgets.wifiIconName(), size, "wifi.open.100"),
-        HorizontalSpan:new{ width = gap },
-        LuminaBattery:new{ size = battery_icon, slot_h = size, style = style },
-        HorizontalSpan:new{ width = gap },
-        LuminaWidgets.customIcon("search", size, LuminaWidgets.hasIcon("lookup.search") and "lookup.search" or "appbar.search"),
-    }
+-- Shared top status bar: the clock on the left or in the middle (time, or time and date, as
+-- chosen in Settings), optional centered page dots, then the icons on the right (see statusIcons).
+function LuminaWidgets.statusBar(content_w, dots_cfg, tab)
+    local list, gap = statusIcons(tab)
+    local icons = HorizontalGroup:new{ align = "center" }
+    for i, icon in ipairs(list) do
+        if i > 1 then icons[#icons + 1] = HorizontalSpan:new{ width = gap } end
+        icons[#icons + 1] = icon.make()
+    end
     local icons_w = icons:getSize().w
     if dots_cfg and (dots_cfg.count or 0) > 1 then
         local dots = StatusDots:new{ count = dots_cfg.count, current = dots_cfg.current or 1 }
@@ -1075,25 +1113,32 @@ function LuminaWidgets.statusBar(content_w, dots_cfg)
             icons,
         }, { x = dots_x, w = dots_w, count = dots_cfg.count }
     end
-    local clock = clockWidget(clockMaxWidth(content_w))
-    local spacer = content_w - clock:getSize().w - icons_w
+    local max_w = clockMaxWidth(content_w, tab)
+    local clock = clockWidget(max_w)
+    local before = clockX(clock:getSize().w, content_w, max_w)
+    local spacer = content_w - before - clock:getSize().w - icons_w
     return HorizontalGroup:new{
         align = "center",
+        HorizontalSpan:new{ width = before },
         clock,
         HorizontalSpan:new{ width = math.max(spacer, 0) },
         icons,
     }, nil
 end
 
--- Left edge and width of status bar icon `index` (1 = contrast ... 4 =
--- search), from the same sizes statusBar() uses. Icons sit at the right edge.
-local function statusIconX(margin, content_w, index)
-    local widths, _size, gap = statusIconWidths()
-    local total = (#widths - 1) * gap
-    for _i, w in ipairs(widths) do total = total + w end
-    local x = margin + content_w - total
-    for i = 1, index - 1 do x = x + widths[i] + gap end
-    return x, widths[index], gap
+-- The tap zones over the icons of the status bar, from the same sizes statusBar() uses (they sit at its right
+-- end). The zones of the icons it does not have now are taken away.
+local function registerIconZones(screen, margin, top, content_w, status_h)
+    local icons, gap = statusIcons(screen.lumina_tab)
+    local x = margin + content_w - statusIconsWidth(icons, gap)
+    for id in pairs(STATUS_ACTIONS) do LuminaTaps.clear(screen, "LuminaStatus_" .. id) end
+    for _i, icon in ipairs(icons) do
+        LuminaTaps.add(screen, "LuminaStatus_" .. icon.id, math.floor(x - gap / 2), top, icon.w + gap, status_h,
+            function() STATUS_ACTIONS[icon.id](screen) end)
+        -- Where the popups' arrows point.
+        require("lumina.ui.popup").setAnchor(icon.id, math.floor(x + icon.w / 2))
+        x = x + icon.w + gap
+    end
 end
 
 -- True when the clock shows 24-hour time: KOReader's own clock setting.
@@ -1109,23 +1154,29 @@ end
 
 -- The clock's tap zone (popup with the time and the full date) and its
 -- long-press zone (debug screenshot): the left third of the bar, or all of the
--- clock when its text is wider than that, and never over the icons or center dots.
+-- clock when its text is wider than that, and never over the icons or center dots. With the clock in the
+-- middle, the zone is that wide around it.
 local function registerClockZones(screen, margin, top, content_w, status_h, dots_info)
-    local clock_max = clockMaxWidth(content_w)
+    local clock_max = clockMaxWidth(content_w, screen.lumina_tab)
+    local free_w = clock_max
     if dots_info then
         clock_max = math.min(clock_max, math.max(0, dots_info.x - Screen:scaleBySize(8)))
     end
     local clock = clockWidget(clock_max)
     local clock_w = clock:getSize().w
     clock:free()
-    require("lumina.ui.popup").setAnchor("clock", margin + math.floor(clock_w / 2))
+    local clock_x = dots_info and 0 or clockX(clock_w, content_w, free_w)
     local zone_w = math.min(math.max(math.floor(content_w / 3), clock_w), clock_max)
-    LuminaTaps.add(screen, "LuminaClockTap", margin, top, zone_w, status_h,
-        function() require("lumina.ui.clock_popup").show() end)
+    local zone_x = margin + math.max(0, math.min(clock_x - math.floor((zone_w - clock_w) / 2), clock_max - zone_w))
+    LuminaTaps.add(screen, "LuminaClockTap", zone_x, top, zone_w, status_h, function()
+        -- (said on the tap: the clock of another screen can be a little to the side)
+        require("lumina.ui.popup").setAnchor("clock", margin + clock_x + math.floor(clock_w / 2))
+        require("lumina.ui.clock_popup").show()
+    end)
     -- Debug mode: long-press the clock to screenshot. Always registered and
     -- checked when pressed, so toggling debug mode on the About page works on
     -- screens that are already open.
-    LuminaTaps.hold(screen, "LuminaDebugShot", margin, top, zone_w, status_h,
+    LuminaTaps.hold(screen, "LuminaDebugShot", zone_x, top, zone_w, status_h,
         function()
             if LuminaMeta.debugOn() then LuminaWidgets.debugScreenshot() end
         end)
@@ -1135,7 +1186,7 @@ end
 local function registerTopDotsZones(screen, margin, top, content_w, status_h, dots_info)
     local sw, sh = Screen:getWidth(), Screen:getHeight()
     local active = dots_info and screen._lumina_top_dots and (screen._lumina_top_dots.count or 0) > 1
-    local icon1_x = statusIconX(margin, content_w, 1)
+    local icon1_x = margin + content_w - statusIconsWidth(statusIcons(screen.lumina_tab))
     local tap_x, tap_w = 0, 0
     local swipe_x, swipe_w = 0, 0
     if active then
@@ -1194,14 +1245,13 @@ local function registerTopDotsZones(screen, margin, top, content_w, status_h, do
 end
 
 -- The status bar in a fixed-size frame, for the top of a Lumina screen whose
--- body starts at (margin, margin). Also registers the tap zones over the
--- contrast icon (brightness popup), the Wi-Fi icon (Wi-Fi popup) and the
--- search icon (KOReader's file search). The frame is remembered on `screen`
--- so refreshStatusBar can redraw just the bar.
+-- body starts at (margin, margin). Also registers the tap zones over the clock
+-- and the icons. The frame is remembered on `screen` so refreshStatusBar can
+-- redraw just the bar.
 -- `top` (optional) is the y of the bar's top edge; it defaults to `margin`.
 function LuminaWidgets.statusBarFrame(screen, margin, content_w, status_h, top)
     top = top or margin
-    local bar_widget, dots_info = LuminaWidgets.statusBar(content_w, screen._lumina_top_dots)
+    local bar_widget, dots_info = LuminaWidgets.statusBar(content_w, screen._lumina_top_dots, screen.lumina_tab)
     local frame = CenterContainer:new{
         dimen = Geom:new{ w = content_w, h = status_h },
         bar_widget,
@@ -1211,22 +1261,7 @@ function LuminaWidgets.statusBarFrame(screen, margin, content_w, status_h, top)
         dimen = Geom:new{ x = margin, y = top, w = content_w, h = status_h },
     }
 
-    -- Icon index -> action, in icon order. Required on tap: the popups use
-    -- these helpers themselves.
-    local actions = {
-        function() require("lumina.ui.brightness").show() end,
-        function() require("lumina.ui.wifi").show() end,
-        function() require("lumina.ui.battery_popup").show() end,
-        LuminaWidgets.showFileSearch,
-    }
-    for i, action in ipairs(actions) do
-        local x, icon_w, icon_gap = statusIconX(margin, content_w, i)
-        -- Where the popups' arrows point.
-        require("lumina.ui.popup").setAnchor(({ "brightness", "wifi", "battery", "search" })[i],
-            math.floor(x + icon_w / 2))
-        LuminaTaps.add(screen, "LuminaStatusIcon" .. i, math.floor(x - icon_gap / 2), top,
-            icon_w + icon_gap, status_h, action)
-    end
+    registerIconZones(screen, margin, top, content_w, status_h)
     registerClockZones(screen, margin, top, content_w, status_h, dots_info)
     registerTopDotsZones(screen, margin, top, content_w, status_h, dots_info)
     return frame
@@ -1246,9 +1281,11 @@ end
 function LuminaWidgets.refreshStatusBar(screen)
     local s = screen._lumina_status
     if not s then return end
-    local bar_widget, dots_info = LuminaWidgets.statusBar(s.dimen.w, screen._lumina_top_dots)
+    local bar_widget, dots_info = LuminaWidgets.statusBar(s.dimen.w, screen._lumina_top_dots, screen.lumina_tab)
     s.frame[1] = bar_widget
-    -- The clock may have changed width (layout, date): its tap zone follows.
+    -- The clock may have changed width (layout, date) and the icons their place (the battery's percentage, a
+    -- choice of Settings): the tap zones follow.
+    registerIconZones(screen, s.dimen.x, s.dimen.y, s.dimen.w, s.dimen.h)
     registerClockZones(screen, s.dimen.x, s.dimen.y, s.dimen.w, s.dimen.h, dots_info)
     registerTopDotsZones(screen, s.dimen.x, s.dimen.y, s.dimen.w, s.dimen.h, dots_info)
     UIManager:setDirty(screen, function() return "ui", s.dimen end)

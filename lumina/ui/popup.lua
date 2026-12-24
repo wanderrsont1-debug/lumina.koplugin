@@ -12,6 +12,7 @@ local OverlapGroup    = require("ui/widget/overlapgroup")
 local UIManager       = require("ui/uimanager")
 local VerticalGroup   = require("ui/widget/verticalgroup")
 local VerticalSpan    = require("ui/widget/verticalspan")
+local LuminaPrefs     = require("lumina.data.prefs")
 local LuminaMetrics   = require("lumina.ui.metrics")
 local Refresh         = require("lumina.ui.refresh")
 
@@ -47,10 +48,15 @@ end
 -- Gap between the status bar and the box.
 local function topGap() return Screen:scaleBySize(8) end
 
--- Top-left corner for a popup left-aligned under the status bar (the clock).
-function LuminaPopup.originLeft()
+-- Top-left corner for the popup of the clock, `fw` wide: left-aligned under the status bar, or under the clock
+-- when that is in the middle of the bar.
+function LuminaPopup.originClock(fw)
     local bar = LuminaMetrics.statusBar()
-    return bar.margin, bar.bottom + topGap()
+    local x, middle = bar.margin, LuminaPopup.anchor("clock")
+    if middle and LuminaPrefs.choice("clock_place") == "center" then
+        x = math.max(x, math.min(middle - math.floor(fw / 2), Screen:getWidth() - bar.margin - fw))
+    end
+    return x, bar.bottom + topGap()
 end
 
 -- Top-left corner of a box `fw` wide: its right edge lines up with the right

@@ -1,6 +1,6 @@
 -- lumina/ui/clock_popup.lua — Lumina
--- Clock popup, opened by tapping the time in the status bar. Left-aligned
--- under the bar, in the same rounded box style as the other popups. It only
+-- Clock popup, opened by tapping the time in the status bar. Under the
+-- clock, in the same rounded box style as the other popups. It only
 -- shows: the time (as KOReader is set to show it), the weekday and the full
 -- date with the year. What the bar itself shows, and in which layout, is
 -- chosen in Settings > General > Status bar. Below: the 24-hour switch and a row that opens the
@@ -68,7 +68,7 @@ function LuminaClockPopup:build()
     local row_h  = Screen:scaleBySize(44)
     local fw     = LuminaPopup.width()
     local inner  = fw - 2 * (pad + border)
-    local fx, fy = LuminaPopup.originLeft()
+    local fx, fy = LuminaPopup.originClock(fw)
 
     local time_text, weekday, date = LuminaClock.popupLines()
     local time_w = TextWidget:new{ text = time_text, face = LuminaWidgets.face(28), bold = true }

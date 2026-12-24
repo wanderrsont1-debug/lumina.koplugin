@@ -1,6 +1,7 @@
 -- lumina/ui/home_thumb.lua — Lumina
 -- The small drawings beside the choices of Settings > Home > Top of Home: a tiny Home with that top (Format,
--- Current book) or a tiny card (the buttons of the current book and the other views).
+-- Current book) or a tiny card (the buttons of the current book and the other views). And beside the ones of the
+-- two bars (Settings > General): the top or the bottom of a tiny screen.
 --
 --   HomeThumb.of(id, w, h)   id: one of the words of CHOICES in data/prefs.lua
 
@@ -40,6 +41,29 @@ local DRAWINGS = {
     digital  = { { 4, 10, 92, 80, PANEL }, text = "9:41", at = 0.5 },
     analog   = { { 4, 10, 92, 80, PANEL }, { 31, 21.5, 38, 57, BLACK, true }, { 34, 26, 32, 48, WHITE, true }, path = { 41, 38, 49, 49, 58, 41 } },
 }
+-- The two bars: the edge of a screen, with the card that is under the status bar or the covers that are over the
+-- bottom one, and what goes in the bar.
+local function bar(id, at_top, list)
+    local d = { { 4, 10, 92, 80, EDGE }, { 5.5, 12.5, 89, 75, WHITE } }
+    if at_top then
+        d[3] = { 11, 46, 78, 41.5, PANEL }
+    else
+        for i = 0, 3 do d[#d + 1] = { 11 + i * 20.5, 12.5, 16.5, 36, i % 2 == 0 and MID or PALE } end
+    end
+    for _i, box in ipairs(list) do d[#d + 1] = box end
+    DRAWINGS[id] = d
+end
+do
+    local function dots(from) return { from, 24, 6, 9, MID, true }, { from + 10, 24, 6, 9, MID, true }, { from + 20, 24, 6, 9, MID, true } end
+    bar("left", true, { { 11, 24, 22, 9, BLACK }, dots(63) })
+    bar("center", true, { { 34, 24, 22, 9, BLACK }, dots(63) })
+    bar("each", true, { { 11, 24, 18, 9, MID }, { 52, 22, 8, 12, BLACK, true }, { 65, 22, 8, 12, BLACK, true }, { 78, 22, 8, 12, BLACK, true } })
+    bar("button", true, { { 11, 24, 18, 9, MID }, { 63, 24, 10, 9, MID } })
+    DRAWINGS.button.path = { 79, 24, 83, 31, 87, 24 }
+    bar("icons", false, { { 26, 60, 9, 12, BLACK }, { 25, 77, 11, 4, BLACK }, { 65, 60, 9, 12, MID } })
+    bar("names", false, { { 26, 57, 9, 12, BLACK }, { 20, 75, 21, 5, BLACK }, { 65, 57, 9, 12, MID }, { 59, 75, 21, 5, MID } })
+    bar("pill", false, { { 21, 56, 58, 25, BLACK, true }, { 23, 59, 54, 19, WHITE, true }, { 25, 61.5, 22, 14, BLACK, true }, { 60, 63, 8, 11, MID } })
+end
 -- The ones with something for each day or week.
 local function repeated(id, list)
     DRAWINGS[id] = { { 4, 10, 92, 80, PANEL } }

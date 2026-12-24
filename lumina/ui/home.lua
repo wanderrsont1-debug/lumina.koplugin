@@ -250,6 +250,10 @@ function LuminaHome:paintTo(bb, x, y)
         self.top_index = 1
         self:build()
     end
+    -- Settings > General > Status bar and Bottom bar.
+    if self.bars_sig ~= nil and LuminaPrefs.barsSignature() ~= self.bars_sig then
+        self:build()
+    end
     -- Settings > Covers per page.
     if self.grid_sig ~= nil and tostring(LuminaPrefs.homeGrid(LuminaMetrics.isLandscape())) ~= self.grid_sig then
         self:build()
@@ -414,10 +418,7 @@ function LuminaHome:build()
     self.library_shelf = LibraryShelf:new{
         x = margin, y = y_lib, width = content_w, height = shelf_h,
         -- where the page number goes: in the bottom bar, between its two tabs
-        pager_spot = Geom:new{
-            x = math.floor(W / 2) - Screen:scaleBySize(80), y = H - nav_h + Screen:scaleBySize(3),
-            w = Screen:scaleBySize(160), h = nav_h - Screen:scaleBySize(3),
-        },
+        pager_spot = LuminaNav.middleSpot(),
         home = self,
         files = self.all_books,
         state = prev_state,
@@ -436,6 +437,7 @@ function LuminaHome:build()
 
     -- The top: what is on in Settings > Home > Top of Home (see activeTopModes).
     self.top_sig = LuminaPrefs.homeTopSignature()
+    self.bars_sig = LuminaPrefs.barsSignature()
     self.grid_sig = tostring(LuminaPrefs.homeGrid(LuminaMetrics.isLandscape()))
     self.card_hits, self.card_file = nil, nil
     -- Whatever the clock card had (and its minute tick) goes: it is made again below if it is on.
@@ -828,7 +830,7 @@ function LuminaHome:refreshStatusClock()
     self.status_minute = minute
     local s = self._lumina_status
     if s and s.frame then
-        local ok, bar = pcall(LuminaWidgets.statusBar, s.dimen.w, self._lumina_top_dots)
+        local ok, bar = pcall(LuminaWidgets.statusBar, s.dimen.w, self._lumina_top_dots, self.lumina_tab)
         if ok and bar then s.frame[1] = bar end
     end
 end

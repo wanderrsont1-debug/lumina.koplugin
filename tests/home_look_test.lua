@@ -1,5 +1,6 @@
 -- Run from the plugin folder: luajit tests/home_look_test.lua
--- How the top of Home looks (Settings > Home > Top of Home): what is saved, and what Home notices of it.
+-- How the top of Home and the two bars look (Settings > Home > Top of Home, Settings > General): what is saved,
+-- and what the screens notice of it.
 package.path = "./?.lua;" .. package.path
 package.preload["lumina.i18n"] = function() return setmetatable({}, { __call = function(_, s) return s end }) end
 local data = {}
@@ -56,17 +57,34 @@ for _i, c in ipairs({
     seen[sig] = true
 end
 
+-- The same for the status bar and the bottom bar: as they always were, until something is chosen.
+saved(nil)
+assert(Prefs.get("nav_show") == true and Prefs.choice("nav_look") == "icons" and Prefs.choice("clock_place") == "left"
+    and Prefs.choice("bar_icons") == "each", "the bars as they always were")
+seen = { [Prefs.barsSignature()] = true }
+for _i, c in ipairs({
+    { "nav_show", false }, { "nav_look", "names" }, { "nav_look", "pill" }, { "clock_place", "center" }, { "bar_icons", "button" },
+}) do
+    saved(nil)
+    Prefs.set(c[1], c[2])
+    local sig = Prefs.barsSignature()
+    assert(not seen[sig], c[1] .. " = " .. tostring(c[2]) .. " changes the signature")
+    seen[sig] = true
+end
+
 -- Every choice of Settings has its drawing and is one that is known.
 local source = assert(io.open("lumina/ui/settings.lua")):read("*a")
 local drawings = assert(io.open("lumina/ui/home_thumb.lua")):read("*a")
-for setting, block in source:match("local HOME_LOOKS = (%b{})"):gmatch("([%w_]+) = (%b{})") do
+for setting, block in source:match("local LOOKS = (%b{})"):gmatch("([%w_]+) = (%b{})") do
     local n = 0
     for id in block:gmatch('{ "([%w_]+)", _%(') do
         n = n + 1
         saved({ [setting] = id })
         assert(Prefs.choice(setting) == id, setting .. ": " .. id .. " is not known")
-        assert(drawings:find("\n    " .. id .. "%s+= {") or drawings:find('repeated("' .. id .. '"', 1, true), "no drawing for " .. id)
+        assert(drawings:find("\n    " .. id .. "%s+= {") or drawings:find('repeated("' .. id .. '"', 1, true)
+            or drawings:find('bar("' .. id .. '"', 1, true), "no drawing for " .. id)
     end
-    assert(n == (setting == "clock_look" and 2 or 3), setting .. " has all its choices")
+    local two = setting == "clock_look" or setting == "clock_place" or setting == "bar_icons"
+    assert(n == (two and 2 or 3), setting .. " has all its choices")
 end
 print("ok")

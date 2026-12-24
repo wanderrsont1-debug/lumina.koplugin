@@ -558,6 +558,7 @@ function LuminaMyBooks:setupLayout()
     local L = self.L
     self:layoutRows()
     self.prefs_rev = LuminaPrefs.revision()
+    self.bars_sig = LuminaPrefs.barsSignature()
 
     -- Swipe down from the top edge opens the KOReader menu.
     LuminaTaps.topMenu(self)
@@ -2813,7 +2814,8 @@ end
 -- corners...): lay the screen out again with it, on the page it was on.
 function LuminaMyBooks:paintTo(bb, x, y)
     -- Rotated (or resized) since it was built: lay it out again first.
-    if LuminaMetrics.sizeChanged(self) then self:relayout() end
+    -- (or the bars were changed in Settings: the bottom one may be there or not)
+    if LuminaMetrics.sizeChanged(self) or self.bars_sig ~= LuminaPrefs.barsSignature() then self:relayout() end
     if self.prefs_rev ~= nil and LuminaPrefs.revision() ~= self.prefs_rev then
         self.prefs_rev = LuminaPrefs.revision()
         self:keepTabOn()

@@ -244,6 +244,8 @@ function LuminaWifi:onClose()
 end
 
 -- Opens the popup. Called from the Wi-Fi icon in the status bar.
+LuminaWifi.state = readState
+
 function LuminaWifi.show()
     LuminaPopup.show(LuminaWifi:new{})
 end

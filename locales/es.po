@@ -1081,8 +1081,8 @@ msgstr "Preparando %d portadas en segundo plano."
 msgid "General"
 msgstr "General"
 
-msgid "Opening pill, instant exit from books, stable pages and the status bar."
-msgstr "Etiqueta «Abriendo», salida instantánea de los libros, páginas estables y barra de estado."
+msgid "Opening pill, instant exit from books, stable pages, the status bar and the bottom bar."
+msgstr "Etiqueta «Abriendo», salida instantánea de los libros, páginas estables, barra de estado y barra inferior."
 
 msgid "Shelves"
 msgstr "Estantes"
@@ -3061,3 +3061,69 @@ msgstr "Analógico"
 
 msgid "A dial with hands and numbers, and the day"
 msgstr "Agujas, números y el día"
+
+msgid "Clock position"
+msgstr "Posición del reloj"
+
+msgid "Where the status bar shows the time."
+msgstr "Dónde muestra la hora la barra de estado."
+
+msgid "On the left"
+msgstr "A la izquierda"
+
+msgid "In the corner, lined up with the cards"
+msgstr "En la esquina, alineado con las tarjetas"
+
+msgid "In the middle"
+msgstr "En el centro"
+
+msgid "In the middle of the bar"
+msgstr "En medio de la barra"
+
+msgid "Icons"
+msgstr "Iconos"
+
+msgid "Brightness, Wi-Fi and search in the status bar: three icons, or one button that lists them."
+msgstr "Brillo, Wi-Fi y búsqueda en la barra de estado: tres iconos, o un botón que muestra la lista."
+
+msgid "Three icons"
+msgstr "Tres iconos"
+
+msgid "Brightness, Wi-Fi and search, each with its own"
+msgstr "Brillo, Wi-Fi y búsqueda, cada uno con el suyo"
+
+msgid "A single button"
+msgstr "Un solo botón"
+
+msgid "It opens a list with the three; the battery stays beside it"
+msgstr "Abre una lista con los tres; la batería sigue al lado"
+
+msgid "Bottom bar"
+msgstr "Barra inferior"
+
+msgid "Show the bottom bar"
+msgstr "Mostrar la barra inferior"
+
+msgid "The bar with Home and Library. Off: their icons go to the status bar and there is more room for the books. Home does not show the page number then: swipe up or down to change page."
+msgstr "La barra con Inicio y Biblioteca. Desactivada: sus iconos pasan a la barra de estado y queda más espacio para los libros. Inicio deja de mostrar el número de página: desliza hacia arriba o hacia abajo para cambiar."
+
+msgid "How the bar shows Home and Library."
+msgstr "Cómo muestra la barra Inicio y Biblioteca."
+
+msgid "Only icons"
+msgstr "Solo iconos"
+
+msgid "A line marks the screen you are on"
+msgstr "Una línea marca la pantalla en la que estás"
+
+msgid "Icons with names"
+msgstr "Iconos con nombre"
+
+msgid "Home and Library written under them"
+msgstr "Inicio y Biblioteca escritos debajo"
+
+msgid "Floating pill"
+msgstr "Píldora flotante"
+
+msgid "The buttons together in the middle, with the screen you are on in black"
+msgstr "Los botones juntos en el centro, con la pantalla actual en negro"
