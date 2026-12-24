@@ -265,7 +265,9 @@ end
 --     totals of every range. Nothing else scans the whole reading.
 --   * The view is used only for the distinct pages of a range (week, month,
 --     year), never for the whole history; for "all time" the pages come from
---     the total each book keeps in its own row.
+--     the total each book keeps in its own row. And not as it is: asked for some days, SQLite goes
+--     through the whole table of numbers, and looks for the rows of those days again for each of
+--     them. pagesSince() works out the same pages from the rows of those days only.
 --   * Every query is timed in KOReader's log ("[lumina perf] stats ...").
 -- A database without `page_stat_data` (an old one) is read through `page_stat`.
 
@@ -321,6 +323,32 @@ local function timeTable(conn)
         "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'page_stat_data';", 1)
     time_table = (ok and name) and "page_stat_data" or "page_stat"
     return time_table
+end
+
+-- What `page_stat` has from `from` on (and before `to`, when there is one), to go after a FROM: the
+-- same rows, found the other way round (see "Speed" above). First the readings of those days, by the
+-- index of their times; then the pages each one covers, as the view does it (the pages of the book
+-- may be others by now, with another font size). CROSS JOIN is what keeps SQLite in that order.
+local PAGES = "(SELECT r.id_book AS id_book, r.first_page + n.number - 1 AS page, r.start_time AS start_time,"
+    .. " r.duration / (r.last_page - r.first_page + 1) AS duration"
+    .. " FROM (SELECT s.id_book, s.start_time, s.duration,"
+    .. " ((s.page - 1) * b.pages) / s.total_pages + 1 AS first_page,"
+    .. " max(((s.page - 1) * b.pages) / s.total_pages + 1, (s.page * b.pages) / s.total_pages) AS last_page"
+    .. " FROM page_stat_data s CROSS JOIN book b WHERE b.id = s.id_book AND %s) r"
+    .. " CROSS JOIN numbers n WHERE n.number <= r.last_page - r.first_page + 1)"
+local has_numbers
+
+local function pagesSince(conn, from, to)
+    local when = string.format("start_time >= %d", from) .. (to and string.format(" AND start_time < %d", to) or "")
+    if has_numbers == nil then
+        local ok, name = pcall(firstValue, conn,
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'numbers';", 1)
+        has_numbers = (ok and name) and true or false
+    end
+    if not has_numbers or timeTable(conn) ~= "page_stat_data" then
+        return "(SELECT id_book, page, start_time, duration FROM page_stat WHERE " .. when .. ")"
+    end
+    return PAGES:format((when:gsub("start_time", "s.start_time")))
 end
 
 -- query(), with the time it took in the log (only when it really ran).
@@ -673,15 +701,16 @@ function LuminaStats.general(range, wait, offset)
         local where = string.format("start_time >= %d AND start_time < %d", from, to)
         local books = tonumber(firstValue(conn,
             "SELECT COUNT(DISTINCT id_book) FROM " .. timeTable(conn) .. " WHERE " .. where .. ";", 1)) or 0
+        local read = pagesSince(conn, from, to)
         local pages = tonumber(firstValue(conn, "SELECT COUNT(*) FROM (SELECT DISTINCT id_book, page"
-            .. " FROM page_stat WHERE " .. where .. ");", 1)) or 0
+            .. " FROM " .. read .. ");", 1)) or 0
         local out = { books = books, pages = pages }
         if r.kind == "day" then
             -- the pages of each day (a page counts once a day), for the average of the week and for
             -- the day that is tapped; if this query fails the week just has no pages per day
             pcall(function()
                 local rows = conn:exec("SELECT d, COUNT(*) FROM (SELECT DISTINCT id_book, page,"
-                    .. " date(start_time, 'unixepoch', 'localtime') AS d FROM page_stat WHERE " .. where
+                    .. " date(start_time, 'unixepoch', 'localtime') AS d FROM " .. read
                     .. ") GROUP BY d;")
                 local by_day = {}
                 if rows and rows[1] then
@@ -980,25 +1009,24 @@ end
 -- The pages read of each book in the last 7 days (distinct pages, as the pages of the week: a page
 -- counts once a day for a day, once for the whole week), keyed by the title of the book:
 --   { week = { [title] = n }, days = { ["2026-12-07"] = { [title] = n } } }
--- nil when the query fails (the card then shows no pages). It goes through `page_stat` (the pages
--- are worked out there), like the pages of the week, and is kept like the other queries.
+-- nil when the query fails (the card then shows no pages). It goes through pagesSince(), like the
+-- pages of the week, and is kept like the other queries.
 function LuminaStats.weekBookPages()
     local from = dayStart(6)
     local res = timedQuery("week_book_pages:" .. dayKey(os.time()), "week book pages", function(conn)
         local out = { week = {}, days = {} }
         local ok = pcall(function()
-            local rows = conn:exec(string.format(
-                "SELECT b.title, COUNT(*) FROM (SELECT DISTINCT id_book, page FROM page_stat WHERE start_time >= %d) p"
-                .. " JOIN book b ON b.id = p.id_book GROUP BY b.title;", from))
+            local read = pagesSince(conn, from)
+            local rows = conn:exec("SELECT b.title, COUNT(*) FROM (SELECT DISTINCT id_book, page FROM " .. read .. ") p"
+                .. " JOIN book b ON b.id = p.id_book GROUP BY b.title;")
             if rows and rows[1] then
                 for i, title in ipairs(rows[1]) do
                     out.week[tostring(title or "")] = tonumber(rows[2] and rows[2][i]) or 0
                 end
             end
-            local drows = conn:exec(string.format(
-                "SELECT p.d, b.title, COUNT(*) FROM (SELECT DISTINCT id_book, page,"
-                .. " date(start_time, 'unixepoch', 'localtime') AS d FROM page_stat WHERE start_time >= %d) p"
-                .. " JOIN book b ON b.id = p.id_book GROUP BY p.d, b.title;", from))
+            local drows = conn:exec("SELECT p.d, b.title, COUNT(*) FROM (SELECT DISTINCT id_book, page,"
+                .. " date(start_time, 'unixepoch', 'localtime') AS d FROM " .. read .. ") p"
+                .. " JOIN book b ON b.id = p.id_book GROUP BY p.d, b.title;")
             if drows and drows[1] then
                 for i, d in ipairs(drows[1]) do
                     local day = tostring(d)
