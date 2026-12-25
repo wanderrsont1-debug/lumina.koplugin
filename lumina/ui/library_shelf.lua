@@ -2017,6 +2017,47 @@ local function partNames(slots, places, w, h, names_h)
     return page
 end
 
+-- Series, authors, genres or collections that are few enough for cards that fill the page (see group_page.lua), or nil. (The
+-- covers per page chosen in Settings come first.)
+function LibraryShelf:buildGroupPage(entries, avail)
+    if LuminaPrefs.homeGrid(LuminaMetrics.isLandscape()) then return nil end
+    for _i, e in ipairs(entries) do
+        if e.kind ~= "card" or e.data.case or e.data.path then return nil end
+    end
+    local GroupPage = require("lumina.ui.group_page")
+    local top = U(4)
+    local m = GroupPage.measure(self.body_w, avail - top, #entries)
+    if not m then return nil end
+    local groups = {}
+    for i, e in ipairs(entries) do
+        local files, titles = e.data.files, {}
+        for k, file in ipairs(files) do titles[k] = readMeta(file).title end
+        groups[i] = {
+            name = shownName(e.data.name, self.tab), count = #files, files = files, titles = titles,
+            icon = cardIcon(e.data, self.tab), progress = cardProgress(e.data, self.tab),
+            author = self.tab == "series" and files[1] and readMeta(files[1]).authors[1] or nil,
+        }
+    end
+    local page, places = GroupPage.draw(self.body_w, avail - top, groups, m)
+    self.page_items, self.page_kinds, self.item_rects, self.total_pages, self.page = {}, {}, places, 1, 1
+    for i, e in ipairs(entries) do
+        self.page_items[i], self.page_kinds[i] = e.data, "cards"
+        places[i].y = places[i].y + top
+    end
+    return VerticalGroup:new{ align = "left", VerticalSpan:new{ width = top }, page }
+end
+
+-- The books of a series, an author... that is open, when they are so few that covers would leave most of the page empty: rows
+-- with the synopsis, as Random picks has them. nil when they are more, or do not fit.
+local FEW_BOOKS = 3
+function LibraryShelf:buildFewBooks(entries, avail)
+    if not self.drill or #entries > FEW_BOOKS or LuminaPrefs.homeGrid(LuminaMetrics.isLandscape()) then return nil end
+    for _i, e in ipairs(entries) do if e.kind ~= "book" then return nil end end
+    local rows = LuminaMetrics.isLandscape() and math.ceil(#entries / 2) or #entries
+    if not BookRow.share("roomy", avail, rows, math.max(1, U(1))) then return nil end
+    return self:buildList(entries, avail, "roomy", nil, "all")
+end
+
 -- Grid: covers and cards over boards, with how far each book is between the two. They flow left to right and a
 -- row takes whatever fits, so a lone folder shares its shelf with books
 -- instead of leaving the rest of the row empty. Pages are filled row by row,
@@ -2269,6 +2310,8 @@ end
 -- many books they hold. Grey lines separate the folder rows only.
 -- look: "rows", or the dense and the roomy ones (see book_row.lua), which are for the lists that have books.
 -- piece: only some rows, that go somewhere on a page (see recent_parts.lua), all of them: { width, row_h }.
+-- fill: few rows share the height of the page. "all": also when they have to be a little lower than usual to be on one page;
+-- "grow": only when they are less than what a page holds.
 function LibraryShelf:buildList(entries, avail, look, piece, fill)
     local body_w = piece and piece.width or self.body_w
     local selecting = self:selecting()
@@ -2286,8 +2329,6 @@ function LibraryShelf:buildList(entries, avail, look, piece, fill)
             slots[#slots + 1] = { kind = e.kind, e }
         end
     end
-    -- (fill: when there are few, they all go on one page and share its height)
-    local few = fill and BookRow.share(look, avail, #slots, line_h)
     -- The number of rows that fits best is chosen, and the covers grow or
     -- shrink a little so those rows fill the page exactly. A row is the cover
     -- plus a margin of 8% of it above and below (about 1.16 x the cover).
@@ -2301,6 +2342,10 @@ function LibraryShelf:buildList(entries, avail, look, piece, fill)
     -- the usual minimum and the rows turn compact (see `compact`).
     rows = math.max(3, rows)
     local row_target = math.floor((avail + line_h) / rows) - line_h
+    local few
+    if fill == "all" or fill == "grow" and #slots < (look == "rows" and rows or BookRow.count(look, avail, line_h)) then
+        few = BookRow.share(look, avail, #slots, line_h)
+    end
     if piece then rows, row_target = #entries, piece.row_h end
     if few and look == "rows" then rows, row_target = #slots, few end
     local thumb_h  = math.floor(row_target / 1.16)
@@ -2634,9 +2679,11 @@ function LibraryShelf:rebuild()
     else
         local function draw(list, room)
             if layoutFor(self:layoutKey()) == "list" then
-                return self:buildList(list, room, kind ~= "actions" and BookRow.look() or "rows", nil, kind == "mixed")
+                return self:buildList(list, room, kind ~= "actions" and BookRow.look() or "rows", nil,
+                    kind == "mixed" and "all" or kind ~= "actions" and "grow" or nil)
             end
-            return self:buildShelves(list, room)
+            return kind == "groups" and self:buildGroupPage(list, room) or kind == "books" and self:buildFewBooks(list, room)
+                or self:buildShelves(list, room)
         end
         if kind == "parts" and layoutFor(self:layoutKey()) == "list" then
             body = RecentParts.list(self, items, avail, BookRow.look())

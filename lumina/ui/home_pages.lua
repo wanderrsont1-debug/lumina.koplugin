@@ -20,6 +20,7 @@
 --   HomePages.choose(shelf)          the sheet with the four
 --   HomePages.set(shelf, id)         changes it
 --   HomePages.shows(shelf, file)     is this book on it? (Recent does not repeat it)
+--   HomePages.frame(w, h)            a Frame with only f.page, f.w and f.h: for f:text, f:lines, f:cover... on another screen
 --
 -- The other two files draw with a Frame, `f`: f.shelf, f.page (a Canvas), f.w x f.h, f.wide (held sideways), f.list, and
 --   f:head(count, action)            the name of the page, with the arrow, and its rule. action: { text, icon, run }, a button
@@ -243,6 +244,9 @@ function HomePages.fill(width, room, gap, n, o)
     end
     return cols, rows, w, h
 end
+
+-- A frame with only its page, for a screen that wants the same text and covers (see group_page.lua).
+function HomePages.frame(w, h) return setmetatable({ page = Canvas.of(w, h), w = w, h = h }, Frame) end
 
 -- ── The page ──
 function HomePages.build(shelf, content, avail, list, draw)

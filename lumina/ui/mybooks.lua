@@ -77,6 +77,7 @@ local LuminaTaps      = require("lumina.ui.taps")
 local LuminaWidgets   = require("lumina.ui.widgets")
 local Rounded         = require("lumina.ui.rounded")
 local BookRow         = require("lumina.ui.book_row")
+local GroupPage       = require("lumina.ui.group_page")
 local BookState       = require("lumina.ui.book_state")
 local Pictures        = require("lumina.ui.pictures")
 local FolderCard      = require("lumina.ui.folder_card")
@@ -301,6 +302,8 @@ function LuminaMyBooks:layoutRows()
         or BookRow.count(L.row_look, L.list_h, L.line_h))
     L.gper_page, L.gslot_h, L.grow_h = rowsOf(math.max(1,
         math.floor((L.list_h + L.line_h) / (Screen:scaleBySize(76) + L.line_h))))
+    -- (few rows are taller, see followFew)
+    if L.few_h then L.row_h, L.slot_h = L.few_h, L.few_h + L.line_h end
 
     -- Grid (Books tab, grid view): 4 covers a row, as many rows as fit down to
     -- the nav bar. A book cell is its cover and, under it, how far
@@ -780,10 +783,35 @@ function LuminaMyBooks:groupCards()
     return LuminaPrefs.groupLook(self.tab ~= "collections") == "sheets"
 end
 
+-- The rows of a list that does not fill a page share its height, so they are taller. Everything in a row depends on it:
+-- it is measured again when it changes. (The number of rows chosen in Settings comes first.)
+function LuminaMyBooks:followFew()
+    local L, h = self.L, nil
+    local chosen = L.row_look == "rows" and rowsPref("library_list_rows", 1, 12)
+    if self.view == "list" and not chosen and #self.list < L.per_page then
+        local usual = math.floor((L.list_h + L.line_h) / L.per_page) - L.line_h
+        h = BookRow.share(L.row_look, L.list_h, #self.list, L.line_h)
+        if h and h <= usual then h = nil end
+    end
+    if h ~= L.few_h then
+        L.few_h = h
+        self:layoutRows()
+    end
+end
+
+-- How the groups of this tab fill the page as cards when there are only a few (see group_page.lua), or nil.
+function LuminaMyBooks:fewGroups()
+    local L = self.L
+    if L.grid_chosen or not self:isGrid() or not self:showsGroups() then return nil end
+    return GroupPage.measure(L.grid_w, L.grid_h, #self.list)
+end
+
 function LuminaMyBooks:perPage()
+    self:followFew()
     if self:isGrid() then
         self:useGridSet()
-        return self.L.grid_per_page
+        local few = self:fewGroups()
+        return few and few.cols * few.rows or self.L.grid_per_page
     end
     return (self:rowSize())
 end
@@ -2497,6 +2525,23 @@ function LuminaMyBooks:gridPlaces(r)
     return CoverRow.fit(widths, L.grid_w, L.grid_gap_x, #widths == L.grid_cols)
 end
 
+-- A few authors, series... as cards that fill the page. As tall as buildGrid.
+function LuminaMyBooks:buildGroupPage(m)
+    local L, groups = self.L, {}
+    for i, item in ipairs(self.page_items) do
+        local titles, first = {}, item.books[1]
+        for k, b in ipairs(item.books) do titles[k] = b.title end
+        groups[i] = {
+            name = item.name, count = #item.books, files = firstFiles(item.books), titles = titles,
+            icon = GroupCard.icon(self.tab), mosaic = self.tab ~= "collections", progress = self:progressOf(item),
+            author = self.tab == "series" and first and first.authors or nil,
+        }
+    end
+    local page, places = GroupPage.draw(L.grid_w, L.grid_h, groups, m)
+    self.grid_cards = places
+    return VerticalGroup:new{ align = "left", VerticalSpan:new{ width = L.grid_top }, page }
+end
+
 -- Grid view: rows of covers. A book is its cover, with nothing on it, and how far
 -- it is under it; an author, a series, a genre or a collection has its picture, and
 -- under it how much of it was read and its name, or is a card (see groupCards).
@@ -2504,6 +2549,7 @@ end
 function LuminaMyBooks:buildGrid()
     local L = self.L
     self.folder_info, self.folder_books = {}, nil
+    self.grid_cards = nil      -- where the cards are, when they fill the page (see gridCellAt)
     if #self.list == 0 then
         return CenterContainer:new{
             dimen = Geom:new{ w = L.grid_w, h = L.grid_h },
@@ -2513,6 +2559,8 @@ function LuminaMyBooks:buildGrid()
             },
         }
     end
+    local few = self:fewGroups()
+    if few then return self:buildGroupPage(few) end
     local grid = VerticalGroup:new{ align = "left", VerticalSpan:new{ width = L.grid_lead } }
     local used = L.grid_lead
     local progress = LuminaPrefs.progressLook()
@@ -2606,10 +2654,21 @@ function LuminaMyBooks:buildGrid()
 end
 
 -- The grid cell under `pos`: its item, its column, its top left corner on
--- screen and its width. nil outside the cells (gaps, empty places).
+-- screen, its width and its height. nil outside the cells (gaps, empty places).
 function LuminaMyBooks:gridCellAt(pos)
     local L = self.L
     if pos.y >= L.y_grid_end then return nil end
+    if self.grid_cards then
+        local x, y = pos.x - L.list_x, pos.y - L.y_list - L.grid_top
+        for i, c in ipairs(self.grid_cards) do
+            if x >= c.x and x <= c.x + c.w and y >= c.y and y <= c.y + c.h then
+                -- (the column only tells which half of the page it is in)
+                return self.page_items[i], c.x + c.w / 2 > L.grid_w / 2 and L.grid_cols or 0,
+                    L.list_x + c.x, L.y_list + L.grid_top + c.y, c.w, c.h
+            end
+        end
+        return nil
+    end
     local rel_x, rel_y = pos.x - L.list_x, pos.y - L.y_list - L.grid_lead
     if rel_x < 0 or rel_y < 0 then return nil end
     local row = math.floor(rel_y / (L.grid_cell_h + L.grid_gap_y))
@@ -2621,7 +2680,7 @@ function LuminaMyBooks:gridCellAt(pos)
         if rel_x >= place.x and rel_x <= place.x + place.w then
             local item = self.page_items[row * L.grid_cols + c]
             if not item then return nil end
-            return item, c - 1, L.list_x + place.x, cell_y, place.w
+            return item, c - 1, L.list_x + place.x, cell_y, place.w, L.grid_cell_h
         end
     end
     return nil
@@ -2629,9 +2688,9 @@ end
 
 -- Where a menu of a whole grid cell (a collection, a folder) points: the cell,
 -- opening to its left or right edge depending on the column.
-function LuminaMyBooks:cellAnchor(col, cell_x, cell_y, cell_w)
+function LuminaMyBooks:cellAnchor(col, cell_x, cell_y, cell_w, cell_h)
     local L = self.L
-    return Geom:new{ x = cell_x, y = cell_y, w = cell_w, h = L.grid_cell_h },
+    return Geom:new{ x = cell_x, y = cell_y, w = cell_w, h = cell_h },
         (col < L.grid_cols / 2) and "left" or "right"
 end
 
@@ -2667,11 +2726,11 @@ end
 
 -- A long-press on a grid book: its book menu.
 function LuminaMyBooks:onGridHold(pos)
-    local item, col, cell_x, cell_y, cell_w = self:gridCellAt(pos)
+    local item, col, cell_x, cell_y, cell_w, cell_h = self:gridCellAt(pos)
     if not item then return end
     if item.is_dir then
         if not self:selecting() then
-            local anchor, align = self:cellAnchor(col, cell_x, cell_y, cell_w)
+            local anchor, align = self:cellAnchor(col, cell_x, cell_y, cell_w, cell_h)
             self:showFolderMenu(item.path, anchor, align)
         end
         return
@@ -2683,7 +2742,7 @@ function LuminaMyBooks:onGridHold(pos)
     if item.books then
         -- a collection: its options, as in the list
         if self.tab == "collections" and not self.group then
-            local anchor, align = self:cellAnchor(col, cell_x, cell_y, cell_w)
+            local anchor, align = self:cellAnchor(col, cell_x, cell_y, cell_w, cell_h)
             self:showCollectionOptions(item, anchor, align)
         end
         return
