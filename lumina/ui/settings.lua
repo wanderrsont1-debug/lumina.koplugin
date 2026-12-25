@@ -231,13 +231,11 @@ local LOOKS = {
     },
     home_folders = {
         title = _("Home tab"), icon = "folder.svg", card = true,
-        desc = _("What the Home tab shows: folders and books together, or something to read and then the folders. The adjust button of Home has it too."),
-        { "mixed", _("Normal"), _("Folders and books together") },
-        { "continue", _("Continue and folders"), _("The books you are reading, and the folders under them") },
+        desc = _("What the Home tab shows, one thing at a time. A tap on the name of the page changes it too."),
+        { "volumes", _("Next volumes"), _("What comes after the books you are reading") },
+        { "folders", _("Folders"), _("Your folders, and a card for the loose books") },
+        { "picks", _("Random picks"), _("Books to begin, and a button to draw others") },
         { "queue", _("My queue"), _("What you will read, in the order you want") },
-        { "series", _("Your series"), _("A card for each series: a tap opens the right volume") },
-        { "quick", _("Quick pick"), _("Four suggestions, each with its reason") },
-        { "folders", _("Folders with the next book"), _("The cover opens the book; the rest, the folder") },
     },
     library_folders = {
         title = _("Folders in the Library"), icon = "folder.svg", card = true,
@@ -1578,20 +1576,16 @@ function LuminaSettings:getPageDefinition(page_id)
                         if LuminaTabs.setFolders(id) then
                             Toast.show(string.format(_("Also turned on: %s"), _("Folders")))
                         end
+                    elseif name == "home_folders" then
+                        if LuminaTabs.setHome(id) then
+                            Toast.show(string.format(_("Also turned on: %s"), _("Folders in the Library")))
+                        end
                     else
                         LuminaPrefs.set(name, id)
                     end
                     if name == "clock_place" or name == "bar_icons" then broadcastChange() end
                     self:refresh()
                 end,
-            }
-        end
-        if name == "home_folders" and LuminaPrefs.choice(name) ~= "mixed" then      -- (they are there already)
-            items[#items + 1] = { section = _("Folders") }
-            items[#items + 1] = {
-                text = _("Books in no folder too"), icon = "my-books.svg", kind = "toggle",
-                setting = "home_loose", default = false,
-                desc = _("On Home, after the folders. Off: these books are only in the Library."),
             }
         end
         local titles = { nav_look = _("Bottom bar"), progress_look = _("Progress on the covers"),

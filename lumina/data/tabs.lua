@@ -13,6 +13,8 @@
 --   Tabs.setFolders(look) how the Files tab shows the folders (library_folders in data/prefs.lua). With the index
 --                         it is called Folders, and it is turned on: true when it was off. Going back turns it
 --                         off again, when that is how it came on
+--   Tabs.setHome(page)    what the Home tab shows (home_folders in data/prefs.lua). When the folders leave it, the
+--                         Files tab is turned on in the same way
 
 local _ = require("lumina.i18n")
 
@@ -123,19 +125,33 @@ function M.move(id, dir)
     return true
 end
 
-function M.setFolders(look)
+-- Turns the Files tab on when `needed`, or off when nothing needs it any more and it was not on before.
+local function filesTab(needed)
     local Prefs = require("lumina.data.prefs")
-    Prefs.set("library_folders", look)
-    if look == "index" then
+    if needed then
         if M.isEnabled("files") or not M.setEnabled("files", true) then return false end
         Prefs.set("files_tab_added", true)
         return true
     end
-    if Prefs.get("files_tab_added") then
+    if Prefs.get("files_tab_added") and Prefs.choice("library_folders") ~= "index" and Prefs.choice("home_folders") == "folders" then
         M.setEnabled("files", false)
         Prefs.set("files_tab_added", false)
     end
     return false
+end
+
+function M.setFolders(look)
+    require("lumina.data.prefs").set("library_folders", look)
+    return filesTab(look == "index")
+end
+
+function M.setHome(page)
+    local Prefs = require("lumina.data.prefs")
+    local before = Prefs.choice("home_folders")
+    Prefs.set("home_folders", page)
+    -- (from one page of books to another nothing changes: the reader may have turned the tab off since)
+    if page ~= "folders" and before ~= "folders" then return false end
+    return filesTab(page ~= "folders")
 end
 
 function M.signature()

@@ -3277,15 +3277,6 @@ msgstr "Séries no estojo"
 msgid "The volumes of a series together in a case, with a numbered trail that shows the ones you read. Tap it to open the series. On Home (not in Recent) and in the Library."
 msgstr "Os volumes de uma série juntos em um estojo, com uma trilha numerada que mostra quais você leu. Toque para abrir a série. No Início (menos em Recentes) e na Biblioteca."
 
-msgid "Folders and books together"
-msgstr "Pastas e livros juntos"
-
-msgid "Continue and folders"
-msgstr "Continuar e pastas"
-
-msgid "The books you are reading, and the folders under them"
-msgstr "Os livros que você está lendo e, embaixo, as pastas"
-
 msgid "Folders in the Library"
 msgstr "Pastas na Biblioteca"
 
@@ -3301,12 +3292,6 @@ msgstr "Índice ao lado dos livros"
 msgid "The folders on the left, always in sight"
 msgstr "As pastas à esquerda, sempre à vista"
 
-msgid "Books in no folder too"
-msgstr "Mostrar também os livros soltos"
-
-msgid "On Home, after the folders. Off: these books are only in the Library."
-msgstr "No Início, depois das pastas. Desligado: esses livros ficam só na Biblioteca."
-
 msgid "Loose books"
 msgstr "Livros soltos"
 
@@ -3315,9 +3300,6 @@ msgstr "1 pasta"
 
 msgid "%d folders"
 msgstr "%d pastas"
-
-msgid "Continue"
-msgstr "Continuar"
 
 msgid "State of the book"
 msgstr "Estado do livro"
@@ -3391,77 +3373,20 @@ msgstr "Uma sombra suave à direita e embaixo de cada capa. No modo noturno, vir
 msgid "Home tab"
 msgstr "Aba Início"
 
-msgid "What the Home tab shows: folders and books together, or something to read and then the folders. The adjust button of Home has it too."
-msgstr "O que a aba Início mostra: pastas e livros juntos, ou algo para ler e depois as pastas. O botão de ajustes do Início também tem essa opção."
-
 msgid "My queue"
 msgstr "Minha fila"
 
 msgid "What you will read, in the order you want"
 msgstr "O que você vai ler, na ordem que quiser"
 
-msgid "Your series"
-msgstr "Suas séries"
-
-msgid "A card for each series: a tap opens the right volume"
-msgstr "Um cartão por série: o toque abre o volume certo"
-
-msgid "Quick pick"
-msgstr "Escolha rápida"
-
-msgid "Four suggestions, each with its reason"
-msgstr "Quatro sugestões, cada uma com o seu motivo"
-
-msgid "Folders with the next book"
-msgstr "Pastas com o próximo livro"
-
-msgid "The cover opens the book; the rest, the folder"
-msgstr "A capa abre o livro; o resto, a pasta"
-
-msgid "Next in each folder"
-msgstr "Próximo da pasta"
-
 msgid "Show in parts"
 msgstr "Mostrar em partes"
-
-msgid "Goes on a series"
-msgstr "Continua a série"
-
-msgid "The shortest"
-msgstr "O mais curto"
-
-msgid "Waiting the longest"
-msgstr "O que mais espera"
-
-msgid "At random"
-msgstr "Sorteado"
 
 msgid "New"
 msgstr "Novo"
 
-msgid "Volume %s"
-msgstr "Volume %s"
-
 msgid "about %d days"
 msgstr "uns %d dias"
-
-msgid "Start reading"
-msgstr "Começar a ler"
-
-msgid "Suggestion"
-msgstr "Sugestão"
-
-msgid "hold a book to add it"
-msgstr "segure um livro para pôr aqui"
-
-msgid "since %s"
-msgstr "desde %s"
-
-msgid "Reading volume %s"
-msgstr "Lendo o volume %s"
-
-msgid "Read volume %s"
-msgstr "Ler o volume %s"
 
 msgid "All read"
 msgstr "Tudo lido"
@@ -3582,3 +3507,63 @@ msgstr "%d em %s"
 
 msgid "books in %d"
 msgstr "livros em %d"
+
+msgid "%d to go"
+msgstr "faltam %d"
+
+msgid "After it"
+msgstr "Depois dele"
+
+msgid "Books to begin, and a button to draw others"
+msgstr "Livros para começar, e um botão para sortear outros"
+
+msgid "Draw others"
+msgstr "Sortear outros"
+
+msgid "Every book that can be begun now was already begun."
+msgstr "Você já começou todos os livros que dá para começar agora."
+
+msgid "Hold a book, anywhere, and choose \"Put in the queue\"."
+msgstr "Segure um livro, em qualquer lugar, e escolha \"Pôr na fila\"."
+
+msgid "Next volumes"
+msgstr "Próximos volumes"
+
+msgid "No book to draw"
+msgstr "Nenhum livro para sortear"
+
+msgid "No series being read"
+msgstr "Nenhuma série em leitura"
+
+msgid "Nothing after what you are reading"
+msgstr "Nada depois do que você está lendo"
+
+msgid "Random picks"
+msgstr "Sorteio"
+
+msgid "Reading %s"
+msgstr "Lendo %s"
+
+msgid "Start a book of a series, and the next volume shows here."
+msgstr "Comece um livro de uma série, e o próximo volume aparece aqui."
+
+msgid "The next volume shows here when it is on this device."
+msgstr "O próximo volume aparece aqui quando estiver neste aparelho."
+
+msgid "What Home shows"
+msgstr "O que mostrar no Início"
+
+msgid "What comes after the books you are reading"
+msgstr "O que vem depois dos livros que você está lendo"
+
+msgid "What the Home tab shows, one thing at a time. A tap on the name of the page changes it too."
+msgstr "O que a aba Início mostra, uma coisa de cada vez. Tocar no nome da página também troca."
+
+msgid "Your folders, and a card for the loose books"
+msgstr "Suas pastas, e um cartão para os livros soltos"
+
+msgid "Your queue is empty"
+msgstr "Sua fila está vazia"
+
+msgid "reading volume %s"
+msgstr "lendo o volume %s"

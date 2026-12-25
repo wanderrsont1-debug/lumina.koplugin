@@ -1,22 +1,26 @@
 -- lumina/data/home_picks.lua — Lumina
--- What the Home tab offers over the folders, or on them (Settings > Home tab, see ui/home_folders.lua): which books, and
--- why. Builds no widgets.
+-- What the pages of the Home tab offer (Settings > Home tab, see ui/home_pages.lua): which books, and why. Builds no
+-- widgets.
 --
 -- Only a book that can be begun now is offered: of a series, the first volume that was not read, when nothing of it is
 -- being read. Two files of the same book (an EPUB and its PDF) count as one.
 --
 --   HomePicks.open()               reads the library once: what the others are asked with (`lib`)
+--   HomePicks.volumes(lib)         -> { { name, now, after } }, how many series are being read. For each of them the book that
+--                                  is being read and the volumes after it that were not, the last one opened first; a
+--                                  series with nothing left after it is counted, but it is not in the list
+--   HomePicks.draw(lib, last, room, seed, seen)
+--                                  -> books, how many there are to choose from: up to `room` of the books that can be begun,
+--                                  at random. last: the files of the last time, which stay where they were (one that was
+--                                  begun gives its place to another). seen: other ones, and not the first `seen` of last
+--   HomePicks.waiting(lib)         -> the books of the reader's queue, in order
 --   HomePicks.queue(lib, room)     -> list, how many are in the queue. list: { file, place, why, volume, seconds }, first
 --                                  the reader's (with place: 1, 2...), then suggestions (without it) up to `room`
---   HomePicks.quick(lib)           -> { { file, pick = "next" | "shortest" | "waiting" | "random", since, seconds } }, one
---                                  for each reason that has a book
---   HomePicks.series(lib, room)    -> { { name, members, file, volume, status, percent, seconds } }: the series that are
---                                  not over, the ones with something read first. members: { file, status, percent, label }
---   HomePicks.folder(lib, files)   -> { file, title, status, percent, seconds }, the one to go on with in a folder, or nil
---                                  when all were read; and how many were read. files: by volume
+--   HomePicks.time(lib, books)     sets b.seconds in these: about how long each takes (see reading_time.lua), or nil
 --
+-- The books are entries of the library (see data/mybooks.lua).
 -- why: "next" (the volume before it was read), "new" (it came in the last month), "later" (the volume before it is being
--- read) or "unread". seconds: about how long it takes (see reading_time.lua), or nil.
+-- read) or "unread".
 
 local MyBooksData = require("lumina.data.mybooks")
 local Queue       = require("lumina.data.queue")
@@ -26,7 +30,6 @@ local HomePicks = {}
 
 local DAY = 86400
 local NEW = 30 * DAY
-local MEASURING = 0.4            -- seconds to look for the shortest book, each time (what was measured is kept)
 
 local BEST = { finished = 4, reading = 3, onhold = 2, unread = 1 }
 
@@ -90,6 +93,38 @@ function HomePicks.open()
     return lib
 end
 
+function HomePicks.volumes(lib)
+    local out, reading = {}, 0
+    for _i, s in ipairs(lib.series) do
+        local open = {}
+        for at, b in ipairs(s.volumes) do
+            if b.status == "reading" then open[#open + 1] = { at = at, opened = lib.opened[b.file] or 0 } end
+        end
+        if open[1] then reading = reading + 1 end
+        -- (two volumes at the same time: the last one opened, if there is something after it)
+        table.sort(open, function(a, b)
+            if a.opened ~= b.opened then return a.opened > b.opened end
+            return a.at > b.at
+        end)
+        for _j, o in ipairs(open) do
+            local after = {}
+            for i = o.at + 1, #s.volumes do
+                local b = s.volumes[i]
+                if b.status == "unread" or b.status == "onhold" then after[#after + 1] = b end
+            end
+            if after[1] then
+                out[#out + 1] = { name = s.name, key = s.key, now = s.volumes[o.at], after = after, opened = o.opened }
+                break
+            end
+        end
+    end
+    table.sort(out, function(a, b)
+        if a.opened ~= b.opened then return a.opened > b.opened end
+        return a.key < b.key
+    end)
+    return out, reading
+end
+
 -- The books that can be begun, by why (see the top): nexts and later as the series come, the last one opened first;
 -- fresh, the ones with nothing before them, the last to come first.
 local function ready(lib)
@@ -136,6 +171,21 @@ local function bookOf(lib, file)
     return lib.by_real[file] or MyBooksData.entryOf(file)      -- (or it is of another folder)
 end
 
+function HomePicks.time(lib, books) return ReadingTime.fill(books, lib.books) end
+
+function HomePicks.waiting(lib)
+    local out, seen = {}, {}
+    for _i, file in ipairs(Queue.waiting()) do
+        local b = bookOf(lib, file)
+        local same = sameBook(b)
+        if not (seen[b.file] or seen[same]) then
+            seen[b.file], seen[same] = true, true
+            out[#out + 1] = b
+        end
+    end
+    return out
+end
+
 function HomePicks.queue(lib, room)
     local nexts, fresh, later = ready(lib)
     local why = {}
@@ -149,12 +199,9 @@ function HomePicks.queue(lib, room)
         out[#out + 1] = { file = b.file, place = place, why = reason, volume = label(b.series_index) }
         books[#books + 1] = b
     end
-    for _i, file in ipairs(Queue.waiting()) do
-        local b = bookOf(lib, file)
-        if not seen[b.file] then
-            total = total + 1
-            add(b, total, why[b.file] or (b.series_index and "later") or nil)
-        end
+    for _i, b in ipairs(HomePicks.waiting(lib)) do
+        total = total + 1
+        add(b, total, why[b.file] or (b.series_index and "later") or nil)
     end
     local function suggest(list, reason)
         for _i, b in ipairs(list) do
@@ -171,102 +218,49 @@ function HomePicks.queue(lib, room)
     return out, total
 end
 
--- The same number for the same book on the same day, and no other way to guess it: a book drawn from a hat a day.
-local function drawn(file, day)
-    local n = day % 65521
-    for i = 1, #file do n = (n * 131 + file:byte(i)) % 1000003 end
-    return (n * 7919) % 1000003
+-- In an order that depends only on `seed` (a whole number).
+local function shuffled(list, seed)
+    table.sort(list, byPath)
+    seed = math.floor(seed) % 2147483646 + 1
+    for i = #list, 2, -1 do
+        seed = seed * 16807 % 2147483647
+        local j = seed % i + 1
+        list[i], list[j] = list[j], list[i]
+    end
+    return list
 end
 
-function HomePicks.quick(lib)
+function HomePicks.draw(lib, last, room, seed, seen)
     local nexts, fresh = ready(lib)
-    local all = {}
-    for _i, b in ipairs(nexts) do all[#all + 1] = b end
-    for _i, b in ipairs(fresh) do all[#all + 1] = b end
-    local out, books, used = {}, {}, {}
-    local function take(pick, b)
-        if not b then return end
-        used[b] = true
-        out[#out + 1] = { file = b.file, pick = pick, since = pick == "waiting" and b.mtime or nil }
-        books[#books + 1] = b
+    local all, by_file = {}, {}
+    for _i, list in ipairs({ nexts, fresh }) do
+        for _j, b in ipairs(list) do all[#all + 1], by_file[b.file] = b, b end
     end
-    -- The one with the least of something, among those not taken yet.
-    local function least(value)
-        local best, best_value
-        for _i, b in ipairs(all) do
-            local v = not used[b] and value(b)
-            if v and (not best or v < best_value or (v == best_value and byPath(b, best))) then best, best_value = b, v end
-        end
-        return best
-    end
-    take("next", nexts[1])
-    ReadingTime.fill(all, lib.books, MEASURING)
-    take("shortest", least(function(b) return b.seconds end))
-    take("waiting", least(function(b) return b.mtime > 0 and b.mtime end))
-    local today = os.date("*t", lib.now)
-    today.hour = 12
-    local day = math.floor(os.time(today) / DAY)
-    take("random", least(function(b) return drawn(b.file, day) end))
-    ReadingTime.fill(books, lib.books)
-    for i, b in ipairs(books) do out[i].seconds = b.seconds end
-    return out
-end
-
--- Of books in order, the one to go on with: what is being read, then what was left, then the first not begun.
-local function toOpen(list)
-    for _i, want in ipairs({ "reading", "onhold", "unread" }) do
-        for _j, b in ipairs(list) do if b.status == want then return b end end
-    end
-    return nil
-end
-
-function HomePicks.series(lib, room)
-    local out, books, total = {}, {}, 0
-    for _i, s in ipairs(lib.series) do
-        local b = #s.volumes > 1 and toOpen(s.volumes)
-        if b then total = total + 1 end
-        if b and #out < room then
-            local members = {}
-            for i, m in ipairs(s.volumes) do
-                members[i] = { file = m.file, status = m.status, percent = m.percent, label = label(m.series_index) }
-            end
-            out[#out + 1] = { name = s.name, members = members, file = b.file, volume = label(b.series_index),
-                status = b.status, percent = b.percent }
-            books[#books + 1] = b
+    local was, kept, used = {}, {}, {}
+    for i, file in ipairs(last) do
+        if not seen then
+            was[file] = true
+            if i <= room and by_file[file] then kept[i], used[file] = by_file[file], true end
+        elseif i <= seen then
+            was[file] = true
         end
     end
-    ReadingTime.fill(books, lib.books)
-    for i, b in ipairs(books) do out[i].seconds = b.seconds end
-    return out, total
-end
-
-function HomePicks.folder(lib, files)
-    local list, read = {}, 0
-    for _i, file in ipairs(files) do
-        local b = lib.by_file[file]
-        if b then
-            list[#list + 1] = b
-            if b.status == "finished" then read = read + 1 end
+    -- the new ones first; then, when there are not enough, the ones that were there
+    local news, olds = {}, {}
+    for _i, b in ipairs(shuffled(all, seed)) do
+        if not used[b.file] then table.insert(was[b.file] and olds or news, b) end
+    end
+    local out, last_kept = {}, room
+    for i = 1, room do
+        local b = kept[i] or table.remove(news, 1) or table.remove(olds, 1)
+        -- (no other one is left: the last of them takes the place, so the rest do not move)
+        while not b and last_kept > i do
+            b, kept[last_kept] = kept[last_kept], nil
+            last_kept = last_kept - 1
         end
+        if b then out[#out + 1] = b end
     end
-    local done = {}
-    for _i, b in ipairs(list) do if b.status == "finished" then done[sameBook(b)] = true end end
-    for i = #list, 1, -1 do
-        if list[i].status == "unread" and done[sameBook(list[i])] then table.remove(list, i) end
-    end
-    local b = toOpen(list)
-    if not b then return nil, read end
-    -- An author has more than one series: the one that was begun goes on, before the first book of another.
-    for i = 2, b.status == "unread" and #list or 0 do
-        local last, this = list[i - 1], list[i]
-        if this.status == "unread" and last.status == "finished" and this.series and last.series
-            and this.series:lower() == last.series:lower() then
-            b = this
-            break
-        end
-    end
-    if b.status == "unread" then ReadingTime.fill({ b }, lib.books) end
-    return { file = b.file, title = b.title, status = b.status, percent = b.percent, seconds = b.seconds }, read
+    return out, #all
 end
 
 return HomePicks

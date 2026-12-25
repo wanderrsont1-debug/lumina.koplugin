@@ -84,7 +84,7 @@ for _i, c in ipairs({
     { "progress_show", false }, { "group_look", "sheets" }, { "group_look", "mosaic" },
     { "group_look", "pile" }, { "group_look", "four" }, { "group_look", "fan" }, { "group_look", "box" }, { "group_look", "plain" },
     { "list_look", "dense" }, { "list_look", "roomy" }, { "group_show", false }, { "series_case", true },
-    { "home_folders", "continue" }, { "home_loose", true }, { "state_look", "signs" }, { "state_look", "words" },
+    { "home_folders", "volumes" }, { "home_folders", "picks" }, { "home_folders", "queue" }, { "state_look", "signs" }, { "state_look", "words" },
 }) do
     saved(nil)
     Prefs.set(c[1], c[2])
@@ -144,7 +144,7 @@ for setting, block in source:match("local LOOKS = (%b{})"):gmatch("([%w_]+) = (%
             or drawings:find('bar("' .. id .. '"', 1, true), "no drawing for " .. id)
     end
     local count = { top_look = 2, clock_look = 2, clock_place = 2, bar_icons = 2, group_look = 8, cover_look = 2,
-        home_folders = 6, library_folders = 2, outline_look = 2 }
+        home_folders = 4, library_folders = 2, outline_look = 2 }
     assert(n == (count[setting] or 3), setting .. " has all its choices")
 end
 
@@ -162,5 +162,22 @@ do
     assert(not Tabs.setFolders("index"))
     Tabs.setFolders("inside")
     assert(Tabs.isEnabled("files"), "it was on before the index: it stays")
+
+    -- The same when the folders leave the Home tab.
+    saved({})
+    assert(Prefs.choice("home_folders") == "folders", "the folders, until something is chosen")
+    Tabs.setEnabled("files", false)
+    assert(Tabs.setHome("picks") and Tabs.isEnabled("files") and Prefs.choice("home_folders") == "picks", "the folders are in the Library then")
+    Tabs.setFolders("index")
+    Tabs.setFolders("inside")
+    assert(Tabs.isEnabled("files"), "Home still has no folders")
+    Tabs.setEnabled("files", false)
+    assert(not Tabs.setHome("queue") and not Tabs.isEnabled("files"), "the reader turned it off: from one page of books to another it stays so")
+    Tabs.setEnabled("files", true)
+    Tabs.setFolders("index")
+    Tabs.setHome("folders")
+    assert(Tabs.isEnabled("files"), "the index needs it")
+    Tabs.setFolders("inside")
+    assert(not Tabs.isEnabled("files"), "nothing needs it any more")
 end
 print("ok")

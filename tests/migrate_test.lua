@@ -35,6 +35,23 @@ d.lumina_mybooks_view = nil
 Migrate.settings()
 assert(d.lumina_mybooks_view == nil, "the copy is made once")
 
+-- The Home tab: what was over the folders is a page of its own, once.
+package.preload["lumina.i18n"] = function() return function(t) return t end end
+for old, new in pairs({ continue = "volumes", series = "volumes", quick = "picks", queue = "queue", mixed = "folders", folders = "folders" }) do
+    G_reader_settings = store{ lumina_settings = { home_folders = old, home_loose = true, cover_rows = 3 }, lumina_library_tabs = { { id = "files", enabled = false } } }
+    Migrate.home()
+    local Prefs, Tabs = require("lumina.data.prefs"), require("lumina.data.tabs")
+    assert(Prefs.choice("home_folders") == new, old .. " is " .. tostring(Prefs.choice("home_folders")))
+    assert(G_reader_settings.data.lumina_settings.home_loose == nil and Prefs.get("cover_rows") == 3)
+    assert(Tabs.isEnabled("files") == (new ~= "folders"), "the folders are still somewhere: " .. old)
+    Tabs.setHome("folders")
+    Migrate.home()
+    assert(Prefs.choice("home_folders") == "folders", "what is chosen later stays")
+end
+G_reader_settings = store{}
+Migrate.home()
+assert(G_reader_settings.data.lumina_settings == nil)
+
 local ds = store{ kikome_stable = "metadata", kikome_pages_orig = false, kikome_chapter_left = { pages = 4 } }
 assert(Migrate.read(ds, "chapter_left").pages == 4 and ds.data.lumina_migrated == nil, "read must not write")
 Migrate.book(ds)

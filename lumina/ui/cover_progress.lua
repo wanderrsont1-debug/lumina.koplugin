@@ -112,7 +112,7 @@ function Seal:paintTo(bb, x, y)
 end
 
 -- ── The number of a book in the queue ──
--- Black with a white edge, in the same corner (see home_tops.lua): CoverBadge.Overlay takes it as its `more`.
+-- Black with a white edge, in the same corner (see home_pages.lua): CoverBadge.Overlay takes it as its `more`.
 local NUMBER = 24       -- dp
 
 local Number = Widget:extend{ n = 1 }

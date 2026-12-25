@@ -161,41 +161,32 @@ do
     repeated("tags", tags)
     repeated("signs", signs)
     repeated("words", words)
-    -- the folders: cards and covers; covers and then tiles; a folder with books; an index beside the books
-    local mixed, continue, index = {}, {}, {}
+    -- the Home tab: cards with a cover and how far the book before it is; folders with their covers; covers alone; and the
+    -- first of the queue, large, with the others beside it
+    local volumes, folders, picks, queue, index = {}, {}, {}, {}, {}
     for i = 0, 3 do
-        local x = 10 + i * 21
-        add(mixed, { x, 26, 17, 48, i < 2 and EDGE or MID })
-        if i < 2 then add(mixed, { x, 56, 17, 18, WHITE }, { x + 3, 61, 10, 4, BLACK }) end
-        if i < 3 then add(continue, { 10 + i * 17, 17, 13, 32, i == 0 and BLACK or MID }) end
-        add(continue, { 10 + i % 2 * 41, 56 + math.floor(i / 2) * 15, 38, 12, WHITE }, { 13 + i % 2 * 41, 60 + math.floor(i / 2) * 15, 20, 4, MID })
+        local x, y = 10 + i % 2 * 41, 17 + math.floor(i / 2) * 34
+        add(volumes, { x, y, 38, 31, WHITE }, { x + 3, y + 3, 11, 19, MID }, { x + 17, y + 4, 17, 4, BLACK }, { x + 17, y + 12, 11, 3, PALE },
+            { x + 3, y + 25, 32, 3, PALE, true }, { x + 3, y + 25, 24 - i * 6, 3, BLACK, true })
+        add(index, { 12, 37 + i * 12, 18, 4, MID })
     end
+    for i = 0, 5 do
+        local x, y = 10 + i % 3 * 27.5, 17 + math.floor(i / 3) * 34
+        add(folders, { x, y, 24.5, 31, WHITE }, { x + 11, y + 4, 9, 16, PALE }, { x + 7, y + 3.5, 9, 17, EDGE }, { x + 3, y + 3, 9.5, 18, MID },
+            { x + 3, y + 24, 15, 4, BLACK })
+        add(queue, { 41 + i % 3 * 17, y, 13, 26, i < 5 and MID or EDGE })
+        add(index, { 47 + i % 3 * 15, 18 + math.floor(i / 3) * 34, 12, 30, i % 2 == 0 and MID or EDGE })
+    end
+    for i = 0, 9 do
+        local x, y = 10 + i % 5 * 16.6, 17 + math.floor(i / 5) * 34
+        add(picks, { x, y, 13, 23, i % 3 == 0 and BLACK or i % 3 == 1 and MID or EDGE }, { x, y + 26, 9, 3, BLACK })
+    end
+    add(queue, { 10, 17, 27, 50, BLACK }, { 10, 71, 20, 4, BLACK }, { 10, 79, 12, 3, MID })
     add(index, { 9, 18, 28, 13, BLACK, false }, { 12, 22.5, 16, 4, WHITE }, { 41, 17, 1, 66, EDGE })
-    for i = 0, 3 do add(index, { 12, 37 + i * 12, 18, 4, MID }) end
-    for i = 0, 5 do add(index, { 47 + i % 3 * 15, 18 + math.floor(i / 3) * 34, 12, 30, i % 2 == 0 and MID or EDGE }) end
-    repeated("mixed", mixed)
-    repeated("continue", continue)
-    -- and the others of the Home tab: something on top, and the tiles of the folders
-    local queue, series, quick, folders = {}, {}, {}, {}
-    for i = 0, 3 do
-        local x, y = 10 + i % 2 * 41, math.floor(i / 2)
-        for _i, list in ipairs({ queue, series, quick }) do
-            add(list, { x, 57 + y * 15, 38, 12, WHITE }, { x + 3, 61 + y * 15, 20, 4, MID })
-        end
-        add(quick, { 10 + i * 21, 17, 15, 26, i == 0 and BLACK or MID }, { 10 + i * 21, 47, 13, 4, BLACK })
-        add(folders, { x, 17 + y * 34, 38, 31, WHITE }, { x + 3, 21 + y * 34, 11, 23, MID },
-            { x + 17, 22 + y * 34, 16, 4, BLACK }, { x + 17, 30 + y * 34, 11, 3, PALE }, { x + 17, 40 + y * 34, 14, 4, BLACK })
-        if i < 2 then
-            add(series, { x, 17, 38, 34, WHITE }, { x + 3, 21, 11, 26, MID }, { x + 17, 23, 16, 4, BLACK })
-            for k = 0, 2 do add(series, { x + 17 + k * 6, 33, 5, 7.5, k <= i and BLACK or PALE, true }) end
-        end
-        if i > 0 then add(queue, { 40 + i * 17, 21, 13, 26, i < 3 and MID or EDGE }) end
-    end
-    add(queue, { 10, 17, 19, 35, BLACK }, { 33, 21, 17, 4, BLACK }, { 33, 30, 12, 3, MID }, { 33, 44, 12, 4, BLACK })
-    repeated("queue", queue)
-    repeated("series", series)
-    repeated("quick", quick)
+    repeated("volumes", volumes)
     repeated("folders", folders)
+    repeated("picks", picks)
+    repeated("queue", queue)
     repeated("index", index)
     repeated("inside", { { 18, 18, 24, 12, MID }, { 18, 24, 64, 58, MID }, { 25, 36, 14, 34, WHITE }, { 43, 36, 14, 34, PALE }, { 61, 36, 14, 34, WHITE } })
 end

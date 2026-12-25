@@ -2,9 +2,9 @@
 -- A small take on Bookshelf: tabs along the top (Home, Library, Series,
 -- Authors) and, under them, covers standing on wooden shelves.
 --
---   Home         the file browser: your home folder, with folders as cards
---                and books on shelves; it never goes above the home folder. Or
---                something to read and the folders (home_folders.lua)
+--   Home         one thing at a time (home_pages.lua): your folders, the next volumes of
+--                what you are reading, a few picks or your queue. Inside a folder it is
+--                a file browser that never goes above the home folder
 --   Recent       the books you opened, the last one first; or in parts, with
 --                what you are reading apart from the rest (recent_parts.lua)
 --   Library      every book, newest file first
@@ -72,8 +72,7 @@ local RecentParts     = require("lumina.ui.recent_parts")
 local Rounded         = require("lumina.ui.rounded")
 local Chips           = require("lumina.data.chips")
 local Folders         = require("lumina.data.folders")
-local HomeFolders     = require("lumina.ui.home_folders")
-local HomeTops        = require("lumina.ui.home_tops")
+local HomePages       = require("lumina.ui.home_pages")
 local Canvas          = require("lumina.ui.canvas")
 local CustomActions   = require("lumina.data.custom_actions")
 local ActionIcon      = require("lumina.ui.action_icon")
@@ -424,6 +423,7 @@ local LibraryShelf = Widget:extend{
     files = {},
     onTapFile = nil,
     onHoldFile = nil,
+    onTapDetails = nil,      -- (a book whose page is what a tap opens: the next volumes of Home)
     state = nil,  -- { tab, page, drill = { kind, name } } to pick up where it was
 }
 
@@ -465,7 +465,8 @@ function LibraryShelf:init()
     if st.view and not st.views then self.views[self.tab] = st.view end      -- older saved state
     if self.tab == "recent" then self.tab = "home"; self.views.home = "recent" end  -- older saved state
     self.page = st.page or 1
-    self.path = st.path
+    self.path, self.loose = st.path, st.loose
+    self.home_page = st.home_page
     self.back_pages = st.back_pages or {}   -- the page Back returns to, by folder ("" for the groups of a chip)
     if not self:chipOn(self.tab) then
         -- The open chip was turned off in Settings: open the first one on.
@@ -545,7 +546,7 @@ function LibraryShelf:getState()
     return {
         tab = self.tab, views = self.views, alphas = self.alphas, langs = self.langs,
         statuses = self.statuses, kinds = self.kinds, shown = self.shown,
-        page = self.page, path = self.path, back_pages = self.back_pages,
+        page = self.page, path = self.path, loose = self.loose, home_page = self.home_page, back_pages = self.back_pages,
         drill = drill and { kind = drill.kind, name = drill.name, case = drill.case, from = drill.from, parent = parent } or nil,
     }
 end
@@ -665,9 +666,30 @@ local function baseName(path)
     return path:match("([^/]+)$") or path
 end
 
+-- What the Home chip shows: one of the pages of home_pages.lua or, while books are being selected or are waiting to be pasted,
+-- the "files": then every folder is there, one inside the other, and the books of each.
+function LibraryShelf:homePage()
+    if Clipboard.isSelecting() or Clipboard.hasBoard() then return "files" end
+    return LuminaPrefs.choice("home_folders")
+end
+
+-- After a change of page: only the folders can be open at another place than their start, and what is on the first page of one
+-- is not on the same page of another.
+function LibraryShelf:followHomePage()
+    local page, root = self:homePage(), self:rootDir()
+    local at_start = not self.loose and (self.path == nil or self.path == root)
+    if page ~= "files" and page ~= "folders" and not at_start then
+        self.path, self.loose, at_start = root, nil, true
+        self.page = 1
+    end
+    if self.home_page and self.home_page ~= page and at_start then self.page = 1 end
+    self.home_page = page
+end
+
 -- The current folder's subfolders and books, from the library scan (so only
 -- folders that hold books appear, and nothing is read from disk here).
 function LibraryShelf:computeFolder()
+    self:followHomePage()
     local root = self:rootDir()
     local path = self.path
     if not path or path:sub(1, #root) ~= root then path = root end
@@ -691,7 +713,7 @@ function LibraryShelf:computeFolder()
             end
         end
     end
-    if HomeFolders.on() then
+    if self:homePage() ~= "files" then
         -- (with the folder its books are in, when there is only that one inside, and the books by volume)
         folders = Folders.split(path, self.files or {}, function(file) return readMeta(file).series_index end)
     end
@@ -701,6 +723,7 @@ function LibraryShelf:computeFolder()
         if fa ~= fb then return fa < fb end
         return a < b
     end)
+    if self.loose then folders, total = {}, #books end
     self.folder_total = total
     return { folders = folders, books = books }
 end
@@ -740,7 +763,7 @@ function LibraryShelf:recentsList()
     -- (its part of Recent is not there: a book that was on hold stays in its own)
     if self.parts and not self.parts.reading then return files end
     -- (it is on the Home tab already)
-    if next_file and self:chipOn("folders") and HomeTops.shows(self, next_file) then return files end
+    if next_file and self:chipOn("folders") and HomePages.shows(self, next_file) then return files end
     if next_file and #files > 0 then
         for i = #files, 2, -1 do
             if files[i] == next_file then table.remove(files, i) end
@@ -1072,7 +1095,7 @@ end
 function LibraryShelf:setTab(id)
     -- The selection survives only a tap on Home (Files) while already on it.
     if id ~= "folders" or self.tab ~= "folders" then Clipboard.exitSelect() end
-    self.tab, self.drill, self.page, self.path = id, nil, 1, nil
+    self.tab, self.drill, self.page, self.path, self.loose = id, nil, 1, nil, nil
     G_reader_settings:saveSetting(TAB_KEY, id)
     self.back_pages = {}
     self:rebuild()
@@ -1099,9 +1122,9 @@ function LibraryShelf:hasFolders()
     return false
 end
 
--- The home folder is open and it shows something to read and the folders (see home_folders.lua).
-function LibraryShelf:showsContinue()
-    return self:inFiles() and (self.path == nil or self.path == self:rootDir()) and HomeFolders.on()
+-- The Home chip is at its start, with one of its pages (see home_pages.lua) and not inside a folder.
+function LibraryShelf:onHomePage()
+    return self:inFiles() and not self.loose and (self.path == nil or self.path == self:rootDir()) and self:homePage() ~= "files"
 end
 
 -- Inside a real collection of the Collections chip. "Uncollected" is not one.
@@ -1231,9 +1254,11 @@ function LibraryShelf:openGroup(group)
         return
     end
     self.back_pages[self.path or ""] = self.page
-    if group.path then  -- a folder (the selection goes on inside it)
+    if group.loose then  -- (the card of the books that are in no folder)
+        self.loose, self.page = true, 1
+    elseif group.path then  -- a folder (the selection goes on inside it)
         self.path, self.page = group.path, 1
-        if HomeFolders.on() then self.path = Folders.through(group.path, self.files or {}) end
+        if self:homePage() ~= "files" then self.path = Folders.through(group.path, self.files or {}) end
     else
         Clipboard.exitSelect()
         self.drill = { kind = self.tab, name = group.name, files = group.files, no_collection = group.no_collection }
@@ -1259,11 +1284,13 @@ function LibraryShelf:goBack()
     if self.drill then
         Clipboard.exitSelect()
         self.drill = nil
+    elseif self.loose then
+        self.loose = nil
     elseif self.tab == "folders" and self.path then
         local root = self:rootDir()
         local parent = self.path:match("^(.*)/[^/]+$")
         if not parent or #parent < #root then parent = root end
-        if HomeFolders.on() then parent = Folders.up(root, self.path, self.files or {}) end
+        if self:homePage() ~= "files" then parent = Folders.up(root, self.path, self.files or {}) end
         self.path = parent
     end
     self.page = self.back_pages[self.path or ""] or 1
@@ -1292,8 +1319,8 @@ function LibraryShelf:openLayoutMenu(_anchor)
     end
     ViewSheet.show{
         on_clear = function() self:clearSortAndFilters() end,
-        -- (with the folders alone on the page, there is nothing to put in order)
-        arranges = function() return not self:showsContinue() or LuminaPrefs.get("home_loose") or not self:hasFolders() end,
+        -- (the pages of Home have their own order and their own books, but the folders when there are none: then, all of them)
+        arranges = function() return not self:onHomePage() or self:homePage() == "folders" and not self:hasFolders() end,
         layout = {
             selected = layoutFor(self:layoutKey()),
             on_pick = function(id)
@@ -1307,8 +1334,14 @@ function LibraryShelf:openLayoutMenu(_anchor)
                 -- (only the shelf changed: Home does not have to be built again for it)
                 if self.home then self.home.shelf_sig = LuminaPrefs.shelfSignature() end
             end,
+            formats = function() return not self:onHomePage() or self:homePage() == "folders" end,
             cases = self:hasCases() or (self.drill ~= nil and self.drill.case ~= nil),
-            folders = self:inFiles() and "home_folders" or nil,
+            folders = self:inFiles() and self:homePage() ~= "files" and "home_folders" or nil,
+            on_page = function(id)
+                -- (from its start, also when a folder is open)
+                self.path, self.loose, self.page = nil, nil, 1
+                HomePages.set(self, id)
+            end,
             all = {
                 is_on = function() return allHave(layoutFor(self:layoutKey())) end,
                 on_pick = function() setAll(layoutFor(self:layoutKey())) end,
@@ -1658,9 +1691,11 @@ function LibraryShelf:buildHeader(w)
     local title, count, trail
     if self.drill then
         title, count = shownName(self.drill.name, self.drill.kind), #self.drill.files
+    elseif self.tab == "folders" and self.loose then
+        title, count = _("Loose books"), self.folder_total or 0
     elseif self.tab == "folders" and self.path and self.path ~= self:rootDir() then
         title, count = flipArticle(baseName(self.path)), self.folder_total or 0
-        if HomeFolders.on() then trail = Folders.trail(self:rootDir(), self.path) end
+        trail = Folders.trail(self:rootDir(), self.path)
     else
         return nil
     end
@@ -2544,7 +2579,9 @@ function LibraryShelf:rebuild()
         items = SeriesCase.gather(items, seriesOf)
     end
     local entries = toEntries(kind, items)
-    local empty = (#entries == 0)
+    -- (the pages of Home with books have theirs, whatever the home folder has)
+    local own = kind == "mixed" and self:onHomePage() and self:homePage() ~= "folders" and #(self.files or {}) > 0
+    local empty = (#entries == 0) and not own
 
     local body
     local t_body = LuminaPerf.start()
@@ -2588,8 +2625,8 @@ function LibraryShelf:rebuild()
         end
         if kind == "parts" and layoutFor(self:layoutKey()) == "list" then
             body = RecentParts.list(self, items, avail, BookRow.look())
-        elseif kind == "mixed" and self:showsContinue() and (items.folders[1] or HomeFolders.needsNoFolder()) then
-            body = HomeFolders.build(self, items, avail, function(books, room) return draw(toEntries("books", books), room) end)
+        elseif kind == "mixed" and self:onHomePage() then
+            body = HomePages.build(self, items, avail, layoutFor(self:layoutKey()) == "list", draw)
         else
             body = draw(entries, avail)
         end
@@ -2678,14 +2715,17 @@ function LibraryShelf:openMoreMenu(anchor)
         if not Clipboard.hasBoard() then
             items[#items + 1] = { text = _("Select"), icon = { "crop", "square-dot" }, action = enterSelect }
         end
-        items[#items + 1] = { text = _("New Folder"), icon = { "Folder", "folder" },
-            action = function() self:libraryHost():newFolder() end }
-        -- Move to <folder> (the Library's plus of the Files tab): books go into
-        -- the folder that is open.
-        local folder = self:libraryHost():currentFolder()
-        items[#items + 1] = { text = string.format(_("Move to %s"), folder:match("([^/]+)/*$") or folder),
-            icon = "plus",
-            action = function() self:libraryHost():moveToFolder() end }
+        -- (the pages of Home with books on them have no folder open)
+        if self:homePage() == "files" or self:homePage() == "folders" then
+            items[#items + 1] = { text = _("New Folder"), icon = { "Folder", "folder" },
+                action = function() self:libraryHost():newFolder() end }
+            -- Move to <folder> (the Library's plus of the Files tab): books go into
+            -- the folder that is open.
+            local folder = self:libraryHost():currentFolder()
+            items[#items + 1] = { text = string.format(_("Move to %s"), folder:match("([^/]+)/*$") or folder),
+                icon = "plus",
+                action = function() self:libraryHost():moveToFolder() end }
+        end
         if Clipboard.hasBoard() then
             local board = Clipboard.board()
             items[#items + 1] = { text = string.format(_("Paste here (%d)"), #board.paths),
@@ -3048,6 +3088,11 @@ function LibraryShelf:registerTaps()
                 else
                     parkHold(home, "shelf_grid_hold_" .. i)
                 end
+            elseif kind == "run" then
+                LuminaTaps.add(home, "shelf_grid_" .. i, x, y, w, h, function(ges)
+                    if not self:pagerTap(ges) then item() end
+                end)
+                parkHold(home, "shelf_grid_hold_" .. i)
             elseif kind == "actions" then
                 LuminaTaps.add(home, "shelf_grid_" .. i, x, y, w, h, function(ges)
                     if not self:pagerTap(ges) then self:tapAction(item) end
@@ -3064,13 +3109,14 @@ function LibraryShelf:registerTaps()
                     if self:pagerTap(ges) then return end
                     -- selection mode: a tap anywhere on a book ticks it
                     if self:selecting() then self:toggleSelect(item) return end
+                    if kind == "details" then self.onTapDetails(item) return end
                     if self.onTapFile then self.onTapFile(item) end
                 end)
                 LuminaTaps.hold(home, "shelf_grid_hold_" .. i, x, y, w, h, function()
                     local anchor = Geom:new{ x = x, y = y, w = w, h = h }
                     if self:selecting() then self:toggleSelect(item) return end
-                    -- (a book to continue with is in a folder: it is not for the actions of this one)
-                    if kind ~= "reading" and (self:inFiles() or self:inCollection() or self:inUncollected()) then
+                    -- (the ones on the pages of Home are in any folder: they are not for the actions of this one)
+                    if kind == "books" and (self:inFiles() or self:inCollection() or self:inUncollected()) then
                         self:holdBook(item, anchor)
                     elseif self.onHoldFile then
                         self.onHoldFile(item, anchor)

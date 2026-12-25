@@ -1,7 +1,7 @@
 -- lumina/data/folders.lua — Lumina
 -- How the books are kept in folders, worked out from their paths alone (nothing is read from the disk here), for the
--- two ways of showing the folders that are not one inside the other: "Continue and folders" on Home
--- (ui/home_folders.lua) and the index of the Library (ui/folder_index.lua).
+-- two ways of showing the folders that are not one inside the other: the ones of the Home tab (ui/home_folders.lua) and
+-- the index of the Library (ui/folder_index.lua).
 --
 -- In both, a folder that holds nothing but another folder (Author / Series / books) is gone through: opening the
 -- author shows the books, and Back returns to where the author was.

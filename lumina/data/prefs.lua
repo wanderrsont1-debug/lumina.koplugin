@@ -65,13 +65,11 @@ local DEFAULTS = {
     cover_shadow       = false,          -- a light shadow at the right of a cover and under it
     corner_look        = "middle",       -- the round corners: "little", "middle" or "much"
     -- The folders (Settings > Appearance > Folders):
-    -- The Home chip (Settings > Home tab, see ui/home_folders.lua): folders and books "mixed"; or the folders, and over them
-    -- what to "continue" with, the reader's "queue", a "quick" pick or the "series"; or the "folders" with the book to go
-    -- on with in each.
-    home_folders       = "mixed",
-    home_loose         = false,          -- (not with "mixed") the books that are in no folder too
+    -- The Home chip (Settings > Home tab, see ui/home_pages.lua) shows one thing: the "folders", the next "volumes" of what is
+    -- being read, some "picks" at random or the reader's "queue".
+    home_folders       = "folders",
     library_folders    = "inside",       -- the Files tab of the Library: one folder "inside" the other, or an "index" beside the books
-    files_tab_added    = false,          -- (that index turned the Files tab on, see Tabs.setFolders)
+    files_tab_added    = false,          -- (that index, or Home with no folders, turned the Files tab on: see data/tabs.lua)
     -- Status bar clock (see data/clock.lua). The 12 / 24-hour choice is not
     -- here: the clock follows KOReader's own setting.
     clock_layout       = "time",         -- "time", "day_time", "time_date", "time_numeric", "date", "two_lines" or "custom"
@@ -118,7 +116,7 @@ local CHOICES = {
     state_look      = { tags = true, signs = true, words = true },
     outline_look    = { thin = true, thick = true },
     corner_look     = { little = true, middle = true, much = true },
-    home_folders    = { mixed = true, continue = true, queue = true, quick = true, series = true, folders = true },
+    home_folders    = { folders = true, volumes = true, picks = true, queue = true },
     library_folders = { inside = true, index = true },
 }
 
@@ -361,7 +359,7 @@ function LuminaPrefs.shelfSignature()
         LuminaPrefs.choice("cover_look"), LuminaPrefs.progressLook(), LuminaPrefs.choice("group_look"),
         LuminaPrefs.choice("list_look"), LuminaPrefs.choice("state_look"), tostring(LuminaPrefs.get("group_show")),
         tostring(LuminaPrefs.get("series_case")),
-        LuminaPrefs.choice("home_folders"), tostring(LuminaPrefs.get("home_loose")),
+        LuminaPrefs.choice("home_folders"),
     }, "|")
 end
 

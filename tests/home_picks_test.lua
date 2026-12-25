@@ -21,7 +21,8 @@ function rc:write() self.writes = self.writes + 1 end
 local gone = {}
 package.preload["libs/libkoreader-lfs"] = function() return { attributes = function(file) return not gone[file] and "file" or nil end } end
 package.preload["readcollection"] = function() return rc end
-package.preload["readhistory"] = function() return { hist = {} } end
+local hist = {}
+package.preload["readhistory"] = function() return { hist = hist } end
 package.preload["lumina.data.chips"] = function()
     local function name() return "to be read" end
     return { collectionKey = name, ensureTbr = name }
@@ -51,7 +52,7 @@ end
 for _i, f in ipairs({ "a", "b", "c", "d" }) do book(f) end
 book("begun", { status = "reading", percent = 0.3 })
 check(true, Queue.on())
-look = "mixed" check(false, Queue.on()) card = true check(true, Queue.on()) look, card = "queue", false
+look = "folders" check(false, Queue.on()) look = "picks" check(true, Queue.on()) look = "volumes" check(false, Queue.on()) card = true check(true, Queue.on()) look, card = "queue", false
 local rev = Queue.revision()
 for _i, f in ipairs({ "a", "b", "c", "d" }) do assert(Queue.takes(f) and Queue.add(f) and not Queue.takes(f)) end
 check("a b c d", table.concat(Queue.waiting(), " "))
@@ -104,27 +105,69 @@ Queue.add("read.epub")
 assert(not names((HomePicks.queue(HomePicks.open(), 9))):find("read.pdf", 1, true), "it is not offered again as its other file")
 byFile("read.epub").status = "finished"
 
-local quick = HomePicks.quick(lib)
-check("f2:next one:shortest old:waiting t1:random", names(quick, "pick"))
-check(byFile("old").mtime, quick[3].since) check(nil, quick[1].since)
-check(names(quick), names(HomePicks.quick(HomePicks.open())))          -- the same ones all day
+check("old t2 far", names(HomePicks.waiting(HomePicks.open())))      -- (all of it, and nothing else)
 
-local series, all = HomePicks.series(lib, 2)
-check("d1:reading f2:unread", names(series, "status")) check(3, all)
-check(3, #series[2].members) check("2", series[2].volume) check(7200, series[2].seconds)
+-- ── The next volumes ──
+local function volumes()
+    local out = {}
+    local vols, reading = HomePicks.volumes(HomePicks.open())
+    for i, s in ipairs(vols) do out[i] = s.now.file .. ">" .. names(s.after) end
+    return table.concat(out, " | "), reading
+end
+check("d1>d2", (volumes())) check(1, select(2, volumes()))       -- (Foundation was read and not begun again; Tower was not begun)
+byFile("t1").status = "reading"
+hist[1], hist[2] = { file = "t1", time = 200 }, { file = "d1", time = 100 }
+check("t1>t2 | d1>d2", (volumes()))      -- the last one opened first
+hist[1].time = 50 check("d1>d2 | t1>t2", (volumes()))
+book("d3", { series = "Dune", n = 3 }) book("d4", { series = "Dune", n = 4.5 })
+check("d1>d2 d3 d4 | t1>t2", (volumes()))
+byFile("d2").status = "finished" check("d1>d3 d4 | t1>t2", (volumes()))
+byFile("d3").status = "reading" hist[3] = { file = "d3", time = 300 }
+check("d3>d4 | t1>t2", (volumes()))       -- two of a series at the same time: the last one opened
+byFile("d4").status = "reading" hist[4] = { file = "d4", time = 400 }
+byFile("d2").status = "unread"
+check("d1>d2 | t1>t2", (volumes()))       -- (after the others there is nothing to begin)
+byFile("t1").status = "onhold"
+check("d1>d2", (volumes()))               -- a book on hold has no next one
+byFile("t2").status = "onhold" byFile("t1").status = "reading"
+check("d1>d2 | t1>t2", (volumes()))       -- but it can be the next one
+byFile("t2").status = "finished"
+local list_now, reading = volumes()
+check("d1>d2", list_now) check(2, reading)      -- the last volume: nothing to show, but a series is being read
 
-local b, read = HomePicks.folder(lib, { "f1", "f2", "f3" })
-check("f2", b.file) check(1, read)
-check("d1", (HomePicks.folder(lib, { "d2", "d1" })).file)
-check("f2", (HomePicks.folder(lib, { "t1", "t2", "f1", "f2", "f3" })).file)      -- (two series: the one that was begun)
-check("t1", (HomePicks.folder(lib, { "t1", "t2", "f2", "f3" })).file)
-b, read = HomePicks.folder(lib, { "read.epub", "read.pdf" })           -- (the other file of a book that was read)
-check(nil, b) check(1, read)
-byFile("d1").percent = 1      -- (read to the end, and nobody marked it)
-b, read = HomePicks.folder(HomePicks.open(), { "d1", "d2" })
-check("d2", b.file) check(1, read)
-byFile("d1").status = "onhold"
-check("d1", (HomePicks.folder(HomePicks.open(), { "d1", "d2" })).file)
-b, read = HomePicks.folder(lib, { "unknown" })
-check(nil, b) check(0, read)
+-- ── The draw ──
+books, rc.coll["to be read"] = {}, {}
+for i = 1, 12 do book(("alone%02d"):format(i)) end
+book("s1", { series = "S", n = 1, status = "finished" }) book("s2", { series = "S", n = 2 }) book("s3", { series = "S", n = 3 })
+book("r1", { series = "R", n = 1, status = "reading" }) book("r2", { series = "R", n = 2 })
+book("n1", { series = "N", n = 1 }) book("n2", { series = "N", n = 2 })
+local function files(list_) local out = {} for i, b in ipairs(list_) do out[i] = b.file end return out end
+local function draw(last, room, seed, seen) local got, all = HomePicks.draw(HomePicks.open(), last, room, seed, seen) return files(got), all end
+local every, all = draw({}, 99, 1)
+check(14, all) check(14, #every)
+local has = {} for _i, f in ipairs(every) do assert(not has[f]) has[f] = true end
+assert(has.s2 and has.n1 and not (has.s1 or has.s3 or has.r1 or has.r2 or has.n2), "only what can be begun now")
+local one = draw({}, 5, 1)
+check(5, #one) check(table.concat(one, " "), table.concat(draw({}, 5, 1), " "))
+local different = false
+for seed = 2, 9 do different = different or table.concat(draw({}, 5, seed), " ") ~= table.concat(one, " ") end
+assert(different, "another day, other books")
+check(table.concat(one, " "), table.concat(draw(one, 5, 77), " "))      -- they stay until others are asked for
+byFile(one[2]).status = "reading"
+local after = draw(one, 5, 77)
+for i = 1, 5 do assert((after[i] == one[i]) == (i ~= 2), "only the one that was begun gives its place") end
+byFile(one[2]).status = "unread"
+local others = draw(one, 5, 77, 5)
+for _i, f in ipairs(others) do for _j, g in ipairs(one) do assert(f ~= g, "others are others") end end
+others = draw(every, 10, 5, 10)            -- (four were not seen; the rest has to be of the ones that were)
+local unseen = {} for i = 11, 14 do unseen[every[i]] = true end
+for i = 1, 4 do assert(unseen[others[i]], "the ones that were not seen come first") end
+check(10, #others)
+check(5, #draw({ "gone" }, 5, 1))
+one = draw({}, 14, 1) byFile(one[3]).status = "reading"        -- (every one of them is there: the last one goes to the empty place)
+after = draw(one, 14, 5)
+check(13, #after) check(one[14], after[3]) for i = 1, 13 do assert(i == 3 or after[i] == one[i], "the rest do not move") end
+byFile(one[3]).status = "unread" one = draw({}, 5, 1)
+books = { books[13] }      -- (all read)
+every, all = draw(one, 5, 1) check(0, #every) check(0, all)
 print("ok")

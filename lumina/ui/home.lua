@@ -463,6 +463,7 @@ function LuminaHome:build()
         files = self.all_books,
         state = prev_state,
         onTapFile = function(file) LuminaReader.tapOpen(self, file) end,
+        onTapDetails = function(file) self:openCardDetails(file) end,
         -- Holding a book opens its menu (View Details, View Annotations, Collection, Edit).
         onHoldFile = function(file, _anchor) self:openBookMenu(file) end,
     }

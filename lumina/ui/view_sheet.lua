@@ -9,7 +9,9 @@
 --       layout = { selected = "grid", names = true, on_pick = function(id) end,  -- names: offer it too
 --                  on_format = function() end,    -- optional: offers the format of the lists, saved before it is called;
 --                                                 -- cases: and for a grid, the series in a case; folders: and how
---                                                 -- the folders are shown, "home_folders" or "library_folders"
+--                                                 -- the folders are shown, "home_folders" (with on_page(id): what
+--                                                 -- Home shows) or "library_folders"; formats: a function, optional:
+--                                                 -- false while the list is not one of those
 --                  all = { is_on = function() end, on_pick = function() end } },  -- optional: the same view everywhere
 --       status = { selected = nil,    on_pick = function(id) end },  -- id or nil
 --       parts  = { selected = { reading = true }, on_pick = function(id, on) end },  -- Recent, in the place of the
@@ -97,7 +99,8 @@ function ViewSheet.show(o)
         rows[#rows + 1] = view
         if o.layout.on_format then
             rows[#rows + 1] = {
-                label = _("List format"), shown = function() return view.selected == "list" end,
+                label = _("List format"),
+                shown = function() return view.selected == "list" and (not o.layout.formats or o.layout.formats()) end,
                 options = {
                     { id = "rows",  label = _("Normal") },
                     { id = "dense", label = _("Compact list") },
@@ -132,22 +135,21 @@ function ViewSheet.show(o)
     end
     if o.layout and o.layout.folders then
         local at_home = o.layout.folders == "home_folders"
+        local pages = {}
+        if at_home then
+            local HomePages = require("lumina.ui.home_pages")
+            for i, id in ipairs(HomePages.IDS) do pages[i] = { id = id, label = HomePages.name(id) } end
+        end
         local view = {
             label = at_home and _("Home tab") or _("Folders"),
-            options = at_home and {
-                { id = "mixed",    label = _("Normal") },
-                { id = "continue", label = _("Continue") },
-                { id = "queue",    label = _("My queue") },
-                { id = "series",   label = _("Your series") },
-                { id = "quick",    label = _("Quick pick") },
-                { id = "folders",  label = _("Next in each folder") },
-            } or {
+            options = at_home and pages or {
                 { id = "inside", label = _("Normal") },
                 { id = "index",  label = _("Index beside the books") },
             },
             selected = LuminaPrefs.choice(o.layout.folders),
         }
         function view.on_pick(id)
+            if at_home then return o.layout.on_page(id) end
             LuminaPrefs.set(o.layout.folders, id)
             o.layout.on_format()
         end
@@ -160,17 +162,6 @@ function ViewSheet.show(o)
             rows[#rows + 1] = { cols = { view }, shown = function() return not in_list() end }
         else
             rows[#rows + 1] = view
-        end
-        if at_home then
-            rows[#rows + 1] = {
-                shown = function() return view.selected ~= "mixed" end, toggle = true, stays = true,
-                options = { { id = "loose", label = _("Books in no folder too"), icon = "check" } },
-                selected = LuminaPrefs.get("home_loose") and "loose" or nil,
-                on_pick = function(id)
-                    LuminaPrefs.set("home_loose", id == "loose")
-                    o.layout.on_format()
-                end,
-            }
         end
     end
     local first = #rows + 1

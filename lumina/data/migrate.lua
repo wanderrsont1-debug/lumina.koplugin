@@ -5,6 +5,7 @@
 -- they were. Builds no widgets.
 --
 --   Migrate.settings()   KOReader's settings file; does its work once
+--   Migrate.home()       the Home tab had something over the folders, and now it has one thing at a time (data/prefs.lua); once
 --   Migrate.book(ds)     the settings kept with one book (its sidecar); once per book
 --   Migrate.read(ds, key)   one of those, without writing anything to the book
 
@@ -55,6 +56,21 @@ function Migrate.settings()
     end
     settings:saveSetting(DONE, true)
     settings:flush()
+end
+
+local HOME_DONE = "lumina_home_pages"
+local HOME_PAGES = { continue = "volumes", series = "volumes", quick = "picks", queue = "queue" }
+
+function Migrate.home()
+    local settings = G_reader_settings
+    if not settings or settings:readSetting(HOME_DONE) then return end
+    settings:saveSetting(HOME_DONE, true)
+    local saved = settings:readSetting("lumina_settings")
+    if type(saved) ~= "table" then return end
+    local page = HOME_PAGES[saved.home_folders]
+    saved.home_folders, saved.home_loose = nil, nil
+    settings:saveSetting("lumina_settings", saved)
+    if page then require("lumina.data.tabs").setHome(page) end
 end
 
 local BOOK_KEYS = {
