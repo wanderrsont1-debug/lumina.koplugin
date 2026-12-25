@@ -170,12 +170,41 @@ function LuminaBookMenu:collect()
         rows[#rows + 1] = { text = _("View Annotations"), action = "annotations", icon = { "bookmark", "notepad-text" } }
         rows[#rows + 1] = { text = _("Collection"), action = "collections", icon = "book-marked" }
         rows[#rows + 1] = { text = _("Edit"), action = "edit", icon = "pencil" }
-        -- what depends on where the book is: Select (Files, a collection, Uncollected)
+        -- the queue, when it is what Home shows; and what depends on where the book is: Select (Files, a collection, Uncollected)
+        for _i, row in ipairs(self:queueRows()) do rows[#rows + 1] = row end
         if self.on_select then
             rows[#rows + 1] = { text = _("Select"), action = "select", icon = { "crop", "square-dot" } }
         end
     end
     return header, rows
+end
+
+-- The rows about the reader's queue (see data/queue.lua), only when Home shows it.
+function LuminaBookMenu:queueRows()
+    local rows = {}
+    local Queue = require("lumina.data.queue")
+    if not Queue.on() then return rows end
+    local function add(text, icon, change, done)
+        rows[#rows + 1] = { text = text, icon = icon, action = function()
+            local Toast = require("lumina.ui.toast")
+            if not change(self.file) then
+                Toast.error(_("The collections could not be saved."))
+                return
+            end
+            Toast.show(type(done) == "function" and done() or done)
+            if self.on_change then self.on_change() end
+        end }
+    end
+    local function whereIsIt() return string.format(_("In the queue, in place %d."), Queue.place(self.file) or 0) end
+    local place = Queue.place(self.file)
+    if place then
+        if place > 1 then add(_("Put first in the queue"), "arrow-up-wide-narrow", Queue.first, whereIsIt) end
+        if place > 2 then add(_("One place up in the queue"), "chevron-up", Queue.up, whereIsIt) end
+        add(_("Take out of the queue"), "square-minus", Queue.remove, _("Out of the queue."))
+    elseif Queue.takes(self.file) then
+        add(_("Put in the queue"), "square-plus", Queue.add, whereIsIt)
+    end
+    return rows
 end
 
 -- The picture at the left of the header: a cover, or for a folder / a collection

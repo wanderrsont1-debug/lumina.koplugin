@@ -12,6 +12,8 @@
 --                                                 -- the folders are shown, "home_folders" or "library_folders"
 --                  all = { is_on = function() end, on_pick = function() end } },  -- optional: the same view everywhere
 --       status = { selected = nil,    on_pick = function(id) end },  -- id or nil
+--       parts  = { selected = { reading = true }, on_pick = function(id, on) end },  -- Recent, in the place of the
+--                                    status: which parts it has ("reading", "onhold", "finished"); "Clear all" leaves them
 --       kind   = { list = { "book", "document" }, selected = nil, on_pick = function(id) end },
 --       rating = { selected = nil,    on_pick = function(id) end },  -- "5", "4", "3" (or more), "none" or nil
 --       sort   = { selected = nil, more = true, on_pick = function(id) end },  -- id or nil; more: also
@@ -131,10 +133,14 @@ function ViewSheet.show(o)
     if o.layout and o.layout.folders then
         local at_home = o.layout.folders == "home_folders"
         local view = {
-            label = _("Folders"),
+            label = at_home and _("Home tab") or _("Folders"),
             options = at_home and {
                 { id = "mixed",    label = _("Normal") },
-                { id = "continue", label = _("Continue and folders") },
+                { id = "continue", label = _("Continue") },
+                { id = "queue",    label = _("My queue") },
+                { id = "series",   label = _("Your series") },
+                { id = "quick",    label = _("Quick pick") },
+                { id = "folders",  label = _("Next in each folder") },
             } or {
                 { id = "inside", label = _("Normal") },
                 { id = "index",  label = _("Index beside the books") },
@@ -157,7 +163,7 @@ function ViewSheet.show(o)
         end
         if at_home then
             rows[#rows + 1] = {
-                shown = function() return view.selected == "continue" end, toggle = true, stays = true,
+                shown = function() return view.selected ~= "mixed" end, toggle = true, stays = true,
                 options = { { id = "loose", label = _("Books in no folder too"), icon = "check" } },
                 selected = LuminaPrefs.get("home_loose") and "loose" or nil,
                 on_pick = function(id)
@@ -170,13 +176,24 @@ function ViewSheet.show(o)
     local first = #rows + 1
     -- With a View part, Sort & Filter is a second section under it; on its own
     -- it is the sheet's title (no empty "View" above it).
-    if o.layout and (o.status or o.kind or o.sort or o.alpha or o.lang) then
+    if o.layout and (o.status or o.parts or o.kind or o.sort or o.alpha or o.lang) then
         rows[#rows + 1] = { heading = _("Sort & Filter"), clear = true }  -- "Clear all" sits on this line
     end
     if o.status then
         rows[#rows + 1] = {
             label = _("Status"), options = statusOptions(),
             selected = o.status.selected, toggle = true, on_pick = o.status.on_pick,
+        }
+    end
+    if o.parts then
+        rows[#rows + 1] = {
+            label = _("Show in parts"), multi = true, stays = true,
+            options = {
+                { id = "reading",  label = _("Reading") },
+                { id = "onhold",   label = _("On hold") },
+                { id = "finished", label = _("Finished books") },
+            },
+            selected = o.parts.selected, on_pick = o.parts.on_pick,
         }
     end
     if o.rating then

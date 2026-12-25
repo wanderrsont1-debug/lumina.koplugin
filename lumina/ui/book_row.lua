@@ -12,6 +12,7 @@
 --   BookRow.look()                   the one that was chosen
 --   BookRow.pad(look)                what is left free over and under the cover
 --   BookRow.count(look, room, line)  how many fit in `room` px, with a line of `line` px between them
+--   BookRow.least(look)              the least a row can be, for its text (the usual ones: 0, they have a size of their own)
 --   BookRow.STATE_W                  dp for the bar and the percentage of a dense row
 --   BookRow.text(look, o)            the text, o.w x o.h. o: title; author, a function that gives its line, no wider
 --                                    than what it is asked; state, a widget (or nil); note, a widget that goes under
@@ -69,6 +70,8 @@ local function leastHeight(look)
     return lineHeight(LuminaWidgets.titleFace(19), true) + U(2) + author + U(9) + lineHeight(LuminaWidgets.face(13)) + U(6)
         + 2 * BookRow.pad(look)
 end
+
+function BookRow.least(look) return look == "rows" and 0 or leastHeight(look) end
 
 function BookRow.count(look, room, line)
     local least = leastHeight(look)

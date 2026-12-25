@@ -3275,12 +3275,6 @@ msgstr "Series en un estuche"
 msgid "The volumes of a series together in a case, with a numbered trail that shows the ones you read. Tap it to open the series. On Home (not in Recent) and in the Library."
 msgstr "Los volúmenes de una serie juntos en un estuche, con un rastro numerado que muestra cuáles leíste. Tócalo para abrir la serie. En Inicio (excepto Recientes) y en la Biblioteca."
 
-msgid "Folders on Home"
-msgstr "Carpetas en Inicio"
-
-msgid "What the Home tab shows: folders and books together, or the books to continue with and then the folders. The adjust button of Home has it too."
-msgstr "Lo que muestra la pestaña Inicio: carpetas y libros juntos, o los libros para continuar y después las carpetas. El botón de ajustes de Inicio también tiene esta opción."
-
 msgid "Folders and books together"
 msgstr "Carpetas y libros juntos"
 
@@ -3391,3 +3385,102 @@ msgstr "Sombra ligera"
 
 msgid "A soft shadow at the right of every cover and under it. In night mode it is a faint glow."
 msgstr "Una sombra suave a la derecha y debajo de cada portada. En el modo nocturno es un brillo tenue."
+
+msgid "Home tab"
+msgstr "Pestaña Inicio"
+
+msgid "What the Home tab shows: folders and books together, or something to read and then the folders. The adjust button of Home has it too."
+msgstr "Lo que muestra la pestaña Inicio: carpetas y libros juntos, o algo para leer y después las carpetas. El botón de ajustes de Inicio también lo tiene."
+
+msgid "My queue"
+msgstr "Mi cola"
+
+msgid "What you will read, in the order you want"
+msgstr "Lo que vas a leer, en el orden que quieras"
+
+msgid "Your series"
+msgstr "Tus series"
+
+msgid "A card for each series: a tap opens the right volume"
+msgstr "Una tarjeta por serie: al tocarla abre el volumen que toca"
+
+msgid "Quick pick"
+msgstr "Elección rápida"
+
+msgid "Four suggestions, each with its reason"
+msgstr "Cuatro sugerencias, cada una con su motivo"
+
+msgid "Folders with the next book"
+msgstr "Carpetas con el próximo libro"
+
+msgid "The cover opens the book; the rest, the folder"
+msgstr "La portada abre el libro; el resto, la carpeta"
+
+msgid "Next in each folder"
+msgstr "Próximo de la carpeta"
+
+msgid "Show in parts"
+msgstr "Mostrar en partes"
+
+msgid "Goes on a series"
+msgstr "Sigue la serie"
+
+msgid "The shortest"
+msgstr "El más corto"
+
+msgid "Waiting the longest"
+msgstr "El que más espera"
+
+msgid "At random"
+msgstr "Al azar"
+
+msgid "New"
+msgstr "Nuevo"
+
+msgid "Volume %s"
+msgstr "Volumen %s"
+
+msgid "about %d days"
+msgstr "unos %d días"
+
+msgid "Start reading"
+msgstr "Empezar a leer"
+
+msgid "Suggestion"
+msgstr "Sugerencia"
+
+msgid "hold a book to add it"
+msgstr "mantén pulsado un libro para añadirlo"
+
+msgid "since %s"
+msgstr "desde %s"
+
+msgid "Reading volume %s"
+msgstr "Leyendo el volumen %s"
+
+msgid "Read volume %s"
+msgstr "Leer el volumen %s"
+
+msgid "All read"
+msgstr "Todo leído"
+
+msgid "Put in the queue"
+msgstr "Poner en la cola"
+
+msgid "Put first in the queue"
+msgstr "Poner primero en la cola"
+
+msgid "One place up in the queue"
+msgstr "Subir un puesto en la cola"
+
+msgid "Take out of the queue"
+msgstr "Quitar de la cola"
+
+msgid "In the queue, in place %d."
+msgstr "En la cola, en el puesto %d."
+
+msgid "Out of the queue."
+msgstr "Fuera de la cola."
+
+msgid "Finished books"
+msgstr "Terminados"

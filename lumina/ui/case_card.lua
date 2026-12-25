@@ -5,6 +5,9 @@
 -- and only an outline when it is still to be read. With too many volumes for it, "3 of 14".
 --
 --   CaseCard.build(case, w, h)     a w x h widget. case: { name, members }, the members with file, title and volume
+--   CaseCard.trail(members, w, grey)
+--                                  only the trail, from the left of a room of `w`, over that grey. members: { status,
+--                                  percent, label }
 
 local Blitbuffer    = require("ffi/blitbuffer")
 local Device        = require("device")
@@ -58,7 +61,7 @@ local function widthsOf(files)
 end
 
 -- ── The trail ──
-local function paintDisc(bb, x, y, d, e, label)
+local function paintDisc(bb, x, y, d, e, label, paper)
     local r, line = d / 2, max(1, U(1))
     local cx, cy = x + r, y + r
     local done = e.status == "finished"
@@ -70,25 +73,26 @@ local function paintDisc(bb, x, y, d, e, label)
         if part > 0 then Marks.arc(bb, cx, cy, r, r - max(2, U(2.4)), min(1, part), 0) end
     end
     local t = LuminaWidgets.fitText(label, { 10, 9, 8, 7, 6 }, d - 2 * U(2.6),
-        { bold = true, fgcolor = done and WHITE or BLACK, bgcolor = done and BLACK or grey(0xF4) })
+        { bold = true, fgcolor = done and WHITE or BLACK, bgcolor = done and BLACK or paper })
     local size = t:getSize()
     if not t:isTruncated() then t:paintTo(bb, floor(cx - size.w / 2 + 0.5), floor(cy - size.h / 2 + 0.5)) end
     t:free()
 end
 
-local function paintTrail(bb, y, w, entries, labels)
-    local n, room, d, gap = #entries, w - 2 * U(WALL), U(DISC), U(4)
+-- `left`: from the left of the whole width, and not in the middle of the case.
+local function paintTrail(bb, y, w, entries, labels, paper, left)
+    local n, room, d, gap = #entries, w - (left and 0 or 2 * U(WALL)), U(DISC), U(4)
     if n * d + (n - 1) * gap > room then d, gap = U(DISC - 2), U(2) end
     if n * d + (n - 1) * gap <= room then
-        local x = floor((w - n * d - (n - 1) * gap) / 2)
-        for i, e in ipairs(entries) do paintDisc(bb, x + (i - 1) * (d + gap), y + floor((U(DISC) - d) / 2), d, e, labels[i]) end
+        local x = left and 0 or floor((w - n * d - (n - 1) * gap) / 2)
+        for i, e in ipairs(entries) do paintDisc(bb, x + (i - 1) * (d + gap), y + floor((U(DISC) - d) / 2), d, e, labels[i], paper) end
         return
     end
     local read = 0
     for _i, e in ipairs(entries) do if e.status == "finished" then read = read + 1 end end
-    local t = LuminaWidgets.fitText(string.format(_("%d of %d"), read, n), { 12, 11, 10 }, room, { bgcolor = grey(0xF4) })
+    local t = LuminaWidgets.fitText(string.format(_("%d of %d"), read, n), { 12, 11, 10 }, room, { bgcolor = paper })
     local size = t:getSize()
-    t:paintTo(bb, floor((w - size.w) / 2), y + floor((U(DISC) - size.h) / 2))
+    t:paintTo(bb, left and 0 or floor((w - size.w) / 2), y + floor((U(DISC) - size.h) / 2))
     t:free()
 end
 
@@ -163,7 +167,7 @@ local function draw(o, w, h)
     if trail then
         local labels = {}
         for i, m in ipairs(o.members) do labels[i] = m.volume or tostring(i) end
-        paintTrail(bb, y + name_h + U(1), w, o.entries, labels)
+        paintTrail(bb, y + name_h + U(1), w, o.entries, labels, paper)
     end
     LuminaWidgets.boxOutline(bb, w, h)
     if night then bb:invertRect(0, 0, w, h) end       -- (it keeps its colours, as the covers do)
@@ -201,5 +205,26 @@ function Card:paintTo(bb, x, y)
 end
 
 function CaseCard.build(case, w, h) return Card:new{ case = case, w = w, h = h } end
+
+-- ── The trail alone ──
+local Trail = Widget:extend{ w = 0, members = nil, grey = 0xFF }
+
+function Trail:getSize() return Geom:new{ w = self.w, h = U(DISC) } end
+
+function Trail:paintTo(bb, x, y)
+    local key, labels = { "trail", self.w, self.grey }, {}
+    for i, e in ipairs(self.members) do
+        labels[i] = e.label or tostring(i)
+        key[#key + 1] = labels[i] .. "," .. e.status .. "," .. floor((tonumber(e.percent) or 0) * 50)
+    end
+    local pic = Pictures.get(table.concat(key, "|"), nil, function()
+        local own = Pictures.canvas(self.w, U(DISC), self.grey)
+        paintTrail(own, 0, self.w, self.members, labels, grey(self.grey), true)
+        return own
+    end)
+    if pic then bb:blitFrom(pic, x, y, 0, 0, self.w, U(DISC)) end
+end
+
+function CaseCard.trail(members, w, on) return Trail:new{ members = members, w = floor(w), grey = on } end
 
 return CaseCard

@@ -64,8 +64,11 @@ local DEFAULTS = {
     cover_shadow       = false,          -- a light shadow at the right of a cover and under it
     corner_look        = "middle",       -- the round corners: "little", "middle" or "much"
     -- The folders (Settings > Appearance > Folders):
-    home_folders       = "mixed",        -- the Home chip: folders and books "mixed", or what to "continue" with and the folders
-    home_loose         = false,          -- (with "continue") the books that are in no folder too
+    -- The Home chip (Settings > Home tab, see ui/home_folders.lua): folders and books "mixed"; or the folders, and over them
+    -- what to "continue" with, the reader's "queue", a "quick" pick or the "series"; or the "folders" with the book to go
+    -- on with in each.
+    home_folders       = "mixed",
+    home_loose         = false,          -- (not with "mixed") the books that are in no folder too
     library_folders    = "inside",       -- the Files tab of the Library: one folder "inside" the other, or an "index" beside the books
     files_tab_added    = false,          -- (that index turned the Files tab on, see Tabs.setFolders)
     -- Status bar clock (see data/clock.lua). The 12 / 24-hour choice is not
@@ -113,7 +116,7 @@ local CHOICES = {
     state_look      = { tags = true, signs = true, words = true },
     outline_look    = { thin = true, thick = true },
     corner_look     = { little = true, middle = true, much = true },
-    home_folders    = { mixed = true, continue = true },
+    home_folders    = { mixed = true, continue = true, queue = true, quick = true, series = true, folders = true },
     library_folders = { inside = true, index = true },
 }
 

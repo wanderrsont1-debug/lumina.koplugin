@@ -4,7 +4,8 @@
 --   local page = Canvas.of(w, h)
 --   page:put(widget, x, y)                        -> its width and height
 --   page:box(x, y, w, h, grey, radius)            a filled rectangle
---   page:heading(text, count, x, y, w)            "Folders  7 ————", w wide; Canvas.headingHeight() with its air under it
+--   page:heading(text, count, x, y, w)            "Folders  7 ————", w wide; Canvas.headingHeight() with its air under it.
+--                                                 count: a number, or a few words in its place
 --   Canvas.lineHeight(face, bold)
 -- and `page` is a widget like any other.
 
@@ -49,9 +50,13 @@ end
 function Canvas.headingHeight() return Canvas.lineHeight(LuminaWidgets.face(15), true) + U(7) end
 
 function Canvas:heading(text, count, x, y, w)
-    local tw, th = self:put(TextWidget:new{ text = text, face = LuminaWidgets.face(15), bold = true }, x, y)
+    local tw, th = self:put(TextWidget:new{ text = text, face = LuminaWidgets.face(15), bold = true, max_width = w }, x, y)
     local n = TextWidget:new{ text = tostring(count), face = LuminaWidgets.face(14), fgcolor = Blitbuffer.Color8(0x55) }
     local size = n:getSize()
+    if tw + U(8) + size.w > w then      -- (over one narrow cover there is room only for the name)
+        n:free()
+        return
+    end
     self:put(n, x + tw + U(8), y + (th - size.h) / 2)
     local from = tw + size.w + U(20)
     self:box(x + from, y + th / 2, w - from, max(1, U(1)), 0xBB)

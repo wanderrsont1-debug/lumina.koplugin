@@ -172,6 +172,27 @@ do
     for i = 0, 5 do add(index, { 47 + i % 3 * 15, 18 + math.floor(i / 3) * 34, 12, 30, i % 2 == 0 and MID or EDGE }) end
     repeated("mixed", mixed)
     repeated("continue", continue)
+    -- and the others of the Home tab: something on top, and the tiles of the folders
+    local queue, series, quick, folders = {}, {}, {}, {}
+    for i = 0, 3 do
+        local x, y = 10 + i % 2 * 41, math.floor(i / 2)
+        for _i, list in ipairs({ queue, series, quick }) do
+            add(list, { x, 57 + y * 15, 38, 12, WHITE }, { x + 3, 61 + y * 15, 20, 4, MID })
+        end
+        add(quick, { 10 + i * 21, 17, 15, 26, i == 0 and BLACK or MID }, { 10 + i * 21, 47, 13, 4, BLACK })
+        add(folders, { x, 17 + y * 34, 38, 31, WHITE }, { x + 3, 21 + y * 34, 11, 23, MID },
+            { x + 17, 22 + y * 34, 16, 4, BLACK }, { x + 17, 30 + y * 34, 11, 3, PALE }, { x + 17, 40 + y * 34, 14, 4, BLACK })
+        if i < 2 then
+            add(series, { x, 17, 38, 34, WHITE }, { x + 3, 21, 11, 26, MID }, { x + 17, 23, 16, 4, BLACK })
+            for k = 0, 2 do add(series, { x + 17 + k * 6, 33, 5, 7.5, k <= i and BLACK or PALE, true }) end
+        end
+        if i > 0 then add(queue, { 40 + i * 17, 21, 13, 26, i < 3 and MID or EDGE }) end
+    end
+    add(queue, { 10, 17, 19, 35, BLACK }, { 33, 21, 17, 4, BLACK }, { 33, 30, 12, 3, MID }, { 33, 44, 12, 4, BLACK })
+    repeated("queue", queue)
+    repeated("series", series)
+    repeated("quick", quick)
+    repeated("folders", folders)
     repeated("index", index)
     repeated("inside", { { 18, 18, 24, 12, MID }, { 18, 24, 64, 58, MID }, { 25, 36, 14, 34, WHITE }, { 43, 36, 14, 34, PALE }, { 61, 36, 14, 34, WHITE } })
 end

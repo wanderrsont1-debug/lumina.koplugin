@@ -143,7 +143,7 @@ for setting, block in source:match("local LOOKS = (%b{})"):gmatch("([%w_]+) = (%
             or drawings:find('bar("' .. id .. '"', 1, true), "no drawing for " .. id)
     end
     local count = { clock_look = 2, clock_place = 2, bar_icons = 2, group_look = 8, cover_look = 2,
-        home_folders = 2, library_folders = 2, outline_look = 2 }
+        home_folders = 6, library_folders = 2, outline_look = 2 }
     assert(n == (count[setting] or 3), setting .. " has all its choices")
 end
 

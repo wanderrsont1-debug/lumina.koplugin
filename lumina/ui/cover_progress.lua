@@ -10,6 +10,7 @@
 --   CoverProgress.cover(file, w, h, state)         its cover (w x h, corners and all) and, when the seal is the one
 --                                                  chosen, the seal: it goes to CoverBadge.Overlay as its `more`
 --   CoverProgress.sealSize()                       (and this as its `more_size`)
+--   CoverProgress.number(n)                        a number in a black circle, for the same place, and its size
 --   CoverProgress.text(state)                      "62%"
 
 local Blitbuffer    = require("ffi/blitbuffer")
@@ -91,14 +92,7 @@ local function drawSeal(state)
         t:paintTo(flat, floor(r - size.w / 2 + 0.5), floor(r - size.h / 2 + 0.5))
         t:free()
     end
-    local seal = Blitbuffer.new(side, side, Blitbuffer.TYPE_BB8A)
-    for y = 0, side - 1 do
-        for x = 0, side - 1 do
-            local dx, dy = x + 0.5 - r, y + 0.5 - r
-            local part = max(0, math.min(1, r - math.sqrt(dx * dx + dy * dy) + 0.5))
-            seal:setPixel(x, y, Blitbuffer.Color8A(flat:getPixel(x, y).a, floor(part * 255 + 0.5)))
-        end
-    end
+    local seal = Marks.cut(flat)
     flat:free()
     return seal
 end
@@ -116,6 +110,33 @@ function Seal:paintTo(bb, x, y)
     local pic = Pictures.get("seal " .. side .. " " .. what, nil, function() return drawSeal(st) end)
     if pic then bb:alphablitFrom(pic, x, y, 0, 0, side, side) end
 end
+
+-- ── The number of a book in the queue ──
+-- Black with a white edge, in the same corner (see home_tops.lua): CoverBadge.Overlay takes it as its `more`.
+local NUMBER = 24       -- dp
+
+local Number = Widget:extend{ n = 1 }
+
+function Number:getSize() return Geom:new{ w = U(NUMBER), h = U(NUMBER) } end
+
+function Number:paintTo(bb, x, y)
+    local side = U(NUMBER)
+    local pic = Pictures.get("number " .. side .. " " .. self.n, nil, function()
+        local flat = Blitbuffer.new(side, side, Blitbuffer.TYPE_BB8)
+        flat:paintRect(0, 0, side, side, WHITE)
+        Marks.disc(flat, side / 2, side / 2, side / 2 - U(1.5), 0)
+        local t = LuminaWidgets.fitText(tostring(self.n), { 13, 11, 9 }, side - U(8), { bold = true, fgcolor = WHITE, bgcolor = BLACK })
+        local size = t:getSize()
+        t:paintTo(flat, floor((side - size.w) / 2 + 0.5), floor((side - size.h) / 2 + 0.5))
+        t:free()
+        local round = Marks.cut(flat)
+        flat:free()
+        return round
+    end)
+    if pic then bb:alphablitFrom(pic, x, y, 0, 0, side, side) end
+end
+
+function CoverProgress.number(n) return Number:new{ n = n }, U(NUMBER) end
 
 -- ── The cover ──
 function CoverProgress.cover(file, w, h, state)

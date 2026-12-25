@@ -351,6 +351,16 @@ local function pagesSince(conn, from, to)
     return PAGES:format((when:gsub("start_time", "s.start_time")))
 end
 
+-- Seconds read in the last `days` days, today included; nil when there are no statistics. (By the index of the times,
+-- so it is quick: it does not need the pass below.)
+function LuminaStats.secondsSince(days)
+    local from = dayStart(days - 1)
+    local r = query("since:" .. from, function(conn)
+        return tonumber(firstValue(conn, string.format("SELECT SUM(duration) FROM %s WHERE start_time >= %d;", timeTable(conn), from), 1))
+    end)
+    return r and r.value or nil
+end
+
 -- query(), with the time it took in the log (only when it really ran).
 local function timedQuery(key, label, fn)
     return query(key, function(conn)

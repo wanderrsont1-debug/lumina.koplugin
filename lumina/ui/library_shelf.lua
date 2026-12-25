@@ -4,7 +4,9 @@
 --
 --   Home         the file browser: your home folder, with folders as cards
 --                and books on shelves; it never goes above the home folder. Or
---                what to continue with and the folders (home_folders.lua)
+--                something to read and the folders (home_folders.lua)
+--   Recent       the books you opened, the last one first; or in parts, with
+--                what you are reading apart from the rest (recent_parts.lua)
 --   Library      every book, newest file first
 --   Series       one card per series (a stack of covers); tap to open it
 --   Authors      one card per author; tap to open it
@@ -65,10 +67,14 @@ local Spine           = require("lumina.ui.spine")
 local CaseCard        = require("lumina.ui.case_card")
 local SeriesCase      = require("lumina.data.series_case")
 local ProgressTag     = require("lumina.ui.progress_tag")
+local Queue           = require("lumina.data.queue")
+local RecentParts     = require("lumina.ui.recent_parts")
 local Rounded         = require("lumina.ui.rounded")
 local Chips           = require("lumina.data.chips")
 local Folders         = require("lumina.data.folders")
 local HomeFolders     = require("lumina.ui.home_folders")
+local HomeTops        = require("lumina.ui.home_tops")
+local Canvas          = require("lumina.ui.canvas")
 local CustomActions   = require("lumina.data.custom_actions")
 local ActionIcon      = require("lumina.ui.action_icon")
 local BookLang        = require("lumina.data.booklang")
@@ -109,9 +115,10 @@ local LAYOUT_KEY = "lumina_shelf_layouts"
 local TAB_KEY = "lumina_shelf_tab"         -- the chip that was open last
 
 -- The order and the filters of each chip (Sort & Filter), kept until they are changed:
--- { views = { [chip] = id }, alphas = ..., langs = ..., statuses = ..., kinds = ... }
+-- { views = { [chip] = id }, alphas = ..., langs = ..., statuses = ..., kinds = ... }. And "shown", the parts of Recent,
+-- which are not a filter: "Clear all" leaves them as they are (see recent_parts.lua).
 local FILTERS_KEY = "lumina_shelf_filters"
-local FILTER_FIELDS = { "views", "alphas", "langs", "statuses", "kinds" }
+local FILTER_FIELDS = { "views", "alphas", "langs", "statuses", "kinds", "shown" }
 
 local function layoutFor(tab)
     local ok, saved = pcall(function() return G_reader_settings:readSetting(LAYOUT_KEY) end)
@@ -427,6 +434,9 @@ function LibraryShelf.bookMeta(file)
     return readMeta(file)
 end
 
+-- The name of a group as it is shown (kind: "series", "authors", "collections"...).
+LibraryShelf.shownName = shownName
+
 function LibraryShelf.invalidateMeta()
     META = {}
     BookLang.forget()
@@ -514,6 +524,10 @@ function LibraryShelf:readFilters(st)
             if type(id) == "string" then self[field][chip] = id end
         end
     end
+    -- (Recent had a status to choose, one at a time: now it is one of its parts)
+    local old = self.statuses.recents
+    self.statuses.recents = nil
+    if old and old ~= "unread" and not self.shown.recents then self.shown.recents = old end
 end
 
 function LibraryShelf:saveFilters()
@@ -530,7 +544,7 @@ function LibraryShelf:getState()
     if drill and drill.case and drill.parent then parent = { kind = drill.parent.kind, name = drill.parent.name } end
     return {
         tab = self.tab, views = self.views, alphas = self.alphas, langs = self.langs,
-        statuses = self.statuses, kinds = self.kinds,
+        statuses = self.statuses, kinds = self.kinds, shown = self.shown,
         page = self.page, path = self.path, back_pages = self.back_pages,
         drill = drill and { kind = drill.kind, name = drill.name, case = drill.case, from = drill.from, parent = parent } or nil,
     }
@@ -723,6 +737,8 @@ function LibraryShelf:recentsList()
     if self.lang or self.status or self.kind then return self:filtered(files) end
     local data = self.home and self.home.data
     local next_file = data and data.next_book and data.next_book.file
+    -- (it is on the Home tab already)
+    if next_file and self:chipOn("folders") and HomeTops.showsNext() then return files end
     if next_file and #files > 0 then
         for i = #files, 2, -1 do
             if files[i] == next_file then table.remove(files, i) end
@@ -731,6 +747,17 @@ function LibraryShelf:recentsList()
         self.next_file = next_file
     end
     return files
+end
+
+-- The same in parts (see recent_parts.lua). The next volume, when it is there, starts what is being read.
+function LibraryShelf:recentParts(files)
+    local up_next = self.next_file
+    local opened = {}
+    for _i, file in ipairs(files) do if file ~= up_next then opened[#opened + 1] = file end end
+    if up_next then
+        if self.parts.reading then table.insert(opened, 1, up_next) else self.next_file = nil end
+    end
+    return RecentParts.split(opened, self.parts)
 end
 
 function LibraryShelf:isNext(file)
@@ -1019,8 +1046,14 @@ function LibraryShelf:computeItems()
     if self.tab == "series" or self.tab == "authors" or self.tab == "collections" or self.tab == "genres" then
         return "groups", self:viewGroups(self:computeGroups(self.tab))
     end
-    if self.tab == "recents" then return "books", self:recentsList() end
+    if self.tab == "recents" then
+        local files = self:recentsList()
+        if not self.parts then return "books", files end
+        return "parts", self:recentParts(files)
+    end
     if self.tab == "favorites" or self.tab == "tbr" then
+        -- (the reader's queue, in its order: only the first ones are on the Home tab)
+        if self.tab == "tbr" and Queue.on() and not (self.view or self.alpha) then return "books", self:filtered(Queue.files()) end
         return "books", self:viewFiles(self:collectionFiles(self.tab))
     end
     local custom = customPath(self.tab)
@@ -1057,7 +1090,7 @@ function LibraryShelf:inFiles()
     return self.tab == "folders" and not self.drill
 end
 
--- The home folder is open and it shows what to continue with and the folders (see home_folders.lua).
+-- The home folder is open and it shows something to read and the folders (see home_folders.lua).
 function LibraryShelf:showsContinue()
     return self:inFiles() and (self.path == nil or self.path == self:rootDir()) and HomeFolders.on()
 end
@@ -1122,6 +1155,17 @@ function LibraryShelf:syncView()
     self.lang  = self.langs[key]
     self.status = self.statuses[key]
     self.kind  = self.kinds[key]
+    self.parts = key == "recents" and RecentParts.read(self.shown[key]) or nil
+end
+
+-- One of the parts of Recent was turned on or off.
+function LibraryShelf:setPart(id, on)
+    local set = RecentParts.read(self.shown.recents) or {}
+    set[id] = on or nil
+    self.shown.recents = RecentParts.write(set)
+    self.page = 1
+    self:saveFilters()
+    self:rebuild()
 end
 
 function LibraryShelf:setView(id)
@@ -1261,7 +1305,10 @@ function LibraryShelf:openLayoutMenu(_anchor)
                 on_pick = function() setAll(layoutFor(self:layoutKey())) end,
             },
         },
-        status = { selected = self.status, on_pick = function(id) self:setStatus(id) end },
+        status = self.tab ~= "recents" and { selected = self.status, on_pick = function(id) self:setStatus(id) end } or nil,
+        parts  = self.tab == "recents" and {
+            selected = RecentParts.read(self.shown.recents) or {}, on_pick = function(id, on) self:setPart(id, on) end,
+        } or nil,
         kind   = { list = self:kindsOfFiles(), selected = self.kind, on_pick = function(id) self:setKind(id) end },
         sort   = { selected = self.view,  on_pick = function(id) self:setView(id) end },
         alpha  = { selected = self.alpha, on_pick = function(id) self:setAlpha(id) end },
@@ -1379,7 +1426,7 @@ function LibraryShelf:buildAdjustButton()
         add("close", LuminaWidgets.icon("close", U(24)))
     else
         local icon = iconWidget("adjust", U(24))
-        if self.status or self.kind or self.lang then
+        if self.status or self.kind or self.lang or (self.parts and not RecentParts.all(self.parts)) then
             -- a dot: a filter is on, so there are books that do not show
             local dot = FrameContainer:new{
                 bordersize = U(2), color = WHITE, background = BLACK, margin = 0, padding = U(4), radius = U(6),
@@ -1718,7 +1765,8 @@ end
 -- what it takes for a second row to fit (the list view fits two rows easily, so
 -- the grid should too). Otherwise they keep their size and the spare height
 -- becomes air and empty shelves, as before.
-function LibraryShelf:fitScale(entries, avail)
+-- same_cols: never one more column, even with wide gaps (the parts of Recent have less height for the covers already).
+function LibraryShelf:fitScale(entries, avail, same_cols)
     local m = self:shelfMetrics(1)
     local fixed, flex = self.top_min + self.tag_h + self.board_h, m.book.h
     -- (the rows are counted with the line of the progress, there or not: without it a page has the same rows, and
@@ -1735,7 +1783,7 @@ function LibraryShelf:fitScale(entries, avail)
         -- that lets one more column in, take that size: the covers are only a
         -- little smaller (the rows still fit) and the gaps stay tight.
         local nb = self.cols_book or 4
-        if nb > 1 then
+        if nb > 1 and not same_cols then
             local base_gap = self.gap
             local wb = math.floor((self.body_w - base_gap * (nb - 1)) / nb)
             local bw = math.floor(wb * sc)
@@ -1834,6 +1882,10 @@ local function toEntries(kind, items)
         for _i, b in ipairs(items.books) do out[#out + 1] = { kind = "book", data = b } end
     elseif kind == "groups" then
         for _i, g in ipairs(items) do out[#out + 1] = { kind = "card", data = g } end
+    elseif kind == "parts" then
+        for _i, part in ipairs(items) do
+            for _j, file in ipairs(part.files) do out[#out + 1] = { kind = "book", data = file, part = part } end
+        end
     elseif kind == "actions" then
         -- the actions, then a "+" tile to add one
         for _i, a in ipairs(items) do out[#out + 1] = { kind = "tile", data = a } end
@@ -1863,6 +1915,14 @@ local function readState(file)
     return nil, false
 end
 
+-- The same for a book of a list, where the name of its part tells already if it is on hold or was finished.
+local function entryState(e)
+    local pct, done, onhold = readState(e.data)
+    if not e.part then return pct, done, onhold end
+    if e.part.id == "finished" then return nil, false end
+    return pct, false
+end
+
 -- Where each thing of a row starts and how wide it is ({ x, w } for each), from the width of each one (`w` of the
 -- entry).
 function LibraryShelf:placeRow(items, gap, cols)
@@ -1889,6 +1949,21 @@ local function caseMembers(files)
     return out
 end
 
+-- The space over a row of covers, with the name of each part over its covers in this row.
+local function partNames(slots, places, w, h, names_h)
+    local page = Canvas.of(w, h)
+    local from = 1
+    for k, e in ipairs(slots) do
+        local following = slots[k + 1]
+        if e.part and not (following and following.part == e.part) then
+            local x = places[from].x
+            page:heading(e.part.name, #e.part.files, x, h - names_h, places[k].x + places[k].w - x)
+            from = k + 1
+        end
+    end
+    return page
+end
+
 -- Grid: covers and cards over boards, with how far each book is between the two. They flow left to right and a
 -- row takes whatever fits, so a lone folder shares its shelf with books
 -- instead of leaving the rest of the row empty. Pages are filled row by row,
@@ -1897,6 +1972,10 @@ end
 function LibraryShelf:buildShelves(entries, avail)
     local selecting = self:selecting()
     local boards = Chips.shelvesOn(self.tab)   -- false: the boards are not drawn
+    -- The parts of Recent have their names over the covers: every row is so much taller.
+    local top_min = self.top_min
+    local names_h = entries[1] and entries[1].part and Canvas.headingHeight() or 0
+    self.top_min = top_min + names_h
     self.board_h = U(boards and BOARD_DP or NO_BOARD_DP)
     -- The covers per page chosen in Settings, else worked out from the screen. (The
     -- actions are not covers: their names need the room of the automatic size.)
@@ -1906,7 +1985,7 @@ function LibraryShelf:buildShelves(entries, avail)
         m, max_rows = self:fixedMetrics(grid, avail)
     else
         self:setColumns(avail)
-        m = self:shelfMetrics(self:fitScale(entries, avail))
+        m = self:shelfMetrics(self:fitScale(entries, avail, names_h > 0))
     end
     local gap = m.gap
     local look = LuminaPrefs.choice("cover_look")
@@ -1992,7 +2071,7 @@ function LibraryShelf:buildShelves(entries, avail)
     local tag_h = 0
     for _i, r in ipairs(page_rows) do
         for _j, e in ipairs(r.items) do
-            if e.kind == "book" and (readState(e.data) or self:isNext(e.data)) then tag_h = self.tag_h end
+            if e.kind == "book" and (entryState(e) or self:isNext(e.data)) then tag_h = self.tag_h end
         end
     end
 
@@ -2030,7 +2109,7 @@ function LibraryShelf:buildShelves(entries, avail)
                 end
             elseif e.kind == "book" then
                 local sw, sh = w, m.book.h      -- all the covers are as tall
-                local pct, done, onhold = readState(e.data)
+                local pct, done, onhold = entryState(e)
                 local is_next = self:isNext(e.data)
                 local state = progress ~= "off" and CoverProgress.state(pct, done, onhold, is_next) or nil
                 -- (in selection mode the corner of the cover is for the square)
@@ -2115,7 +2194,7 @@ function LibraryShelf:buildShelves(entries, avail)
                 if r.cap_h > 0 then caps[#caps + 1] = HorizontalSpan:new{ width = space } end
             end
         end
-        rows_out[#rows_out + 1] = VerticalSpan:new{ width = top_gap }
+        rows_out[#rows_out + 1] = names_h > 0 and partNames(slots, places, self.body_w, top_gap, names_h) or VerticalSpan:new{ width = top_gap }
         rows_out[#rows_out + 1] = cells
         if tag_h > 0 then
             tags.dimen = Geom:new{ w = self.body_w, h = tag_h }
@@ -2126,6 +2205,7 @@ function LibraryShelf:buildShelves(entries, avail)
         y = y + top_gap + r.cell_h + tag_h + self.board_h + r.cap_h
     end
     rows_out.align = "left"
+    self.top_min = top_min
     return VerticalGroup:new(rows_out)
 end
 
@@ -2135,7 +2215,9 @@ end
 -- put their card (folder_card.lua) where the cover goes and show the name and how
 -- many books they hold. Grey lines separate the folder rows only.
 -- look: "rows", or the dense and the roomy ones (see book_row.lua), which are for the lists that have books.
-function LibraryShelf:buildList(entries, avail, look)
+-- piece: only some rows, that go somewhere on a page (see recent_parts.lua), all of them: { width, row_h }.
+function LibraryShelf:buildList(entries, avail, look, piece)
+    local body_w = piece and piece.width or self.body_w
     local selecting = self:selecting()
     local line_h   = math.max(1, U(1))
     -- The number of rows that fits best is chosen, and the covers grow or
@@ -2151,6 +2233,7 @@ function LibraryShelf:buildList(entries, avail, look)
     -- the usual minimum and the rows turn compact (see `compact`).
     rows = math.max(3, rows)
     local row_target = math.floor((avail + line_h) / rows) - line_h
+    if piece then rows, row_target = #entries, piece.row_h end
     local thumb_h  = math.floor(row_target / 1.16)
     local margin   = math.floor((row_target - thumb_h) / 2)
     local book_w   = math.floor(thumb_h * 0.72)
@@ -2160,8 +2243,8 @@ function LibraryShelf:buildList(entries, avail, look)
     local text_gap = math.floor(thumb_h * 0.15)
     local compact  = thumb_h < min_thumb   -- the title does not get a second line
     if look ~= "rows" then
-        rows = BookRow.count(look, avail, line_h)
-        row_h = math.floor((avail + line_h) / rows) - line_h
+        rows = piece and #entries or BookRow.count(look, avail, line_h)
+        row_h = piece and piece.row_h or math.floor((avail + line_h) / rows) - line_h
         margin = BookRow.pad(look)
         thumb_h = row_h - 2 * margin
         book_w = math.floor(thumb_h * 0.72)
@@ -2169,7 +2252,7 @@ function LibraryShelf:buildList(entries, avail, look)
         text_gap = U(16)
         compact = look == "dense"
     end
-    local text_w   = self.body_w - col_w - text_gap
+    local text_w   = body_w - col_w - text_gap
     local arrow_w  = U(36)                       -- room for the arrow on folder rows
     local card_text_w = text_w - arrow_w
     local gap      = look == "dense" and U(1) or compact and U(2) or U(4)
@@ -2177,9 +2260,9 @@ function LibraryShelf:buildList(entries, avail, look)
     -- Landscape: the books and the actions go in two columns (no divider between
     -- them), and the folders keep a whole row of their own, as in one column.
     -- A slot is one row of the page: one entry alone, or two of a kind side by side.
-    local two_cols = Screen:getWidth() > Screen:getHeight()
+    local two_cols = not piece and Screen:getWidth() > Screen:getHeight()
     local col_gap  = U(24)
-    local cell_w   = two_cols and math.floor((self.body_w - col_gap) / 2) or self.body_w
+    local cell_w   = two_cols and math.floor((body_w - col_gap) / 2) or body_w
     local slots = {}
     for _i, e in ipairs(entries) do
         local last = slots[#slots]
@@ -2190,6 +2273,7 @@ function LibraryShelf:buildList(entries, avail, look)
         end
     end
 
+    if piece then self.page = 1 end
     self.total_pages = math.max(1, math.ceil(#slots / rows))
     if self.page > self.total_pages then self.page = self.total_pages end
     if self.page < 1 then self.page = 1 end
@@ -2243,7 +2327,7 @@ function LibraryShelf:buildList(entries, avail, look)
         local pl = placed[r]
         local e = pl.e
         -- the width this entry has: half the page for a book in two columns
-        local cw = (two_cols and (e.kind == "book" or e.kind == "tile")) and cell_w or self.body_w
+        local cw = (two_cols and (e.kind == "book" or e.kind == "tile")) and cell_w or body_w
         local text_w = cw - col_w - text_gap
         local card_text_w = text_w - arrow_w
         local thumb, texts, thumb_box
@@ -2298,7 +2382,7 @@ function LibraryShelf:buildList(entries, avail, look)
             -- in selection mode the box on the right takes the room of the arrow
             local tw_text = selecting and card_text_w or text_w
             thumb = Rounded.cover(file, book_w, thumb_h, { fill = true })
-            local pct, done, onhold = readState(file)
+            local pct, done, onhold = entryState(e)
             local function tag(text)
                 return FrameContainer:new{
                     bordersize = 0, margin = 0, radius = U(7), background = C_TAG,
@@ -2425,7 +2509,7 @@ function LibraryShelf:buildList(entries, avail, look)
             -- other and from the books that follow), the last of the page included;
             -- never between two books.
             if e.kind == "card" then
-                out[#out + 1] = Rule:new{ width = self.body_w, height = line_h }
+                out[#out + 1] = Rule:new{ width = body_w, height = line_h }
                 y_acc = y_acc + line_h
             end
         end
@@ -2461,7 +2545,7 @@ function LibraryShelf:rebuild()
         if self.tab == "folders" then
             msg = _("No books in this folder.")
         elseif self.tab == "recents" then
-            msg = (self.lang or self.status or self.kind) and msg or _("The books you open show here.")
+            msg = (self.lang or self.parts or self.kind) and msg or _("The books you open show here.")
         elseif self.tab == "series" then
             msg = _("No series found in your books. Your collections are under Collections.")
         elseif self.tab == "authors" then
@@ -2493,7 +2577,9 @@ function LibraryShelf:rebuild()
             end
             return self:buildShelves(list, room)
         end
-        if kind == "mixed" and self:showsContinue() and items.folders[1] then
+        if kind == "parts" and layoutFor(self:layoutKey()) == "list" then
+            body = RecentParts.list(self, items, avail, BookRow.look())
+        elseif kind == "mixed" and self:showsContinue() and (items.folders[1] or HomeFolders.needsNoFolder()) then
             body = HomeFolders.build(self, items, avail, function(books, room) return draw(toEntries("books", books), room) end)
         else
             body = draw(entries, avail)

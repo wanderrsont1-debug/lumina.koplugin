@@ -22,6 +22,7 @@ local LuminaPrefs     = require("lumina.data.prefs")
 local Rounded        = require("lumina.ui.rounded")
 local Chips          = require("lumina.data.chips")
 local CustomActions  = require("lumina.data.custom_actions")
+local Queue          = require("lumina.data.queue")
 local LuminaNav       = require("lumina.ui.nav")
 local LuminaMetrics   = require("lumina.ui.metrics")
 local LuminaReader    = require("lumina.ui.reader")
@@ -261,6 +262,10 @@ function LuminaHome:paintTo(bb, x, y)
     if self.shelf_sig ~= nil and LuminaPrefs.shelfSignature() ~= self.shelf_sig then
         self:build()
     end
+    -- The queue was changed (hold a book, here or in the Library).
+    if self.queue_rev ~= nil and Queue.revision() ~= self.queue_rev then
+        self:build()
+    end
     -- Settings > Covers per page.
     if self.grid_sig ~= nil and tostring(LuminaPrefs.homeGrid(LuminaMetrics.isLandscape())) ~= self.grid_sig then
         self:build()
@@ -445,6 +450,7 @@ function LuminaHome:build()
     self.top_sig = LuminaPrefs.homeTopSignature()
     self.bars_sig = LuminaPrefs.barsSignature()
     self.shelf_sig = LuminaPrefs.shelfSignature()
+    self.queue_rev = Queue.revision()
     self.grid_sig = tostring(LuminaPrefs.homeGrid(LuminaMetrics.isLandscape()))
     self.card_hits, self.card_file = nil, nil
     -- Whatever the clock card had (and its minute tick) goes: it is made again below if it is on.

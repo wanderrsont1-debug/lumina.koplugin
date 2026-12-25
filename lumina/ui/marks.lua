@@ -10,6 +10,7 @@
 --                                                 the one of a state (see cover_progress.lua); false when it has none
 --   Marks.disc(bb, cx, cy, r, grey, r_in)         a circle; with r_in, only the ring from there to r
 --   Marks.arc(bb, cx, cy, r, r_in, part, grey)    that part (0 to 1) of a ring, from the top to the right
+--   Marks.cut(bb)                                 a copy of a square picture with nothing (transparent) around its circle
 
 local Blitbuffer = require("ffi/blitbuffer")
 
@@ -93,6 +94,20 @@ function Marks.arc(bb, cx, cy, r, r_in, part, grey)
         local d = sqrt(dx * dx + dy * dy)
         return min(r - d + 0.5, d - r_in + 0.5)
     end)
+end
+
+function Marks.cut(bb)
+    local side = bb:getWidth()
+    local r = side / 2
+    local round = Blitbuffer.new(side, side, Blitbuffer.TYPE_BB8A)
+    for y = 0, side - 1 do
+        for x = 0, side - 1 do
+            local dx, dy = x + 0.5 - r, y + 0.5 - r
+            local part = max(0, min(1, r - sqrt(dx * dx + dy * dy) + 0.5))
+            round:setPixel(x, y, Blitbuffer.Color8A(bb:getPixel(x, y):getColor8().a, floor(part * 255 + 0.5)))
+        end
+    end
+    return round
 end
 
 return Marks

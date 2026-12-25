@@ -223,10 +223,14 @@ local LOOKS = {
         { "much", _("Very round"), _("They can cut a bit of the cover") },
     },
     home_folders = {
-        title = _("Folders on Home"), icon = "home.svg", card = true,
-        desc = _("What the Home tab shows: folders and books together, or the books to continue with and then the folders. The adjust button of Home has it too."),
+        title = _("Home tab"), icon = "folder.svg", card = true,
+        desc = _("What the Home tab shows: folders and books together, or something to read and then the folders. The adjust button of Home has it too."),
         { "mixed", _("Normal"), _("Folders and books together") },
         { "continue", _("Continue and folders"), _("The books you are reading, and the folders under them") },
+        { "queue", _("My queue"), _("What you will read, in the order you want") },
+        { "series", _("Your series"), _("A card for each series: a tap opens the right volume") },
+        { "quick", _("Quick pick"), _("Four suggestions, each with its reason") },
+        { "folders", _("Folders with the next book"), _("The cover opens the book; the rest, the folder") },
     },
     library_folders = {
         title = _("Folders in the Library"), icon = "folder.svg", card = true,
@@ -582,6 +586,7 @@ function LuminaSettings:getPageDefinition(page_id)
                     end)(),
                     desc = _("What Home shows above the shelves: turn on one or more views and put them in the order you like. The first one opens by default."),
                 },
+                lookRow("home_folders"),
                 {
                     text = _("Shelves"), icon = "square-library.svg", kind = "submenu", target = "shelves",
                     desc = _("The chips along the top of Home: their order, which are on, and folder chips."),
@@ -665,12 +670,6 @@ function LuminaSettings:getPageDefinition(page_id)
                     desc = _("How much of each series, author, genre and collection you have read: the bar and \"1 of 3 read\". Off: only how many books it has."),
                 },
                 { section = _("Folders") },
-                lookRow("home_folders"),
-                {
-                    text = _("Books in no folder too"), icon = "my-books.svg", kind = "toggle",
-                    setting = "home_loose", default = false,
-                    desc = _("On Home, after the folders. Off: these books are only in the Library."),
-                },
                 lookRow("library_folders"),
                 { section = _("Covers") },
                 {
@@ -702,11 +701,6 @@ function LuminaSettings:getPageDefinition(page_id)
             if look and LuminaPrefs.get(page.items[i].setting) ~= false then table.insert(page.items, i + 1, lookRow(look)) end
         end
         if LuminaPrefs.progressLook() ~= "off" then page.items[#page.items + 1] = lookRow("progress_look") end
-        if LuminaPrefs.choice("home_folders") ~= "continue" then      -- (they are there already)
-            for i, item in ipairs(page.items) do
-                if item.setting == "home_loose" then table.remove(page.items, i) break end
-            end
-        end
         return page
     end
 
@@ -1571,6 +1565,14 @@ function LuminaSettings:getPageDefinition(page_id)
                     if name == "clock_place" or name == "bar_icons" then broadcastChange() end
                     self:refresh()
                 end,
+            }
+        end
+        if name == "home_folders" and LuminaPrefs.choice(name) ~= "mixed" then      -- (they are there already)
+            items[#items + 1] = { section = _("Folders") }
+            items[#items + 1] = {
+                text = _("Books in no folder too"), icon = "my-books.svg", kind = "toggle",
+                setting = "home_loose", default = false,
+                desc = _("On Home, after the folders. Off: these books are only in the Library."),
             }
         end
         local titles = { nav_look = _("Bottom bar"), progress_look = _("Progress on the covers"),

@@ -13,6 +13,9 @@
 -- A row with shown, a function, is there only while it returns true: it is asked
 -- again after every tap, so a choice can bring the ones that go with it.
 --
+-- With multi = true a row takes more than one choice: selected is then { [id] = true }, a tap puts one in or takes it
+-- out, and on_pick gets the id and whether it is in.
+--
 -- With even = true every option of the row is as wide as the widest one (labels with
 -- no icons, such as single letters).
 --
@@ -190,7 +193,10 @@ end
 
 -- True when a toggle row (or a column of one) has a choice on.
 function Sheet:hasSelection()
-    local function chosen(src) return src.toggle and not src.stays and src.selected ~= nil end
+    local function chosen(src)
+        if src.multi then return not src.stays and next(src.selected) ~= nil end
+        return src.toggle and not src.stays and src.selected ~= nil
+    end
     for _i, row in ipairs(self.rows) do
         if row.cols then
             for _j, col in ipairs(row.cols) do
@@ -207,7 +213,10 @@ end
 -- to what is behind the sheet (once, not once per row), and the sheet is drawn
 -- again with nothing chosen.
 function Sheet:clearAll()
-    local function reset(src) if src.toggle and not src.stays then src.selected = nil end end
+    local function reset(src)
+        if src.stays then return end
+        if src.multi then src.selected = {} elseif src.toggle then src.selected = nil end
+    end
     for _i, row in ipairs(self.rows) do
         if row.cols then
             for _j, col in ipairs(row.cols) do reset(col) end
@@ -289,13 +298,15 @@ function Sheet:build(tight)
         local line = 0
         for _i, opt in ipairs(src.options or {}) do
             local selected = (opt.id == src.selected)
+            if src.multi then selected = src.selected[opt.id] == true end
             local chip = { id = opt.id, src = src, selected = selected }
             chip.label = keep(TextWidget:new{
                 text = opt.label, face = LuminaWidgets.face(15),
                 fgcolor = selected and WHITE or BLACK,
             })
-            if opt.icon then
-                chip.image = keep(iconWidget(opt.icon, icon_size, BLACK))
+            local icon = opt.icon or (src.multi and selected and "check") or nil
+            if icon then
+                chip.image = keep(iconWidget(icon, icon_size, BLACK))
             end
             local icon_space = chip.image and (icon_size + icon_gap) or 0
             chip.w = chip.label:getSize().w + icon_space + 2 * chip_pad
@@ -500,11 +511,16 @@ function Sheet:onTapSheet(_ev, ges)
         if pos.x >= self.left + r.x and pos.x < self.left + r.x + r.w
             and pos.y >= self.top + r.y and pos.y < self.top + r.y + r.h then
             local row = chip.src
-            if chip.selected and not row.toggle then break end
+            if chip.selected and not (row.toggle or row.multi) then break end
             -- a toggle row clears its choice when the chosen chip is tapped again
             local value = (not chip.selected) and chip.id or nil
-            row.selected = value
-            if row.on_pick then row.on_pick(value) end
+            if row.multi then
+                row.selected[chip.id] = value and true or nil
+                if row.on_pick then row.on_pick(chip.id, value ~= nil) end
+            else
+                row.selected = value
+                if row.on_pick then row.on_pick(value) end
+            end
             if row.close then return self:dismiss() end
             local before = self:region()
             self:build()

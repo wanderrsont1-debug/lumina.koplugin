@@ -8,7 +8,9 @@
 --      TXT, Markdown and HTML: the size of the file. About: `approx` is true
 --   3. PDF, comics and the rest: the pages KOReader knows
 --
---   BookLen.fill(entries)      sets e.length (pages, or nil) and e.length_approx on list entries
+--   BookLen.fill(entries, room)
+--                              sets e.length (pages, or nil) and e.length_approx on list entries. room: seconds it may
+--                              spend measuring; the books it has no time for stay without a length until the next call
 --   BookLen.unknown(entries)   how many of them have to be measured (for a "Working…" message)
 
 local lfs = require("libs/libkoreader-lfs")
@@ -77,7 +79,13 @@ function BookLen.unknown(entries)
     return n
 end
 
-function BookLen.fill(entries)
+local function clock()
+    local ok, time = pcall(require, "ui/time")
+    return ok and time.now and time.to_s(time.now()) or os.clock()
+end
+
+function BookLen.fill(entries, room)
+    local stop = room and clock() + room
     local StablePages = require("lumina.data.stable_pages")
     local Library = require("lumina.data.library")
     local map = require("lumina.data.bookinfo").getMap()
@@ -89,11 +97,11 @@ function BookLen.fill(entries)
             if stamp ~= nil then pages = StablePages.pagesOf(e.file) end
             if not pages and isEpub(e) then
                 local m = measured(e)
-                if not m then
+                if not m and not (stop and clock() > stop) then
                     m = { e.size or 0, e.mtime or 0, epubPages(e.file) }
                     load()[e.file], changed = m, true
                 end
-                if m[3] > 0 then pages, approx = m[3], true end
+                if m and m[3] > 0 then pages, approx = m[3], true end
             elseif not pages and PLAIN[(e.ext or ""):lower()] and e.size then
                 pages, approx = toPages(e.size), true
             end
