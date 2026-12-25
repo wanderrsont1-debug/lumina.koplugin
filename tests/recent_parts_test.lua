@@ -4,7 +4,7 @@ package.path = "./?.lua;" .. package.path
 local status = { a = "reading", b = "finished", c = "onhold", d = "reading", e = "unread" }
 package.preload["device"] = function() return { screen = { scaleBySize = function(_s, n) return n end } } end
 package.preload["lumina.i18n"] = function() return function(t) return t end end
-package.preload["lumina.data.mybooks"] = function() return { statusOf = function(f) return status[f] end } end
+package.preload["lumina.data.mybooks"] = function() return { stateOf = function(f) return status[f] end } end
 for _i, name in ipairs({ "book_row", "canvas", "metrics", "rounded" }) do package.preload["lumina.ui." .. name] = function() return {} end end
 local Parts = require("lumina.ui.recent_parts")
 

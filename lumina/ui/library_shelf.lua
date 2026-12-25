@@ -737,8 +737,10 @@ function LibraryShelf:recentsList()
     if self.lang or self.status or self.kind then return self:filtered(files) end
     local data = self.home and self.home.data
     local next_file = data and data.next_book and data.next_book.file
+    -- (its part of Recent is not there: a book that was on hold stays in its own)
+    if self.parts and not self.parts.reading then return files end
     -- (it is on the Home tab already)
-    if next_file and self:chipOn("folders") and HomeTops.showsNext() then return files end
+    if next_file and self:chipOn("folders") and HomeTops.shows(self, next_file) then return files end
     if next_file and #files > 0 then
         for i = #files, 2, -1 do
             if files[i] == next_file then table.remove(files, i) end
@@ -754,9 +756,7 @@ function LibraryShelf:recentParts(files)
     local up_next = self.next_file
     local opened = {}
     for _i, file in ipairs(files) do if file ~= up_next then opened[#opened + 1] = file end end
-    if up_next then
-        if self.parts.reading then table.insert(opened, 1, up_next) else self.next_file = nil end
-    end
+    if up_next then table.insert(opened, 1, up_next) end
     return RecentParts.split(opened, self.parts)
 end
 
@@ -1090,6 +1090,15 @@ function LibraryShelf:inFiles()
     return self.tab == "folders" and not self.drill
 end
 
+-- Are there folders in the folder that is open? (Without them its books are shown, whatever is chosen.)
+function LibraryShelf:hasFolders()
+    local prefix = (self.path or self:rootDir()) .. "/"
+    for _i, file in ipairs(self.files or {}) do
+        if file:sub(1, #prefix) == prefix and file:find("/", #prefix + 1, true) then return true end
+    end
+    return false
+end
+
 -- The home folder is open and it shows something to read and the folders (see home_folders.lua).
 function LibraryShelf:showsContinue()
     return self:inFiles() and (self.path == nil or self.path == self:rootDir()) and HomeFolders.on()
@@ -1284,7 +1293,7 @@ function LibraryShelf:openLayoutMenu(_anchor)
     ViewSheet.show{
         on_clear = function() self:clearSortAndFilters() end,
         -- (with the folders alone on the page, there is nothing to put in order)
-        arranges = function() return not self:showsContinue() or LuminaPrefs.get("home_loose") end,
+        arranges = function() return not self:showsContinue() or LuminaPrefs.get("home_loose") or not self:hasFolders() end,
         layout = {
             selected = layoutFor(self:layoutKey()),
             on_pick = function(id)

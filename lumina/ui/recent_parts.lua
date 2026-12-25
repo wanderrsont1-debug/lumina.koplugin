@@ -59,7 +59,7 @@ function RecentParts.split(files, set)
     local by = { reading = {}, onhold = {}, finished = {} }
     for _i, file in ipairs(files) do
         -- (a book that was opened and is still at its first page is being read)
-        local status = MyBooksData.statusOf(file)
+        local status = MyBooksData.stateOf(file)
         table.insert(by[status] or by.reading, file)
     end
     local out = {}

@@ -13,7 +13,7 @@
 --   HomePicks.series(lib, room)    -> { { name, members, file, volume, status, percent, seconds } }: the series that are
 --                                  not over, the ones with something read first. members: { file, status, percent, label }
 --   HomePicks.folder(lib, files)   -> { file, title, status, percent, seconds }, the one to go on with in a folder, or nil
---                                  when all were read; and how many were read
+--                                  when all were read; and how many were read. files: by volume
 --
 -- why: "next" (the volume before it was read), "new" (it came in the last month), "later" (the volume before it is being
 -- read) or "unread". seconds: about how long it takes (see reading_time.lua), or nil.
@@ -55,6 +55,8 @@ function HomePicks.open()
     local by_key = {}
     for _i, b in ipairs(books) do
         lib.by_file[b.file] = b
+        -- (read to its last page: finished, also when nobody marked it)
+        if (b.percent or 0) >= 1 and b.status ~= "onhold" then b.status = "finished" end
         if b.series and b.series_index then
             local key = b.series:lower()
             local s = by_key[key]
@@ -131,7 +133,7 @@ local function bookOf(lib, file)
         lib.by_real = {}
         for _i, b in ipairs(lib.books) do lib.by_real[Queue.real(b.file)] = b end
     end
-    return lib.by_real[file]
+    return lib.by_real[file] or MyBooksData.entryOf(file)      -- (or it is of another folder)
 end
 
 function HomePicks.queue(lib, room)
@@ -141,7 +143,7 @@ function HomePicks.queue(lib, room)
     for _i, b in ipairs(later) do why[b.file] = "later" end
     local out, books, seen, total = {}, {}, {}, 0
     local function add(b, place, reason)
-        seen[b.file] = true
+        seen[b.file], seen[sameBook(b)] = true, true
         if b.series then seen[b.series:lower()] = true end
         if #out >= room then return end
         out[#out + 1] = { file = b.file, place = place, why = reason, volume = label(b.series_index) }
@@ -149,14 +151,14 @@ function HomePicks.queue(lib, room)
     end
     for _i, file in ipairs(Queue.waiting()) do
         local b = bookOf(lib, file)
-        if b and not seen[b.file] then
+        if not seen[b.file] then
             total = total + 1
             add(b, total, why[b.file] or (b.series_index and "later") or nil)
         end
     end
     local function suggest(list, reason)
         for _i, b in ipairs(list) do
-            if not (seen[b.file] or b.series and seen[b.series:lower()]) then
+            if not (seen[b.file] or seen[sameBook(b)] or b.series and seen[b.series:lower()]) then
                 add(b, nil, reason or (lib.now - b.mtime < NEW and "new" or "unread"))
             end
         end
@@ -254,6 +256,15 @@ function HomePicks.folder(lib, files)
     end
     local b = toOpen(list)
     if not b then return nil, read end
+    -- An author has more than one series: the one that was begun goes on, before the first book of another.
+    for i = 2, b.status == "unread" and #list or 0 do
+        local last, this = list[i - 1], list[i]
+        if this.status == "unread" and last.status == "finished" and this.series and last.series
+            and this.series:lower() == last.series:lower() then
+            b = this
+            break
+        end
+    end
     if b.status == "unread" then ReadingTime.fill({ b }, lib.books) end
     return { file = b.file, title = b.title, status = b.status, percent = b.percent, seconds = b.seconds }, read
 end

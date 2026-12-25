@@ -190,10 +190,22 @@ function LuminaMyBooksData.getBooks()
     return books
 end
 
+-- One book as a list entry, with its status: one that may not be in the library (a collection has books of any folder).
+function LuminaMyBooksData.entryOf(file)
+    local book = { file = file, mtime = lfs.attributes(file, "modification") }
+    return LuminaMyBooksData.resolve({ buildEntry(book, LuminaBookInfo.get(file)) })[1]
+end
+
 -- Reading status of one book: "unread", "reading", "onhold" or "finished". Read from
 -- its sidecar once per change (see readSidecar).
 function LuminaMyBooksData.statusOf(file)
     return readSidecar(file).status
+end
+
+-- The same, but a book that was read to its last page is finished also when nobody marked it (as the shelves show it).
+function LuminaMyBooksData.stateOf(file)
+    local m = readSidecar(file)
+    return (m.percent or 0) >= 1 and m.status ~= "onhold" and "finished" or m.status
 end
 
 -- Title order, then path, so books with the same title keep a stable order.

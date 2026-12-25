@@ -5,15 +5,17 @@
 -- Builds no widgets.
 --
 --   Queue.on()            is "My queue" what Home shows? (only then do the menus of the books talk about it)
---   Queue.files()         the files of the collection, in order, begun or not
+--   Queue.files()         the files of the collection that are there, in order, begun or not
 --   Queue.waiting()       the ones that were not begun: the queue
 --   Queue.place(file)     its place in the queue, or nil
 --   Queue.takes(file)     can it be put in the queue? (not begun, and not there yet)
 --   Queue.add(file) / Queue.first(file) / Queue.up(file) / Queue.remove(file)
 --                         at the end / before all / one place up / out. Saved at once; true when it was done
 --   Queue.real(file)      the path the collection knows a file by
---   Queue.revision()      goes up on each of those, so Home knows it has to draw itself again
+--   Queue.revision()      changes with each of those, and when the collection is changed anywhere else (KOReader, the
+--                         pickers of collections), so Home knows it has to draw itself again
 
+local lfs         = require("libs/libkoreader-lfs")
 local Chips       = require("lumina.data.chips")
 local LuminaPrefs = require("lumina.data.prefs")
 local MyBooksData = require("lumina.data.mybooks")
@@ -22,8 +24,6 @@ local Queue = {}
 local revision = 0
 
 function Queue.on() return LuminaPrefs.choice("home_folders") == "queue" end
-
-function Queue.revision() return revision end
 
 -- The path KOReader keeps in its collections: the real one, when the folder of the books is a link to another.
 function Queue.real(file)
@@ -56,14 +56,34 @@ local function ordered(coll)
     return list
 end
 
+-- From now on the collection is in the order of the reader, and not by name or date: KOReader keeps no order for the books
+-- of one that it sorts by itself. They stay as they are listed here.
+local function byHand(rc, name, coll)
+    for i, file in ipairs(ordered(coll)) do
+        if type(coll[file]) == "table" then coll[file].order = i end
+    end
+    local settings = rc.coll_settings and rc.coll_settings[name]
+    if settings then settings.collate, settings.collate_reverse = nil, nil end
+end
+
 local function save(rc, name)
     revision = revision + 1
     return (pcall(rc.write, rc, { [name] = true }))
 end
 
+function Queue.revision()
+    local _rc, _name, coll
+    if Queue.on() then _rc, _name, coll = open() end
+    return revision .. "|" .. (coll and table.concat(ordered(coll), "|") or "")
+end
+
 function Queue.files()
     local _rc, _name, coll = open()
-    return coll and ordered(coll) or {}
+    local out = {}
+    for _i, file in ipairs(coll and ordered(coll) or {}) do
+        if lfs.attributes(file, "mode") == "file" then out[#out + 1] = file end
+    end
+    return out
 end
 
 function Queue.waiting()
@@ -90,13 +110,8 @@ function Queue.add(file)
     file = Queue.real(file)
     local rc, name, coll = open(true)
     if not rc then return false end
+    byHand(rc, name, coll)
     if not pcall(rc.addItem, rc, file, name) then return false end
-    -- (a collection that KOReader keeps in order by itself gives no place to what is added)
-    local last, item = 0, coll[file]
-    for _f, other in pairs(coll) do
-        if other ~= item then last = math.max(last, tonumber(other.order) or 0) end
-    end
-    if item and not tonumber(item.order) then item.order = last + 1 end
     return save(rc, name)
 end
 
@@ -112,19 +127,10 @@ end
 local function putBefore(file, other)
     file = Queue.real(file)
     local rc, name, coll = open()
-    if not rc or not other or coll[file] == nil or file == other then return false end
-    local n = 0
-    local function place(f)
-        n = n + 1
-        coll[f].order = n
-    end
-    for _i, f in ipairs(ordered(coll)) do
-        if f == other then place(file) end
-        if f ~= file then place(f) end
-    end
-    -- (from now on in the order of the reader, and not by name or date)
-    local settings = rc.coll_settings and rc.coll_settings[name]
-    if settings then settings.collate, settings.collate_reverse = nil, nil end
+    if not rc or not other or coll[file] == nil or coll[other] == nil or file == other then return false end
+    byHand(rc, name, coll)
+    coll[file].order = coll[other].order - 0.5
+    byHand(rc, name, coll)
     return save(rc, name)
 end
 

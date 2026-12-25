@@ -15,7 +15,7 @@
 --                            the card of a folder (from Folders.split): its cover opens the book, the rest the folder.
 --                            whole: all of it opens the folder
 --   HomeTops.LEAST_FOLDER, HomeTops.LEAST_SERIES    dp, how low those cards can be
---   HomeTops.showsNext(shelf)                       is the next volume of a finished book among them?
+--   HomeTops.shows(shelf, file)                     is this book, the next volume of a finished one, among them?
 
 local Blitbuffer     = require("ffi/blitbuffer")
 local Device         = require("device")
@@ -26,9 +26,11 @@ local Canvas         = require("lumina.ui.canvas")
 local CaseCard       = require("lumina.ui.case_card")
 local CoverBadge     = require("lumina.ui.cover_badge")
 local CoverProgress  = require("lumina.ui.cover_progress")
+local Folders        = require("lumina.data.folders")
 local HomePicks      = require("lumina.data.home_picks")
 local LuminaDates    = require("lumina.data.dates")
 local LuminaHomeData = require("lumina.data.home")
+local LuminaMetrics  = require("lumina.ui.metrics")
 local LuminaPerf     = require("lumina.data.perf")
 local LuminaPrefs    = require("lumina.data.prefs")
 local LuminaWidgets  = require("lumina.ui.widgets")
@@ -97,6 +99,19 @@ local function picked(shelf, what, work)
     return p[what][1], p[what][2]
 end
 
+local PICK = {
+    queue  = function(lib) return HomePicks.queue(lib, ROOM) end,
+    quick  = function(lib) return HomePicks.quick(lib) end,
+    series = function(lib) return HomePicks.series(lib, ROOM) end,
+}
+
+local function ofFolder(shelf, f)
+    return picked(shelf, "folder:" .. f.path, function(lib)
+        local book, read = HomePicks.folder(lib, f.files)
+        return { book = book, read = read }
+    end)
+end
+
 -- ── Pieces ──
 local function cover(page, file, x, y, w, h, place)
     page:put(Rounded.cover(file, w, h, { fill = true }), x, y)
@@ -161,7 +176,7 @@ local function reasonLines(e)
 end
 
 local function queue(shelf)
-    local list, total = picked(shelf, "queue", function(lib) return HomePicks.queue(lib, ROOM) end)
+    local list, total = picked(shelf, "queue", PICK.queue)
     if #list == 0 then return nil end
     local label = lineHeight() + U(3)
     local function state(e) return e.place and _("Start reading") or _("Suggestion") end
@@ -206,7 +221,7 @@ local function sinceText(e)
 end
 
 local function quick(shelf)
-    local list = picked(shelf, "quick", function(lib) return HomePicks.quick(lib) end)
+    local list = picked(shelf, "quick", PICK.quick)
     if #list == 0 then return nil end
     local line = lineHeight()
     local label = 2 * line + U(3)
@@ -272,7 +287,7 @@ local function card(page, x, y, w, h, o)
 end
 
 local function series(shelf)
-    local list, total = picked(shelf, "series", function(lib) return HomePicks.series(lib, ROOM) end)
+    local list, total = picked(shelf, "series", PICK.series)
     if #list == 0 then return nil end
     return {
         title = _("Your series"), count = total, n = #list, cards = true,
@@ -293,7 +308,7 @@ end
 
 -- ── The folders ──
 function HomeTops.folder(page, slot, shelf, f, x, y, w, h, whole)
-    local found = picked(shelf, "folder:" .. f.path, function(lib) local b, read = HomePicks.folder(lib, f.files) return { book = b, read = read } end)
+    local found = ofFolder(shelf, f)
     local b, count = found.book, nil
     if LuminaPrefs.get("group_show") == false then
         count = #f.files == 1 and _("1 book") or string.format(_("%d books"), #f.files)
@@ -321,10 +336,24 @@ function HomeTops.of(shelf)
     return top and top(shelf) or nil
 end
 
-function HomeTops.showsNext(_shelf)
+function HomeTops.shows(shelf, file)
     local look = LuminaPrefs.choice("home_folders")
-    if look == "queue" then return #Queue.waiting() < ROOM end
-    return look == "quick" or look == "series" or look == "folders"
+    if look == "folders" then
+        -- (as the Home tab has them: the books of each one by volume)
+        local meta = require("lumina.ui.library_shelf").bookMeta
+        local folders = Folders.split(shelf:rootDir(), shelf.files or {}, function(f) return meta(f).series_index end)
+        for _i, f in ipairs(folders) do
+            local book = ofFolder(shelf, f).book
+            if book and book.file == file then return true end
+        end
+    elseif PICK[look] then
+        -- (held sideways there is room only for the first ones)
+        local list = picked(shelf, look, PICK[look])
+        for i = 1, min(#list, LuminaMetrics.isLandscape() and 2 or ROOM) do
+            if list[i].file == file then return true end
+        end
+    end
+    return false
 end
 
 return HomeTops
