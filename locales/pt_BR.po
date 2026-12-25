@@ -1243,15 +1243,6 @@ msgstr "Pelo menos uma aba deve permanecer ativada."
 msgid "Closing the book…"
 msgstr "Fechando o livro…"
 
-msgid "Oldest"
-msgstr "Mais antigos"
-
-msgid "Newest added"
-msgstr "Adicionados mais recentes"
-
-msgid "Oldest added"
-msgstr "Adicionados mais antigos"
-
 msgid "A-Z"
 msgstr "A-Z"
 
@@ -1329,9 +1320,6 @@ msgstr "Lista"
 
 msgid "Sort & Filter"
 msgstr "Ordenar e filtrar"
-
-msgid "Alphabetical"
-msgstr "Alfabético"
 
 msgid "View"
 msgstr "Visualização"
@@ -3165,14 +3153,8 @@ msgstr "As três primeiras capas, abertas em leque"
 msgid "List format"
 msgstr "Formato da lista"
 
-msgid "How books, authors, series, genres and collections look in list view. The adjust button of Home and of the Library has it too."
-msgstr "Como livros, autores, séries, gêneros e coleções aparecem na visualização em lista. O botão de ajustes do Início e da Biblioteca também tem esta opção."
-
 msgid "Normal"
 msgstr "Normal"
-
-msgid "Cover, title, author and progress"
-msgstr "Capa, título, autor e progresso"
 
 msgid "Twice as many on a page, without the time left"
 msgstr "O dobro por página, sem o tempo que falta"
@@ -3420,9 +3402,6 @@ msgstr "%d em %s"
 msgid "books in %d"
 msgstr "livros em %d"
 
-msgid "%d to go"
-msgstr "faltam %d"
-
 msgid "After it"
 msgstr "Depois dele"
 
@@ -3431,9 +3410,6 @@ msgstr "Livros para começar, e um botão para sortear outros"
 
 msgid "Draw others"
 msgstr "Sortear outros"
-
-msgid "Every book that can be begun now was already begun."
-msgstr "Você já começou todos os livros que dá para começar agora."
 
 msgid "Hold a book, anywhere, and choose \"Put in the queue\"."
 msgstr "Segure um livro, em qualquer lugar, e escolha \"Pôr na fila\"."
@@ -3476,9 +3452,6 @@ msgstr "Suas pastas, e um cartão para os livros soltos"
 
 msgid "Your queue is empty"
 msgstr "Sua fila está vazia"
-
-msgid "reading volume %s"
-msgstr "lendo o volume %s"
 
 msgid "The Home tab shows"
 msgstr "A aba Início mostra"
@@ -3566,3 +3539,69 @@ msgstr "Escondida"
 
 msgid "Home and Library go to the status bar; more room for the books"
 msgstr "Início e Biblioteca vão para a barra de status"
+
+msgid "Read last"
+msgstr "Lidos por último"
+
+msgid "Read longest ago"
+msgstr "Lidos há mais tempo"
+
+msgid "Added last"
+msgstr "Adicionados por último"
+
+msgid "Added first"
+msgstr "Adicionados primeiro"
+
+msgid "From A to Z"
+msgstr "De A a Z"
+
+msgid "From Z to A"
+msgstr "De Z a A"
+
+msgid "Usual order"
+msgstr "Padrão"
+
+msgid "One list"
+msgstr "Uma lista só"
+
+msgid "Clear"
+msgstr "Limpar"
+
+msgid "Undo"
+msgstr "Desfazer"
+
+msgid "Done: %d tabs are like this"
+msgstr "Pronto: as %d abas ficaram assim"
+
+msgid "All the tabs are like this"
+msgstr "Todas as abas já estão assim"
+
+msgid "Then"
+msgstr "Depois"
+
+msgid "and %d more"
+msgstr "e mais %d"
+
+msgid "to read"
+msgstr "para ler"
+
+msgid "opened today"
+msgstr "aberto hoje"
+
+msgid "opened yesterday"
+msgstr "aberto ontem"
+
+msgid "opened %d days ago"
+msgstr "aberto há %d dias"
+
+msgid "opened on %s"
+msgstr "aberto em %s"
+
+msgid "The books of your library show here, a few at a time."
+msgstr "Os livros da sua biblioteca aparecem aqui, alguns de cada vez."
+
+msgid "How books, authors, series, genres and collections look in list view, everywhere. The adjust button changes it for one tab of Home, or for the Library."
+msgstr "Como livros, autores, séries, gêneros e coleções aparecem em lista, em todo lugar. O botão de ajustes muda só uma aba do Início, ou só a Biblioteca."
+
+msgid "Cover, title, author, pages and progress"
+msgstr "Capa, título, autor, páginas e andamento"

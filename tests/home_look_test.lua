@@ -92,6 +92,20 @@ for _i, c in ipairs({
     assert(not seen[sig], c[1] .. " = " .. tostring(c[2]) .. " changes the signature")
     seen[sig] = true
 end
+-- The format of each list: the one of Settings until one is chosen for it, and Settings again for all of them.
+saved(nil)
+Prefs.setListLooks({ home = "dense" })
+assert(Prefs.listLook("home") == "dense" and Prefs.listLook("recents") == "rows" and Prefs.listLook("my_books") == "rows", "each its own")
+local own = Prefs.shelfSignature()
+assert(not seen[own], "one tab changes the signature")
+Prefs.setListLooks({ recents = "roomy" })
+assert(Prefs.listLook("home") == "dense" and Prefs.listLook("recents") == "roomy" and Prefs.shelfSignature() ~= own, "the others stay")
+Prefs.set("list_look", "rows")
+assert(Prefs.listLook("home") == "rows" and Prefs.listLook("recents") == "rows", "chosen in Settings: everywhere")
+saved({ list_look = "roomy", list_looks = { home = "upside down" } })
+assert(Prefs.listLook("home") == "roomy" and Prefs.listLook("tbr") == "roomy" and Prefs.listLook() == "roomy", "a word that is not known")
+saved({ list_looks = "broken" })
+assert(Prefs.listLook("home") == "rows" and Prefs.shelfSignature(), "and something that is not a list of them")
 saved({ progress_show = false, progress_look = "seal" })
 assert(Prefs.progressLook() == "off", "not shown, wherever it was")
 -- (the shelf of spines was taken out: whoever had it chosen gets the covers)

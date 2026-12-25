@@ -192,7 +192,7 @@ end
 
 -- One book as a list entry, with its status: one that may not be in the library (a collection has books of any folder).
 function LuminaMyBooksData.entryOf(file)
-    local book = { file = file, mtime = lfs.attributes(file, "modification") }
+    local book = { file = file, mtime = lfs.attributes(file, "modification"), size = lfs.attributes(file, "size") }
     return LuminaMyBooksData.resolve({ buildEntry(book, LuminaBookInfo.get(file)) })[1]
 end
 

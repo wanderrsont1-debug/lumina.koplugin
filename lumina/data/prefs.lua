@@ -56,7 +56,7 @@ local DEFAULTS = {
                                          -- "four" (two by two), a "fan", a "box" with the spines or the "plain" first cover
     group_show         = true,           -- how much of each group of books was read
     list_look          = "rows",         -- the lists of books and of groups: the usual "rows", "dense" (twice as many) or "roomy" (with
-                                         -- the synopsis), see ui/book_row.lua
+                                         -- the synopsis), see ui/book_row.lua. A list can have its own: see listLook
     state_look         = "tags",         -- in those lists, how a book is: the usual "tags" and bar, "signs" (only icons) or "words"
     night_stripes      = false,          -- the lists of the Library in night mode: every other row on grey, with no lines
     -- The covers everywhere (Settings > Covers). (Without a default here: "cover_outline" and
@@ -154,8 +154,29 @@ function LuminaPrefs.set(name, value)
     if not G_reader_settings then return end
     local t = all()
     t[name] = value
+    if name == "list_look" then t.list_looks = nil end      -- (chosen in Settings: for every list)
     G_reader_settings:saveSetting(KEY, t)
     revision = revision + 1
+end
+
+local function ownLooks()
+    local own = LuminaPrefs.get("list_looks")
+    return type(own) == "table" and own or {}
+end
+
+-- The format of one list: a tab of Home (its id) or the Library ("my_books"). The one chosen there with the adjust button, or
+-- else the one of Settings.
+function LuminaPrefs.listLook(where)
+    local look = where and ownLooks()[where]
+    return look and CHOICES.list_look[look] and look or LuminaPrefs.choice("list_look")
+end
+
+-- looks: { [where] = format }, for some lists; the others stay as they are.
+function LuminaPrefs.setListLooks(looks)
+    local out = {}
+    for where, look in pairs(ownLooks()) do out[where] = look end
+    for where, look in pairs(looks) do out[where] = look end
+    LuminaPrefs.set("list_looks", out)
 end
 
 -- Tells the open screens that something changed (the Library tabs, which are
@@ -355,11 +376,14 @@ end
 
 -- The same as homeTopSignature for the books and the groups of the shelves.
 function LuminaPrefs.shelfSignature()
+    local looks = {}
+    for where, look in pairs(ownLooks()) do looks[#looks + 1] = tostring(where) .. "=" .. tostring(look) end
+    table.sort(looks)
     return table.concat({
         LuminaPrefs.choice("cover_look"), LuminaPrefs.progressLook(), LuminaPrefs.choice("group_look"),
         LuminaPrefs.choice("list_look"), LuminaPrefs.choice("state_look"), tostring(LuminaPrefs.get("group_show")),
         tostring(LuminaPrefs.get("series_case")),
-        LuminaPrefs.choice("home_folders"),
+        LuminaPrefs.choice("home_folders"), table.concat(looks, ","),
     }, "|")
 end
 

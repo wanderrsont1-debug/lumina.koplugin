@@ -208,8 +208,8 @@ local LOOKS = {
     },
     list_look = {
         title = _("List format"), icon = "list.svg", card = true,
-        desc = _("How books, authors, series, genres and collections look in list view. The adjust button of Home and of the Library has it too."),
-        { "rows", _("Normal"), _("Cover, title, author and progress") },
+        desc = _("How books, authors, series, genres and collections look in list view, everywhere. The adjust button changes it for one tab of Home, or for the Library."),
+        { "rows", _("Normal"), _("Cover, title, author, pages and progress") },
         { "dense", _("Compact list"), _("Twice as many on a page, without the time left") },
         { "roomy", _("Roomy list"), _("A big cover and the start of the synopsis, or the titles of the group") },
     },
@@ -739,7 +739,7 @@ function LuminaSettings:getPageDefinition(page_id)
         }
         local function add(item) page.items[#page.items + 1] = item end
         -- (the other formats of the list hold as many rows as fit)
-        if LuminaPrefs.choice("list_look") == "rows" then
+        if LuminaPrefs.listLook("my_books") == "rows" then
             add{ section = _("View: list") }
             add{
                 text = _("Books per page"), icon = { "list.svg", "grid.svg" }, kind = "submenu",

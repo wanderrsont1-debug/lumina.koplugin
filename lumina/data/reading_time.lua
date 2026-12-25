@@ -6,7 +6,8 @@
 --   ReadingTime.fill(entries, books, room)
 --                                       sets e.seconds on list entries (nil when it cannot be told: comics and
 --                                      documents are not read at the pace of a book). books: the whole library,
---                                      resolved, to work out the pace; room: the seconds BookLen may spend
+--                                      resolved, to work out the pace (or a function that gives it, for when it is
+--                                      known already); room: the seconds BookLen may spend
 --   ReadingTime.text(seconds)          "7 h", "40 min": it is an estimate, so with no minutes after the hours
 --   ReadingTime.days(seconds)          in how many days, reading as in the last four weeks; nil when that says nothing
 
@@ -28,6 +29,7 @@ local known                      -- { fp, pace }
 local function pace(books)
     local fp = LuminaStats.fingerprint() or ""
     if known and known.fp == fp then return known.pace end
+    if type(books) == "function" then books = books() end
     local list, md5s = {}, {}
     for _i, b in ipairs(books or {}) do
         if b.md5 and (tonumber(b.pages) or 0) > 0 and (tonumber(b.percent) or 0) >= ENOUGH and BookType.of(b.file) == "book" then

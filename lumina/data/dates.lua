@@ -63,4 +63,19 @@ function LuminaDates.duration(seconds)
     return string.format(_("%d h %d min"), h, m)
 end
 
+-- "opened today", "opened 3 days ago"; after a month, the date.
+function LuminaDates.opened(ts)
+    local function noon(t)
+        local d = os.date("*t", t)
+        return os.time{ year = d.year, month = d.month, day = d.day, hour = 12 }
+    end
+    local now = os.time()
+    local days = math.floor((noon(now) - noon(ts)) / 86400 + 0.5)
+    if days <= 0 then return _("opened today") end
+    if days == 1 then return _("opened yesterday") end
+    if days <= 30 then return string.format(_("opened %d days ago"), days) end
+    local this_year = os.date("%Y", ts) == os.date("%Y", now)
+    return string.format(_("opened on %s"), LuminaDates.format(this_year and "%d %b" or "%b %Y", ts))
+end
+
 return LuminaDates

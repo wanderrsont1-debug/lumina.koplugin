@@ -38,7 +38,7 @@ package.preload["ui/widget/textboxwidget"] = function()
 end
 local function face(n) return { size = math.floor(n * scale + 0.5) } end
 package.preload["lumina.ui.widgets"] = function() return { face = face, titleFace = face, secondaryFace = face } end
-package.preload["lumina.data.prefs"] = function() return { choice = function(name) assert(name == "list_look") return look end } end
+package.preload["lumina.data.prefs"] = function() return { listLook = function(where) return where == "tab" and "roomy" or look end } end
 package.preload["ffi/blitbuffer"] = function() return { Color8 = function(grey) return grey end } end
 package.preload["lumina.ui.pictures"] = function() return { paper = function() return 0xFF end } end
 package.preload["lumina.data.synopsis"] = function() return { of = function() return synopsis end } end
@@ -53,7 +53,7 @@ local BookRow = require("lumina.ui.book_row")
 
 assert(BookRow.look() == "rows")
 look = "dense"
-assert(BookRow.look() == "dense")
+assert(BookRow.look() == "dense" and BookRow.look("tab") == "roomy", "each list has its own")
 -- A Kindle upright: five usual rows, ten dense ones, three roomy ones.
 assert(BookRow.count("dense", 586, 1) == 10 and BookRow.count("roomy", 586, 1) == 3)
 assert(BookRow.count("dense", 20, 1) == 1 and BookRow.count("roomy", 20, 1) == 1, "always one")

@@ -665,24 +665,27 @@ function Editor:goToPage(page)
     UIManager:setDirty(self, function() return "ui", region end)
 end
 
--- The Sort & Filter sheet of Home and Library, over this list.
+-- The sheet of the adjust button of Home and Library, over this list: only how it is sorted and filtered.
 function Editor:showAdjust()
     if self.focus then self:setFocus(nil) end
-    local function apply(field, id)
-        self[field] = id
+    local function apply(fields)
+        for _i, f in ipairs(fields) do self[f[1]] = f[2] end
         self:applyView()
         self:build()
         UIManager:setDirty(self, "ui")
     end
     ViewSheet.show{
-        status = { selected = self.status, on_pick = function(id) apply("status", id) end },
-        kind   = { list = BookType.available(self.all_books), selected = self.kind, on_pick = function(id) apply("kind", id) end },
-        sort   = { selected = self.sort,   on_pick = function(id) apply("sort", id) end },
-        alpha  = { selected = self.alpha,  on_pick = function(id) apply("alpha", id) end },
+        title = _("Sort & Filter"),
+        status = { selected = self.status, on_pick = function(id) apply{ { "status", id } } end },
+        kind   = { list = BookType.available(self.all_books), selected = self.kind, on_pick = function(id) apply{ { "kind", id } } end },
+        sort   = { selected = self.sort },
+        alpha  = { selected = self.alpha },
+        on_order = function(sort, alpha) apply{ { "sort", sort }, { "alpha", alpha } } end,
         lang   = {
             list = BookLang.languages(self.all_books), selected = self.lang,
-            on_pick = function(id) apply("lang", id) end,
+            on_pick = function(id) apply{ { "lang", id } } end,
         },
+        on_clear = function() apply{ { "status" }, { "kind" }, { "lang" } } end,
     }
 end
 

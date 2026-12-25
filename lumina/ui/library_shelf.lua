@@ -83,6 +83,7 @@ local LuminaBookInfo  = require("lumina.data.bookinfo")
 local LuminaPerf      = require("lumina.data.perf")
 local MyBooksData     = require("lumina.data.mybooks")
 local ViewSheet       = require("lumina.ui.view_sheet")
+local UsualRow        = require("lumina.ui.usual_row")
 local Clipboard       = require("lumina.data.clipboard")
 local OutlinedIcon    = require("lumina.ui.outlined_icon")
 
@@ -135,18 +136,31 @@ local function setLayout(tab, value)
     end)
 end
 
--- The chips of books and groups (Actions has tiles, with a view of its own): do all of them have the view `value`?
-local function allHave(value)
-    for _i, c in ipairs(Chips.list()) do
-        if c.id ~= "actions" and layoutFor(c.id) ~= value then return false end
+-- The chips of books and groups that are shown (Actions has tiles, with a view of its own).
+local function bookChips()
+    local ids = {}
+    for _i, c in ipairs(Chips.enabledList()) do
+        if c.id ~= "actions" then ids[#ids + 1] = c.id end
+    end
+    return ids
+end
+
+-- The view of a chip put in all of them. look: the format of its list, or nil when it has none to give.
+local function allLike(value, look)
+    for _i, id in ipairs(bookChips()) do
+        if layoutFor(id) ~= value or look and BookRow.look(id) ~= look then return false end
     end
     return true
 end
 
-local function setAll(value)
-    for _i, c in ipairs(Chips.list()) do
-        if c.id ~= "actions" then setLayout(c.id, value) end
+local function putInAll(value, look)
+    local looks, ids = {}, bookChips()
+    for _i, id in ipairs(ids) do
+        setLayout(id, value)
+        looks[id] = look
     end
+    if look then LuminaPrefs.setListLooks(looks) end
+    return #ids
 end
 
 -- ── Look ───────────────────────────────────────────────────────────────────
@@ -1208,15 +1222,10 @@ function LibraryShelf:setPart(id, on)
     self:rebuild()
 end
 
-function LibraryShelf:setView(id)
-    self.views[self:locKey()] = id   -- nil when the chosen one is tapped again
-    self.page = 1
-    self:saveFilters()
-    self:rebuild()
-end
-
-function LibraryShelf:setAlpha(id)
-    self.alphas[self:locKey()] = id  -- nil when the chosen one is tapped again
+-- One order at a time: view (Recent, Oldest...) or alpha ("az", "za"), or none.
+function LibraryShelf:setOrder(view, alpha)
+    local key = self:locKey()
+    self.views[key], self.alphas[key] = view, alpha
     self.page = 1
     self:saveFilters()
     self:rebuild()
@@ -1236,12 +1245,10 @@ function LibraryShelf:setKind(id)
     self:rebuild()
 end
 
--- "Clear all" of the Sort & Filter sheet: no status, type, language, sort or
--- A-Z / Z-A for the open chip; one rebuild for all of it.
-function LibraryShelf:clearSortAndFilters()
+-- "Clear" of the filters: no status, type or language for the open chip; one rebuild for all of it.
+function LibraryShelf:clearFilters()
     local key = self:locKey()
     self.statuses[key], self.kinds[key], self.langs[key] = nil, nil, nil
-    self.views[key], self.alphas[key] = nil, nil
     self.page = 1
     self:saveFilters()
     self:rebuild()
@@ -1306,54 +1313,85 @@ function LibraryShelf:goBack()
     self:rebuild()
 end
 
--- The adjust button opens the View sheet (view_sheet.lua, the same as in
--- Library): Grid / List for the open chip, then Sort & Filter: Status, Sort,
--- Alphabetical and, only when the library has more than one language,
--- Language. Tapping a chosen option again clears it. The format of the lists is
--- one for all of them; the view is the chip's own, unless it is given to all.
+-- What Home shows, or nothing to choose: only on its tab, with folders.
+function LibraryShelf:homeChoice()
+    if not (self:inFiles() and self:homePage() ~= "files") then return nil end
+    local options = {}
+    for i, id in ipairs(HomePages.IDS) do options[i] = { id = id, label = HomePages.name(id), icon = HomePages.icon(id) } end
+    return {
+        icon = "house", name = _("Show"), options = options, selected = LuminaPrefs.choice("home_folders"),
+        on_pick = function(id)
+            -- (from its start, also when a folder is open)
+            self.path, self.loose, self.page = nil, nil, 1
+            HomePages.set(self, id)
+        end,
+    }
+end
+
+-- The adjust button opens the sheet of the open chip (view_sheet.lua, the same as in the Library): Grid / List and the
+-- format of the list, which are the chip's own; how it is sorted and filtered; and a button that gives its view to all.
 function LibraryShelf:openLayoutMenu(_anchor)
+    local key, title = self:layoutKey(), nil
+    for _i, c in ipairs(Chips.list()) do if c.id == self.tab then title = c.label end end
+    local function pickLayout(id)
+        setLayout(key, id)
+        self.page = 1
+        self:rebuild()
+    end
     if self.tab == "actions" then
         -- Actions are not books: only Grid / List apply to them.
-        ViewSheet.show{
-            layout = {
-                selected = layoutFor(self:layoutKey()),
-                on_pick = function(id)
-                    setLayout(self:layoutKey(), id)
-                    self.page = 1
-                    self:rebuild()
-                end,
-            },
-        }
+        ViewSheet.show{ title = title, layout = { selected = layoutFor(key), on_pick = pickLayout } }
         return
     end
+    -- (only the shelf changed: Home does not have to be built again for it)
+    local function shelfOnly()
+        self.page = 1
+        self:rebuild()
+        if self.home then self.home.shelf_sig = LuminaPrefs.shelfSignature() end
+    end
+    local function formats() return not self:onHomePage() or self:homePage() == "folders" end
+    local function view()
+        local value = layoutFor(key)
+        return value, value == "list" and formats() and BookRow.look(key) or nil
+    end
+    local before      -- how every chip was, for Undo
+    local has_cases = self:hasCases() or (self.drill ~= nil and self.drill.case ~= nil)
     ViewSheet.show{
-        on_clear = function() self:clearSortAndFilters() end,
+        title = title,
+        on_clear = function() self:clearFilters() end,
         -- (the pages of Home have their own order and their own books, but the folders when there are none: then, all of them)
         arranges = function() return not self:onHomePage() or self:homePage() == "folders" and not self:hasFolders() end,
         layout = {
-            selected = layoutFor(self:layoutKey()),
-            on_pick = function(id)
-                setLayout(self:layoutKey(), id)
-                self.page = 1
-                self:rebuild()
-            end,
-            on_format = function()
-                self.page = 1
-                self:rebuild()
-                -- (only the shelf changed: Home does not have to be built again for it)
-                if self.home then self.home.shelf_sig = LuminaPrefs.shelfSignature() end
-            end,
-            formats = function() return not self:onHomePage() or self:homePage() == "folders" end,
-            cases = self:hasCases() or (self.drill ~= nil and self.drill.case ~= nil),
-            folders = self:inFiles() and self:homePage() ~= "files" and "home_folders" or nil,
-            on_page = function(id)
-                -- (from its start, also when a folder is open)
-                self.path, self.loose, self.page = nil, nil, 1
-                HomePages.set(self, id)
-            end,
+            selected = layoutFor(key), on_pick = pickLayout,
+            format = {
+                selected = BookRow.look(key), applies = formats,
+                on_pick = function(id)
+                    LuminaPrefs.setListLooks({ [key] = id })
+                    shelfOnly()
+                end,
+            },
+            case = has_cases and {
+                on = LuminaPrefs.get("series_case") == true,
+                on_pick = function(on)
+                    LuminaPrefs.set("series_case", on)
+                    shelfOnly()
+                end,
+            } or nil,
+            folders = self:homeChoice(),
             all = {
-                is_on = function() return allHave(layoutFor(self:layoutKey())) end,
-                on_pick = function() setAll(layoutFor(self:layoutKey())) end,
+                state = function() return allLike(view()) and "same" or "other" end,
+                apply = function()
+                    before = { layouts = {}, looks = LuminaPrefs.get("list_looks") }
+                    for _i, id in ipairs(bookChips()) do before.layouts[id] = layoutFor(id) end
+                    local count = putInAll(view())
+                    if self.home then self.home.shelf_sig = LuminaPrefs.shelfSignature() end
+                    return count
+                end,
+                undo = function()
+                    for id, value in pairs(before.layouts) do setLayout(id, value) end
+                    LuminaPrefs.set("list_looks", before.looks)
+                    shelfOnly()
+                end,
             },
         },
         status = self.tab ~= "recents" and { selected = self.status, on_pick = function(id) self:setStatus(id) end } or nil,
@@ -1361,8 +1399,9 @@ function LibraryShelf:openLayoutMenu(_anchor)
             selected = RecentParts.read(self.shown.recents) or {}, on_pick = function(id, on) self:setPart(id, on) end,
         } or nil,
         kind   = { list = self:kindsOfFiles(), selected = self.kind, on_pick = function(id) self:setKind(id) end },
-        sort   = { selected = self.view,  on_pick = function(id) self:setView(id) end },
-        alpha  = { selected = self.alpha, on_pick = function(id) self:setAlpha(id) end },
+        sort   = { selected = self.view },
+        alpha  = { selected = self.alpha },
+        on_order = function(sort, alpha) self:setOrder(sort, alpha) end,
         lang   = {
             list = self:languages(), selected = self.lang,
             on_pick = function(id) self:setLang(id) end,
@@ -2303,11 +2342,22 @@ function LibraryShelf:buildShelves(entries, avail)
     return VerticalGroup:new(rows_out)
 end
 
--- List, built like the reference rows: the cover on the left, a bold title
--- (two lines at most), the author in grey, then a thin rounded progress bar
--- with its percentage beside it and, at the right end, the time left in the book. Cards (folders, series, authors, collections)
--- put their card (folder_card.lua) where the cover goes and show the name and how
--- many books they hold. Grey lines separate the folder rows only.
+-- The books of a page as entries of the library, with their length, by file.
+function LibraryShelf:aboutBooks(placed)
+    local out, list = {}, {}
+    for _i, pl in ipairs(placed) do
+        if pl.e.kind == "book" then
+            local b = MyBooksData.entryOf(pl.e.data)
+            list[#list + 1], out[pl.e.data] = b, b
+        end
+    end
+    UsualRow.fill(list, function() return MyBooksData.resolve(MyBooksData.getBooks()) end)
+    return out
+end
+
+-- List: the cover on the left and its text beside it (see usual_row.lua for the usual rows, book_row.lua for the others).
+-- Cards (folders, series, authors, collections) put their card (folder_card.lua) where the cover goes and show the name and
+-- how many books they hold. Grey lines separate the folder rows only.
 -- look: "rows", or the dense and the roomy ones (see book_row.lua), which are for the lists that have books.
 -- piece: only some rows, that go somewhere on a page (see recent_parts.lua), all of them: { width, row_h }.
 -- fill: few rows share the height of the page. "all": also when they have to be a little lower than usual to be on one page;
@@ -2356,6 +2406,16 @@ function LibraryShelf:buildList(entries, avail, look, piece, fill)
     local row_h    = thumb_h + 2 * margin
     local text_gap = math.floor(thumb_h * 0.15)
     local compact  = thumb_h < min_thumb   -- the title does not get a second line
+    local only_books = true
+    for _i, e in ipairs(entries) do if e.kind ~= "book" then only_books = false break end end
+    if look == "rows" and only_books then
+        -- (with no cards to be level with, the covers are larger and start at the edge)
+        margin   = math.max(U(2), math.floor(row_h * 0.026))
+        thumb_h  = row_h - 2 * margin
+        book_w   = math.floor(thumb_h / COVER_RATIO)
+        col_w    = book_w
+        text_gap = U(16)
+    end
     if look ~= "rows" then
         rows = piece and #entries or few and #slots or BookRow.count(look, avail, line_h)
         row_h = piece and piece.row_h or few or math.floor((avail + line_h) / rows) - line_h
@@ -2420,6 +2480,8 @@ function LibraryShelf:buildList(entries, avail, look, piece, fill)
         local left = LuminaStats.secondsLeft(ask)
         for _i, b in ipairs(ask) do seconds_left[b.file] = left[b.md5] end
     end)
+
+    local about = look == "rows" and self:aboutBooks(placed) or {}      -- what the usual rows tell of each book, by file
 
     local out = {}
     local y_acc = 0
@@ -2496,7 +2558,9 @@ function LibraryShelf:buildList(entries, avail, look, piece, fill)
             local status
             local status_w = look == "dense" and U(BookRow.STATE_W) or tw_text
             local usual = BookState.usual()
-            if not usual then
+            if look == "rows" then
+                -- (the usual row draws it in its own way)
+            elseif not usual then
                 status = BookState.widget(CoverProgress.state(pct, done, onhold, not pct and self:isNext(file)), status_w, look == "dense")
             elseif onhold then
                 status = HorizontalGroup:new{ align = "center", tag(_("On hold")) }
@@ -2532,37 +2596,18 @@ function LibraryShelf:buildList(entries, avail, look, piece, fill)
             end
             local author = m.authors[1]
             if look == "rows" then
-                texts = VerticalGroup:new{ align = "left", titleWidget(m.title, tw_text) }
+                local b, begun = about[file], pct ~= nil or done or onhold
+                texts = UsualRow.build{
+                    w = tw_text, h = thumb_h, title = m.title, author = author, series = m.series and shownName(m.series, "series"),
+                    series_index = m.series_index, facts = b and UsualRow.facts(b, b.status ~= "unread"),
+                    state = { pct = pct, done = done, onhold = onhold, next = not begun and self:isNext(file) },
+                    left = seconds_left[file], time = b and b.status == "unread" and b.seconds or nil,
+                }
             else
-                local name = author
                 texts = BookRow.text(look, {
                     w = tw_text, h = thumb_h, title = m.title, file = file, state = status,
-                    author = function(w) return name and grey(name, 14, w, true) end,
+                    author = function(w) return author and grey(author, 14, w, true) end,
                 })
-                author, status = nil, nil
-            end
-            if compact and author and status then
-                -- A short row (landscape, a short page): title, author and state
-                -- one under the other are taller than the row and run over the
-                -- next one. The author and the state share a line instead (the
-                -- author is cut with "..." if the line is too short for both).
-                local side = U(16)
-                local room = tw_text - status:getSize().w - side
-                if room >= U(78) then
-                    texts[#texts + 1] = VerticalSpan:new{ width = gap }
-                    texts[#texts + 1] = HorizontalGroup:new{
-                        align = "center", grey(author, 14, room, true), HorizontalSpan:new{ width = side }, status,
-                    }
-                    author, status = nil, nil
-                end
-            end
-            if author then
-                texts[#texts + 1] = VerticalSpan:new{ width = gap }
-                texts[#texts + 1] = grey(author, 14, tw_text, true)
-            end
-            if status then
-                texts[#texts + 1] = VerticalSpan:new{ width = gap }
-                texts[#texts + 1] = status
             end
             -- A single book is narrower than the column: centre it in the
             -- same column so the gap before the title is shared on both sides.
@@ -2679,14 +2724,14 @@ function LibraryShelf:rebuild()
     else
         local function draw(list, room)
             if layoutFor(self:layoutKey()) == "list" then
-                return self:buildList(list, room, kind ~= "actions" and BookRow.look() or "rows", nil,
+                return self:buildList(list, room, kind ~= "actions" and BookRow.look(self:layoutKey()) or "rows", nil,
                     kind == "mixed" and "all" or kind ~= "actions" and "grow" or nil)
             end
             return kind == "groups" and self:buildGroupPage(list, room) or kind == "books" and self:buildFewBooks(list, room)
                 or self:buildShelves(list, room)
         end
         if kind == "parts" and layoutFor(self:layoutKey()) == "list" then
-            body = RecentParts.list(self, items, avail, BookRow.look())
+            body = RecentParts.list(self, items, avail, BookRow.look(self:layoutKey()))
         elseif kind == "mixed" and self:onHomePage() then
             body = HomePages.build(self, items, avail, layoutFor(self:layoutKey()) == "list", draw)
         else

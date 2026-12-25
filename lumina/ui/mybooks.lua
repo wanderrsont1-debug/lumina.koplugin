@@ -47,6 +47,7 @@ local Alphabet        = require("lumina.data.alphabet")
 local BookLen         = require("lumina.data.booklen")
 local OptionSheet     = require("lumina.ui.option_sheet")
 local ViewSheet       = require("lumina.ui.view_sheet")
+local UsualRow        = require("lumina.ui.usual_row")
 local RightContainer  = require("ui/widget/container/rightcontainer")
 local TextBoxWidget   = require("ui/widget/textboxwidget")
 local TextWidget      = require("ui/widget/textwidget")
@@ -113,6 +114,7 @@ local LANG_KEY       = "lumina_mybooks_lang"        -- a language code, e.g. "ES
 local TYPE_KEY       = "lumina_mybooks_type"        -- book / comic / document
 local GROUP_SORT_KEY = "lumina_mybooks_group_sort"
 local VIEW_KEY       = "lumina_mybooks_view"  -- every tab: "list", "grid" or "names"
+local LOOK_ID        = "my_books"             -- the format of its lists, see LuminaPrefs.listLook
 
 -- Older versions saved one sort that also held the title order; its new homes.
 local OLD_SORTS = {
@@ -264,7 +266,7 @@ end
 
 -- The most book rows a page can hold without their text running into each
 -- other: a row has to be as tall as its lines (one-line title, author and series
--- and reading state) plus its padding. A count chosen in Settings can ask for
+-- and what is known of it) plus some air. A count chosen in Settings can ask for
 -- more than a short screen (landscape) has room for; the rows would then be
 -- squeezed and the lines would be drawn on top of one another.
 function LuminaMyBooks:maxListRows(L)
@@ -276,8 +278,8 @@ function LuminaMyBooks:maxListRows(L)
     end
     local content = h(LuminaWidgets.titleFace(17), true)                           -- title, one line
         + h(LuminaWidgets.secondaryFace(14)) + Screen:scaleBySize(1)             -- author
-        + h(LuminaWidgets.face(13)) + 2 * Screen:scaleBySize(1) + Screen:scaleBySize(5)  -- state
-    local min_row_h = content + 2 * L.row_pad
+        + h(LuminaWidgets.face(13)) + 2 * Screen:scaleBySize(1) + Screen:scaleBySize(5)  -- pages, last opened
+    local min_row_h = content + 2 * Screen:scaleBySize(6)      -- (more air than the cover has, so that the text is not crowded)
     return math.max(1, math.floor((L.list_h + L.line_h) / (min_row_h + L.line_h)))
 end
 
@@ -297,7 +299,7 @@ function LuminaMyBooks:layoutRows()
         local row_h = math.floor((L.list_h - (n - 1) * L.line_h) / n)
         return n, row_h + L.line_h, row_h
     end
-    L.row_look = BookRow.look()
+    L.row_look = BookRow.look(LOOK_ID)
     L.per_page, L.slot_h, L.row_h = rowsOf(L.row_look == "rows" and self:listRowsCount(L)
         or BookRow.count(L.row_look, L.list_h, L.line_h))
     L.gper_page, L.gslot_h, L.grow_h = rowsOf(math.max(1,
@@ -464,22 +466,6 @@ function LuminaMyBooks:layoutRows()
     L.thumb_h = L.row_h - 2 * (L.row_look == "rows" and L.row_pad or BookRow.pad(L.row_look))
     L.thumb_w = math.floor(L.thumb_h / COVER_RATIO)
     L.text_w  = L.list_w - L.thumb_w - 2 * L.col_gap - L.right_w
-    -- Lines of a row, top to bottom: title (two lines at most, or one when the
-    -- rows are too short), author (and series), and the reading state with the
-    -- time left. This is their height (without the title).
-    local face_title = LuminaWidgets.titleFace(17)
-    local two = TextBoxWidget:new{ text = "A\nA", face = face_title, bold = true, width = L.text_w }
-    local one = TextBoxWidget:new{ text = "A", face = face_title, bold = true, width = L.text_w }
-    local rest_h = TextWidget:new{ text = "Ag", face = LuminaWidgets.secondaryFace(14) }:getSize().h
-        + Screen:scaleBySize(1)                                                -- author, series
-    rest_h = rest_h + TextWidget:new{ text = "Ag", face = LuminaWidgets.face(13) }:getSize().h
-        + 2 * Screen:scaleBySize(1) + Screen:scaleBySize(5)                    -- state (tag / bar)
-    L.title_max_h = two:getSize().h
-    if L.title_max_h + rest_h > L.row_h - 2 * L.row_pad then
-        L.title_max_h = one:getSize().h
-    end
-    two:free()
-    one:free()
 end
 
 function LuminaMyBooks:init()
@@ -541,7 +527,7 @@ local function bands()
         line_h     = Screen:scaleBySize(1),
         list_bottom_gap = 0,  -- the last row's own padding is the gap to the nav
         icons_shift = Screen:scaleBySize(10),  -- how far the buttons over the list go into the right margin
-        row_pad    = Screen:scaleBySize(6),
+        row_pad    = Screen:scaleBySize(3),
         col_gap    = Screen:scaleBySize(16),
         dots_w     = Screen:scaleBySize(64),  -- tap width of a row's "…"
         chevron    = Screen:scaleBySize(24),
@@ -1044,6 +1030,9 @@ function LuminaMyBooks:build()
         if self.view == "list" then
             local left = LuminaStats.secondsLeft(books)
             for _i, item in ipairs(books) do item.seconds_left = item.md5 and left[item.md5] or nil end
+            if BookRow.look(LOOK_ID) == "rows" then
+                UsualRow.fill(books, function() return LuminaMyBooksData.resolve(LuminaMyBooksData.getBooks()) end)
+            end
         end
     end
 
@@ -1300,8 +1289,8 @@ function LuminaMyBooks:statusText()
         if self.tab == "files" then books = #self.index.all end      -- (with the index: else a button is there)
         count = countText(books)
         local labels = {
-            recent = _("Recent"), oldest = _("Oldest"),
-            added_newest = _("Newest added"), added_oldest = _("Oldest added"),
+            recent = _("Read last"), oldest = _("Read longest ago"),
+            added_newest = _("Added last"), added_oldest = _("Added first"),
             author = _("Author"), rating = _("Best rated"), shortest = _("Shortest"), longest = _("Longest"),
         }
         local parts = {}
@@ -2134,34 +2123,22 @@ function LuminaMyBooks:styledText(item)
     return BookRow.text(L.row_look, o)
 end
 
--- The same in a usual row: the title, the author and the reading state, one under the other.
+-- The same in a usual row (see usual_row.lua). Beside the index there is seldom room for the author and the series: the
+-- author in "All books", the series in a folder.
 function LuminaMyBooks:usualText(item)
     local L = self.L
-    local face_title, paper = LuminaWidgets.titleFace(17), Blitbuffer.Color8(Pictures.paper())
-    local title = TextBoxWidget:new{
-        text = item.title, face = face_title, bold = true, width = L.text_w, alignment = "left", bgcolor = paper,
+    local author, series = item.authors, item.series
+    if L.index_w and author and series then
+        if self:currentFolder() == self:filesRoot() then series = nil else author = nil end
+    end
+    local pct = tonumber(item.percent)
+    local note = self.sort == "rating" and self:sortNote(item) or nil
+    return UsualRow.build{
+        w = L.text_w, h = L.thumb_h, title = item.title, author = author, series = series, series_index = item.series_index,
+        facts = UsualRow.facts(item, item.status ~= "unread"),
+        state = { pct = pct, done = item.status == "finished" or (pct and pct >= 1), onhold = item.status == "onhold" },
+        left = item.seconds_left, time = item.status == "unread" and item.seconds or nil, note = note,
     }
-    if title:getSize().h > L.title_max_h then
-        title:free()
-        title = TextBoxWidget:new{
-            text = item.title, face = face_title, bold = true, width = L.text_w, alignment = "left", bgcolor = paper,
-            height = L.title_max_h, height_overflow_show_ellipsis = true,
-        }
-    end
-
-    local middle = VerticalGroup:new{ align = "left" }
-    middle[#middle + 1] = title
-    local author = self:authorLine(item, L.text_w)
-    if author then
-        middle[#middle + 1] = VerticalSpan:new{ width = Screen:scaleBySize(1) }
-        middle[#middle + 1] = author
-    end
-    local status = self:listStatus(item, L.text_w)
-    if status then
-        middle[#middle + 1] = VerticalSpan:new{ width = Screen:scaleBySize(5) }
-        middle[#middle + 1] = status
-    end
-    return middle
 end
 
 function LuminaMyBooks:buildBookRow(item)
@@ -2923,14 +2900,9 @@ function LuminaMyBooks:setChoice(field, id, key)
     self:refresh()
 end
 
--- "Clear all" of the Sort & Filter sheet: no status, type or language, and no
--- sort or A-Z / Z-A on Books and Files (the lists of authors, series and so on
--- always have their A-Z order, which stays). One redraw for all of it.
-function LuminaMyBooks:clearSortAndFilters()
+-- "Clear" of the filters: no status, rating, type or language. One redraw for all of it.
+function LuminaMyBooks:clearFilters()
     self.filter, self.lang, self.kind, self.rating = "all", nil, nil, nil
-    if self.tab == "books" or self.tab == "files" or self.group then
-        self.sort, self.alpha = nil, nil
-    end
     self:saveTabChoices()
     self.page = 1
     self.pill_page = 1
@@ -2941,25 +2913,45 @@ function LuminaMyBooks:clearSortAndFilters()
     self:refresh()
 end
 
--- The adjust button: the same View sheet as Home. The Books tab has all of it;
--- the Authors, Series and Collections lists have Grid / List and A-Z / Z-A;
--- inside a group (a collection, series, author) the books have Sort and
--- A-Z / Z-A too. Status, Type and Language narrow the books
--- of the open tab only (each tab has its own); what is chosen shows as black
--- pills under the tabs. Files has Sort and A-Z / Z-A as the Books tab does.
+-- The adjust button: the same sheet as Home (see view_sheet.lua). The Books tab has all of it; the lists of authors, series
+-- and collections have their view and A to Z / Z to A; inside a group (a collection, series, author) the books have every
+-- order too, as in Files. The filters narrow the books of the open tab only (each tab has its own); what is chosen shows as
+-- black pills under the tabs. The view and the format of the list are one for all the tabs.
 function LuminaMyBooks:showViewDialog()
+    -- (the rows are measured again when the page is drawn, as after any change in Settings: see paintTo)
+    local function measureAgain()
+        self.page = 1
+        UIManager:setDirty(self, "ui")
+    end
+    local title
+    for _i, tab in ipairs(visibleTabs()) do if tab.id == self.tab then title = tab.text end end
     local layout = {
         selected = self.view, names = true,
         on_pick = function(id) self:setChoice("view", id, VIEW_KEY) end,
-        -- (the rows are measured again when the page is drawn, as after any change in Settings: see paintTo)
-        on_format = function()
-            self.page = 1
-            UIManager:setDirty(self, "ui")
-        end,
-        cases = self:hasCases(),
-        folders = self.tab == "files" and "library_folders" or nil,
+        format = {
+            selected = BookRow.look(LOOK_ID),
+            on_pick = function(id)
+                LuminaPrefs.setListLooks({ [LOOK_ID] = id })
+                measureAgain()
+            end,
+        },
+        case = self:hasCases() and {
+            on = LuminaPrefs.get("series_case") == true,
+            on_pick = function(on)
+                LuminaPrefs.set("series_case", on)
+                measureAgain()
+            end,
+        } or nil,
+        folders = self.tab == "files" and {
+            icon = "folder", name = _("Folders"), selected = LuminaPrefs.choice("library_folders"),
+            options = { { id = "inside", label = _("Normal") }, { id = "index", label = _("Index beside the books") } },
+            on_pick = function(id)
+                LuminaPrefs.set("library_folders", id)
+                measureAgain()
+            end,
+        } or nil,
     }
-    local o = { layout = layout, on_clear = function() self:clearSortAndFilters() end }
+    local o = { title = title, layout = layout, on_clear = function() self:clearFilters() end }
     if self:filtersApply() then
         -- no status chosen is the filter "all"
         o.status = {
@@ -2977,17 +2969,17 @@ function LuminaMyBooks:showViewDialog()
         }
     end
     if self.tab == "books" or self.tab == "files" or self.group then
-        o.sort  = { selected = self.sort, more = true, on_pick = function(id) self:setChoice("sort", id) end }
-        o.alpha = { selected = self.alpha, on_pick = function(id) self:setChoice("alpha", id) end }
+        o.sort, o.alpha = { selected = self.sort, more = true }, { selected = self.alpha }
+        o.on_order = function(sort, alpha)
+            self.alpha = alpha
+            self:setChoice("sort", sort)
+        end
     elseif self:showsGroups() then
         -- the lists always have an order: A-Z unless Z-A is chosen
-        o.alpha = {
-            selected = (self.group_sort == "name_desc") and "za" or "az",
-            toggle = false,
-            on_pick = function(id)
-                self:setChoice("group_sort", (id == "za") and "name_desc" or "name_asc", GROUP_SORT_KEY)
-            end,
-        }
+        o.alpha = { selected = (self.group_sort == "name_desc") and "za" or "az", always = true }
+        o.on_order = function(_sort, alpha)
+            self:setChoice("group_sort", (alpha == "za") and "name_desc" or "name_asc", GROUP_SORT_KEY)
+        end
     end
     ViewSheet.show(o)
 end

@@ -6,10 +6,10 @@
 --   roomy   a few on a page: a big cover, the title, the author, the start of the synopsis and how it is
 --
 -- An author, a series, a genre, a collection or a folder has the titles of its books in the place of the synopsis.
--- ("rows", the usual ones, are built by library_shelf.lua and mybooks.lua.) Here are only their measures and the text
+-- ("rows", the usual ones, have their text in usual_row.lua.) Here are only their measures and the text
 -- beside the cover; the cover, the button at the right and the taps are the same for all of them.
 --
---   BookRow.look()                   the one that was chosen
+--   BookRow.look(where)              the one that was chosen for a list (see LuminaPrefs.listLook)
 --   BookRow.pad(look)                what is left free over and under the cover
 --   BookRow.count(look, room, line)  how many fit in `room` px, with a line of `line` px between them
 --   BookRow.share(look, room, n, line)  the height of each of `n` rows that fill `room` px, no taller than looks well; nil when
@@ -51,7 +51,7 @@ local PAD = { dense = 4, roomy = 9 }
 -- dp, the least and the most a row can be when a few of them share the page
 local SHARE = { dense = { 54, 104 }, rows = { 100, 150 }, roomy = { 140, 210 } }
 
-function BookRow.look() return LuminaPrefs.choice("list_look") end
+function BookRow.look(where) return LuminaPrefs.listLook(where) end
 
 function BookRow.pad(look) return U(PAD[look] or 6) end
 

@@ -3,10 +3,10 @@
 -- books they are is worked out in data/home_picks.lua.
 --
 --   volumes   Grid: a card for each series, with the next volume and how far the one that is being read is; up to three of
---             them, wide, with the synopsis. List: a row for each, with the covers of all the volumes to go. A tap opens the
---             page of the book and not the book: the one before it is not finished
---   picks     Grid: covers with the title and the time they take. List, or with only a few: with the synopsis. The button
---             draws others
+--             them, wide, with the synopsis. List: two columns, what is being read and what comes after it. A tap on the
+--             next one opens its page and not the book: the one before it is not finished
+--   picks     Any books of the library. Grid: covers with the title and the time they take, or how the book is. List, or with
+--             only a few: with the synopsis. The button draws others
 --   queue     Grid: the first one large, the others with their number. List: with the synopsis
 --
 -- How large they are depends on how many there are: a few of them share the height of the page.
@@ -19,7 +19,6 @@ local _            = require("lumina.i18n")
 local HomePicks    = require("lumina.data.home_picks")
 local LuminaPerf   = require("lumina.data.perf")
 local LuminaWidgets = require("lumina.ui.widgets")
-local OptionSheet  = require("lumina.ui.option_sheet")
 local Queue        = require("lumina.data.queue")
 local ReadingTime  = require("lumina.data.reading_time")
 local Synopsis     = require("lumina.data.synopsis")
@@ -29,7 +28,7 @@ local floor, ceil, max, min = math.floor, math.ceil, math.max, math.min
 local function U(n) return Screen:scaleBySize(n) end
 
 local DOT = "  \u{00B7}  "
-local ROOM = 15                  -- how many books are drawn: a full page of covers
+local ROOM, ROWS = 6, 4          -- how many books are drawn, and how many of them a list shows
 local PICKS_KEY = "lumina_home_picks"      -- the ones that were drawn, in G_reader_settings
 
 local HomeBooks = { draw = {} }
@@ -186,54 +185,64 @@ local function words(f, b, y, room)
     f:slot(b.file, "details", 0, y, f.w, used)
 end
 
--- A row for each series: the book that is being read and, after an arrow, every volume to go.
-local ROW, WORDS = 190, 96      -- dp: the tallest row, and the least room for the next volume in words under it
-local function rows(f, list, lib, top)
-    local gap, room = U(12), f.h - top
-    local n = max(1, floor((room + gap) / (U(112) + gap)))
-    local from = (f:turn(ceil(#list / n)) - 1) * n
-    local shown = slice(list, from, n)
-    if #list < n then n = #list end
-    local pitch = floor((room + gap) / n)
-    local h = min(U(ROW), pitch - gap)
-    local text_h = pitch - h - U(10) - U(24)
-    if text_h < U(WORDS) then text_h = nil end
-    if not text_h then pitch = h + gap end
-    if text_h then
-        local books = {}
-        for i, s in ipairs(shown) do books[i] = s.after[1] end
-        HomePicks.time(lib, books)
+-- A row for each series, in two columns: the book that is being read and the one after it.
+local ROW, LEAST, WORDS = 180, 98, 108     -- dp: the tallest row and the lowest, and the least room for the words under it
+local function nowAndNext(f, list, lib, top)
+    local small = f:lineHeight(13, true)
+    local gap, between = U(15), U(22)
+    local half = floor((f.w - between) / 2)
+    for i, name in ipairs({ _("Reading"), _("Then") }) do
+        f.page:put(f:text(name, 13, { bold = true, soft = true, max_width = half }), (i - 1) * (half + between), top - U(2))
     end
-    local head = f:lineHeight(14, true) + U(4)
-    local ch = h - head
-    local cw = floor(ch / 1.5)
-    local mid = cw + U(14)
-    local x0 = mid + U(110)
-    local fit = max(1, floor((f.w - x0 + U(8)) / (cw + U(8))))
-    local most = min(3, fit)
-    for _i, s in ipairs(shown) do most = max(most, min(fit, #s.after)) end
-    local step = most > 1 and floor((f.w - x0 - cw) / (most - 1)) or 0
+    top = top + small + U(4)
+    local room = f.h - top
+    local n = max(1, floor((room + gap) / (U(LEAST) + gap)))
+    local from = (f:turn(ceil(#list / n)) - 1) * n
+    local shown, books = slice(list, from, n), {}
+    for i, s in ipairs(shown) do books[i] = s.after[1] end
+    HomePicks.time(lib, books)
+    n = min(n, #list)
+    local pitch = floor((room + gap) / n)
+    -- (the cover leaves the text more than half of the column)
+    local h = min(U(ROW), pitch - gap, floor(half * 0.7))
+    -- (a little shorter when that leaves room for the words)
+    local under = U(10) + U(24)
+    if pitch - under - U(WORDS) >= U(130) then h = min(h, pitch - under - U(WORDS)) end
+    local text_h = pitch - h - under
+    if text_h < U(WORDS) then text_h, pitch = nil, h + gap end
+    local cw = floor(h / 1.5)
+    local tx, tw = cw + U(12), half - cw - U(12)
+    local size = h >= U(140) and 18 or 16
+    local lines = max(1, min(4, floor((h - 2 * small - U(10)) / ceil(1.1 * LuminaWidgets.titleFace(size).size))))
+    -- One of the two: the cover, the title and the volume; `foot` draws the last line.
+    local function side(b, x, y, kind, foot)
+        f:cover(b.file, x, y, cw, h)
+        local name, name_h = f:lines((about(b)), size, tw, lines, { title = true, bold = true })
+        f.page:put(name, x + tx, y - U(3))
+        f.page:put(f:text(string.format(_("volume %s"), volume(b)), 13, { soft = true, max_width = tw }), x + tx, y + name_h - U(1))
+        foot(x + tx, y + h - small + U(2))
+        f:slot(b.file, kind, x, y, half, h)
+    end
     for i, s in ipairs(shown) do
-        local y = top + (i - 1) * pitch
-        local cy = y + head
-        local shown_name = require("lumina.ui.library_shelf").shownName(s.name, "series")
-        local nw = f.page:put(f:text(shown_name, 14, { bold = true, max_width = floor(f.w * 0.55) }), 0, y)
-        f.page:put(f:text(join(string.format(_("reading volume %s"), volume(s.now)), string.format(_("%d to go"), #s.after)), 12,
-            { soft = true, max_width = f.w - nw - U(10) }), nw + U(10), y + U(2))
-        f:cover(s.now.file, 0, cy, cw, ch)
-        f:slot(s.now.file, "reading", 0, cy, mid + U(92), ch)
-        local percent, line = f:percent(s.now), f:lineHeight(17, true)
-        if percent then
-            f.page:put(f:text(percent, 17, { bold = true, max_width = U(62) }), mid, cy + ch / 2 - line)
-            f:bar(mid, cy + ch / 2 + U(4), U(56), s.now)
-        end
-        f.page:put(OptionSheet.iconWidget("chevron-right", U(26)), mid + U(68), cy + ch / 2 - U(13))
-        for k = 1, min(most, #s.after) do
-            local x = x0 + (k - 1) * step
-            f:cover(s.after[k].file, x, cy, cw, ch, volume(s.after[k]))
-            f:slot(s.after[k].file, "details", x, cy, cw, ch)
-        end
-        if text_h then words(f, s.after[1], y + h + U(10), text_h) end
+        local y, b = top + (i - 1) * pitch, s.after[1]
+        if i > 1 then f.page:box(0, y - gap / 2, f.w, max(1, U(1)), 0xCC) end
+        side(s.now, 0, y, "reading", function(x, fy)
+            local percent = f:percent(s.now)
+            if not percent then return end
+            local t = f:text(percent, 13, { bold = true })
+            local pw = t:getSize().w
+            f:bar(x, fy + small / 2 - U(2), tw - pw - U(10), s.now)
+            f.page:put(t, x + tw - pw, fy)
+        end)
+        side(b, half + between, y, "details", function(x, fy)
+            local time, used = ReadingTime.text(b.seconds), 0
+            if time then used = f.page:put(f:text(time, 13, { bold = true, max_width = tw }), x, fy) + U(8) end
+            if #s.after > 1 and tw - used > U(30) then
+                local t = f:text(string.format(_("and %d more"), #s.after - 1), 13, { soft = true, max_width = tw - used })
+                f.page:put(t, x + tw - t:getSize().w, fy)
+            end
+        end)
+        if text_h then words(f, b, y + h + U(10), text_h) end
     end
 end
 
@@ -247,7 +256,7 @@ function HomeBooks.draw.volumes(f)
         return f:empty(_("No series being read"), _("Start a book of a series, and the next volume shows here."), { "folders", "picks" })
     end
     local top = f:head(n)
-    if f.list then return rows(f, list, lib, top) end
+    if f.list then return nowAndNext(f, list, lib, top) end
     local gap, room = U(10), f.h - top
     -- (no taller than what leaves the text more than half of the width)
     local function tallest(w) return floor(w * 0.63) + 2 * U(10) + footHeight(f) end
@@ -305,6 +314,13 @@ local function measure(f, room, n)
     return { cols = cols, lines = lines, n = cols * lines, cw = cw, ch = ch, step = (f.w - cw) / (cols - 1), pitch = ch + label + gap, label = label }
 end
 
+-- About how long a book takes, or how it is when it was opened already.
+local function timeOrState(f, b)
+    if b.status == "finished" then return _("Read") end
+    if b.status == "onhold" then return _("On hold") end
+    return b.status == "reading" and f:percent(b) or ReadingTime.text(b.seconds)
+end
+
 -- place: the number of the first one, for the queue.
 local function covers(f, g, books, top, place)
     for i, b in ipairs(books) do
@@ -313,7 +329,7 @@ local function covers(f, g, books, top, place)
         local w = min(floor(g.step) - U(10), f.w - x)
         local ty = y + g.ch + U(4)
         f.page:put(f:text((about(b)), 12, { bold = true, max_width = w }), x, ty)
-        local time = ReadingTime.text(b.seconds)
+        local time = timeOrState(f, b)
         if time then f.page:put(f:text(time, 12, { soft = true, max_width = w }), x, ty + f:lineHeight(12, true)) end
         f:slot(b.file, "reading", x, y, g.cw, g.ch + g.label)
     end
@@ -340,7 +356,7 @@ local function texts(f, g, books, top, place)
         local cw = floor(g.h / 1.5)
         f:cover(b.file, x, y, cw, g.h, place and place + i - 1)
         local tx, tw = x + cw + U(18), g.w - cw - U(18)
-        local time, room = ReadingTime.text(b.seconds), tw
+        local time, room = timeOrState(f, b), tw
         if time then
             local t = f:text(time, 15, { bold = true })
             room = tw - t:getSize().w - U(14)
@@ -385,15 +401,16 @@ function HomeBooks.draw.picks(f)
     local shelf = f.shelf
     local list, total, lib = picked(shelf, "picks", drawBooks)
     if #list == 0 then
-        return f:empty(_("No book to draw"), _("Every book that can be begun now was already begun."), { "folders", "volumes" })
+        return f:empty(_("No book to draw"), _("The books of your library show here, a few at a time."), { "folders", "volumes" })
     end
     local action = { text = _("Draw others"), icon = "refresh-cw" }
     local top = f:top(action)
     local room = f.h - top
     -- (four covers or less would leave most of the page empty)
     local as_rows = f.list or #list <= 4 and #list * U(LINE + 14) <= room + U(14)
-    local g = (as_rows and measureRows or measure)(f, room, #list)
-    local shown = slice(list, 0, g.n)
+    local most = as_rows and min(#list, ROWS) or #list
+    local g = (as_rows and measureRows or measure)(f, room, most)
+    local shown = slice(list, 0, min(g.n, most))
     function action.run()
         shelf.home_picks.picks = { drawBooks(lib, #shown) }
         shelf:rebuild()

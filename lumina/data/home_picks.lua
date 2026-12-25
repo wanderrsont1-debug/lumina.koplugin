@@ -2,17 +2,19 @@
 -- What the pages of the Home tab offer (Settings > Home > The Home tab shows, see ui/home_pages.lua): which books, and why. Builds no
 -- widgets.
 --
--- Only a book that can be begun now is offered: of a series, the first volume that was not read, when nothing of it is
--- being read. Two files of the same book (an EPUB and its PDF) count as one.
+-- The queue only suggests a book that can be begun now: of a series, the first volume that was not read, when nothing of it is
+-- being read. The draw takes any book of the library, also the ones that were read. Two files of the same book (an EPUB and
+-- its PDF) count as one.
 --
 --   HomePicks.open()               reads the library once: what the others are asked with (`lib`)
 --   HomePicks.volumes(lib)         -> { { name, now, after } }, how many series are being read. For each of them the book that
 --                                  is being read and the volumes after it that were not, the last one opened first; a
 --                                  series with nothing left after it is counted, but it is not in the list
 --   HomePicks.draw(lib, last, room, seed, seen)
---                                  -> books, how many there are to choose from: up to `room` of the books that can be begun,
---                                  at random. last: the files of the last time, which stay where they were (one that was
---                                  begun gives its place to another). seen: other ones, and not the first `seen` of last
+--                                  -> books, how many there are to choose from: up to `room` books of the library, at
+--                                  random, and never more than half of it, so that there are others to draw. last: the
+--                                  files of the last time, which stay where they were (one that is gone gives its place to
+--                                  another). seen: other ones, and not the first `seen` of last
 --   HomePicks.waiting(lib)         -> the books of the reader's queue, in order
 --   HomePicks.queue(lib, room)     -> list, how many are in the queue. list: { file, place, why, volume, seconds }, first
 --                                  the reader's (with place: 1, 2...), then suggestions (without it) up to `room`
@@ -230,12 +232,22 @@ local function shuffled(list, seed)
     return list
 end
 
-function HomePicks.draw(lib, last, room, seed, seen)
-    local nexts, fresh = ready(lib)
-    local all, by_file = {}, {}
-    for _i, list in ipairs({ nexts, fresh }) do
-        for _j, b in ipairs(list) do all[#all + 1], by_file[b.file] = b, b end
+-- Every book of the library, once: of two files of the same one, the one that says more.
+local function each(lib)
+    local by_book, out = {}, {}
+    for _i, b in ipairs(lib.books) do
+        local same = sameBook(b)
+        local old = by_book[same]
+        if not old or BEST[b.status] > BEST[old.status] or (b.status == old.status and byPath(b, old)) then by_book[same] = b end
     end
+    for _same, b in pairs(by_book) do out[#out + 1] = b end
+    return out
+end
+
+function HomePicks.draw(lib, last, room, seed, seen)
+    local all, by_file = each(lib), {}
+    for _i, b in ipairs(all) do by_file[b.file] = b end
+    room = math.min(room, math.ceil(#all / 2))
     local was, kept, used = {}, {}, {}
     for i, file in ipairs(last) do
         if not seen then

@@ -139,35 +139,35 @@ check("d1>d2", list_now) check(2, reading)      -- the last volume: nothing to s
 books, rc.coll["to be read"] = {}, {}
 for i = 1, 12 do book(("alone%02d"):format(i)) end
 book("s1", { series = "S", n = 1, status = "finished" }) book("s2", { series = "S", n = 2 }) book("s3", { series = "S", n = 3 })
-book("r1", { series = "R", n = 1, status = "reading" }) book("r2", { series = "R", n = 2 })
-book("n1", { series = "N", n = 1 }) book("n2", { series = "N", n = 2 })
+book("r1", { series = "R", n = 1, status = "reading", percent = 0.2 }) book("h1", { status = "onhold" })
+book("twice.epub", { title = "Twice", status = "finished" }) book("twice.pdf", { title = "Twice" })
 local function files(list_) local out = {} for i, b in ipairs(list_) do out[i] = b.file end return out end
 local function draw(last, room, seed, seen) local got, all = HomePicks.draw(HomePicks.open(), last, room, seed, seen) return files(got), all end
-local every, all = draw({}, 99, 1)
-check(14, all) check(14, #every)
-local has = {} for _i, f in ipairs(every) do assert(not has[f]) has[f] = true end
-assert(has.s2 and has.n1 and not (has.s1 or has.s3 or has.r1 or has.r2 or has.n2), "only what can be begun now")
+local half, all = draw({}, 99, 1)
+check(18, all) check(9, #half)            -- (never more than half of the library: there are others to draw)
+local has = {} for seed = 1, 60 do for _i, f in ipairs(draw({}, 9, seed)) do has[f] = true end end
+for _i, b in ipairs(books) do assert((has[b.file] == true) == (b.file ~= "twice.pdf"), b.file .. ": any book, once") end
 local one = draw({}, 5, 1)
 check(5, #one) check(table.concat(one, " "), table.concat(draw({}, 5, 1), " "))
+local seen_twice = {} for _i, f in ipairs(one) do assert(not seen_twice[f]) seen_twice[f] = true end
 local different = false
 for seed = 2, 9 do different = different or table.concat(draw({}, 5, seed), " ") ~= table.concat(one, " ") end
 assert(different, "another day, other books")
 check(table.concat(one, " "), table.concat(draw(one, 5, 77), " "))      -- they stay until others are asked for
-byFile(one[2]).status = "reading"
+byFile(one[2]).status = "finished"
+check(table.concat(one, " "), table.concat(draw(one, 5, 77), " "))      -- also when one of them is read
+local kept_book = byFile(one[2])
+for i, b in ipairs(books) do if b == kept_book then table.remove(books, i) break end end
 local after = draw(one, 5, 77)
-for i = 1, 5 do assert((after[i] == one[i]) == (i ~= 2), "only the one that was begun gives its place") end
-byFile(one[2]).status = "unread"
+for i = 1, 5 do assert((after[i] == one[i]) == (i ~= 2), "only the one that is gone gives its place") end
+books[#books + 1] = kept_book
 local others = draw(one, 5, 77, 5)
 for _i, f in ipairs(others) do for _j, g in ipairs(one) do assert(f ~= g, "others are others") end end
-others = draw(every, 10, 5, 10)            -- (four were not seen; the rest has to be of the ones that were)
-local unseen = {} for i = 11, 14 do unseen[every[i]] = true end
-for i = 1, 4 do assert(unseen[others[i]], "the ones that were not seen come first") end
-check(10, #others)
-check(5, #draw({ "gone" }, 5, 1))
-one = draw({}, 14, 1) byFile(one[3]).status = "reading"        -- (every one of them is there: the last one goes to the empty place)
-after = draw(one, 14, 5)
-check(13, #after) check(one[14], after[3]) for i = 1, 13 do assert(i == 3 or after[i] == one[i], "the rest do not move") end
-byFile(one[3]).status = "unread" one = draw({}, 5, 1)
-books = { books[13] }      -- (all read)
-every, all = draw(one, 5, 1) check(0, #every) check(0, all)
+others = draw(half, 9, 5, 9) check(9, #others)
+for _i, f in ipairs(others) do for _j, g in ipairs(half) do assert(f ~= g, "and with half of the library too") end end
+books = { books[1], books[2], books[3] }
+one, all = draw({}, 6, 1) check(2, #one) check(3, all)
+books = { books[1] } one, all = draw({}, 6, 1) check(1, #one) check(1, all)
+one = draw({ "alone01" }, 6, 1, 1) check(1, #one)          -- (there is no other)
+books = {} one, all = draw({ "x" }, 6, 1) check(0, #one) check(0, all)
 print("ok")
