@@ -13,7 +13,8 @@
 --   * a folder or a collection (hold it): a header with the folder / collection
 --     tile, its name and how many items / books it holds (tapping it opens it;
 --     it takes the place of the old bold row with the icon), then the rows;
---   * the More buttons and the selection menus: only the rows, no header.
+--   * the selection menus: only the rows, no header (the three dots have a menu of
+--     their own, more_menu.lua).
 --
 -- Each row is an svg icon and a text, exactly the entries (and icons) the
 -- callers always passed. The screen behind is darkened like the X-Ray cards do
@@ -491,7 +492,7 @@ function LuminaBookMenu:onCloseWidget()
 end
 
 -- Opens the menu. See the top of this file for opts. With `items` it is a plain
--- menu of the given rows (the Library's More and selection menus), not a
+-- menu of the given rows (the Library's selection menus), not a
 -- book's. (`koreader` is not needed any more: a book's menu always has Edit.)
 function LuminaBookMenu.show(opts)
     local menu = LuminaBookMenu:new(opts)

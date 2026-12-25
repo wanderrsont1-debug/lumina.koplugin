@@ -2778,8 +2778,8 @@ end
 -- ── More menu ──────────────────────────────────────────────────────────────
 -- The more button of Home. The Home chip and an open collection have the rows
 -- of the Library's More menu (Select, New Folder, Paste here, Clear clipboard)
--- and the Collections chip its Add collection; every chip keeps Refresh
--- library, then Settings. `anchor` is the button's rectangle.
+-- and the Collections chip its Add collection; the rows that every chip has
+-- are in more_menu.lua. `anchor` is the button's rectangle.
 function LibraryShelf:openMoreMenu(anchor)
     local _ = require("lumina.i18n")
     local items = {}
@@ -2808,23 +2808,23 @@ function LibraryShelf:openMoreMenu(anchor)
     elseif self:inCollection() then
         -- Inside a collection: Select, to take several books out at once, and
         -- Add to <collection> (the Library's plus).
-        items[#items + 1] = { text = _("Select"), icon = { "crop", "square-dot" }, action = enterSelect }
+        items[#items + 1] = { text = _("Select"), icon = "crop", action = enterSelect }
         local group = self:libraryHost().group
         items[#items + 1] = { text = string.format(_("Add to %s"), group and group.name or self.drill.name),
             icon = "square-plus",
             action = function() self:libraryHost():addBookToCollection() end }
     elseif self:inUncollected() then
         -- Uncollected: Select, to add several books to collections at once.
-        items[#items + 1] = { text = _("Select"), icon = { "crop", "square-dot" }, action = enterSelect }
+        items[#items + 1] = { text = _("Select"), icon = "crop", action = enterSelect }
     elseif self:inFiles() then
         -- Select only exists while the clipboard is empty: with a pending copy /
         -- move, clear it (or paste) first.
         if not Clipboard.hasBoard() then
-            items[#items + 1] = { text = _("Select"), icon = { "crop", "square-dot" }, action = enterSelect }
+            items[#items + 1] = { text = _("Select"), icon = "crop", action = enterSelect }
         end
         -- (the pages of Home with books on them have no folder open)
         if self:homePage() == "files" or self:homePage() == "folders" then
-            items[#items + 1] = { text = _("New Folder"), icon = { "Folder", "folder" },
+            items[#items + 1] = { text = _("New Folder"), icon = "folder",
                 action = function() self:libraryHost():newFolder() end }
             -- Move to <folder> (the Library's plus of the Files tab): books go into
             -- the folder that is open.
@@ -2836,9 +2836,9 @@ function LibraryShelf:openMoreMenu(anchor)
         if Clipboard.hasBoard() then
             local board = Clipboard.board()
             items[#items + 1] = { text = string.format(_("Paste here (%d)"), #board.paths),
-                icon = { "2square-arrow-right-enter", "square-arrow-right-enter" },
+                icon = "2square-arrow-right-enter",
                 action = function() self:libraryHost():pasteHere() end }
-            items[#items + 1] = { text = _("Clear clipboard"), icon = { "undo", "trash-2" },
+            items[#items + 1] = { text = _("Clear clipboard"), icon = "undo",
                 action = function()
                     Clipboard.clear()
                     self:rebuild()
@@ -2850,15 +2850,7 @@ function LibraryShelf:openMoreMenu(anchor)
         items[#items + 1] = { text = _("Add collection"), icon = "plus",
             action = function() self:libraryHost():newCollection() end }
     end
-    items[#items + 1] = { text = _("Refresh library"), icon = { "refresh-cw", "undo" },
-          action = function() self:refreshLibrary() end }
-    items[#items + 1] = { text = _("Statistics"), icon = { "stats", "list" },
-          action = function() require("lumina.ui.general_stats").show() end }
-    items[#items + 1] = { text = _("Settings"), icon = { "settings", "settings-2" },
-          action = function() require("lumina.ui.settings").show() end }
-    require("lumina.ui.book_menu").show{
-        screen = self.home, anchor = anchor, align = "right", items = items,
-    }
+    require("lumina.ui.more_menu").show{ anchor = anchor, items = items, refresh = function() self:refreshLibrary() end }
 end
 
 -- Refresh library: the disk is scanned again and everything Lumina remembered

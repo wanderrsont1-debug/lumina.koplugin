@@ -536,7 +536,7 @@ end
 -- the device is being used.
 local warmed = false
 local WARM_MODULES = {
-    "lumina.ui.option_sheet", "lumina.ui.book_menu", "lumina.ui.book_details",
+    "lumina.ui.option_sheet", "lumina.ui.more_menu", "lumina.ui.book_menu", "lumina.ui.book_details",
     "lumina.ui.mybooks", "lumina.ui.view_sheet", "lumina.ui.settings",
 }
 function Lumina:_warmUp()

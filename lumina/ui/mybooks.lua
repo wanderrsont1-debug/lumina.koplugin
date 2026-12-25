@@ -1384,9 +1384,9 @@ function LuminaMyBooks:movedItems()
     if self.tab == "files" or #self:filterPills() == 0 then return items end
     for _i, spec in ipairs(self:leftSpecs()) do
         if spec.back then
-            items[#items + 1] = { text = _("Back"), icon = { "arrow-left", "chevron-left" }, action = spec.action }
+            items[#items + 1] = { text = _("Back"), icon = "arrow-left", action = spec.action }
         elseif spec.add then
-            items[#items + 1] = { text = spec.label, icon = { "square-plus", "plus" }, action = spec.action }
+            items[#items + 1] = { text = spec.label, icon = "square-plus", action = spec.action }
         end
     end
     return items
@@ -1842,74 +1842,36 @@ function LuminaMyBooks:refreshLibrary()
     Toast.show(_("Library refreshed."))
 end
 
--- The More button. On Files it opens a menu with Select, Paste here (when
--- the clipboard holds something) and, last, Settings; inside a collection,
--- Select and Settings; on the other tabs, Refresh library and Settings. While
--- filter pills are on, the menu starts with the buttons that left the row for
+-- The More button. On Files its menu has Select, New Folder and, when the clipboard
+-- holds something, Paste here and Clear clipboard; inside a collection, Select; on the
+-- other tabs, Refresh library. The rows that are always there are in more_menu.lua.
+-- While filter pills are on, the menu starts with the buttons that left the row for
 -- them (Add collection; see movedItems).
 function LuminaMyBooks:openMoreMenu(rect)
-    local function settings() require("lumina.ui.settings").show() end
-    local function statistics() require("lumina.ui.general_stats").show() end
-    local moved = self:movedItems()
-    if self:inCollection() then
-        -- Inside a collection: Select (to remove several books at once), Settings.
-        local items = {
-            { text = _("Select"), icon = { "crop", "square-dot" },
-              action = function()
-                  Clipboard.enterSelect()
-                  self:refresh()
-              end },
-            { text = _("Statistics"), icon = { "stats", "list" }, action = statistics },
-            { text = _("Settings"), icon = { "settings", "settings-2" }, action = settings },
-        }
-        for i, it in ipairs(moved) do table.insert(items, i, it) end
-        require("lumina.ui.book_menu").show{ screen = self, anchor = rect, align = "right", items = items }
-        return
+    local items = self:movedItems()
+    local files = self.tab == "files"
+    local function add(text, icon, action) items[#items + 1] = { text = text, icon = icon, action = action } end
+    -- Select, on Files, only exists while the clipboard is empty: with a pending
+    -- copy / move, clear it (or paste) first.
+    if self:inCollection() or self:inUncollected() or files and not Clipboard.hasBoard() then
+        add(_("Select"), "crop", function()
+            Clipboard.enterSelect()
+            self:refresh()
+        end)
     end
-    if self.tab ~= "files" then
-        -- Books, Authors, Series, Genres and the list of collections (and
-        -- Uncollected, which also has Select, to add several books to collections).
-        local items = {}
-        for _i, it in ipairs(moved) do items[#items + 1] = it end
-        if self:inUncollected() then
-            items[#items + 1] = { text = _("Select"), icon = { "crop", "square-dot" },
-                action = function()
-                    Clipboard.enterSelect()
-                    self:refresh()
-                end }
-        end
-        items[#items + 1] = { text = _("Refresh library"), icon = { "refresh-cw", "undo" },
-              action = function() self:refreshLibrary() end }
-        items[#items + 1] = { text = _("Statistics"), icon = { "stats", "list" }, action = statistics }
-        items[#items + 1] = { text = _("Settings"), icon = { "settings", "settings-2" }, action = settings }
-        require("lumina.ui.book_menu").show{ screen = self, anchor = rect, align = "right", items = items }
-        return
-    end
-    local items = {}
-    -- Select only exists while the clipboard is empty: with a pending copy /
-    -- move, clear it (or paste) first.
-    if not Clipboard.hasBoard() then
-        items[#items + 1] = { text = _("Select"), icon = { "crop", "square-dot" },
-          action = function()
-              Clipboard.enterSelect()
-              self:refresh()
-          end }
-    end
-    items[#items + 1] = { text = _("New Folder"), icon = { "Folder", "folder" },
-        action = function() self:newFolder() end }
-    local board = Clipboard.board()
-    if Clipboard.hasBoard() then
-        items[#items + 1] = { text = string.format(_("Paste here (%d)"), #board.paths),
-            icon = { "2square-arrow-right-enter", "square-arrow-right-enter" }, action = function() self:pasteHere() end }
-        items[#items + 1] = { text = _("Clear clipboard"), icon = { "undo", "trash-2" },
-            action = function()
+    if files then
+        add(_("New Folder"), "folder", function() self:newFolder() end)
+        if Clipboard.hasBoard() then
+            add(string.format(_("Paste here (%d)"), #Clipboard.board().paths), "2square-arrow-right-enter",
+                function() self:pasteHere() end)
+            add(_("Clear clipboard"), "undo", function()
                 Clipboard.clear()
                 self:refresh()
-            end }
+            end)
+        end
     end
-    items[#items + 1] = { text = _("Statistics"), icon = { "stats", "list" }, action = statistics }
-    items[#items + 1] = { text = _("Settings"), icon = { "settings", "settings-2" }, action = settings }
-    require("lumina.ui.book_menu").show{ screen = self, anchor = rect, align = "right", items = items }
+    local refresh = not files and not self:inCollection() and function() self:refreshLibrary() end or nil
+    require("lumina.ui.more_menu").show{ anchor = rect, items = items, refresh = refresh }
 end
 
 -- One book row: the cover, then a column with the title (bold, serif), the
