@@ -1081,23 +1081,8 @@ msgstr "Preparando %d capas em segundo plano."
 msgid "General"
 msgstr "Geral"
 
-msgid "Opening and closing, instant exit from books, stable pages, the status bar and the bottom bar."
-msgstr "Abertura e fechamento, saída instantânea dos livros, páginas estáveis, a barra de status e a barra de baixo."
-
-msgid "Shelves"
-msgstr "Estantes"
-
 msgid "The chips along the top of Home: their order, which are on, and folder chips."
 msgstr "As abas na parte superior do Início: sua ordem, quais estão ativas e as abas de pasta."
-
-msgid "Library options"
-msgstr "Opções da biblioteca"
-
-msgid "The Library (My Books): its tabs (order, on / off) and how it lays out its books, in list and in grid view."
-msgstr "A Biblioteca (Meus Livros): suas abas (ordem, ativar / desativar) e como ela exibe seus livros, nas visualizações de lista e grade."
-
-msgid "App"
-msgstr "Aplicativo"
 
 msgid "Restart Lumina"
 msgstr "Reiniciar Lumina"
@@ -1107,9 +1092,6 @@ msgstr "Sair do Lumina"
 
 msgid "Other"
 msgstr "Outros"
-
-msgid "Advanced settings"
-msgstr "Configurações avançadas"
 
 msgid "Opening and closing"
 msgstr "Abertura e fechamento"
@@ -1126,14 +1108,8 @@ msgstr "Ao sair de um livro o Lumina é exibido imediatamente; o livro é realme
 msgid "Rounded corners"
 msgstr "Cantos arredondados"
 
-msgid "Round the corners of the covers on Home and in the library, folders and empty collections included. Off: square corners."
-msgstr "Arredondar os cantos das capas no Início e na biblioteca, incluindo pastas e coleções vazias. Desativado: cantos retos."
-
 msgid "Cover outline"
 msgstr "Contorno da capa"
-
-msgid "A line around every cover, on Home and in the library, in grid and list. Off: covers with no outline."
-msgstr "Uma linha ao redor de cada capa, no Início e na biblioteca, em grade e lista. Desativado: capas sem contorno."
 
 msgid "Status bar"
 msgstr "Barra de status"
@@ -1165,11 +1141,11 @@ msgstr "Visualização: grade"
 msgid "Show in Collections"
 msgstr "Mostrar em Coleções"
 
-msgid "List the To be read collection in the Library's Collections. Off: it is hidden there. Home has its own switch in Shelves."
-msgstr "Lista a coleção Para ler nas Coleções da Biblioteca. Desativado: fica oculta lá. O Início tem seu próprio controle em Estantes."
+msgid "List the To be read collection in the Library's Collections. Off: it is hidden there. Home has its own switch in Home > Tabs."
+msgstr "Lista a coleção Para ler nas Coleções da Biblioteca. Desativado: fica oculta lá. O Início tem seu próprio controle em Início > Abas."
 
-msgid "List the Favorites collection in the Library's Collections. Off: it is hidden there. Home has its own switch in Shelves."
-msgstr "Lista a coleção Favoritos nas Coleções da Biblioteca. Desativado: fica oculta lá. O Início tem seu próprio controle em Estantes."
+msgid "List the Favorites collection in the Library's Collections. Off: it is hidden there. Home has its own switch in Home > Tabs."
+msgstr "Lista a coleção Favoritos nas Coleções da Biblioteca. Desativado: fica oculta lá. O Início tem seu próprio controle em Início > Abas."
 
 msgid "Reset to defaults"
 msgstr "Restaurar padrões"
@@ -1195,9 +1171,6 @@ msgstr "Carregar agora as capas ausentes para todos os livros?"
 msgid "Check for updates"
 msgstr "Buscar atualizações"
 
-msgid "Chips"
-msgstr "Abas"
-
 msgid "Add a chip"
 msgstr "Adicionar uma aba"
 
@@ -1213,11 +1186,11 @@ msgstr "Prateleiras das estantes"
 msgid "The boards the books stand on in Grid view. Off: the books show without them."
 msgstr "As prateleiras nas quais os livros se apoiam na exibição em Grade. Desativado: os livros aparecem sem elas."
 
-msgid "List the To be read collection here, on Home. Off: it is hidden from this Collections. The Library has its own switch in Library options > Tabs > Collections."
-msgstr "Lista a coleção Para ler aqui, no Início. Desativado: fica oculta destas Coleções. A Biblioteca tem seu próprio controle em Opções da biblioteca > Abas > Coleções."
+msgid "List the To be read collection here, on Home. Off: it is hidden from this Collections. The Library has its own switch in Library > Tabs > Collections."
+msgstr "Lista a coleção Para ler aqui, no Início. Desativado: fica oculta destas Coleções. A Biblioteca tem seu próprio controle em Biblioteca > Abas > Coleções."
 
-msgid "List the Favorites collection here, on Home. Off: it is hidden from this Collections. The Library has its own switch in Library options > Tabs > Collections."
-msgstr "Lista a coleção Favoritos aqui, no Início. Desativado: fica oculta destas Coleções. A Biblioteca tem seu próprio controle em Opções da biblioteca > Abas > Coleções."
+msgid "List the Favorites collection here, on Home. Off: it is hidden from this Collections. The Library has its own switch in Library > Tabs > Collections."
+msgstr "Lista a coleção Favoritos aqui, no Início. Desativado: fica oculta destas Coleções. A Biblioteca tem seu próprio controle em Biblioteca > Abas > Coleções."
 
 msgid "Chip"
 msgstr "Aba"
@@ -1822,11 +1795,11 @@ msgstr "Os detalhes: autores, quantidade de livros, títulos de seção, notas, 
 msgid "Uncollected"
 msgstr "Sem coleção"
 
-msgid "A list in the Library's Collections with the books that are in no collection. A book leaves it when you add it to one. Off: the list is hidden there. Home has its own switch in Shelves."
-msgstr "Uma lista nas Coleções da Biblioteca com os livros que não estão em nenhuma coleção. Um livro sai dela quando você o adiciona a uma. Desativado: a lista fica oculta lá. O Início tem seu próprio controle em Estantes."
+msgid "A list in the Library's Collections with the books that are in no collection. A book leaves it when you add it to one. Off: the list is hidden there. Home has its own switch in Home > Tabs."
+msgstr "Uma lista nas Coleções da Biblioteca com os livros que não estão em nenhuma coleção. Um livro sai dela quando você o adiciona a uma. Desativado: a lista fica oculta lá. O Início tem seu próprio controle em Início > Abas."
 
-msgid "A list in this Collections, on Home, with the books that are in no collection. A book leaves it when you add it to one. Off: the list is hidden here. The Library has its own switch in Library options > Tabs > Collections."
-msgstr "Uma lista nestas Coleções, no Início, com os livros que não estão em nenhuma coleção. Um livro sai dela quando você o adiciona a uma. Desativado: a lista fica oculta aqui. A Biblioteca tem seu próprio controle em Opções da biblioteca > Abas > Coleções."
+msgid "A list in this Collections, on Home, with the books that are in no collection. A book leaves it when you add it to one. Off: the list is hidden here. The Library has its own switch in Library > Tabs > Collections."
+msgstr "Uma lista nestas Coleções, no Início, com os livros que não estão em nenhuma coleção. Um livro sai dela quando você o adiciona a uma. Desativado: a lista fica oculta aqui. A Biblioteca tem seu próprio controle em Biblioteca > Abas > Coleções."
 
 msgid "Top of Home"
 msgstr "Topo do Início"
@@ -1972,11 +1945,11 @@ msgstr "Adicionar às coleções (%d)"
 msgid "%s added to the collections."
 msgstr "%s adicionado(s) às coleções."
 
-msgid "Uncollected leaves Collections. To turn it back on:\n1. More > Settings\n2. Shelves > Collections\n3. Under Show in Collections, switch on Uncollected"
-msgstr "Sem coleção sai de Coleções. Para ativar de novo:\n1. Mais > Configurações\n2. Estantes > Coleções\n3. Em Mostrar em Coleções, ative Sem coleção"
+msgid "Uncollected leaves Collections. To turn it back on:\n1. More > Settings\n2. Home > Tabs > Collections\n3. Under Show in Collections, switch on Uncollected"
+msgstr "Sem coleção sai de Coleções. Para ativar de novo:\n1. Mais > Configurações\n2. Início > Abas > Coleções\n3. Em Mostrar em Coleções, ative Sem coleção"
 
-msgid "Uncollected leaves Collections. To turn it back on:\n1. More > Settings\n2. Library options > Tabs > Collections\n3. Under Show in Collections, switch on Uncollected"
-msgstr "Sem coleção sai de Coleções. Para ativar de novo:\n1. Mais > Configurações\n2. Opções da biblioteca > Abas > Coleções\n3. Em Mostrar em Coleções, ative Sem coleção"
+msgid "Uncollected leaves Collections. To turn it back on:\n1. More > Settings\n2. Library > Tabs > Collections\n3. Under Show in Collections, switch on Uncollected"
+msgstr "Sem coleção sai de Coleções. Para ativar de novo:\n1. Mais > Configurações\n2. Biblioteca > Abas > Coleções\n3. Em Mostrar em Coleções, ative Sem coleção"
 
 msgid "Leave Lumina?"
 msgstr "Sair do Lumina?"
@@ -1995,10 +1968,6 @@ msgstr "Título e autor"
 
 msgid "The book and the author of the quote, under it."
 msgstr "O livro e o autor da frase, abaixo dela."
-
-
-msgid "Appearance"
-msgstr "Aparência"
 
 msgid "%d of %d already added"
 msgstr "%d de %d já adicionados"
@@ -2072,9 +2041,6 @@ msgstr "Nova ação"
 msgid "Pick what it runs (a KOReader action or a plugin), then give it a name and an icon. It shows on Home right away."
 msgstr "Escolha o que ela executa (uma ação do KOReader ou um plugin), depois dê um nome e um ícone. Ela aparece no Início na hora."
 
-msgid "Show in"
-msgstr "Mostrar em"
-
 msgid "%d of %d"
 msgstr "%d de %d"
 
@@ -2099,8 +2065,8 @@ msgstr "Ação"
 msgid "Choose which actions the Actions chip of Home shows, and in what order."
 msgstr "Escolha quais ações a aba Ações do Início mostra, e em que ordem."
 
-msgid "The Actions chip is off. Turn it on in Shelves to see these actions on Home."
-msgstr "A aba Ações está desligada. Ligue-a em Estantes para ver estas ações no Início."
+msgid "The Actions chip is off. Turn it on in Home > Tabs to see these actions on Home."
+msgstr "A aba Ações está desligada. Ligue-a em Início > Abas para ver estas ações no Início."
 
 msgid "No actions yet."
 msgstr "Ainda não há ações."
@@ -2111,23 +2077,14 @@ msgstr "Ocultar do Início"
 msgid "It is deleted for good. What it runs is not changed."
 msgstr "É excluída para sempre. O que ela executa não é alterado."
 
-msgid "Home (Chip)"
-msgstr "Início (Aba)"
-
 msgid "Action center"
 msgstr "Central de ações"
-
-
-
-
-
 
 msgid "On"
 msgstr "Ligado"
 
 msgid "No actions here yet. Choose them in Settings > Actions Manager > Action center."
 msgstr "Ainda não há ações aqui. Escolha-as em Ajustes > Gerenciador de ações > Central de ações."
-
 
 msgid "Open KOReader's menu to see it. Actions that switch something on or off show whether it is on."
 msgstr "Abra o menu do KOReader para vê-lo. As ações que ligam ou desligam algo mostram se está ligado."
@@ -2162,14 +2119,11 @@ msgstr "Desativar %s?"
 msgid "%s disabled."
 msgstr "%s desativado."
 
-msgid "%s leaves Collections. To turn it back on:\n1. More > Settings\n2. Shelves > Collections\n3. Under Show in Collections, switch on %s"
-msgstr "%s sai de Coleções. Para ativar de novo:\n1. Mais > Configurações\n2. Estantes > Coleções\n3. Em Mostrar em Coleções, ative %s"
+msgid "%s leaves Collections. To turn it back on:\n1. More > Settings\n2. Home > Tabs > Collections\n3. Under Show in Collections, switch on %s"
+msgstr "%s sai de Coleções. Para ativar de novo:\n1. Mais > Configurações\n2. Início > Abas > Coleções\n3. Em Mostrar em Coleções, ative %s"
 
-msgid "%s leaves Collections. To turn it back on:\n1. More > Settings\n2. Library options > Tabs > Collections\n3. Under Show in Collections, switch on %s"
-msgstr "%s sai de Coleções. Para ativar de novo:\n1. Mais > Configurações\n2. Opções da biblioteca > Abas > Coleções\n3. Em Mostrar em Coleções, ative %s"
-
-msgid "Actions Manager"
-msgstr "Gerenciador de ações"
+msgid "%s leaves Collections. To turn it back on:\n1. More > Settings\n2. Library > Tabs > Collections\n3. Under Show in Collections, switch on %s"
+msgstr "%s sai de Coleções. Para ativar de novo:\n1. Mais > Configurações\n2. Biblioteca > Abas > Coleções\n3. Em Mostrar em Coleções, ative %s"
 
 msgid "Your Actions"
 msgstr "Suas ações"
@@ -2548,12 +2502,6 @@ msgstr "Ative as visualizações que quiser e coloque-as em ordem. A primeira ab
 msgid "The other tabs of KOReader's menu go and only the Action center stays, as with the Hide button."
 msgstr "As outras abas do menu do KOReader somem e só a Central de ações fica, como com o botão Ocultar."
 
-msgid "Which actions the Action center shows, and in what order."
-msgstr "Quais ações a Central de ações mostra, e em que ordem."
-
-msgid "Your actions (a name, an icon and what they run) and where they show: Home and the Action center."
-msgstr "Suas ações (um nome, um ícone e o que elas executam) e onde aparecem: no Início e na Central de ações."
-
 msgid "The books you open show here."
 msgstr "Os livros que você abrir aparecem aqui."
 
@@ -2566,20 +2514,11 @@ msgstr "Uma primeira aba no menu do KOReader, no Início e dentro dos livros, co
 msgid "What the Action center shows and in what order: its buttons, brightness and warmth, and your actions."
 msgstr "O que a Central de ações mostra e em que ordem: os botões, o brilho e a temperatura da luz, e suas ações."
 
-msgid "Adds a first tab to KOReader's menu, on Home and in books, with quick settings and your actions. The other tabs stay next to it, unless you tap Hide there."
-msgstr "Adiciona uma primeira aba ao menu do KOReader, no Início e dentro dos livros, com configurações rápidas e suas ações. As outras abas ficam ao lado, a menos que você toque em Ocultar ali."
-
-msgid "Open KOReader's menu to see it. What it shows is chosen in Action center items."
-msgstr "Abra o menu do KOReader para vê-la. O que ela mostra é escolhido em Itens da Central de ações."
-
-msgid "The menus take it the next time they open."
-msgstr "Os menus aplicam isso na próxima vez que abrirem."
-
 msgid "Turn on what you want in the menu. Hold a row and drag it to change the order."
 msgstr "Ative o que você quer no menu. Para mudar a ordem, segure uma linha e arraste."
 
-msgid "The Action center is off. Turn it on in Settings > Action center to see these items."
-msgstr "A Central de ações está desativada. Ative-a em Configurações > Central de ações para ver estes itens."
+msgid "The Action center is off. Turn it on in Settings > Actions to see these items."
+msgstr "A Central de ações está desativada. Ative-a em Configurações > Ações para ver estes itens."
 
 msgid "Buttons"
 msgstr "Botões"
@@ -2599,8 +2538,8 @@ msgstr "Botão Ocultar menu do KOReader"
 msgid "A round button that runs a KOReader action or a plugin. You give it a name and an icon."
 msgstr "Um botão redondo que executa uma ação do KOReader ou um plugin. Você escolhe o nome e o ícone."
 
-msgid "Nothing to show here. Choose what goes here in Settings > Action center items."
-msgstr "Nada para mostrar aqui. Escolha o que aparece em Configurações > Itens da Central de ações."
+msgid "Nothing to show here. Choose what goes here in Settings > Actions > What it shows."
+msgstr "Nada para mostrar aqui. Escolha o que aparece em Configurações > Ações > O que ela mostra."
 
 msgid "Sleep"
 msgstr "Suspender"
@@ -2694,9 +2633,6 @@ msgstr "Suspendendo…"
 
 msgid "Sleep screen"
 msgstr "Tela de descanso"
-
-msgid "What the screen shows while the device sleeps: the cover of your book, a highlight, your reading, or KOReader's own."
-msgstr "O que a tela mostra enquanto o aparelho dorme: a capa do livro, um grifo, a sua leitura ou a do KOReader."
 
 msgid "The cover of your book and how much is left"
 msgstr "A capa do livro atual e quanto falta"
@@ -3100,12 +3036,6 @@ msgstr "Abre uma lista com os três; a bateria continua ao lado"
 msgid "Bottom bar"
 msgstr "Barra de baixo"
 
-msgid "Show the bottom bar"
-msgstr "Mostrar a barra de baixo"
-
-msgid "The bar with Home and Library. Off: their icons go to the status bar and there is more room for the books. Home does not show the page number then: swipe up or down to change page."
-msgstr "A barra com Início e Biblioteca. Desativada: os ícones dela vão para a barra de status e sobra mais espaço para os livros. O Início deixa de mostrar o número da página: deslize para cima ou para baixo para trocar."
-
 msgid "How the bar shows Home and Library."
 msgstr "Como a barra mostra Início e Biblioteca."
 
@@ -3144,9 +3074,6 @@ msgstr "Mesma altura"
 
 msgid "Each cover as wide as it really is"
 msgstr "Cada capa com a sua largura"
-
-msgid "Where it shows"
-msgstr "Onde aparece"
 
 msgid "Under the cover, along its foot, or in a round seal in its corner."
 msgstr "Embaixo da capa, no pé dela ou em um selo redondo no canto."
@@ -3187,14 +3114,8 @@ msgstr "As lombadas em uma caixa. Com um livro só, a capa"
 msgid "Covers"
 msgstr "Capas"
 
-msgid "Reading progress"
-msgstr "Progresso de leitura"
-
 msgid "Progress on the covers"
 msgstr "Progresso nas capas"
-
-msgid "How far each book is, in grid view, on Home and in the library: the percentage, Read or On hold. Off: only the covers."
-msgstr "Quanto já foi lido de cada livro, na visualização em grade, no Início e na Biblioteca: a porcentagem, Lido ou Em pausa. Desativado: só as capas."
 
 msgid "Mosaic"
 msgstr "Mosaico"
@@ -3262,9 +3183,6 @@ msgstr "Capa grande e o começo da sinopse, ou os títulos do grupo"
 msgid "Use in all tabs"
 msgstr "Usar em todas as abas"
 
-msgid "Fonts, the grid and the list, the picture of the groups and how the covers look."
-msgstr "Fontes, a grade e a lista, a imagem dos grupos e o visual das capas."
-
 msgid "Authors, series, collections and folders"
 msgstr "Autores, séries, coleções e pastas"
 
@@ -3319,9 +3237,6 @@ msgstr "Só texto"
 msgid "The percentage, or Read and On hold"
 msgstr "A porcentagem, ou Lido e Em pausa"
 
-msgid "Outline style"
-msgstr "Tipo de contorno"
-
 msgid "How the outline of the covers looks, on Home and in the Library."
 msgstr "Como é o contorno das capas, no Início e na Biblioteca."
 
@@ -3336,9 +3251,6 @@ msgstr "Grosso e preto"
 
 msgid "In night mode it is grey, so that it does not weigh"
 msgstr "No modo noturno fica cinza, para não pesar"
-
-msgid "How round"
-msgstr "Tamanho da curva"
 
 msgid "How round the corners of the covers are, with the pictures of the groups and the case of a series."
 msgstr "O quanto os cantos das capas são arredondados, incluindo as imagens dos grupos e o estojo das séries."
@@ -3567,3 +3479,90 @@ msgstr "Sua fila está vazia"
 
 msgid "reading volume %s"
 msgstr "lendo o volume %s"
+
+msgid "The Home tab shows"
+msgstr "A aba Início mostra"
+
+msgid "Home tabs"
+msgstr "Abas do Início"
+
+msgid "Library tabs"
+msgstr "Abas da Biblioteca"
+
+msgid "Lists and groups"
+msgstr "Listas e grupos"
+
+msgid "Lists"
+msgstr "Listas"
+
+msgid "Bars and fonts"
+msgstr "Barras e fontes"
+
+msgid "Reading a book"
+msgstr "Leitura"
+
+msgid "System"
+msgstr "Sistema"
+
+msgid "Statistics and goals"
+msgstr "Estatísticas e metas"
+
+msgid "In the Actions tab of Home"
+msgstr "Na aba Ações do Início"
+
+msgid "What it shows"
+msgstr "O que ela mostra"
+
+msgid "Letters"
+msgstr "Letras"
+
+msgid "Its top, its tabs and the covers per page"
+msgstr "O topo, as abas e as capas por página"
+
+msgid "Its tabs, the folders and the books per page"
+msgstr "As abas, as pastas e os livros por página"
+
+msgid "Outline, corners, shadow and progress"
+msgstr "Progresso, contorno, cantos e sombra"
+
+msgid "The rows, and the picture of authors, series and folders"
+msgstr "Formato da lista, e a imagem de autores e séries"
+
+msgid "Stable pages, the end of the book, opening and closing"
+msgstr "Páginas estáveis, fim do livro, abrir e fechar"
+
+msgid "Clock, battery, icons and letters"
+msgstr "Relógio, bateria, ícones e letras"
+
+msgid "What shows while the device sleeps"
+msgstr "O que aparece com o aparelho dormindo"
+
+msgid "Your shortcuts and the Action center"
+msgstr "Seus atalhos e a Central de ações"
+
+msgid "The menus of KOReader itself"
+msgstr "Os menus do próprio KOReader"
+
+msgid "Restart, exit, reset and about"
+msgstr "Reiniciar, sair, voltar ao padrão e sobre"
+
+msgid "Only the covers"
+msgstr "Só as capas"
+
+msgid "No outline"
+msgstr "Sem contorno"
+
+msgid "The covers with nothing around them"
+msgstr "As capas sem linha em volta"
+
+msgid "Straight"
+msgstr "Retos"
+
+msgid "The covers as they are"
+msgstr "As capas como elas são"
+
+msgid "Hidden"
+msgstr "Escondida"
+
+msgid "Home and Library go to the status bar; more room for the books"
+msgstr "Início e Biblioteca vão para a barra de status"

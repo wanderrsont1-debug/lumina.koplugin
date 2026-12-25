@@ -1,5 +1,5 @@
 -- lumina/data/series_case.lua — Lumina
--- The volumes of a series kept together in a case (Settings > Appearance > Series in a case): in a list of books shown
+-- The volumes of a series kept together in a case (Settings > Covers > Series in a case): in a list of books shown
 -- as a grid, on Home and in the Library, the case stands where the first of them would. Its picture is in
 -- ui/case_card.lua.
 --

@@ -1,5 +1,5 @@
 -- lumina/ui/grid_picker.lua — Lumina
--- The page of Settings > Covers per page > Custom: a drawing of the page of covers and, under it
+-- The page of Settings > Home > Covers per page > Custom: a drawing of the page of covers and, under it
 -- (beside it when there is little height), three numbers with an arrow over and under each:
 -- columns, rows and the size of the covers, in % of the biggest that fits.
 --

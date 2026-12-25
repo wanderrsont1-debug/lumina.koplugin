@@ -16,7 +16,7 @@
 -- The card has an outline all round, always (whatever the cover outline
 -- setting says), because its white band would melt into the white page
 -- otherwise. Its corners, and those of the sheets, follow
--- Settings > Rounded corners: round with it on, square with it off.
+-- Settings > Covers > Rounded corners: round with it on, square with it off.
 --
 -- Only ONE cover is used (a folder can hold many books, and decoding a lot of
 -- them for one page would make the Library slow). The bitmap is made when

@@ -1,9 +1,9 @@
 -- lumina/ui/home_thumb.lua — Lumina
 -- The small drawings beside the choices of Settings > Home > Top of Home: a tiny Home with that top (Format,
 -- Current book) or a tiny card (the buttons of the current book and the other views). And beside the ones of the
--- two bars (Settings > General): the top or the bottom of a tiny screen. And of the covers, their outline, their
+-- two bars (Settings > Bars and fonts): the top or the bottom of a tiny screen. And of the covers, their outline, their
 -- corners and their progress, the pictures of the groups, the formats of the list, the state of a book in it and
--- the ways of showing the folders (Settings > Appearance).
+-- the ways of showing the folders (Settings > Home, Library).
 --
 --   HomeThumb.of(id, w, h)   id: one of the words of CHOICES in data/prefs.lua
 
@@ -67,6 +67,9 @@ do
     local board = { 4, 10, 92, 80, PANEL }
     DRAWINGS.thin  = { board, { 34, 15, 32, 70, EDGE }, { 35.2, 16.8, 29.6, 66.4, WHITE } }
     DRAWINGS.thick = { board, { 34, 15, 32, 70, BLACK }, { 37.6, 20.4, 24.8, 59.2, WHITE } }
+    DRAWINGS.no_outline_look = { board, { 34, 15, 32, 70, WHITE } }
+    DRAWINGS.no_corner_look = { board, { 34, 15, 32, 70, MID, 0 } }
+    DRAWINGS.no_progress_look = { board, { 36, 17, 28, 64, MID } }
     for id, r in pairs({ little = 0.015, middle = 0.05, much = 0.13 }) do DRAWINGS[id] = { board, { 34, 15, 32, 70, MID, r } } end
 end
 -- The two bars: the edge of a screen, with the card that is under the status bar or the covers that are over the
@@ -90,6 +93,7 @@ do
     DRAWINGS.button.path = { 79, 24, 83, 31, 87, 24 }
     bar("icons", false, { { 26, 60, 9, 12, BLACK }, { 25, 77, 11, 4, BLACK }, { 65, 60, 9, 12, MID } })
     bar("names", false, { { 26, 57, 9, 12, BLACK }, { 20, 75, 21, 5, BLACK }, { 65, 57, 9, 12, MID }, { 59, 75, 21, 5, MID } })
+    bar("no_nav_look", false, {})
     bar("pill", false, { { 21, 56, 58, 25, BLACK, true }, { 23, 59, 54, 19, WHITE, true }, { 25, 61.5, 22, 14, BLACK, true }, { 60, 63, 8, 11, MID } })
 end
 -- The ones with something for each day or week.

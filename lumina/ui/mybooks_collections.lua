@@ -252,8 +252,8 @@ function Methods:confirmDisableUncollected()
     local Chips = require("lumina.data.chips")
     local on_home = self.is_home_host == true
     local message = on_home
-        and _("Uncollected leaves Collections. To turn it back on:\n1. More > Settings\n2. Shelves > Collections\n3. Under Show in Collections, switch on Uncollected")
-        or _("Uncollected leaves Collections. To turn it back on:\n1. More > Settings\n2. Library options > Tabs > Collections\n3. Under Show in Collections, switch on Uncollected")
+        and _("Uncollected leaves Collections. To turn it back on:\n1. More > Settings\n2. Home > Tabs > Collections\n3. Under Show in Collections, switch on Uncollected")
+        or _("Uncollected leaves Collections. To turn it back on:\n1. More > Settings\n2. Library > Tabs > Collections\n3. Under Show in Collections, switch on Uncollected")
     ConfirmSheet.show{
         title = _("Disable Uncollected?"),
         message = message,
@@ -279,8 +279,8 @@ function Methods:confirmDisableCollection(group, kind)
     local on_home = self.is_home_host == true
     local name = group.name
     local message = on_home
-        and _("%s leaves Collections. To turn it back on:\n1. More > Settings\n2. Shelves > Collections\n3. Under Show in Collections, switch on %s")
-        or _("%s leaves Collections. To turn it back on:\n1. More > Settings\n2. Library options > Tabs > Collections\n3. Under Show in Collections, switch on %s")
+        and _("%s leaves Collections. To turn it back on:\n1. More > Settings\n2. Home > Tabs > Collections\n3. Under Show in Collections, switch on %s")
+        or _("%s leaves Collections. To turn it back on:\n1. More > Settings\n2. Library > Tabs > Collections\n3. Under Show in Collections, switch on %s")
     ConfirmSheet.show{
         title = string.format(_("Disable %s?"), name),
         message = string.format(message, name, name),

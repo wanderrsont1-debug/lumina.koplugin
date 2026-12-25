@@ -1,6 +1,6 @@
 -- lumina/ui/group_card.lua — Lumina
 -- The picture of a series, an author, a collection, a genre or a folder, on Home and in the Library, the way it was
--- chosen in Settings > Appearance > Picture of the group:
+-- chosen in Settings > Lists and groups > Picture of the group:
 --
 --   sheets   the cover of the first book, two sheets behind it and a white band (folder_card.lua)
 --   mosaic, pile, four   its first covers together (mosaic_cover.lua)

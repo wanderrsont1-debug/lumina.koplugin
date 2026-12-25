@@ -253,15 +253,15 @@ function LuminaHome:paintTo(bb, x, y)
     if self.covers_sig ~= nil and coversSignature() ~= self.covers_sig then
         self:build()
     end
-    -- The shelf chips were changed in Settings > Shelves.
+    -- The shelf chips were changed in Settings > Home > Tabs.
     if self.chips_sig ~= nil and Chips.signature() ~= self.chips_sig then
         self:build()
     end
-    -- The actions were changed in Settings > Actions Manager (or which ones Home shows).
+    -- The actions were changed in Settings > Actions (or which ones Home shows).
     if self.actions_sig ~= nil and CustomActions.signature() ~= self.actions_sig then
         self:build()
     end
-    -- A font was changed in Settings > Appearance > Fonts.
+    -- A font was changed in Settings > Bars and fonts > Fonts.
     if self.font_sig ~= nil and LuminaFonts.signature() ~= self.font_sig then
         self:build()
     end
@@ -270,11 +270,11 @@ function LuminaHome:paintTo(bb, x, y)
         self.top_index = 1
         self:build()
     end
-    -- Settings > General > Status bar and Bottom bar.
+    -- Settings > Bars and fonts > Status bar and Bottom bar.
     if self.bars_sig ~= nil and LuminaPrefs.barsSignature() ~= self.bars_sig then
         self:build()
     end
-    -- Settings > Appearance: the covers, their progress, the cards of the groups.
+    -- Settings > Covers, Settings > Lists and groups: the covers, their progress, the cards of the groups.
     if self.shelf_sig ~= nil and LuminaPrefs.shelfSignature() ~= self.shelf_sig then
         self:build()
     end
@@ -282,7 +282,7 @@ function LuminaHome:paintTo(bb, x, y)
     if self.queue_rev ~= nil and Queue.revision() ~= self.queue_rev then
         self:build()
     end
-    -- Settings > Covers per page.
+    -- Settings > Home > Covers per page.
     if self.grid_sig ~= nil and tostring(LuminaPrefs.homeGrid(LuminaMetrics.isLandscape())) ~= self.grid_sig then
         self:build()
     end
@@ -327,7 +327,7 @@ function LuminaHome:refreshCovers()
 end
 
 -- Where the bands of Home are, from the top of the screen down, with the shelf showing `grid`
--- (Settings > Covers per page; nil: the automatic one).
+-- (Settings > Home > Covers per page; nil: the automatic one).
 -- `marks`: the marks of the views go under the cards, in the middle.
 local function geometry(grid, marks)
     local shape = topShape()

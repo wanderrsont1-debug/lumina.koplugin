@@ -41,7 +41,7 @@ function LuminaWidgets.fixed(w, h, child)
     }
 end
 
--- The plugin has two fonts (Settings > Appearance > Fonts; KOReader's own font until one is
+-- The plugin has two fonts (Settings > Bars and fonts > Fonts; KOReader's own font until one is
 -- chosen, see data/fonts.lua). Every text asks for one of these two faces:
 --
 --   face(size)           PRIMARY: most of the text. Titles, names, rows, menus,
@@ -359,7 +359,7 @@ end
 -- One of Lumina's own icons (icons/<name>.svg in the plugin). Drawn as a
 -- KOReader icon, so night mode turns it white on black like KOReader's
 -- own. Falls back to KOReader icon `fallback` when the file is missing.
--- Lumina Settings > Icons can switch to KOReader's own icons instead: then
+-- Settings > Bars and fonts > Icons can switch to KOReader's own icons instead: then
 -- `fallback` is always used. KOReader's Wi-Fi icon has only two states.
 local KOREADER_WIFI = {
     ["wifi-off"] = "wifi.open.0", ["wifi-disconnected"] = "wifi.open.0",
@@ -1609,7 +1609,7 @@ function LuminaWidgets.addScreenEvents(ScreenClass)
         UIManager:scheduleIn(2, function() LuminaWidgets.refreshStatusBar(self) end)
     end
     function ScreenClass:onLuminaSettingsChanged() LuminaWidgets.refreshStatusBar(self) end
-    -- Lumina Settings > Icons changed: the whole screen is built again, so
+    -- Settings > Bars and fonts > Icons changed: the whole screen is built again, so
     -- the status bar and nav bar both use the other icon set.
     function ScreenClass:onLuminaIconsChanged()
         if self.lumina_tab == "home" then

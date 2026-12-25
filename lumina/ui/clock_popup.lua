@@ -3,7 +3,7 @@
 -- clock, in the same rounded box style as the other popups. It only
 -- shows: the time (as KOReader is set to show it), the weekday and the full
 -- date with the year. What the bar itself shows, and in which layout, is
--- chosen in Settings > General > Status bar. Below: the 24-hour switch and a row that opens the
+-- chosen in Settings > Bars and fonts > Status bar. Below: the 24-hour switch and a row that opens the
 -- reading statistics. A tap anywhere else closes it.
 
 local Blitbuffer      = require("ffi/blitbuffer")

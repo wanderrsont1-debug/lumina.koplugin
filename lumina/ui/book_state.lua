@@ -1,6 +1,6 @@
 -- lumina/ui/book_state.lua — Lumina
 -- How a book is (read, on hold, up next, how far it is) in the lists of Home and of the Library, when it is not the
--- usual tag or bar, which each list draws by itself (Settings > Appearance > State of the book):
+-- usual tag or bar, which each list draws by itself (Settings > Lists and groups > State of the book):
 --
 --   signs   only icons: a ring that closes as the book is read, a check, a pause, an arrow
 --   words   only text: the percentage, "Read", "On hold", "Up next"

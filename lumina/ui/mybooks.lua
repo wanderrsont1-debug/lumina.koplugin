@@ -1,7 +1,7 @@
 -- lumina/ui/mybooks.lua — Lumina
 -- My Books screen, laid out like the e-reader's own library: the shared status bar, the
 -- Books / Authors / Series / Collections / Genres / Files tabs (which of them
--- are on, and in what order, is set in Settings > Library options > Tabs; see
+-- are on, and in what order, is set in Settings > Library > Tabs; see
 -- data/tabs.lua) over a light rule, a row of
 -- pills, then a page of rows (a thin separator under each folder row). Swipe the list
 -- up or down, or tap the arrows beside the page number, to move through the list. Bottom nav is shared with the other
@@ -123,7 +123,7 @@ local OLD_SORTS = {
     title_desc  = { alpha = "za" },
 }
 
--- Tabs shown: the ones that are on in Settings > Library options > Tabs, in the
+-- Tabs shown: the ones that are on in Settings > Library > Tabs, in the
 -- order set there. { id, text }
 local function visibleTabs()
     local out = {}
@@ -344,7 +344,7 @@ function LuminaMyBooks:layoutRows()
     L.grid_cols   = LuminaMetrics.gridCols(L.list_w, L.grid_gap_x, L.grid_h, group_gap_y,
         L.grid_text_gap + 2 * L.grid_status_h, 0, nil,
         LuminaMetrics.portraitCoverW(L.W - L.content_w, L.grid_gap_x))
-    -- Settings > Library options > Covers per page: the columns and rows chosen there.
+    -- Settings > Library > Covers per page: the columns and rows chosen there.
     -- (measuring: only asking how another choice would come out, see measureGrid)
     local chosen_rows, chosen_size, custom
     do
@@ -564,7 +564,7 @@ local function gridLead(L, rows, cell_h, gap)
     return L.grid_top + math.max(0, math.floor((L.grid_h - rows * cell_h - (rows - 1) * gap) / 2))
 end
 
--- How a page of books comes out in grid view with that grid (Settings > Library options > Covers per
+-- How a page of books comes out in grid view with that grid (Settings > Library > Covers per
 -- page; nil: the automatic one), see ui/grid_picker.lua.
 function LuminaMyBooks.measureGrid(grid)
     local screen = setmetatable({ L = bands(), measuring = { grid = grid } }, { __index = LuminaMyBooks })
@@ -2323,7 +2323,7 @@ function LuminaMyBooks:emptyText()
     return _("No collections yet.")
 end
 
--- In night mode, when it was chosen (Settings > Appearance), every other row of the list is on grey and there are no
+-- In night mode, when it was chosen (Settings > Lists and groups), every other row of the list is on grey and there are no
 -- lines between them. The row is built and painted with that grey as its page (see Pictures.on).
 local STRIPE = 0xD4
 
@@ -2511,7 +2511,7 @@ function LuminaMyBooks:coverRect(x, y, w)
 end
 
 -- Where each cell of a row of the grid starts and how wide it is ({ x, w } for each column). They are columns, all
--- alike, unless the covers keep their own width (Settings > Appearance > Covers > Same height).
+-- alike, unless the covers keep their own width (Settings > Covers > Covers in grid view > Same height).
 function LuminaMyBooks:gridPlaces(r)
     local L = self.L
     local places, widths = {}, {}
@@ -2868,7 +2868,7 @@ function LuminaMyBooks:showTab(id)
     self:refresh()
 end
 
--- The open tab was turned off in Settings > Library options > Tabs: the first
+-- The open tab was turned off in Settings > Library > Tabs: the first
 -- tab that is on opens instead.
 function LuminaMyBooks:keepTabOn()
     if LuminaTabs.isEnabled(self.tab) then return end

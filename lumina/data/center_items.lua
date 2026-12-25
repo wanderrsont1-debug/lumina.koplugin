@@ -1,6 +1,6 @@
 -- lumina/data/center_items.lua — Lumina
 -- What the Action center (lumina/ui/controls.lua) shows and in what order. Stored in
--- G_reader_settings, so the menu and Settings > Action center items read the same list.
+-- G_reader_settings, so the menu and Settings > Actions > What it shows read the same list.
 --
 --   CenterItems.list(group, available)   the items of a group, in order: { { id, label, enabled }, ... }
 --   CenterItems.enabledIds(group, in_book)   the ids of the ones that are on, in order

@@ -41,12 +41,12 @@ local DEFAULTS = {
     calendar_look      = "squares",      -- the Reading calendar card: "squares", this "month" or a bar for each of the "weeks"
     quote_look         = "marks",        -- the Highlight card: with quotation "marks", the cover "beside" it, or "black"
     clock_look         = "digital",      -- the Clock card: "digital" or "analog"
-    -- The two bars (Settings > General):
+    -- The two bars (Settings > Bars and fonts):
     clock_place        = "left",         -- the clock of the status bar: at the "left" or in the "center"
     bar_icons          = "each",         -- brightness, Wi-Fi and search: "each" with its icon, or one "button" for the three
     nav_show           = true,           -- the bottom bar; off: its two tabs go to the status bar
     nav_look           = "icons",        -- the bottom bar: only "icons", with their "names", or a "pill"
-    -- The books and the groups on Home and in the Library (Settings > Appearance):
+    -- The books and the groups on Home and in the Library (Settings > Lists and groups):
     cover_look         = "same",         -- covers in grid view: all the "same" size, or "even" (one height, each its own width)
     series_case        = false,          -- in grid view, the volumes of a series together in a case (see data/series_case.lua)
     progress_show      = true,           -- how far each book is, on the covers of the grids
@@ -59,13 +59,13 @@ local DEFAULTS = {
                                          -- the synopsis), see ui/book_row.lua
     state_look         = "tags",         -- in those lists, how a book is: the usual "tags" and bar, "signs" (only icons) or "words"
     night_stripes      = false,          -- the lists of the Library in night mode: every other row on grey, with no lines
-    -- The covers everywhere (Settings > Appearance > Covers). (Without a default here: "cover_outline" and
+    -- The covers everywhere (Settings > Covers). (Without a default here: "cover_outline" and
     -- "rounded_corners", both on unless they are false.)
     outline_look       = "thin",         -- the outline: "thin" and grey, or "thick"
     cover_shadow       = false,          -- a light shadow at the right of a cover and under it
     corner_look        = "middle",       -- the round corners: "little", "middle" or "much"
-    -- The folders (Settings > Appearance > Folders):
-    -- The Home chip (Settings > Home tab, see ui/home_pages.lua) shows one thing: the "folders", the next "volumes" of what is
+    -- The folders (Settings > Home and Settings > Library):
+    -- The Home chip (Settings > Home > The Home tab shows, see ui/home_pages.lua) shows one thing: the "folders", the next "volumes" of what is
     -- being read, some "picks" at random or the reader's "queue".
     home_folders       = "folders",
     library_folders    = "inside",       -- the Files tab of the Library: one folder "inside" the other, or an "index" beside the books

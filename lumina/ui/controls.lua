@@ -15,7 +15,7 @@
 --                                                              Strip) and, at the right end, Hide / Show
 --                                                              KOReader menu
 --
--- Each of these can be turned off and moved in Settings > Action center items
+-- Each of these can be turned off and moved in Settings > Actions > What it shows
 -- (data/center_items.lua).
 --
 -- This file builds the page and reads what it switches; menu_tab.lua puts it in the
@@ -655,7 +655,7 @@ function Controls.build(touch_menu, ui, inner, opts)
         group[#group + 1] = VerticalSpan:new{ width = U(6) }
     elseif #tiles == 0 and #refs.sliders == 0 then
         group[#group + 1] = TextBoxWidget:new{
-            text = _("Nothing to show here. Choose what goes here in Settings > Action center items."),
+            text = _("Nothing to show here. Choose what goes here in Settings > Actions > What it shows."),
             face = LuminaWidgets.secondaryFace(14), width = inner, fgcolor = LuminaWidgets.subtitleColor(),
         }
         group[#group + 1] = VerticalSpan:new{ width = U(6) }

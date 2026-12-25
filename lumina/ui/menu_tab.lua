@@ -9,7 +9,7 @@
 -- sliders, and a last row with the custom actions as round buttons (icons only; they scroll when
 -- they do not fit) and, at the right end, Hide / Show KOReader menu.
 --
--- What it shows and in what order is chosen in Settings > Action center items
+-- What it shows and in what order is chosen in Settings > Actions > What it shows
 -- (data/center_items.lua, and data/custom_actions.lua for the actions). A round button is black
 -- with a white icon when what the action toggles is on (night mode, the frontlight, Wi-Fi, the
 -- accelerometer), and grey otherwise, like the tiles of Home. A toggle changes and the menu stays

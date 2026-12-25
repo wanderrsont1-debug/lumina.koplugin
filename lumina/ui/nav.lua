@@ -1,7 +1,7 @@
 -- lumina/ui/nav.lua — Lumina
 -- Bottom navigation bar shared by the Lumina screens: Home and Library.
 -- Settings is not here; it opens from the button beside the shelf chips.
--- Settings > General > Bottom bar has three looks for it ("nav_look"), all of the same height:
+-- Settings > Bars and fonts > Bottom bar has three looks for it ("nav_look"), all of the same height:
 --   icons   a short bar under its icon marks the selected tab, like the one under the tabs of the Library and of
 --           Home's shelf
 --   names   the name of each tab under its icon, in bold for the selected one

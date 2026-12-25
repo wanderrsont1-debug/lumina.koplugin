@@ -2,7 +2,7 @@
 -- Battery icon for the status bar. Lumina's own icons are drawn with bars
 -- (icons/battery-full.svg, -medium, -low and the empty battery.svg; the
 -- charging one is battery-charging.svg), the tip on the left, and the one that
--- matches the charge is shown. In percentage mode (Lumina Settings > Battery)
+-- matches the charge is shown. In percentage mode (Settings > Bars and fonts > Battery)
 -- the icon is the same, and the charge percentage is written to its right.
 -- KOReader's old icon has a black fill that follows the charge instead.
 
@@ -19,7 +19,7 @@ local LuminaMeta      = require("lumina.meta")
 local Screen = Device.screen
 
 -- Lumina's own battery icon; its tip already points left.
--- Two icon sets, picked by Lumina Settings > Icons. Each has its icon, the
+-- Two icon sets, picked by Settings > Bars and fonts > Icons. Each has its icon, the
 -- charging icon (fill mode only), the turn to apply, and in the SVG's 24 x 24
 -- grid INNER (the inside of the outline, for the percentage) and FILL (the
 -- area the charge fills).

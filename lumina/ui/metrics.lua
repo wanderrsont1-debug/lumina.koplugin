@@ -44,7 +44,7 @@ local MIN_ROWS    = 2        -- the grid always shows at least this many rows
 
 LuminaMetrics.MIN_ROWS = MIN_ROWS
 
--- Covers per page chosen number by number (Settings > Covers per page > Custom): the covers never get
+-- Covers per page chosen number by number (Settings > Home > Covers per page > Custom): the covers never get
 -- narrower than this (px), and a row never has more of them than this.
 function LuminaMetrics.minCoverW() return Screen:scaleBySize(40) end
 function LuminaMetrics.maxGridCols() return LuminaMetrics.isLandscape() and 12 or 8 end

@@ -32,17 +32,19 @@
 --     --          sub = a second line, small   thumb = function(w, h): a drawing before the name
 --     --          stay = true                    ...unless `stay`: it stays on the page (KOReader's menus)
 --   }
--- Pages: "root" (the main screen), "general" (opening and closing, instant exit, stable pages,
--- the status bar and the bottom bar), "appearance" (fonts, cover outline, rounded corners), "fonts" (the
--- primary and the secondary font, opened from Appearance), "advanced" and one choice page per setting
--- (home_top, sleep_screen, battery, stable_pages, clock_layout, clock_date_format, clock_pattern, library_list_rows, library_grid,
--- font_primary, font_secondary), "library", "library_tabs"
--- (the Library's tabs: order and on / off) and "library_tab:collections", and the
--- actions: "actions" (the library of your own actions, with New action), "action:<id>"
--- (one of them), "actions_home" (which ones the Actions chip of Home shows, and in
--- what order). "action_center" is the Action center's switch (off by default) and
--- "center_items" what it shows and in what order: its buttons, its sliders, your actions
--- (with "center_action:<id>": shown on Home, shown in documents) and the Hide button.
+-- Pages: "root" (the main screen) has one row for each place, and each place is one page:
+--   "home"      its top ("home_top"), what its tab shows, its tabs ("shelves"), covers per page ("home_grid")
+--   "library"   its tabs ("library_tabs", "library_tab:collections"), its folders, books and covers per page
+--               ("library_list_rows", "library_grid")
+--   "covers"    how every cover looks         "lists"     the lists, and what stands for a group of books
+--   "reading"   from opening a book to its end ("stable_pages")
+--   "bars"      the fonts ("fonts", "font_primary", "font_secondary"), the bottom bar and the status bar
+--               ("clock_layout", "clock_date_format", "clock_pattern", "battery")
+--   "sleep_screen"
+--   "actions"   your own actions ("actions_list", "action:<id>", and "actions_home": which ones the Actions chip
+--               of Home shows, in what order) and the Action center, off by default ("center_items": what it shows
+--               and in what order; "center_action:<id>": shown on Home, shown in documents)
+--   "koreader_menus", "system"
 -- "look:<setting>" is one choice of how the top of Home or one of the two bars looks (see LOOKS).
 -- "koreader_menus" lists the tabs of KOReader's menu and "kor:..." are their pages, drawn
 -- from KOReader's own rows (ui/koreader_pages.lua), so all its settings are here too.
@@ -156,7 +158,7 @@ local LOOKS = {
         { "digital", _("Digital"), _("The time in large numbers") },
         { "analog", _("Analog"), _("A dial with hands and numbers, and the day") },
     },
-    -- The status bar and the bottom bar (Settings > General):
+    -- The status bar and the bottom bar (Settings > Bars and fonts):
     clock_place = {
         title = _("Clock position"), icon = "clock.svg", card = true,
         desc = _("Where the status bar shows the time."),
@@ -170,25 +172,27 @@ local LOOKS = {
         { "button", _("A single button"), _("It opens a list with the three; the battery stays beside it") },
     },
     nav_look = {
-        title = _("Format"), icon = "adjust.svg", card = true,
+        title = _("Bottom bar"), icon = "adjust.svg", card = true,
         desc = _("How the bar shows Home and Library."),
         { "icons", _("Only icons"), _("A line marks the screen you are on") },
         { "names", _("Icons with names"), _("Home and Library written under them") },
         { "pill", _("Floating pill"), _("The buttons together in the middle, with the screen you are on in black") },
+        { "off", _("Hidden"), _("Home and Library go to the status bar; more room for the books") },
     },
-    -- The books and the groups (Settings > Appearance):
+    -- The books and the groups (Settings > Lists and groups):
     cover_look = {
-        title = _("Covers in grid view"), icon = "image.svg", card = true,
+        title = _("Covers in grid view"), icon = "grid.svg", card = true,
         desc = _("Covers all alike, or each one as wide as it really is."),
         { "same", _("All alike"), _("The covers in even columns") },
         { "even", _("Same height"), _("Each cover as wide as it really is") },
     },
     progress_look = {
-        title = _("Where it shows"), icon = "stats.svg", card = true,
+        title = _("Progress on the covers"), icon = "stats.svg", card = true,
         desc = _("Under the cover, along its foot, or in a round seal in its corner."),
         { "under", _("Under the cover"), _("A bar and the percentage") },
         { "foot", _("Along the foot of the cover"), _("A bar over the cover") },
         { "seal", _("Round seal"), _("The percentage in the corner") },
+        { "off", _("Off"), _("Only the covers") },
     },
     group_look = {
         title = _("Picture of the group"), icon = "square-library.svg", card = true,
@@ -217,17 +221,19 @@ local LOOKS = {
         { "words", _("Only text"), _("The percentage, or Read and On hold") },
     },
     outline_look = {
-        title = _("Outline style"), icon = "image.svg", card = true,
+        title = _("Cover outline"), icon = "image.svg", card = true,
         desc = _("How the outline of the covers looks, on Home and in the Library."),
         { "thin", _("Thin and grey"), _("The lightest one") },
         { "thick", _("Thick and black"), _("In night mode it is grey, so that it does not weigh") },
+        { "off", _("No outline"), _("The covers with nothing around them") },
     },
     corner_look = {
-        title = _("How round"), icon = "square.svg", card = true,
+        title = _("Rounded corners"), icon = "square.svg", card = true,
         desc = _("How round the corners of the covers are, with the pictures of the groups and the case of a series."),
         { "little", _("A little"), _("Almost straight, as a paper book") },
         { "middle", _("Normal"), _("Soft corners") },
         { "much", _("Very round"), _("They can cut a bit of the cover") },
+        { "off", _("Straight"), _("The covers as they are") },
     },
     home_folders = {
         title = _("Home tab"), icon = "folder.svg", card = true,
@@ -523,16 +529,23 @@ function LuminaSettings:editClockPattern()
     }
 end
 
--- The row that opens the page of one of the LOOKS, with the choice made now.
-local function lookRow(name)
-    local look, value = LOOKS[name], nil
-    for _i, o in ipairs(look) do
-        if o[1] == LuminaPrefs.choice(name) then value = o[2] end
-    end
-    return { text = look.title, icon = look.icon, kind = "submenu", target = "look:" .. name, value = value, desc = look.desc }
+-- These have a switch of their own (they are two settings): off is one of the choices of the page.
+local SWITCHES = { outline_look = "cover_outline", corner_look = "rounded_corners", progress_look = "progress_show", nav_look = "nav_show" }
+local function lookNow(name)
+    return SWITCHES[name] and LuminaPrefs.get(SWITCHES[name]) == false and "off" or LuminaPrefs.choice(name)
 end
 
--- The clock rows of Settings > General > Status bar. The date format and the
+-- The row that opens the page of one of the LOOKS, with the choice made now.
+-- (`text`: another name for it than the title of its page)
+local function lookRow(name, text)
+    local look, value = LOOKS[name], nil
+    for _i, o in ipairs(look) do
+        if o[1] == lookNow(name) then value = o[2] end
+    end
+    return { text = text or look.title, icon = look.icon, kind = "submenu", target = "look:" .. name, value = value, desc = look.desc }
+end
+
+-- The clock rows of Settings > Bars and fonts > Status bar. The date format and the
 -- custom pattern are inside the Clock page (see "clock_layout").
 function LuminaSettings:clockItems()
     return {
@@ -560,203 +573,151 @@ end
 function LuminaSettings:getPageDefinition(page_id)
     local done = function() self:refresh() end
 
-    -- The main screen: everything in one list.
+    -- The main screen: one row for each place, with what is inside it. It fits on one page.
     if page_id == "root" then
-        return {
-            title = _("Settings"),
-            items = {
-                {
-                    text = _("General"), icon = { "settings.svg", "settings-2.svg" }, kind = "submenu", target = "general",
-                    desc = _("Opening and closing, instant exit from books, stable pages, the status bar and the bottom bar."),
-                },
-                {
-                    text = _("Appearance"), icon = "palette.svg", kind = "submenu", target = "appearance",
-                    desc = _("Fonts, the grid and the list, the picture of the groups and how the covers look."),
-                },
-                {
-                    text = _("Sleep screen"), icon = "moon.svg", kind = "submenu", target = "sleep_screen",
-                    value = SLEEP_LABELS[LuminaPrefs.get("sleep_screen")],
-                    desc = _("What the screen shows while the device sleeps: the cover of your book, a highlight, your reading, or KOReader's own."),
-                },
-                { section = _("Home") },
-                {
-                    text = _("Top of Home"), icon = "house.svg", kind = "submenu", target = "home_top",
-                    value = (function()
-                        if LuminaPrefs.get("home_top_show") == false then return _("Off") end
-                        local out = {}
-                        for _i, id in ipairs(LuminaPrefs.homeTopEnabled()) do
-                            if HOME_TOP_LABELS[id] then out[#out + 1] = HOME_TOP_LABELS[id] end
-                        end
-                        return #out > 0 and table.concat(out, ", ") or _("Current book")
-                    end)(),
-                    desc = _("What Home shows above the shelves: turn on one or more views and put them in the order you like. The first one opens by default."),
-                },
-                lookRow("home_folders"),
-                {
-                    text = _("Shelves"), icon = "square-library.svg", kind = "submenu", target = "shelves",
-                    desc = _("The chips along the top of Home: their order, which are on, and folder chips."),
-                },
-                {
-                    text = _("Covers per page"), icon = "grid.svg", kind = "submenu", target = "home_grid",
-                    value = gridLabel(LuminaPrefs.homeGrid(isLandscape())),
-                    desc = _("How many covers a page of Home's shelves holds in grid view, as columns × rows. Fewer covers are bigger."),
-                },
-                { section = _("Library") },
-                {
-                    text = _("Library options"), icon = { "library.svg", "grid.svg" }, kind = "submenu", target = "library",
-                    desc = _("The Library (My Books): its tabs (order, on / off) and how it lays out its books, in list and in grid view."),
-                },
-                { section = _("Actions") },
-                {
-                    text = _("Actions Manager"), icon = "zap.svg", kind = "submenu", target = "actions",
-                    value = tostring(#CustomActions.list()),
-                    desc = _("Your actions (a name, an icon and what they run) and where they show: Home and the Action center."),
-                },
-                {
-                    text = _("Action center"), icon = "brightness.svg", kind = "submenu", target = "action_center",
-                    value = (LuminaPrefs.get("action_center") == true) and _("On") or _("Off"),
-                    desc = _("A first tab in KOReader's menu, on Home and in books, with quick settings and your actions."),
-                },
-                {
-                    text = _("Action center items"), icon = "adjust.svg", kind = "submenu", target = "center_items",
-                    value = centerCount(),
-                    desc = _("What the Action center shows and in what order: its buttons, brightness and warmth, and your actions."),
-                },
-                { section = _("App") },
-                {
-                    text = _("Restart Lumina"), icon = "undo.svg", kind = "action",
-                    callback = function() self:restartLumina() end,
-                },
-                {
-                    text = _("Exit Lumina"), icon = "2square-arrow-right-enter.svg", kind = "action",
-                    callback = function() self:exitLumina() end,
-                },
-                { section = _("Other") },
-                {
-                    text = _("KOReader Settings"), icon = { "koreader.svg", "tool-case.svg", "settings-2.svg" },
-                    kind = "submenu", target = "koreader_menus",
-                },
-                {
-                    text = _("Advanced settings"), icon = "settings-2.svg", kind = "submenu", target = "advanced",
-                },
-            },
-        }
-    end
-
-    -- Appearance: fonts, the covers, how far each book is on them, and the cards of the groups.
-    if page_id == "appearance" then
-        local page = {
-            title = _("Appearance"),
-            items = {
-                {
-                    text = _("Fonts"), icon = { "type.svg", "pencil.svg" }, kind = "submenu", target = "fonts",
-                    desc = _("A primary font for most of the text and a secondary one for the details. By default both are KOReader's font."),
-                },
-                { section = _("View: grid") },
-                lookRow("cover_look"),
-                {
-                    text = _("Series in a case"), icon = "square-library.svg", kind = "toggle",
-                    setting = "series_case", default = false,
-                    desc = _("The volumes of a series together in a case, with a numbered trail that shows the ones you read. Tap it to open the series. On Home (not in Recent) and in the Library."),
-                },
-                { section = _("View: list") },
-                lookRow("list_look"),
-                lookRow("state_look"),
-                {
-                    text = _("Stripes in night mode"), icon = "moon.svg", kind = "toggle",
-                    setting = "night_stripes", default = false,
-                    desc = _("In night mode, the lists of the Library have every other row on grey, with no lines between them. By day they stay the same."),
-                },
-                { section = _("Authors, series, collections and folders") },
-                lookRow("group_look"),
-                {
-                    text = _("Progress of the group"), icon = "stats.svg", kind = "toggle",
-                    setting = "group_show", default = true,
-                    desc = _("How much of each series, author, genre and collection you have read: the bar and \"1 of 3 read\". Off: only how many books it has."),
-                },
-                { section = _("Folders") },
-                lookRow("library_folders"),
-                { section = _("Covers") },
-                {
-                    text = _("Cover outline"), icon = "image.svg", kind = "toggle",
-                    setting = "cover_outline", default = true,
-                    desc = _("A line around every cover, on Home and in the library, in grid and list. Off: covers with no outline."),
-                },
-                {
-                    text = _("Light shadow"), icon = "square.svg", kind = "toggle",
-                    setting = "cover_shadow", default = false,
-                    desc = _("A soft shadow at the right of every cover and under it. In night mode it is a faint glow."),
-                },
-                {
-                    text = _("Rounded corners"), icon = "square.svg", kind = "toggle",
-                    setting = "rounded_corners", default = true,
-                    desc = _("Round the corners of the covers on Home and in the library, folders and empty collections included. Off: square corners."),
-                },
-                { section = _("Reading progress") },
-                {
-                    text = _("Progress on the covers"), icon = "stats.svg", kind = "toggle",
-                    setting = "progress_show", default = true,
-                    desc = _("How far each book is, in grid view, on Home and in the library: the percentage, Read or On hold. Off: only the covers."),
-                },
-            },
-        }
-        -- (how the outline and the corners look, right under the switch that turns them on)
-        for i = #page.items, 1, -1 do
-            local look = ({ cover_outline = "outline_look", rounded_corners = "corner_look" })[page.items[i].setting]
-            if look and LuminaPrefs.get(page.items[i].setting) ~= false then table.insert(page.items, i + 1, lookRow(look)) end
+        local function place(name, icon, target, sub, value)
+            return { text = name, sub = sub, icon = icon, kind = "submenu", target = target, value = value }
         end
-        if LuminaPrefs.progressLook() ~= "off" then page.items[#page.items + 1] = lookRow("progress_look") end
-        return page
+        local sleep = SLEEP_LABELS[LuminaPrefs.get("sleep_screen")]
+        return { title = _("Settings"), items = {
+            place(_("Home"), "house.svg", "home", _("Its top, its tabs and the covers per page")),
+            place(_("Library"), "my-books.svg", "library", _("Its tabs, the folders and the books per page")),
+            place(_("Covers"), "image.svg", "covers", _("Outline, corners, shadow and progress")),
+            place(_("Lists and groups"), "list.svg", "lists", _("The rows, and the picture of authors, series and folders")),
+            place(_("Reading a book"), "book-open-text.svg", "reading", _("Stable pages, the end of the book, opening and closing")),
+            place(_("Bars and fonts"), "type.svg", "bars", _("Clock, battery, icons and letters")),
+            place(_("Sleep screen"), "moon.svg", "sleep_screen", _("What shows while the device sleeps"), sleep),
+            place(_("Actions"), "zap.svg", "actions", _("Your shortcuts and the Action center")),
+            place(_("KOReader Settings"), { "koreader.svg", "tool-case.svg" }, "koreader_menus", _("The menus of KOReader itself")),
+            place(_("System"), "settings.svg", "system", _("Restart, exit, reset and about")),
+        } }
     end
 
-    -- General: opening and closing, books and the Status bar. (Fonts, cover outline
-    -- and rounded corners are in Appearance.)
-    if page_id == "general" then
-        local page = {
-            title = _("General"),
-            items = {
-                {
-                    text = _("Opening and closing"), icon = "sparkles.svg", kind = "toggle",
-                    setting = "transition", default = false,
-                    desc = _("A strip along the foot of the screen, with \"Opening\" or \"Closing\" and the name of the book, instead of KOReader's messages. Off: the same as KOReader."),
-                },
-                {
-                    text = _("Instant exit from books"), icon = "flame.svg", kind = "toggle",
-                    setting = "hot_park", default = true,
-                },
-                {
-                    text = _("End of book page"), icon = "award.svg", kind = "toggle",
-                    setting = "end_of_book", default = true,
-                    desc = _("When a book ends: how long it took, stars to rate it and the next volume of its series. Off: what KOReader does. Another action chosen in KOReader (End of document action) is respected."),
-                },
-                { section = _("Statistics") },
-                {
-                    text = _("Statistics"), icon = "stats.svg", kind = "action", chevron = true,
-                    callback = function() require("lumina.ui.general_stats").show() end,
-                },
-                { section = _("Books") },
-                {
-                    text = _("Stable pages"), icon = "book-open-text.svg", kind = "submenu", target = "stable_pages",
-                    value = STABLE_LABELS[require("lumina.data.stable_pages").globalMode()] or STABLE_LABELS.off,
-                    desc = _("Off: stable pages off in every book. KOReader numbering: every book shows stable pages, with KOReader's own count. Metadata page count: books with Pages in Metadata > More details use that number, the others use KOReader's. With no choice made, Lumina follows KOReader's own setting. A book can have its own choice."),
-                },
-                { section = _("Status bar") },
-                {
-                    text = _("Battery"), icon = "battery-medium.svg", kind = "submenu", target = "battery",
-                    value = BATTERY_LABELS[LuminaPrefs.get("battery")] or BATTERY_LABELS.fill,
-                    desc = _("Show the charge as a fill inside the icon, or as a number."),
-                },
+    -- Home: what is over its shelves, what they show and how.
+    if page_id == "home" then
+        return { title = _("Home"), items = {
+            {
+                text = _("Top of Home"), icon = "house.svg", kind = "submenu", target = "home_top",
+                value = (function()
+                    if LuminaPrefs.get("home_top_show") == false then return _("Off") end
+                    local out = {}
+                    for _i, id in ipairs(LuminaPrefs.homeTopEnabled()) do
+                        if HOME_TOP_LABELS[id] then out[#out + 1] = HOME_TOP_LABELS[id] end
+                    end
+                    return #out > 0 and table.concat(out, ", ") or _("Current book")
+                end)(),
+                desc = _("What Home shows above the shelves: turn on one or more views and put them in the order you like. The first one opens by default."),
             },
-        }
-        local function add(item) page.items[#page.items + 1] = item end
-        for _i, item in ipairs(self:clockItems()) do add(item) end
-        add(lookRow("bar_icons"))
-        add{ section = _("Bottom bar") }
-        add{
-            text = _("Show the bottom bar"), icon = "house.svg", kind = "toggle", setting = "nav_show", default = true,
-            desc = _("The bar with Home and Library. Off: their icons go to the status bar and there is more room for the books. Home does not show the page number then: swipe up or down to change page."),
-        }
-        if LuminaPrefs.get("nav_show") ~= false then add(lookRow("nav_look")) end
+            lookRow("home_folders", _("The Home tab shows")),
+            {
+                text = _("Tabs"), icon = "square-library.svg", kind = "submenu", target = "shelves",
+                desc = _("The chips along the top of Home: their order, which are on, and folder chips."),
+            },
+            {
+                text = _("Covers per page"), icon = "grid.svg", kind = "submenu", target = "home_grid",
+                value = gridLabel(LuminaPrefs.homeGrid(isLandscape())),
+                desc = _("How many covers a page of Home's shelves holds in grid view, as columns × rows. Fewer covers are bigger."),
+            },
+        } }
+    end
+
+    -- The covers, on Home and in the Library.
+    if page_id == "covers" then
+        return { title = _("Covers"), items = {
+            lookRow("progress_look"),
+            lookRow("outline_look"),
+            lookRow("corner_look"),
+            {
+                text = _("Light shadow"), icon = "square.svg", kind = "toggle",
+                setting = "cover_shadow", default = false,
+                desc = _("A soft shadow at the right of every cover and under it. In night mode it is a faint glow."),
+            },
+            lookRow("cover_look"),
+            {
+                text = _("Series in a case"), icon = "square-library.svg", kind = "toggle",
+                setting = "series_case", default = false,
+                desc = _("The volumes of a series together in a case, with a numbered trail that shows the ones you read. Tap it to open the series. On Home (not in Recent) and in the Library."),
+            },
+            {
+                text = _("Load missing covers"), icon = "refresh-cw.svg", kind = "action",
+                value = _("Start"),
+                desc = _("Read the cover of every book that has none yet, in the background. Can take several minutes."),
+                callback = function()
+                    LuminaEditors.confirm(_("Load the missing covers for all books now?"), _("Start"), prepareCovers)
+                end,
+            },
+        } }
+    end
+
+    -- The lists of books, and what stands for a group of them.
+    if page_id == "lists" then
+        return { title = _("Lists and groups"), items = {
+            { section = _("Lists") },
+            lookRow("list_look"),
+            lookRow("state_look"),
+            {
+                text = _("Stripes in night mode"), icon = "moon.svg", kind = "toggle",
+                setting = "night_stripes", default = false,
+                desc = _("In night mode, the lists of the Library have every other row on grey, with no lines between them. By day they stay the same."),
+            },
+            { section = _("Authors, series, collections and folders") },
+            lookRow("group_look"),
+            {
+                text = _("Progress of the group"), icon = "stats.svg", kind = "toggle",
+                setting = "group_show", default = true,
+                desc = _("How much of each series, author, genre and collection you have read: the bar and \"1 of 3 read\". Off: only how many books it has."),
+            },
+        } }
+    end
+
+    -- From the book being opened to its end.
+    if page_id == "reading" then
+        return { title = _("Reading a book"), items = {
+            {
+                text = _("Stable pages"), icon = "book-open-text.svg", kind = "submenu", target = "stable_pages",
+                value = STABLE_LABELS[require("lumina.data.stable_pages").globalMode()] or STABLE_LABELS.off,
+                desc = _("Off: stable pages off in every book. KOReader numbering: every book shows stable pages, with KOReader's own count. Metadata page count: books with Pages in Metadata > More details use that number, the others use KOReader's. With no choice made, Lumina follows KOReader's own setting. A book can have its own choice."),
+            },
+            {
+                text = _("End of book page"), icon = "award.svg", kind = "toggle",
+                setting = "end_of_book", default = true,
+                desc = _("When a book ends: how long it took, stars to rate it and the next volume of its series. Off: what KOReader does. Another action chosen in KOReader (End of document action) is respected."),
+            },
+            {
+                text = _("Opening and closing"), icon = "sparkles.svg", kind = "toggle",
+                setting = "transition", default = false,
+                desc = _("A strip along the foot of the screen, with \"Opening\" or \"Closing\" and the name of the book, instead of KOReader's messages. Off: the same as KOReader."),
+            },
+            {
+                text = _("Instant exit from books"), icon = "flame.svg", kind = "toggle",
+                setting = "hot_park", default = true,
+            },
+            {
+                text = _("Statistics and goals"), icon = "stats.svg", kind = "action", chevron = true,
+                callback = function() require("lumina.ui.general_stats").show() end,
+            },
+        } }
+    end
+
+    -- The status bar, the bottom bar and the letters.
+    if page_id == "bars" then
+        local page = { title = _("Bars and fonts"), items = {
+            {
+                text = _("Fonts"), icon = { "type.svg", "pencil.svg" }, kind = "submenu", target = "fonts",
+                desc = _("A primary font for most of the text and a secondary one for the details. By default both are KOReader's font."),
+            },
+            lookRow("nav_look"),
+            { section = _("Status bar") },
+        } }
+        for _i, item in ipairs(self:clockItems()) do page.items[#page.items + 1] = item end
+        for _i, item in ipairs({
+            lookRow("bar_icons"),
+            {
+                text = _("Battery"), icon = "battery-medium.svg", kind = "submenu", target = "battery",
+                value = BATTERY_LABELS[LuminaPrefs.get("battery")] or BATTERY_LABELS.fill,
+                desc = _("Show the charge as a fill inside the icon, or as a number."),
+            },
+        }) do page.items[#page.items + 1] = item end
         return page
     end
 
@@ -773,6 +734,7 @@ function LuminaSettings:getPageDefinition(page_id)
                     text = _("Tabs"), icon = { "my-books.svg", "grid.svg" }, kind = "submenu", target = "library_tabs",
                     desc = _("The tabs along the top of the Library: Books, Authors, Series, Collections, Genres and Files. Put them in the order you like and turn off the ones you do not use."),
                 },
+                lookRow("library_folders"),
             },
         }
         local function add(item) page.items[#page.items + 1] = item end
@@ -795,10 +757,10 @@ function LuminaSettings:getPageDefinition(page_id)
     end
 
     -- The Library's tabs: switch, name and up / down arrows, as the chips of
-    -- Shelves. Collections opens its own options.
+    -- Home. Collections opens its own options.
     if page_id == "library_tabs" then
         local tabs = LuminaTabs.list()
-        local items = { { section = _("Tabs") } }
+        local items = {}
         for i, t in ipairs(tabs) do
             items[#items + 1] = {
                 kind = "chip", source = "tabs", chip_id = t.id, text = t.label,
@@ -806,11 +768,11 @@ function LuminaSettings:getPageDefinition(page_id)
                 can_up = (i > 1), can_down = (i < #tabs),
             }
         end
-        return { title = _("Tabs"), items = items }
+        return { title = _("Library tabs"), items = items }
     end
 
     -- The Collections tab of the Library: whether Favorites, To be read and
-    -- "Uncollected" (the books in no collection) are listed in it. (Home has its own switches, in Shelves.)
+    -- "Uncollected" (the books in no collection) are listed in it. (Home has its own switches, in its Tabs.)
     if page_id == "library_tab:collections" then
         return {
             title = _("Collections"),
@@ -820,19 +782,19 @@ function LuminaSettings:getPageDefinition(page_id)
                     text = _("To be read"), icon = "book-marked.svg", kind = "toggle",
                     get = function() return LuminaChips.libraryCollectionShown("tbr") end,
                     set = function(on) LuminaChips.setLibraryCollectionShown("tbr", on) end,
-                    desc = _("List the To be read collection in the Library's Collections. Off: it is hidden there. Home has its own switch in Shelves."),
+                    desc = _("List the To be read collection in the Library's Collections. Off: it is hidden there. Home has its own switch in Home > Tabs."),
                 },
                 {
                     text = _("Favorites"), icon = "book-marked.svg", kind = "toggle",
                     get = function() return LuminaChips.libraryCollectionShown("favorites") end,
                     set = function(on) LuminaChips.setLibraryCollectionShown("favorites", on) end,
-                    desc = _("List the Favorites collection in the Library's Collections. Off: it is hidden there. Home has its own switch in Shelves."),
+                    desc = _("List the Favorites collection in the Library's Collections. Off: it is hidden there. Home has its own switch in Home > Tabs."),
                 },
                 {
                     text = _("Uncollected"), icon = "square-library.svg", kind = "toggle",
                     get = function() return LuminaChips.libraryCollectionShown(LuminaChips.NO_COLLECTION) end,
                     set = function(on) LuminaChips.setLibraryCollectionShown(LuminaChips.NO_COLLECTION, on) end,
-                    desc = _("A list in the Library's Collections with the books that are in no collection. A book leaves it when you add it to one. Off: the list is hidden there. Home has its own switch in Shelves."),
+                    desc = _("A list in the Library's Collections with the books that are in no collection. A book leaves it when you add it to one. Off: the list is hidden there. Home has its own switch in Home > Tabs."),
                 },
             },
         }
@@ -843,23 +805,42 @@ function LuminaSettings:getPageDefinition(page_id)
     if page_id == "actions" then
         local list = CustomActions.list()
         return {
-            title = _("Actions Manager"),
+            title = _("Actions"),
             items = {
                 {
                     text = _("Your Actions"), icon = "zap.svg", kind = "submenu", target = "actions_list",
                     value = tostring(#list),
                     desc = _("The actions you made: a name, an icon and what they run. Make new ones, change or delete them."),
                 },
-                { section = _("Show in") },
                 {
-                    text = _("Home (Chip)"), icon = "house.svg", kind = "submenu", target = "actions_home",
+                    text = _("In the Actions tab of Home"), icon = "house.svg", kind = "submenu", target = "actions_home",
                     value = string.format(_("%d of %d"), CustomActions.shownCount("actions"), #list),
                     desc = _("Which actions the Actions chip of Home shows, and in what order."),
                 },
+                { section = _("Action center") },
+                { kind = "note", text = _("A first tab in KOReader's menu, on Home and in books, with quick settings and your actions.") },
                 {
-                    text = _("Action center"), icon = "brightness.svg", kind = "submenu", target = "center_items",
-                    value = string.format(_("%d of %d"), CustomActions.shownCount("center"), #list),
-                    desc = _("Which actions the Action center shows, and in what order."),
+                    text = _("Action center"), icon = "brightness.svg", kind = "toggle",
+                    get = function() return LuminaPrefs.get("action_center") == true end,
+                    set = function(on)
+                        LuminaPrefs.set("action_center", on and true or false)
+                        -- Off: KOReader's own tabs are always back (Hide KOReader menu is undone).
+                        -- The menus take it the next time they open.
+                        if not on then LuminaPrefs.set("action_center_hide_menu", false) end
+                    end,
+                },
+                {
+                    text = _("What it shows"), icon = "adjust.svg", kind = "submenu", target = "center_items",
+                    value = centerCount(),
+                    desc = _("What the Action center shows and in what order: its buttons, brightness and warmth, and your actions."),
+                },
+                -- (the same switch as its Hide / Show button, for when that button is off)
+                {
+                    text = _("Hide KOReader menu"), icon = "settings-2.svg", kind = "toggle",
+                    disabled = LuminaPrefs.get("action_center") ~= true,
+                    get = function() return LuminaPrefs.get("action_center_hide_menu") == true end,
+                    set = function(on) LuminaPrefs.set("action_center_hide_menu", on and true or false) end,
+                    desc = _("The other tabs of KOReader's menu go and only the Action center stays, as with the Hide button."),
                 },
             },
         }
@@ -971,7 +952,7 @@ function LuminaSettings:getPageDefinition(page_id)
         end)
     end
 
-    -- Actions on Home: the same rows as Shelves (a switch, the name, up and down).
+    -- Actions on Home: the same rows as the tabs of Home (a switch, the name, up and down).
     if page_id == "actions_home" then
         local entries = CustomActions.surfaceList("actions")
         local chip_on = false
@@ -982,7 +963,7 @@ function LuminaSettings:getPageDefinition(page_id)
             {
                 kind = "note",
                 text = chip_on and _("Choose which actions the Actions chip of Home shows, and in what order.")
-                    or _("The Actions chip is off. Turn it on in Shelves to see these actions on Home."),
+                    or _("The Actions chip is off. Turn it on in Home > Tabs to see these actions on Home."),
             },
         }
         if #entries == 0 then
@@ -997,41 +978,7 @@ function LuminaSettings:getPageDefinition(page_id)
                 can_up = (i > 1), can_down = (i < #entries),
             }
         end
-        return { title = _("Home (Chip)"), items = items }
-    end
-
-    -- The Action center: its switch (off by default) and the one that hides KOReader's own tabs.
-    if page_id == "action_center" then
-        return { title = _("Action center"), items = {
-            {
-                text = _("Action center"), icon = "brightness.svg", kind = "toggle",
-                get = function() return LuminaPrefs.get("action_center") == true end,
-                set = function(on)
-                    LuminaPrefs.set("action_center", on and true or false)
-                    -- Off: KOReader's own tabs are always back (Hide KOReader menu is undone).
-                    -- The menus take it the next time they open.
-                    if not on then LuminaPrefs.set("action_center_hide_menu", false) end
-                end,
-                desc = _("Adds a first tab to KOReader's menu, on Home and in books, with quick settings and your actions. The other tabs stay next to it, unless you tap Hide there."),
-            },
-            {
-                kind = "note",
-                text = _("Open KOReader's menu to see it. What it shows is chosen in Action center items."),
-            },
-            -- The same switch as the Hide / Show button, for when that button is off.
-            { section = _("KOReader menu") },
-            {
-                text = _("Hide KOReader menu"), icon = "settings-2.svg", kind = "toggle",
-                disabled = LuminaPrefs.get("action_center") ~= true,
-                get = function() return LuminaPrefs.get("action_center_hide_menu") == true end,
-                set = function(on) LuminaPrefs.set("action_center_hide_menu", on and true or false) end,
-                desc = _("The other tabs of KOReader's menu go and only the Action center stays, as with the Hide button."),
-            },
-            {
-                kind = "note", lines = 3,
-                text = _("The menus take it the next time they open."),
-            },
-        } }
+        return { title = _("In the Actions tab of Home"), items = items }
     end
 
     -- What the Action center shows and in what order, in the order it is drawn: the buttons, the
@@ -1043,7 +990,7 @@ function LuminaSettings:getPageDefinition(page_id)
                 kind = "note", lines = 3,
                 text = (LuminaPrefs.get("action_center") == true)
                     and _("Turn on what you want in the menu. Hold a row and drag it to change the order.")
-                    or _("The Action center is off. Turn it on in Settings > Action center to see these items."),
+                    or _("The Action center is off. Turn it on in Settings > Actions to see these items."),
             },
         }
         local function addGroup(title, group)
@@ -1167,25 +1114,22 @@ function LuminaSettings:getPageDefinition(page_id)
         return { title = _("KOReader Settings"), items = items }
     end
 
-    -- Advanced settings: the rarely used things.
-    if page_id == "advanced" then
+    -- What is rarely used, about Lumina itself.
+    if page_id == "system" then
         -- The row shows the Lumina logo that About uses; info.svg if missing.
         local about_icon = { "info.svg" }
         local logo = LuminaMeta.icon("lumina.svg")
         if logo then table.insert(about_icon, 1, logo) end
         return {
-            title = _("Advanced settings"),
+            title = _("System"),
             items = {
                 {
-                    text = _("About"), icon = about_icon, kind = "action",
-                    callback = function()
-                        -- Guarded: a missing or broken About module shows its
-                        -- error instead of taking KOReader down.
-                        local ok, err = pcall(function() require("lumina.ui.about").show() end)
-                        if not ok then
-                            Toast.error(tostring(err))
-                        end
-                    end,
+                    text = _("Restart Lumina"), icon = "refresh-cw.svg", kind = "action",
+                    callback = function() self:restartLumina() end,
+                },
+                {
+                    text = _("Exit Lumina"), icon = "2square-arrow-right-enter.svg", kind = "action",
+                    callback = function() self:exitLumina() end,
                 },
                 {
                     text = _("Reset to defaults"), icon = "undo.svg", kind = "action",
@@ -1200,21 +1144,24 @@ function LuminaSettings:getPageDefinition(page_id)
                     end,
                 },
                 {
-                    text = _("Load missing covers"), icon = "image.svg", kind = "action",
-                    value = _("Start"),
-                    desc = _("Read the cover of every book that has none yet, in the background. Can take several minutes."),
+                    text = _("About"), icon = about_icon, kind = "action",
                     callback = function()
-                        LuminaEditors.confirm(_("Load the missing covers for all books now?"), _("Start"), prepareCovers)
+                        -- Guarded: a missing or broken About module shows its
+                        -- error instead of taking KOReader down.
+                        local ok, err = pcall(function() require("lumina.ui.about").show() end)
+                        if not ok then
+                            Toast.error(tostring(err))
+                        end
                     end,
                 },
             },
         }
     end
 
-    -- Shelves: the chips along the top of Home.
+    -- The tabs of Home: the chips along its top.
     if page_id == "shelves" then
         local chips = LuminaChips.list()
-        local items = { { section = _("Chips") } }
+        local items = {}
         for i, c in ipairs(chips) do
             items[#items + 1] = {
                 kind = "chip", chip_id = c.id, text = c.label,
@@ -1233,7 +1180,7 @@ function LuminaSettings:getPageDefinition(page_id)
                 self:pushView("chip_folders:" .. LuminaChips.rootDir())
             end,
         }
-        return { title = _("Shelves"), items = items }
+        return { title = _("Home tabs"), items = items }
     end
 
     -- One chip's own options.
@@ -1243,7 +1190,7 @@ function LuminaSettings:getPageDefinition(page_id)
         for _i, c in ipairs(LuminaChips.list()) do
             if c.id == id then chip = c; break end
         end
-        if not chip then return { title = _("Shelves"), items = {} } end
+        if not chip then return { title = _("Home tabs"), items = {} } end
         local items = {
             {
                 text = _("Shelf boards"), icon = "shelving-unit.svg", kind = "toggle",
@@ -1261,19 +1208,19 @@ function LuminaSettings:getPageDefinition(page_id)
                 text = _("To be read"), kind = "toggle",
                 get = function() return LuminaChips.collectionShown("tbr") end,
                 set = function(on) LuminaChips.setCollectionShown("tbr", on) end,
-                desc = _("List the To be read collection here, on Home. Off: it is hidden from this Collections. The Library has its own switch in Library options > Tabs > Collections."),
+                desc = _("List the To be read collection here, on Home. Off: it is hidden from this Collections. The Library has its own switch in Library > Tabs > Collections."),
             }
             items[#items + 1] = {
                 text = _("Favorites"), kind = "toggle",
                 get = function() return LuminaChips.collectionShown("favorites") end,
                 set = function(on) LuminaChips.setCollectionShown("favorites", on) end,
-                desc = _("List the Favorites collection here, on Home. Off: it is hidden from this Collections. The Library has its own switch in Library options > Tabs > Collections."),
+                desc = _("List the Favorites collection here, on Home. Off: it is hidden from this Collections. The Library has its own switch in Library > Tabs > Collections."),
             }
             items[#items + 1] = {
                 text = _("Uncollected"), kind = "toggle",
                 get = function() return LuminaChips.collectionShown(LuminaChips.NO_COLLECTION) end,
                 set = function(on) LuminaChips.setCollectionShown(LuminaChips.NO_COLLECTION, on) end,
-                desc = _("A list in this Collections, on Home, with the books that are in no collection. A book leaves it when you add it to one. Off: the list is hidden here. The Library has its own switch in Library options > Tabs > Collections."),
+                desc = _("A list in this Collections, on Home, with the books that are in no collection. A book leaves it when you add it to one. Off: the list is hidden here. The Library has its own switch in Library > Tabs > Collections."),
             }
         end
         if chip.kind == "folder" or chip.kind == "collection" then
@@ -1542,22 +1489,29 @@ function LuminaSettings:getPageDefinition(page_id)
                 can_up = (i > 1), can_down = (i < #list),
             }
         end
-        items[#items + 1] = {
-            kind = "note", lines = 3,
-            text = _("The highlight of the day shows when a book you have opened has a highlighted sentence."),
-        }
-        items[#items + 1] = {
-            kind = "note", lines = 3,
-            text = _("Read next is the first book of your To be read collection that you have not begun. When there is none, a suggestion: the next volume of a series, or a new book."),
-        }
-        items[#items + 1] = { section = _("Clock") }
-        items[#items + 1] = {
-            text = _("Line from a book"), icon = "book-open-text.svg", kind = "toggle", setting = "clock_quote", default = false,
-        }
-        items[#items + 1] = {
-            kind = "note",
-            text = _("Beside the clock, a line from a book that mentions the time. The lines are only in English."),
-        }
+        -- (what needs saying about a view, only while it is on)
+        if on.quote then
+            items[#items + 1] = {
+                kind = "note", lines = 3,
+                text = _("The highlight of the day shows when a book you have opened has a highlighted sentence."),
+            }
+        end
+        if on.next then
+            items[#items + 1] = {
+                kind = "note", lines = 3,
+                text = _("Read next is the first book of your To be read collection that you have not begun. When there is none, a suggestion: the next volume of a series, or a new book."),
+            }
+        end
+        if on.clock then
+            items[#items + 1] = { section = _("Clock") }
+            items[#items + 1] = {
+                text = _("Line from a book"), icon = "book-open-text.svg", kind = "toggle", setting = "clock_quote", default = false,
+            }
+            items[#items + 1] = {
+                kind = "note",
+                text = _("Beside the clock, a line from a book that mentions the time. The lines are only in English."),
+            }
+        end
         return { title = _("Top of Home"), items = items }
     elseif page_id:sub(1, 5) == "look:" then
         local name = page_id:sub(6)
@@ -1565,8 +1519,8 @@ function LuminaSettings:getPageDefinition(page_id)
         for _i, o in ipairs(look) do
             local id = o[1]
             items[#items + 1] = {
-                text = o[2], sub = o[3], kind = "radio", stay = true, checked = id == LuminaPrefs.choice(name),
-                thumb = function(w, h) return require("lumina.ui.home_thumb").of(id, w, h) end,
+                text = o[2], sub = o[3], kind = "radio", stay = true, checked = id == lookNow(name),
+                thumb = function(w, h) return require("lumina.ui.home_thumb").of(id == "off" and "no_" .. name or id, w, h) end,
                 thumb_w = look.card and 72 or 48, thumb_h = look.card and 48 or 64,
                 on_pick = function()
                     if name == "home_top_layout" then
@@ -1581,16 +1535,15 @@ function LuminaSettings:getPageDefinition(page_id)
                             Toast.show(string.format(_("Also turned on: %s"), _("Folders in the Library")))
                         end
                     else
-                        LuminaPrefs.set(name, id)
+                        if SWITCHES[name] then LuminaPrefs.set(SWITCHES[name], id ~= "off") end
+                        if id ~= "off" then LuminaPrefs.set(name, id) end
                     end
                     if name == "clock_place" or name == "bar_icons" then broadcastChange() end
                     self:refresh()
                 end,
             }
         end
-        local titles = { nav_look = _("Bottom bar"), progress_look = _("Progress on the covers"),
-            outline_look = _("Cover outline"), corner_look = _("Rounded corners") }
-        return { title = titles[name] or look.title, items = items }
+        return { title = look.title, items = items }
     elseif page_id == "sleep_screen" then
         local items = {}
         local current = LuminaPrefs.get("sleep_screen")
@@ -1641,7 +1594,7 @@ function LuminaSettings:getPageDefinition(page_id)
         end)
     end
 
-    -- Fonts: the two fonts (opened from Appearance), and one choice page for each.
+    -- Fonts: the two fonts (opened from Bars and fonts), and one choice page for each.
     if page_id == "fonts" then
         return {
             title = _("Fonts"),
@@ -1758,7 +1711,7 @@ function LuminaSettings:popView()
     end
 end
 
--- Leaves the folder picker, however deep it went, and lands on Shelves.
+-- Leaves the folder picker, however deep it went, and lands on the tabs of Home.
 function LuminaSettings:backToShelves()
     while self.current_view:sub(1, 13) == "chip_folders:" and #self.history > 0 do
         self.current_view = table.remove(self.history)
@@ -1786,7 +1739,7 @@ local function itemHeight(item)
     if item.section then return sectionHeight() end
     if item.kind == "note" then return noteHeight(item) end
     if item.kind == "panel" then return item.h end
-    if item.sub then return scale(76) end
+    if item.sub and item.kind == "radio" then return scale(76) end
     return rowHeight()
 end
 
@@ -2295,7 +2248,7 @@ function LuminaSettings:activate(item, zone)
         LuminaPrefs.touch()
         done()
     elseif item.kind == "chip" then
-        -- The same rows serve the chips of Home (Shelves) and the Library's tabs.
+        -- The same rows serve the chips of Home and the Library's tabs.
         local is_tab = (item.source == "tabs")
         local list = is_tab and LuminaTabs or LuminaChips
         if zone == "toggle" then

@@ -1,8 +1,8 @@
 -- lumina/data/chips.lua — Lumina
 -- The chips along the top of the Home shelf: their order, which are on, and
 -- the folder and collection chips the reader added (and the built-in Actions chip,
--- off until it is turned on in Settings > Shelves). Stored in G_reader_settings, so the
--- shelf (library_shelf.lua) and Settings > Shelves read the same list.
+-- off until it is turned on in Settings > Home > Tabs). Stored in G_reader_settings, so the
+-- shelf (library_shelf.lua) and Settings > Home > Tabs read the same list.
 --
 --   Chips.list()            every chip, in order (on and off)
 --   Chips.enabledList()     the chips on, in order
@@ -19,7 +19,7 @@
 --   Chips.collectionKind(RC, name)  "favorites" | "tbr" | nil: which special collection `name` is
 --   Chips.collectionKey(RC, kind)   the ReadCollection key of Favorites / To be read, or nil
 --   Chips.collectionHidden(RC, name) true when `name` is Favorites / To be read and is hidden
---                           from the Collections list (Settings > Shelves > Collections)
+--                           from the Collections list (Settings > Home > Tabs > Collections)
 --   Chips.collectionShown(kind)     true when that collection is listed under Collections (default)
 --   Chips.setCollectionShown(kind, on)
 --   Chips.libraryCollectionShown(kind) / Chips.setLibraryCollectionShown(kind, on) /

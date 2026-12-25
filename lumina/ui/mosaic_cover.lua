@@ -17,7 +17,7 @@
 -- Every tile is a cover scaled and cropped from the middle to fill its slot
 -- (a tile that has no cover yet is a light grey one, and the page redraws when
 -- the cover is extracted). The box has the same outline and rounded corners as
--- a cover (Settings > Appearance), so it sits among them like one more cover.
+-- a cover (Settings > Lists and groups), so it sits among them like one more cover.
 
 local Blitbuffer    = require("ffi/blitbuffer")
 local Device        = require("device")

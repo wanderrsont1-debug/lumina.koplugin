@@ -285,7 +285,7 @@ function LuminaCovers.refreshBook(file)
 end
 
 -- Queues every book in `files` that has no cover yet for background
--- extraction (Lumina Settings > Prepare covers). Returns the number queued,
+-- extraction (Settings > Covers > Load missing covers). Returns the number queued,
 -- 0 when all have covers, or nil when the cover browser is busy or missing.
 function LuminaCovers.prepareAll(files)
     local BIM = bim()

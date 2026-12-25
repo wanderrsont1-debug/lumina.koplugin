@@ -6070,7 +6070,7 @@ end
 
 -- ── Stable pages ───────────────────────────────────────────────────────────
 -- A card of three rows inside Book settings (lumina/data/stable_pages.lua), the same
--- three choices as Settings > Books > Stable pages:
+-- three choices as Settings > Reading a book > Stable pages:
 --   Off                          stable pages off for this book
 --   Use KOReader's numbering     the numbers are KOReader's own (its count, or the publisher's)
 --   Use metadata page count      the numbers come from the Pages of Metadata (they also replace

@@ -1,5 +1,5 @@
 -- lumina/ui/about.lua — Lumina
--- About Lumina, opened from Settings > Advanced settings, in a panel in the style of
+-- About Lumina, opened from Settings > System, in a panel in the style of
 -- Lumina Settings: the Lumina icon centred at the top, name, version and a
 -- few words on what it is, the license and the projects it comes from (the
 -- whole list, with the licenses, is in NOTICE.md). Sideways the license and the

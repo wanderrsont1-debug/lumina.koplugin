@@ -4,7 +4,7 @@
 -- With more books than there is room for, one single bar.
 --
 --   GroupProgress.of(books, in_order)  books: files, or entries with a `file`. nil when nothing of it
---                                      was read, or when it is not to be shown (Settings > Appearance >
+--                                      was read, or when it is not to be shown (Settings > Lists and groups >
 --                                      Progress of the groups). in_order: the pieces keep the order of the books (a
 --                                      series, where it tells which volume is missing); else what was
 --                                      read goes first.

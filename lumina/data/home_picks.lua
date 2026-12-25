@@ -1,5 +1,5 @@
 -- lumina/data/home_picks.lua — Lumina
--- What the pages of the Home tab offer (Settings > Home tab, see ui/home_pages.lua): which books, and why. Builds no
+-- What the pages of the Home tab offer (Settings > Home > The Home tab shows, see ui/home_pages.lua): which books, and why. Builds no
 -- widgets.
 --
 -- Only a book that can be begun now is offered: of a series, the first volume that was not read, when nothing of it is

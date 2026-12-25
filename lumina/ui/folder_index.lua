@@ -1,5 +1,5 @@
 -- lumina/ui/folder_index.lua — Lumina
--- The Files tab of the Library with an index (Settings > Appearance > Folders in the Library, or the adjust button; the
+-- The Files tab of the Library with an index (Settings > Library > Folders in the Library, or the adjust button; the
 -- tab is called Folders then): on the left the folders, always there, and on the right the books of the one that is
 -- chosen, in the view of the Library (list, grid or names). A tap on a folder changes only the right side.
 --

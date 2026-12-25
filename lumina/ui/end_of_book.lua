@@ -1,5 +1,5 @@
 -- lumina/ui/end_of_book.lua — Lumina
--- The page that shows when a book ends, in place of KOReader's box of buttons (Settings > General >
+-- The page that shows when a book ends, in place of KOReader's box of buttons (Settings > Reading a book >
 -- End of book page): what it took to read it, five stars to rate it, the next volume of its series
 -- and the ways out (Home, its highlights, and the rest in "More").
 --

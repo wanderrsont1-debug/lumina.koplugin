@@ -287,7 +287,7 @@ local NO_BOARD_DP = 4     -- what is left in its place when the chip draws no bo
 local TAG_DP = 15         -- the line for how far each book is
 local TOP_DP = 7          -- the least air above a row (the three together decide how big the covers are)
 
--- The height of that line: none when the progress is on the covers, or not shown (Settings > Appearance).
+-- The height of that line: none when the progress is on the covers, or not shown (Settings > Covers).
 local function tagHeight() return LuminaPrefs.progressLook() == "under" and U(TAG_DP) or 0 end
 local ShelfBoard = Widget:extend{ width = 0, height = 0 }
 
@@ -299,7 +299,7 @@ end
 
 function ShelfBoard:paintTo(bb, x, y)
     self.dimen = Geom:new{ x = x, y = y, w = self.width, h = self.height }
-    if self.hidden then return end   -- Settings > Shelves: this chip has no boards
+    if self.hidden then return end   -- Settings > Home > Tabs: this chip has no boards
     local lip = boardLip(self.height)
     bb:paintRect(x, y, self.width, lip, Blitbuffer.COLOR_LIGHT_GRAY)
     bb:paintRect(x, y + lip, self.width, self.height - lip, Blitbuffer.COLOR_GRAY)
@@ -454,7 +454,7 @@ end
 function LibraryShelf:init()
     local st = self.state or {}
     -- A fresh shelf (coming back from Library, first start) opens on the chip that
-    -- was open last; if there is none, on the first one that is on in Settings > Shelves.
+    -- was open last; if there is none, on the first one that is on in Settings > Home > Tabs.
     self.chips = Chips.enabledList()
     local last = G_reader_settings:readSetting(TAB_KEY)
     self.tab  = st.tab or (type(last) == "string" and last) or (self.chips[1] and self.chips[1].id) or "folders"
@@ -598,7 +598,7 @@ function LibraryShelf:computeGroups(kind)
         if ok and rc then
             if not rc.coll and rc._read then pcall(rc._read, rc) end
             for name, coll in pairs(rc.coll or {}) do
-                -- Favorites / To be read can be hidden (Settings > Shelves > Collections).
+                -- Favorites / To be read can be hidden (Settings > Home > Tabs > Collections).
                 if type(coll) == "table" and not Chips.collectionHidden(rc, name) then
                     -- listed even with no books yet (as in the Library), so a new
                     -- or still empty To be read / Favorites is not missing
@@ -611,7 +611,7 @@ function LibraryShelf:computeGroups(kind)
                 end
             end
             -- "Uncollected": the books that are in no collection (it goes
-            -- when they all are in one; Settings > Shelves > Collections).
+            -- when they all are in one; Settings > Home > Tabs > Collections).
             if Chips.collectionShown(Chips.NO_COLLECTION) then
                 local label = _("Uncollected")
                 for _i, file in ipairs(Chips.filesWithoutCollection(rc, self.files)) do
@@ -1852,7 +1852,7 @@ function LibraryShelf:fitScale(entries, avail, same_cols)
     return 1
 end
 
--- The sizes for a page of covers of `grid` (Settings > Covers per page, see LuminaPrefs.gridParts):
+-- The sizes for a page of covers of `grid` (Settings > Home > Covers per page, see LuminaPrefs.gridParts):
 -- as big as the width and the height let them be, or the part of it that was asked for. Returns the
 -- sizes and the rows, one less when that many would leave the covers too small.
 function LibraryShelf:fixedMetrics(grid, avail)

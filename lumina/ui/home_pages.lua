@@ -1,5 +1,5 @@
 -- lumina/ui/home_pages.lua — Lumina
--- The Home tab when the home folder is open. It shows one thing at a time, on the whole shelf (Settings > Home tab, the
+-- The Home tab when the home folder is open. It shows one thing at a time, on the whole shelf (Settings > Home > The Home tab shows, the
 -- adjust button, or a tap on the name of the page):
 --
 --   volumes   the next volume of each series that is being read             (home_books.lua)

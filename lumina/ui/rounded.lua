@@ -1,6 +1,6 @@
 -- lumina/ui/rounded.lua — Lumina
 -- Rounded corners and the shadow of the covers. The options live in Settings >
--- Appearance > Covers. The corners are rounded by default; off means every cover
+-- Covers. The corners are rounded by default; off means every cover
 -- keeps square corners. The shadow is off by default.
 --
 --   Rounded.enabled()             whether the corners are rounded

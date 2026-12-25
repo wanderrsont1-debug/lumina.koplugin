@@ -136,16 +136,41 @@ local drawings = assert(io.open("lumina/ui/home_thumb.lua")):read("*a")
 for setting, block in source:match("local LOOKS = (%b{})"):gmatch("([%w_]+) = (%b{})") do
     local n = 0
     for id in block:gmatch('{ "([%w_]+)", _%(') do
+        if id == "off" then   -- (a switch of its own keeps it, see SWITCHES there)
+            assert(source:match("local SWITCHES = (%b{})"):find(setting .. ' = "', 1, true), setting .. " can be turned off")
+            assert(drawings:find("DRAWINGS.no_" .. setting .. " = {", 1, true) or drawings:find('bar("no_' .. setting .. '"', 1, true), "no drawing for " .. setting .. " turned off")
+            goto continue
+        end
         n = n + 1
         saved({ [setting] = id })
         assert(Prefs.choice(setting) == id, setting .. ": " .. id .. " is not known")
         assert(drawings:find("\n    " .. id .. "%s+= {") or drawings:find('repeated("' .. id .. '"', 1, true)
             or drawings:find("DRAWINGS%." .. id .. "%s+= {") or drawings:find("[{ ]" .. id .. " = 0%.%d+")
             or drawings:find('bar("' .. id .. '"', 1, true), "no drawing for " .. id)
+        ::continue::
     end
     local count = { top_look = 2, clock_look = 2, clock_place = 2, bar_icons = 2, group_look = 8, cover_look = 2,
         home_folders = 4, library_folders = 2, outline_look = 2 }
     assert(n == (count[setting] or 3), setting .. " has all its choices")
+end
+
+-- Settings: the main screen fits on one page (10 rows), and every row opens a page that is there, once.
+local root = assert(source:match('if page_id == "root" then(.-)\n    end\n'), "the main screen")
+local rows = 0
+for line in root:gmatch("\n            place(%b())") do
+    local target = line:match(', "([%w_]+)", _%(')
+    rows = rows + 1
+    assert(source:find('page_id == "' .. tostring(target) .. '"', 1, true), "no page for " .. line)
+end
+assert(rows == 10, "10 rows, and not " .. rows)
+for target in source:gmatch('target = "([%w_]+)"') do
+    assert(source:find('page_id == "' .. target .. '"', 1, true) or source:find("\n    " .. target .. " = {", 1, true), "no page for " .. target)
+end
+local opened = {}
+for name in source:gmatch('lookRow%("([%w_]+)"') do
+    assert(source:match("local LOOKS = (%b{})"):find("\n    " .. name .. " = {", 1, true), "no choices for " .. name)
+    assert(not opened[name], name .. " is in two places")
+    opened[name] = true
 end
 
 -- The index of the Library turns the Files tab on, and going back turns it off only when that is how it came on.

@@ -1,5 +1,5 @@
 -- lumina/ui/quick_popup.lua — Lumina
--- The list opened by the single button of the status bar (Settings > General > Icons > A single button), which
+-- The list opened by the single button of the status bar (Settings > Bars and fonts > Icons > A single button), which
 -- takes the place of the brightness, Wi-Fi and search icons: a row for each one, with how it is now. A row opens
 -- what its icon would. In the same box style as the other popups; a tap anywhere else closes it.
 
