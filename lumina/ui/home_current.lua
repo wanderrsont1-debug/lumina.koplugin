@@ -66,7 +66,6 @@ local Kit             = require("lumina.ui.home_kit")
 local Screen = Device.screen
 local BLACK = Blitbuffer.COLOR_BLACK
 local SOFT = Blitbuffer.COLOR_GRAY_E or Blitbuffer.COLOR_LIGHT_GRAY   -- the grey of Book Details' pills
-local LINE = Blitbuffer.COLOR_LIGHT_GRAY                              -- the empty part of the bar
 local WHITE = Blitbuffer.COLOR_WHITE
 local PILL, TRACK = Kit.PILL, Kit.TRACK                               -- the round pills and the bar on the grey block
 
@@ -75,7 +74,7 @@ local HomeCurrent = {}
 local function U(n) return Screen:scaleBySize(n) end
 
 local pill = Kit.pill
-local function progressBar(w, h, frac, color) return Kit.bar(w, h, frac, color or LINE) end
+local function progressBar(w, h, frac, color) return Kit.bar(w, h, frac, color) end
 
 -- "Page 120 of 300" when the book has been started and its page count is known
 -- (`fmt`: the same words in another form).

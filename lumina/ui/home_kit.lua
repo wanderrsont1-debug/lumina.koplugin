@@ -38,6 +38,7 @@ local VerticalSpan    = require("ui/widget/verticalspan")
 local Widget          = require("ui/widget/widget")
 local lfs             = require("libs/libkoreader-lfs")
 local _               = require("lumina.i18n")
+local LuminaDates     = require("lumina.data.dates")
 local LuminaPrefs     = require("lumina.data.prefs")
 local LuminaWidgets   = require("lumina.ui.widgets")
 local OptionSheet     = require("lumina.ui.option_sheet")
@@ -45,10 +46,12 @@ local OptionSheet     = require("lumina.ui.option_sheet")
 local Screen = Device.screen
 local BLACK  = Blitbuffer.COLOR_BLACK
 
+local TRACK = 0xC4
+
 local Kit = {
     PANEL = Blitbuffer.COLOR_GRAY_E or Blitbuffer.COLOR_LIGHT_GRAY,   -- the block the cards stand on
     PILL  = Blitbuffer.Color8(0xD6),                                  -- a grey button on it
-    TRACK = Blitbuffer.Color8(0xC4),                                  -- the empty part of a bar on it
+    TRACK = Blitbuffer.Color8(TRACK), TRACK_GREY = TRACK,             -- the empty part of a bar, everywhere
 }
 
 local function U(n) return Screen:scaleBySize(n) end
@@ -82,17 +85,7 @@ function Kit.fit(str, sizes, max_w, opts)
 end
 
 -- Same texts as the statistics and book details, so they are translated already.
-function Kit.duration(seconds)
-    seconds = math.floor((tonumber(seconds) or 0) + 0.5)
-    if seconds <= 0 then return string.format(_("%d min"), 0) end
-    if seconds < 60 then return _("< 1 min") end
-    local h = math.floor(seconds / 3600)
-    local m = math.floor((seconds % 3600) / 60 + 0.5)
-    if m == 60 then h, m = h + 1, 0 end
-    if h == 0 then return string.format(_("%d min"), m) end
-    if m == 0 then return string.format(_("%d h"), h) end
-    return string.format(_("%d h %d min"), h, m)
-end
+Kit.duration = LuminaDates.duration
 
 function Kit.days(n)
     return string.format(n == 1 and _("%d day") or _("%d days"), n)

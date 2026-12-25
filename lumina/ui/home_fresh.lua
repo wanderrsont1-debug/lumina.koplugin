@@ -18,7 +18,6 @@ local HorizontalGroup = require("ui/widget/horizontalgroup")
 local HorizontalSpan  = require("ui/widget/horizontalspan")
 local TextBoxWidget   = require("ui/widget/textboxwidget")
 local TextWidget      = require("ui/widget/textwidget")
-local Blitbuffer      = require("ffi/blitbuffer")
 local _               = require("lumina.i18n")
 local LuminaClock     = require("lumina.data.clock")
 local LuminaDates     = require("lumina.data.dates")
@@ -28,6 +27,7 @@ local LuminaWidgets   = require("lumina.ui.widgets")
 local Rounded         = require("lumina.ui.rounded")
 local Kit             = require("lumina.ui.home_kit")
 local Card            = require("lumina.ui.home_card")
+local Charts          = require("lumina.ui.charts")
 
 local U = Kit.U
 local floor, max, min = math.floor, math.max, math.min
@@ -44,28 +44,8 @@ local function flame(days)
     }
 end
 
--- What goes inside the ring: the minutes, and of how many.
-local function inside(p, g, x, y, size, thick)
-    local room = size - 2 * thick - U(8)
-    local minutes = floor(g.seconds / 60 + 0.5)
-    -- (only the number, when the goal under it says it is minutes)
-    local text = g.goal < 3600 and minutes < 100 and tostring(minutes) or Kit.duration(g.seconds)
-    local cx, cy = x + size / 2, y + size / 2
-    local big = floor(size / U(1) * 0.3)
-    local sizes = {}
-    for s = big, 12, -2 do sizes[#sizes + 1] = s end
-    if size < U(84) then
-        return p:middle(Kit.fit(text, #sizes > 0 and sizes or { 12 }, room, { bold = true }), cx, cy)
-    end
-    local number = Kit.fit(text, sizes, room, { bold = true })
-    local of = Kit.fit(string.format(_("of %s"), Kit.duration(g.goal)), { 14, 13, 12, 11 }, room * 0.94, { secondary = true, color = Blitbuffer.Color8(0x44) })
-    p:middle(number, cx, cy - U(7))
-    p:middle(of, cx, cy - U(7) + number:getSize().h * 0.34 + U(11))
-end
-
 function Fresh.goal(o, g)
     local p = Card.page(o)
-    local frac = g.goal > 0 and min(1, g.seconds / g.goal) or 0
     local reached = g.seconds >= g.goal
     local beside = Card.wide(o)
     local head, streak = reached and _("Goal reached") or _("Today's goal"), (g.streak or 0) > 0 and flame(g.streak) or nil
@@ -87,11 +67,7 @@ function Fresh.goal(o, g)
         q = p:part(size + U(16), o.w - size - U(16))
         q.top, q.bottom = y, y + size
     end
-    local thick = max(U(5), floor(size * 0.09))
-    p:picture(0, y, size, size, function(ink)
-        ink:ring(size / 2, size / 2, size / 2 - 1, thick, frac, Card.BLACK, Card.TRACK)
-    end)
-    inside(p, g, 0, y, size, thick)
+    p:put(Charts.goalRing(size, g.seconds, g.goal), 0, y)
 
     -- beside the ring: what is left, or what was read over the goal
     local sizes = beside and { 32, 30, 28, 26, 24, 22, 20, 18, 16, 14 } or { 24, 22, 20, 18, 16, 14, 13, 12 }
@@ -126,46 +102,9 @@ function Fresh.week(o, wk, goal)
         or wk.pages and string.format(wk.pages == 1 and _("%d page") or _("%d pages"), wk.pages) or nil
     local foot = p:foot(string.format(_("%s / day"), Kit.duration(wk.seconds / 7)), before)
 
-    local days, best = wk.buckets, 0
-    for _i, d in ipairs(days) do best = max(best, d.seconds) end
-    local line = goal > 0 and best >= goal * 0.4      -- (too far over the bars it says nothing)
-    local whole = max(best, line and goal or 0, 1)
-    local letter = Card.quiet("S", 13)
-    local letters, col = letter:getSize().h, p.w / #days
-    letter:free()
-    local base = p.bottom + (foot and U(4) or 0) - letters - U(2)
-    local number_h = U(15)
-    local room = max(U(8), base - p.top - number_h)
-    local top = base - room
-    local bar_w = min(U(38), col - U(8))
-    local function height(d) return d.seconds > 0 and max(U(5), room * d.seconds / whole) or 0 end
-    p:picture(0, top - number_h, p.w, room + number_h, function(ink)
-        for i, d in ipairs(days) do
-            local cx, h = (i - 0.5) * col, height(d)
-            if h > 0 then
-                ink:rect(cx - bar_w / 2, ink.h - h, bar_w, h, d.current and Card.BLACK or Card.BAR, min(U(6), h / 2))
-            else
-                ink:disc(cx, ink.h - U(3), U(2.5), Card.BAR)
-            end
-        end
-        if not line then return end
-        local y = number_h + room - room * goal / whole
-        local dash = U(3)
-        for x = 0, ink.w - dash, 2 * dash do      -- (it stops at the numbers it would cross)
-            local i = min(#days, floor((x + dash / 2) / col) + 1)
-            local h = height(days[i])
-            local crossed = h > 0 and math.abs(ink.h - h - U(8) - y) < U(8) and math.abs(x + dash / 2 - (i - 0.5) * col) < U(11)
-            if not crossed then ink:rect(x, y, dash, max(2, U(1)), 0x55) end
-        end
-    end)
-    for i, d in ipairs(days) do
-        local cx = (i - 0.5) * col
-        if d.seconds > 0 then
-            local text = tostring(max(1, floor(d.seconds / 60 + 0.5)))
-            p:middle(d.current and Card.strong(text, 12) or Card.quiet(text, 12), cx, base - height(d) - U(8))
-        end
-        p:middle(d.current and Card.strong(d.label, 13) or Card.quiet(d.label, 13), cx, base + U(3) + letters / 2)
-    end
+    local items = {}
+    for i, d in ipairs(wk.buckets) do items[i] = { seconds = d.seconds, label = d.label, strong = d.current } end
+    p:put(Charts.bars(p.w, p.bottom + (foot and U(4) or 0) - p.top, { items = items, goal = goal }), 0, p.top)
     return p:done()
 end
 
@@ -178,14 +117,15 @@ local function month(q, by_day, goal, first)
     local today = os.date("%Y-%m-%d")
     local count = os.date("*t", os.time{ year = t.year, month = t.month + 1, day = 0, hour = 12 }).day
     local shift = LuminaDates.weekColumn(t.wday) - 1
-    local read, seconds = 0, {}
+    local read, days = 0, {}
     for d = 1, count do
-        seconds[d] = by_day[string.format("%04d-%02d-%02d", t.year, t.month, d)] or 0
-        if seconds[d] > 0 then read = read + 1 end
+        local key = string.format("%04d-%02d-%02d", t.year, t.month, d)
+        days[d] = { seconds = by_day[key] or 0, future = key > today, today = key == today }
+        if days[d].seconds > 0 then read = read + 1 end
     end
     q:head(LuminaDates.format("%B", first):gsub("^%l", string.upper), string.format(read == 1 and _("%d day read") or _("%d days read"), read))
 
-    local col, rows = q.w / 7, math.ceil((shift + count) / 7)
+    local col = q.w / 7
     local y = q.top
     if q.h >= U(120) then      -- the letters of the days (any week has them)
         local h = 0
@@ -197,45 +137,7 @@ local function month(q, by_day, goal, first)
         end
         y = y + h + U(1)
     end
-    local rh = (q.h - y) / rows
-    local size = max(U(5), min(rh - U(3), col - U(2)))
-    local function at(d)
-        local n = shift + d - 1
-        return (n % 7 + 0.5) * col, (floor(n / 7) + 0.5) * rh, n % 7
-    end
-    local function key(d) return string.format("%04d-%02d-%02d", t.year, t.month, d) end
-    q:picture(0, y, q.w, q.h - y, function(ink)
-        for d = 1, count do
-            local cx, cy, c = at(d)
-            if seconds[d] > 0 then
-                if c > 0 and d > 1 and seconds[d - 1] > 0 then ink:rect(cx - col, cy - size / 2, col, size, Card.SOFT) end
-            elseif size < U(15) then
-                ink:disc(cx, cy, max(1, U(1.5)), key(d) > today and Card.TRACK or Card.BAR)
-            end
-        end
-        for d = 1, count do
-            local cx, cy = at(d)
-            if seconds[d] > 0 then ink:disc(cx, cy, size / 2, Card.SOFT) end
-        end
-        for d = 1, count do
-            local cx, cy = at(d)
-            if goal > 0 and seconds[d] >= goal then
-                ink:disc(cx, cy, size / 2, Card.BLACK)
-            elseif key(d) == today then      -- (the ring of today)
-                ink:disc(cx, cy, size / 2, Card.BLACK)
-                ink:disc(cx, cy, size / 2 - max(2, U(2)), seconds[d] > 0 and Card.SOFT or 0xEE)
-            end
-        end
-    end)
-    if size < U(15) then return end      -- too small for the numbers
-    local font = max(9, min(16, floor(size / U(1) * 0.58)))
-    for d = 1, count do
-        local cx, cy = at(d)
-        local full, now = goal > 0 and seconds[d] >= goal, key(d) == today
-        local color = full and Blitbuffer.COLOR_WHITE or (seconds[d] > 0 or now) and Blitbuffer.COLOR_BLACK
-            or Blitbuffer.Color8(key(d) > today and 0xA0 or 0x66)
-        q:middle(Kit.text(tostring(d), font, { bold = full or now, secondary = not (full or now), color = color }), cx, y + cy)
-    end
+    q:put(Charts.month(q.w, q.h - y, { days = days, shift = shift, goal = goal }), 0, y)
 end
 
 function Fresh.calendar(o, goal)

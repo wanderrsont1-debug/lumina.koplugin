@@ -870,13 +870,11 @@ function LuminaStats.general(range, wait, offset)
     local seconds, prev_seconds, ndays = 0, 0, 0
     local best_day_secs, best_day_ts, best_streak, cur_run, prev_day_n = 0, nil, 0, 0, nil
     local by_day = (r.kind == "day" or r.kind == "cal_month")
-    local year_secs = (r.kind == "cal_year") and {} or nil
     for _i, d in ipairs(p.days) do
         local s = p.secs[d] or 0
         if d >= from_key and d < to_key then
             ndays = ndays + 1
             seconds = seconds + s
-            if year_secs then year_secs[d] = s end
             local y, m, dd = d:match("^(%d+)-(%d+)-(%d+)$")
             if y then
                 local day_noon = os.time{ year = tonumber(y), month = tonumber(m), day = tonumber(dd), hour = 12 }
@@ -913,7 +911,6 @@ function LuminaStats.general(range, wait, offset)
     if r.kind == "cal_year" then finished_n, finished_list = finishedBooks(from, to) end
     return {
         seconds = seconds, prev_seconds = prev_seconds, days = ndays, buckets = buckets,
-        day_secs = year_secs,
         books = books_val, pages = extra and extra.value.pages or nil,
         pending = pending or nil, first_wday = first_wday, month_ts = month_ts, elapsed_days = elapsed_days,
         month_ym = month_ym, min_month_ym = min_month_ym, month_year = target_m_year,

@@ -36,7 +36,7 @@ local QUIET = Blitbuffer.Color8(0x44)
 local SIZE = 14                       -- of the first and the last line
 
 local Card = {
-    TRACK = 0xC8, BAR = 0xA8, SOFT = 0xBE, BLACK = 0x00,      -- the greys of the drawings
+    TRACK = Kit.TRACK_GREY, BAR = 0xA8, SOFT = 0xBE, BLACK = 0x00,      -- the greys of the drawings
 }
 
 function Card.quiet(text, size, max_w) return Kit.text(text, size or SIZE, { secondary = true, color = QUIET, max_width = max_w }) end

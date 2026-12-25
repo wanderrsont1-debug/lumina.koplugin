@@ -155,8 +155,8 @@ end
 local BLACK, WHITE = Blitbuffer.COLOR_BLACK, Blitbuffer.COLOR_WHITE
 local C_OUTLINE   = Blitbuffer.Color8(0x99)
 local C_SECONDARY = Blitbuffer.Color8(0x55)
-local C_TRACK     = Blitbuffer.Color8(0xCC)
-local C_FILL      = Blitbuffer.Color8(0x33)
+local C_TRACK     = Blitbuffer.Color8(0xC4)
+local C_FILL      = Blitbuffer.COLOR_BLACK
 local C_TAG       = Blitbuffer.Color8(0xDD)
 
 local function U(n) return Screen:scaleBySize(n) end

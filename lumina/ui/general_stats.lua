@@ -15,10 +15,9 @@
 --   Week, Month and Year (the last 7 days, 30 days, 12 months):
 --     Overview        time read (and how it compares with the range before) with the
 --                     pages, the days with reading and the books as grey buttons at the side
---     Reading time    one bar per day (week), per five days (month: six bars) or per month
---                     (year); tap a bar for its time. The week also shows the pages read
---                     (the average a day, or the day that is tapped) next to the time, the time
---                     over each bar and the daily goal as a dotted line
+--     Reading time    (Week) one bar per day; tap a bar for its time. It also shows the pages read (the average
+--                     a day, or the day that is tapped), the time over each bar and the daily goal as a dotted line
+--     The days        (Month) a calendar: black is a day that reached the goal, grey one with less; tap a day for its time
 --     Most read       the covers of the books of the range, the time on each in a black pill
 --                     (CoverBadge); no bar under them: it would look like the progress of the book.
 --                     In Week (weekList) it is a list in one grey box, at most three books: the cover,
@@ -55,7 +54,6 @@
 --   require("lumina.ui.general_stats").show()
 
 local Blitbuffer      = require("ffi/blitbuffer")
-local BottomContainer = require("ui/widget/container/bottomcontainer")
 local CenterContainer = require("ui/widget/container/centercontainer")
 local Device          = require("device")
 local FrameContainer  = require("ui/widget/container/framecontainer")
@@ -76,6 +74,7 @@ local VerticalSpan    = require("ui/widget/verticalspan")
 local Widget          = require("ui/widget/widget")
 local logger          = require("logger")
 local _               = require("lumina.i18n")
+local Charts          = require("lumina.ui.charts")
 local CoverBadge      = require("lumina.ui.cover_badge")
 local LuminaClock     = require("lumina.data.clock")
 local LuminaDates     = require("lumina.data.dates")
@@ -89,18 +88,9 @@ local BLACK, WHITE = Blitbuffer.COLOR_BLACK, Blitbuffer.COLOR_WHITE
 -- The soft grey of the cards and the grey of lines and empty tracks, as in book details.
 local SOFT = Blitbuffer.COLOR_GRAY_E or Blitbuffer.COLOR_LIGHT_GRAY
 local LINE = Blitbuffer.COLOR_LIGHT_GRAY
-local MID  = Blitbuffer.Color8(0x77)   -- the bars that are not the one that matters
 local MIDTEXT = Blitbuffer.Color8(0x4A)   -- the text that is not the one that matters: dark enough to read on an e-reader
 local PILL = Blitbuffer.Color8(0xD6)   -- the grey buttons of the overview, a little darker than the card
 local PLACEHOLDER = Blitbuffer.Color8(0xBE)   -- a cover that has not been read yet (darker than card and pill)
--- The squares of the consistency grid, from a day with little reading to one with the most.
-local HEAT = {
-    Blitbuffer.Color8(0xDF),
-    Blitbuffer.Color8(0xBF),
-    Blitbuffer.Color8(0x8F),
-    Blitbuffer.Color8(0x55),
-    BLACK,
-}
 
 local MAX_W = 640   -- dp: on a wide screen the cards stay this wide, in the middle
 
@@ -182,61 +172,6 @@ function ClipRow:free()
     if self.child and self.child.free then self.child:free() end
 end
 
--- Vertical yearly consistency grid (7 columns, one a day of the week, x ~53 week rows):
--- cells[yday] = { level = 0..5, month = 1..12 }
--- level 0 = past unread, 1..4 = reading intensity, 5 = future day of the year.
-local YearHeat = Widget:extend{
-    rows = 0, cell = 0, gap = 0, first_wday = 1, cells = nil, sel_month = nil,
-    ind_w = 0, ind_gap = 0,
-}
-
-function YearHeat:getSize()
-    local side = (self.ind_w > 0) and (self.ind_w + self.ind_gap) or 0
-    return Geom:new{
-        w = 2 * side + 7 * self.cell + 6 * self.gap,
-        h = self.rows * self.cell + (self.rows - 1) * self.gap,
-    }
-end
-
-function YearHeat:paintTo(bb, x, y)
-    local size = self:getSize()
-    self.dimen = Geom:new{ x = x, y = y, w = size.w, h = size.h }
-    local step = self.cell + self.gap
-    local radius = math.floor(self.cell / 2)
-    local inner_r = math.max(0, radius - U(1))
-    local sel = self.sel_month
-    local side = (self.ind_w > 0) and (self.ind_w + self.ind_gap) or 0
-    local grid_x = x + side
-    local min_row, max_row
-    for yday, c in ipairs(self.cells or {}) do
-        local slot = (self.first_wday - 1) + (yday - 1)
-        local col = slot % 7
-        local row = math.floor(slot / 7)
-        local cx = grid_x + col * step
-        local cy = y + row * step
-        local lvl = c.level
-        if lvl == 5 then
-            paintFill(bb, cx, cy, self.cell, self.cell, LINE, radius)
-            if self.cell > U(2) then
-                paintFill(bb, cx + U(1), cy + U(1), self.cell - U(2), self.cell - U(2), WHITE, inner_r)
-            end
-        else
-            paintFill(bb, cx, cy, self.cell, self.cell, HEAT[lvl + 1], radius)
-        end
-        if sel and c.month == sel then
-            if not min_row or row < min_row then min_row = row end
-            if not max_row or row > max_row then max_row = row end
-        end
-    end
-    if sel and min_row and max_row and self.ind_w > 0 then
-        local bar_y = y + min_row * step
-        local bar_h = (max_row - min_row) * step + self.cell
-        local bar_r = math.floor(self.ind_w / 2)
-        paintFill(bb, x, bar_y, self.ind_w, bar_h, BLACK, bar_r)
-        paintFill(bb, x + size.w - self.ind_w, bar_y, self.ind_w, bar_h, BLACK, bar_r)
-    end
-end
-
 -- The wooden board the covers stand on: a light top lip and a darker front. The same board as the grid of
 -- Home (ShelfBoard in ui/library_shelf.lua).
 local ShelfBoard = Widget:extend{ width = 0, height = 0 }
@@ -248,256 +183,6 @@ function ShelfBoard:paintTo(bb, x, y)
     local lip = math.max(2, math.floor(self.height * 0.4))
     bb:paintRect(x, y, self.width, lip, Blitbuffer.COLOR_LIGHT_GRAY)
     bb:paintRect(x, y + lip, self.width, self.height - lip, Blitbuffer.COLOR_GRAY)
-end
-
--- A ring (the daily goal): a grey track and, over it, the part reached in black, from the top, clockwise.
-local Ring = Widget:extend{ size = 0, thickness = 0, fraction = 0 }
-
-function Ring:getSize() return Geom:new{ w = self.size, h = self.size } end
-
-function Ring:paintTo(bb, x, y)
-    self.dimen = Geom:new{ x = x, y = y, w = self.size, h = self.size }
-    local t = math.max(2, self.thickness)
-    local outer = math.floor(self.size / 2)
-    local cx, cy = x + outer, y + outer
-    pcall(function()
-        bb:paintCircle(cx, cy, outer, LINE, t)
-        local f = clamp(self.fraction or 0, 0, 1)
-        if f <= 0 then return end
-        if f >= 1 then
-            bb:paintCircle(cx, cy, outer, BLACK, t)
-            return
-        end
-        local r = outer - t / 2
-        local n = math.max(24, math.ceil(2 * math.pi * r / math.max(1, t / 3)))
-        local steps = math.max(1, math.floor(n * f))
-        local dot = math.max(1, math.floor(t / 2))
-        for i = 0, steps do
-            local a = -math.pi / 2 + 2 * math.pi * f * (i / steps)
-            bb:paintCircle(math.floor(cx + r * math.cos(a) + 0.5), math.floor(cy + r * math.sin(a) + 0.5), dot, BLACK)
-        end
-    end)
-end
-
--- A horizontal bar: a grey track with the part reached in black (rounded; never thinner than it is tall).
-local function progressBar(w, h, fraction)
-    local fill = math.floor(w * clamp(fraction or 0, 0, 1) + 0.5)
-    local group = OverlapGroup:new{ dimen = Geom:new{ w = w, h = h }, rect(w, h, LINE, math.floor(h / 2)) }
-    if fill > 0 then group[#group + 1] = rect(math.max(fill, h), h, BLACK, math.floor(h / 2)) end
-    return group
-end
-
--- Bars side by side, bottom aligned, all painted by one widget: items = { { v, color, zero_color, label } }.
--- The tallest `max_v` is the whole height; a column with nothing is only a small dot.
--- `top` is the room kept over the bars for their labels (`label`, a text widget painted right over
--- its bar); `goal` a value marked with a dotted line behind the bars, from side to side.
-local Bars = Widget:extend{
-    width = 0, height = 0, items = nil, max_v = 0, col_w = 0, bar_w = 0, radius = nil, top = 0, goal = nil,
-}
-
-function Bars:getSize() return Geom:new{ w = self.width, h = self.height } end
-
-function Bars:paintTo(bb, x, y)
-    self.dimen = Geom:new{ x = x, y = y, w = self.width, h = self.height }
-    local dot_h = clamp(self.bar_w, U(3), U(6))
-    local radius = self.radius or math.floor(self.bar_w / 2)
-    local off = math.floor((self.col_w - self.bar_w) / 2)
-    local room = self.height - self.top
-    if self.goal and self.max_v > 0 then
-        local gy = y + self.height - math.floor(room * self.goal / self.max_v)
-        local dash, line_h = U(3), math.max(2, U(1))
-        for dx = 0, self.width - dash, 2 * dash do bb:paintRect(x + dx, gy, dash, line_h, MIDTEXT) end
-    end
-    for i, it in ipairs(self.items) do
-        local h, color = dot_h, it.zero_color or LINE
-        if it.v > 0 and self.max_v > 0 then
-            h = math.max(dot_h, math.floor(room * it.v / self.max_v))
-            color = it.color
-        end
-        local bar_y = y + self.height - h
-        paintFill(bb, x + (i - 1) * self.col_w + off, bar_y, self.bar_w, h, color, radius)
-        if it.label then
-            local ls = it.label:getSize()
-            local lx = x + (i - 1) * self.col_w + math.floor((self.col_w - ls.w) / 2)
-            -- on the grey of the card, so the line of the goal does not cross the number
-            bb:paintRect(lx - U(2), bar_y - ls.h, ls.w + U(4), ls.h, SOFT)
-            it.label:paintTo(bb, lx, bar_y - ls.h)
-        end
-    end
-end
-
-function Bars:free()
-    for _i, it in ipairs(self.items or {}) do
-        if it.label then it.label:free() end
-    end
-end
-
--- Stock-market style continuous line chart for 24 hourly values, with horizontal
--- reference gridlines, subtle area fill beneath the curve, and a highlighted peak dot.
-local StockChart = Widget:extend{
-    width = 0, height = 0, values = nil, max_v = 0, peak_idx = nil, sel_idx = nil,
-}
-
-function StockChart:getSize() return Geom:new{ w = self.width, h = self.height } end
-
-function StockChart:paintTo(bb, x, y)
-    self.dimen = Geom:new{ x = x, y = y, w = self.width, h = self.height }
-    local vals = self.values or {}
-    local n = #vals
-    if n < 2 or self.width <= 0 or self.height <= 0 then return end
-
-    local pad_x = U(4)
-    local pad_top = U(6)
-    local pad_bot = U(4)
-    local plot_w = math.max(1, self.width - 2 * pad_x)
-    local plot_h = math.max(1, self.height - pad_top - pad_bot)
-    local base_y = y + pad_top + plot_h
-    local max_v = self.max_v or 0
-
-    -- Subtle horizontal reference gridlines (top & mid dashed, baseline solid)
-    local dash, gap = U(4), U(4)
-    for _i, gy in ipairs({ y + pad_top, y + pad_top + math.floor(plot_h / 2) }) do
-        local gx = x + pad_x
-        local gx_end = x + pad_x + plot_w
-        while gx < gx_end do
-            bb:paintRect(gx, gy, math.min(dash, gx_end - gx), U(1), LINE)
-            gx = gx + dash + gap
-        end
-    end
-    bb:paintRect(x + pad_x, base_y, plot_w, U(1), LINE)
-
-    -- Compute (px, py) coordinates for each hour
-    local px, py = {}, {}
-    for i = 1, n do
-        px[i] = x + pad_x + math.floor((i - 1) * plot_w / (n - 1) + 0.5)
-        local ratio = (max_v > 0) and (vals[i] / max_v) or 0
-        py[i] = y + pad_top + math.floor((1 - ratio) * plot_h + 0.5)
-    end
-
-    -- Subtle area shading under the line (2px columns to minimize FFI calls)
-    local area_col = PILL
-    for i = 1, n - 1 do
-        local x0, x1 = px[i], px[i + 1]
-        local y0, y1 = py[i], py[i + 1]
-        local span = math.max(1, x1 - x0)
-        for cx = x0, x1 - 1, 2 do
-            local t = (cx - x0) / span
-            local cy = math.floor(y0 + t * (y1 - y0) + 0.5)
-            if cy < base_y then
-                bb:paintRect(cx, cy, math.min(2, x1 - cx), base_y - cy, area_col)
-            end
-        end
-    end
-
-    -- Crisp continuous polyline (flat spans drawn in one call)
-    local thick = math.max(2, U(2))
-    local half_t = math.floor(thick / 2)
-    for i = 1, n - 1 do
-        local x0, x1 = px[i], px[i + 1]
-        local y0, y1 = py[i], py[i + 1]
-        if y0 == y1 then
-            bb:paintRect(x0, y0 - half_t, math.max(1, x1 - x0 + 1), thick, BLACK)
-        else
-            local span = math.max(1, x1 - x0)
-            local prev_cy = y0
-            for cx = x0, x1 do
-                local t = (cx - x0) / span
-                local cy = math.floor(y0 + t * (y1 - y0) + 0.5)
-                local top_y = math.min(prev_cy, cy) - half_t
-                local bot_y = math.max(prev_cy, cy) + (thick - half_t)
-                bb:paintRect(cx, top_y, 1, math.max(thick, bot_y - top_y), BLACK)
-                prev_cy = cy
-            end
-        end
-    end
-
-    -- Vertical guide & ring marker on selected or peak hour
-    local focus = self.sel_idx or self.peak_idx
-    if focus and px[focus] and max_v > 0 then
-        local fx, fy = px[focus], py[focus]
-        local dy = fy + U(5)
-        while dy < base_y do
-            bb:paintRect(fx, dy, U(1), math.min(U(3), base_y - dy), MID)
-            dy = dy + U(6)
-        end
-        local r_out = U(4)
-        local r_in = math.max(1, U(1.5))
-        bb:paintRoundedRect(fx - r_out, fy - r_out, r_out * 2, r_out * 2, BLACK, r_out)
-        bb:paintRoundedRect(fx - r_in, fy - r_in, r_in * 2, r_in * 2, WHITE, r_in)
-    end
-end
-
--- The squares of the consistency grid, painted by one widget: levels[column][row] is
--- 0..4 (index of HEAT less one), or -1 for a day that has not come yet (nothing drawn).
-local Heat = Widget:extend{ cols = 0, cell = 0, gap = 0, levels = nil }
-
-function Heat:getSize()
-    return Geom:new{
-        w = self.cols * self.cell + (self.cols - 1) * self.gap,
-        h = 7 * self.cell + 6 * self.gap,
-    }
-end
-
-function Heat:paintTo(bb, x, y)
-    local size = self:getSize()
-    self.dimen = Geom:new{ x = x, y = y, w = size.w, h = size.h }
-    local step = self.cell + self.gap
-    local radius = U(3)
-    for k = 1, self.cols do
-        local col = self.levels[k]
-        for r = 1, 7 do
-            local level = col and col[r]
-            if level and level >= 0 then
-                paintFill(bb, x + (k - 1) * step, y + (r - 1) * step, self.cell, self.cell, HEAT[level + 1], radius)
-            end
-        end
-    end
-end
-
--- Current-month calendar grid (7 columns, one a day of the week): cells[day] = { level = 0..5 }
--- level 0 = past unread, 1..4 = reading intensity, 5 = future day of the month.
-local MonthCalendar = Widget:extend{
-    rows = 0, cell_w = 0, cell_h = 0, gap = 0, first_wday = 1, cells = nil, sel = nil,
-}
-
-function MonthCalendar:getSize()
-    return Geom:new{
-        w = 7 * self.cell_w + 6 * self.gap,
-        h = self.rows * self.cell_h + (self.rows - 1) * self.gap,
-    }
-end
-
-function MonthCalendar:paintTo(bb, x, y)
-    local size = self:getSize()
-    self.dimen = Geom:new{ x = x, y = y, w = size.w, h = size.h }
-    local step_x = self.cell_w + self.gap
-    local step_y = self.cell_h + self.gap
-    local radius = U(5)
-    local ring = U(2)
-    for day, c in ipairs(self.cells) do
-        local slot = (self.first_wday - 1) + (day - 1)
-        local col = slot % 7
-        local row = math.floor(slot / 7)
-        local cx = x + col * step_x
-        local cy = y + row * step_y
-        if c.level == 5 then
-            paintFill(bb, cx, cy, self.cell_w, self.cell_h, LINE, radius)
-            paintFill(bb, cx + U(1), cy + U(1), self.cell_w - U(2), self.cell_h - U(2), WHITE, math.max(0, radius - U(1)))
-        else
-            paintFill(bb, cx, cy, self.cell_w, self.cell_h, HEAT[c.level + 1], radius)
-        end
-        if self.sel == day then
-            local frame_col = (c.level == 4) and WHITE or BLACK
-            local inset = (c.level == 4) and U(2) or 0
-            local fw = self.cell_w - 2 * inset
-            local fh = self.cell_h - 2 * inset
-            local fx, fy = cx + inset, cy + inset
-            paintFill(bb, fx, fy, fw, ring, frame_col, 0)
-            paintFill(bb, fx, fy + fh - ring, fw, ring, frame_col, 0)
-            paintFill(bb, fx, fy, ring, fh, frame_col, 0)
-            paintFill(bb, fx + fw - ring, fy, ring, fh, frame_col, 0)
-        end
-    end
 end
 
 -- The small texts are drawn a little bigger (they were too small to read on an e-reader): up to 10 grow
@@ -580,29 +265,7 @@ local function greyBox(str, sizes, w, max_h)
 end
 
 -- Same texts as book details, so they are translated already.
-local function durationText(seconds)
-    seconds = math.floor((tonumber(seconds) or 0) + 0.5)
-    if seconds <= 0 then return string.format(_("%d min"), 0) end
-    if seconds < 60 then return _("< 1 min") end
-    local h = math.floor(seconds / 3600)
-    local m = math.floor((seconds % 3600) / 60 + 0.5)
-    if m == 60 then h, m = h + 1, 0 end
-    if h == 0 then return string.format(_("%d min"), m) end
-    if m == 0 then return string.format(_("%d h"), h) end
-    return string.format(_("%d h %d min"), h, m)
-end
-
--- The time on a cover's pill, short: "2h 58m", "58m", "3h".
-local function compactTime(seconds)
-    seconds = math.floor((tonumber(seconds) or 0) + 0.5)
-    if seconds < 60 then return "<1m" end
-    local h = math.floor(seconds / 3600)
-    local m = math.floor((seconds % 3600) / 60 + 0.5)
-    if m == 60 then h, m = h + 1, 0 end
-    if h == 0 then return m .. "m" end
-    if m == 0 then return h .. "h" end
-    return h .. "h " .. m .. "m"
-end
+local durationText = LuminaDates.duration
 
 local function hoursText(seconds)
     return string.format(_("%d h"), math.floor((tonumber(seconds) or 0) / 3600 + 0.5))
@@ -724,49 +387,6 @@ local function headRow(inner, caption, right)
     }, head_h
 end
 
--- A row of numbers: each cell its value in bold over a small grey caption, the cells
--- separated by hairlines. cells = { { value, caption, weight }, ... } (weight: the share of
--- the width a cell gets, 1 when missing). With `shrink` a value that does not fit gets a
--- smaller size instead of being cut. Returns it and its height.
-local function cellsRow(inner, cells, size, shrink)
-    local n = #cells
-    local line_w = U(1)
-    local total_weight = 0
-    for _j, c in ipairs(cells) do total_weight = total_weight + (c.weight or 1) end
-    local room = inner - (n - 1) * line_w
-    local widths = {}
-    for j, c in ipairs(cells) do
-        widths[j] = math.floor(room * (c.weight or 1) / total_weight)
-    end
-    local made = {}
-    for j, c in ipairs(cells) do
-        local val
-        if shrink then
-            val = fitText(c.value, { size or 18, 16, 15, 14, 13 }, widths[j] - U(8), { bold = true })
-        else
-            val = text(c.value, size or 18, { bold = true, max_width = widths[j] - U(8) })
-        end
-        made[j] = VerticalGroup:new{
-            align = "center",
-            val,
-            VerticalSpan:new{ width = U(1) },
-            shrink and fitText(c.caption, { 12, 11, 10 }, widths[j] - U(6),
-                { secondary = true, color = LuminaWidgets.subtitleColor() })
-                or grey(c.caption, 12, widths[j] - U(8)),
-        }
-    end
-    local cell_h = 0
-    for _j, m in ipairs(made) do cell_h = math.max(cell_h, m:getSize().h) end
-    local row = HorizontalGroup:new{ align = "center" }
-    for j, m in ipairs(made) do
-        if j > 1 then
-            row[#row + 1] = LineWidget:new{ dimen = Geom:new{ w = line_w, h = cell_h }, background = LINE }
-        end
-        row[#row + 1] = CenterContainer:new{ dimen = Geom:new{ w = widths[j], h = cell_h }, m }
-    end
-    return row, cell_h
-end
-
 -- Labels under (or over) a row of columns: items = { [column] = { text, bold, color } }.
 -- Each is centred under its column and kept inside the row. Returns it and its height.
 local function labelRow(inner, col_w, labels, size, x0)
@@ -782,18 +402,6 @@ local function labelRow(inner, col_w, labels, size, x0)
         row[#row + 1] = FrameContainer:new{ bordersize = 0, padding = 0, padding_left = x, t }
     end
     return row, h
-end
-
--- Bars side by side over `inner` px: items = { { v, color, zero_color } }, the tallest `max_v`
--- being `bar_h` tall. Returns the widget, the width of a column and the width of a bar.
-local function barsRow(inner, bar_h, items, max_v, max_bar_w, ratio, radius, top, goal)
-    local n = #items
-    local col_w = math.floor(inner / n)
-    local bar_w = clamp(math.floor(col_w * (ratio or 0.55)), U(3), max_bar_w)
-    return Bars:new{
-        width = col_w * n, height = bar_h, items = items, max_v = max_v, col_w = col_w, bar_w = bar_w,
-        radius = radius, top = top or 0, goal = goal,
-    }, col_w, bar_w
 end
 
 -- A soft rounded card w x h; `group` is its content, put at the top (or in the middle
@@ -1088,72 +696,6 @@ function GeneralStats:cardOverview(w, h)
     return cardFrame(w, h, pad, row, true)
 end
 
-function GeneralStats:cardChart(w, h, x, y)
-    local d = self:general()
-    if not d then return emptyCard(w, h, _("Nothing to show yet.")) end
-    local pad = U(16)
-    local inner = w - 2 * pad
-    local n = #d.buckets
-    local sel = self.sel
-    local b = sel and d.buckets[sel]
-    local grouped = (self.range == "month")   -- six bars of five days
-    local caption, value
-    if b then
-        if self.range == "year" then
-            caption = LuminaDates.format("%B %Y", b.ts)
-        elseif grouped then
-            caption = string.format("%s – %s", LuminaDates.format("%d %b", b.ts), LuminaDates.format("%d %b", b.ts_end))
-        else
-            caption = LuminaDates.format("%a %d %b", b.ts)
-        end
-        value = durationText(b.seconds)
-    else
-        caption = _("Reading time")
-        if self.range == "year" then
-            value = string.format(_("%s / month"), durationText(d.seconds / 12))
-        else
-            value = string.format(_("%s / day"), durationText(d.seconds / (self.range == "week" and 7 or 30)))
-        end
-    end
-    local head, head_h = headRow(inner, caption, value)
-
-    local items, labels, most = {}, {}, 0
-    for i, bk in ipairs(d.buckets) do
-        most = math.max(most, bk.seconds)
-        local black = (sel and i == sel) or (not sel and bk.current)
-        items[i] = {
-            v = bk.seconds,
-            color = black and BLACK or (sel and LINE or MID),
-            zero_color = black and BLACK or LINE,
-        }
-        labels[i] = {
-            text = grouped and string.format("%d–%d", bk.day, bk.day_end) or bk.label,
-            bold = black, color = black and BLACK or nil,
-        }
-    end
-    local label_gap = U(6)
-    local gap = U(12)
-    local probe = text("0", 12, { secondary = true })
-    local label_h = probe:getSize().h
-    pcall(function() probe:free() end)
-    local bar_h = math.max(U(36), h - 2 * pad - head_h - gap - label_gap - label_h)
-    local bars, col_w = barsRow(inner, bar_h, items, most,
-        grouped and U(44) or U(26), grouped and 0.6 or 0.55, grouped and U(8) or nil)
-    local marks = labelRow(inner, col_w, labels, 12)
-
-    local group = VerticalGroup:new{
-        align = "left", head, VerticalSpan:new{ width = gap }, bars, VerticalSpan:new{ width = label_gap }, marks,
-    }
-    -- where a tap on a bar lands
-    self.chart_cols = {}
-    for i = 1, n do
-        self.chart_cols[i] = Geom:new{
-            x = x + pad + (i - 1) * col_w, y = y + pad + head_h, w = col_w, h = h - pad - head_h,
-        }
-    end
-    return cardFrame(w, h, pad, group, true)
-end
-
 -- All-time square Most read card: the three books read the most. The first one (#1) is on a grey
 -- pill like the other two, with the cover alone; the grey badge (award icon + "#1" + the time read)
 -- is in the top line of the card, centred over the first cover, and "Most read" is at the right; #2 and #3 are small grey pills
@@ -1196,7 +738,7 @@ function GeneralStats:cardAllTop(w, h, bare)
         local cover, bw, bh = self:cover(it.file, cov_w, cov_h, U(8))
         local layers = OverlapGroup:new{ dimen = Geom:new{ w = bw, h = bh }, cover }
         -- the "#1" badge inside the cover, centred at the bottom
-        local rank = rankPill(bw - 2 * inset, compactTime(it.seconds))
+        local rank = rankPill(bw - 2 * inset, durationText(it.seconds))
         local rs = rank:getSize()
         rank.overlap_offset = { math.max(0, math.floor((bw - rs.w) / 2)), math.max(0, bh - rs.h - inset) }
         layers[#layers + 1] = rank
@@ -1232,7 +774,7 @@ function GeneralStats:cardAllTop(w, h, bare)
             local tw = math.max(U(18), math.floor(th / 1.5))
             local thumb = self:cover(it.file, tw, th, U(4))
             local meta_w = math.max(U(22), side_w - 2 * pad_s - tw - U(5))
-            local time_str = compactTime(it.seconds)
+            local time_str = durationText(it.seconds)
             local info = VerticalGroup:new{
                 align = "left",
                 fitText("#" .. idx, { 10, 9 }, meta_w, { secondary = true, bold = true, color = MIDTEXT }),
@@ -1282,7 +824,7 @@ function GeneralStats:cardLibrary(w, h, bare)
     if lib then
         total_str = tostring(lib.total)
         rows = {
-            { caption = _("Finished"),    value = tostring(lib.finished or 0) },
+            { caption = _("Finished books"), value = tostring(lib.finished or 0) },
             { caption = _("Reading"),     value = tostring(lib.reading or 0) },
             { caption = _("On hold"),     value = tostring(lib.onhold or 0) },
             { caption = _("Not started"), value = tostring(lib.unread or 0) },
@@ -1389,7 +931,7 @@ function GeneralStats:cardAllSummary(w, h)
     local inner = w - 2 * pad
     local gap, col_gap = U(10), U(12)
 
-    local total_str = (d.seconds >= 36000) and hoursText(d.seconds) or compactTime(d.seconds)
+    local total_str = (d.seconds >= 36000) and hoursText(d.seconds) or durationText(d.seconds)
     local items = {
         { total_str,              _("Total time"), 1.2 },
         { tostring(d.pages or 0), _("Pages") },
@@ -1595,7 +1137,7 @@ function GeneralStats:cardTop(w, h)
         local it = top[i]
         local cover, bw, bh = self:cover(it.file, L.cw, L.cov_h)
         local on_cover = OverlapGroup:new{ dimen = Geom:new{ w = bw, h = bh }, cover }
-        local pill = CoverBadge.pill(compactTime(it.seconds), nil, bw - 2 * inset, 12)
+        local pill = CoverBadge.pill(durationText(it.seconds), nil, bw - 2 * inset, 12)
         local ps = pill:getSize()
         pill.overlap_offset = { math.max(0, math.floor((bw - ps.w) / 2)), math.max(0, bh - ps.h - inset) }
         on_cover[#on_cover + 1] = pill
@@ -1695,7 +1237,7 @@ function GeneralStats:cardHabits(w, h, x, y)
         right_col[#right_col + 1] = grey(_("No authors yet"), 13, right_w)
     else
         for i, it in ipairs(authors) do
-            local when = grey(compactTime(it.seconds), 12)
+            local when = grey(durationText(it.seconds), 12)
             local when_w = when:getSize().w
             local rank = grey(tostring(i), 12)
             local rank_text_w = rank:getSize().w
@@ -1757,18 +1299,12 @@ function GeneralStats:cardHabits(w, h, x, y)
         pcall(function() probe_d:free() end)
         left[#left + 1] = VerticalSpan:new{ width = U(6) }
         local bar_h = clamp(bottom_min - line_h - U(6) - U(3) - day_label_h, U(18), U(64))
-        local items, day_labels = {}, {}
+        local items = {}
         for i = 1, 7 do   -- (1 is Monday, whatever day the week starts on)
             local is_fav, col = (i == fav), LuminaDates.weekColumn(i % 7 + 1)
-            items[col] = { v = wd.secs[i], color = is_fav and BLACK or MID, zero_color = LINE }
-            day_labels[col] = {
-                text = firstLetter(weekdayName(i)), bold = is_fav, color = is_fav and BLACK or nil,
-            }
+            items[col] = { seconds = wd.secs[i], label = firstLetter(weekdayName(i)), strong = is_fav }
         end
-        local bars, day_col_w = barsRow(left_w, bar_h, items, day_most, U(12), 0.5)
-        left[#left + 1] = bars
-        left[#left + 1] = VerticalSpan:new{ width = U(3) }
-        left[#left + 1] = (labelRow(left_w, day_col_w, day_labels, 11))
+        left[#left + 1] = (Charts.bars(left_w, bar_h + U(3) + day_label_h, { items = items, numbers = false }))
     else
         left[#left + 1] = cap
         left[#left + 1] = VerticalSpan:new{ width = U(6) }
@@ -1788,10 +1324,7 @@ function GeneralStats:cardHabits(w, h, x, y)
     -- the chart takes what is left
     local fixed_h = top_pad + pad + head_h + gap + label_gap + label_h + (2 * div_gap + U(1)) + bottom_h
     local chart_h = math.max(U(56), h - fixed_h)
-    local chart = StockChart:new{
-        width = inner, height = chart_h, values = hours, max_v = most,
-        peak_idx = peak, sel_idx = sel,
-    }
+    local chart = Charts.hours(inner, chart_h, { values = hours, most = most, focus = sel or peak })
     local col_w = inner / 24
     local marks = labelRow(inner, col_w, labels, 12)
     local group = VerticalGroup:new{
@@ -1834,11 +1367,9 @@ function GeneralStats:cardMonth(w, h, x, y, narrow)
         if v ~= nil then return tostring(v) end
         return "–"
     end
-    local metrics, metrics_h = cellsRow(metrics_w, {
-        { value = num(d.pages),       caption = _("Pages") },
-        { value = tostring(d.days),   caption = _("Days") },
-        { value = num(d.books),       caption = _("Books") },
-    }, 16)
+    local metrics, metrics_h = statPillsRow(metrics_w, U(60), {
+        { num(d.pages), _("Pages") }, { tostring(d.days), _("Days") }, { num(d.books), _("Books") },
+    })
 
     local cap, big_str, note
     local can_prev, can_next = false, false
@@ -1908,32 +1439,15 @@ function GeneralStats:cardMonth(w, h, x, y, narrow)
         top_row = VerticalGroup:new{ align = "left", top_row, note_line }
     end
 
-    -- Scale levels against P90 of active days so one marathon day doesn't wash out the rest
-    local active = {}
-    for _i, bk in ipairs(d.buckets) do
-        if not bk.future and bk.seconds > 0 then active[#active + 1] = bk.seconds end
-    end
-    table.sort(active)
-    local cap_secs = 0
-    if #active > 0 then
-        cap_secs = active[math.max(1, math.ceil(#active * 0.9))]
-    end
-
-    local cells = {}
+    local cells, today = {}, os.date("%Y-%m-%d")
     for i, bk in ipairs(d.buckets) do
-        local level = 0
-        if bk.future then
-            level = 5
-        elseif bk.seconds > 0 and cap_secs > 0 then
-            level = clamp(math.ceil(4 * math.min(bk.seconds, cap_secs) / cap_secs), 1, 4)
-        end
-        cells[i] = { level = level }
+        cells[i] = { seconds = bk.seconds or 0, future = bk.future, today = os.date("%Y-%m-%d", bk.ts) == today }
     end
 
     local first_wday = d.first_wday or 1
     local rows = math.ceil(((first_wday - 1) + #d.buckets) / 7)
-    local g = U(5)
-    local cell_w = math.floor((inner - 6 * g) / 7)
+    local g = 0
+    local cell_w = math.floor(inner / 7)
     local wday_labels = {}
     -- 2026-12-06 is a Sunday
     for wday = 1, 7 do
@@ -1947,11 +1461,10 @@ function GeneralStats:cardMonth(w, h, x, y, narrow)
     local mid_gap = U(12)
     local lbl_gap = U(5)
     local avail_h = h - 2 * pad - top_h - note_h - mid_gap - marks_h - lbl_gap
-    local cell_h = clamp(math.floor((avail_h - (rows - 1) * g) / rows), U(16), U(40))
-    local cal = MonthCalendar:new{
-        rows = rows, cell_w = cell_w, cell_h = cell_h, gap = g,
-        first_wday = first_wday, cells = cells, sel = sel,
-    }
+    local cell_h = clamp(math.floor(avail_h / rows), U(16), U(46))
+    local cal = Charts.month(7 * cell_w, rows * cell_h, {
+        days = cells, shift = first_wday - 1, goal = (tonumber(LuminaPrefs.get("goal_daily_min")) or 0) * 60, sel = sel,
+    })
 
     local group = VerticalGroup:new{
         align = "left",
@@ -2127,37 +1640,21 @@ function GeneralStats:cardWeek(w, h, x, y)
     end
     local head, head_h = headRow(inner, caption, value)
 
-    local items, labels, most = {}, {}, 0
+    local items = {}
     for i, bk in ipairs(d.buckets) do
-        most = math.max(most, bk.seconds)
-        local black = (sel and i == sel) or (not sel and bk.current)
-        items[i] = {
-            v = bk.seconds,
-            color = black and BLACK or MID,
-            zero_color = black and BLACK or LINE,
-            label = bk.seconds > 0 and text(compactTime(bk.seconds), 11, {
-                secondary = true, bold = black, color = black and BLACK or LuminaWidgets.subtitleColor(),
-            }) or nil,
-        }
-        labels[i] = {
-            text = bk.label,
-            bold = black,
-            color = black and BLACK or nil,
-        }
+        items[i] = { seconds = bk.seconds, label = bk.label, strong = (sel and i == sel) or (not sel and bk.current) }
     end
 
     local top = self:topData()
     local books_list = top
-    local sub_caption = _("Most read")
     local sub_right = nil
     if b then
-        sub_caption = _("Books read")
         books_list = (self.cache.week_days and self.cache.week_days[b.key]) or nil
         if books_list and #books_list > 3 then
             sub_right = string.format(_("%d books"), #books_list)
         end
     end
-    local sub_head, sub_head_h = headRow(inner, sub_caption, sub_right)
+    local sub_head, sub_head_h = headRow(inner, _("Most read"), sub_right)
 
     local gap = U(10)
     local label_gap = U(5)
@@ -2179,23 +1676,18 @@ function GeneralStats:cardWeek(w, h, x, y)
     local goal_tag, tag_w = nil, 0
     if goal_s > 0 then
         goal_tag = VerticalGroup:new{
-            align = "right", grey(_("Goal"), 11), text(compactTime(goal_s), 11, { secondary = true, bold = true }),
+            align = "right", grey(_("Goal"), 11), text(durationText(goal_s), 11, { secondary = true, bold = true }),
         }
-        tag_w = goal_tag:getSize().w + U(8)
+        tag_w = goal_tag:getSize().w + U(10)
     end
-    local scale = math.max(most, goal_s)
-    local bars, col_w = barsRow(inner - tag_w, bar_h, items, scale, U(26), 0.55, nil, label_h,
-        goal_s > 0 and goal_s or nil)
-    local chart = bars
-    if goal_tag then
-        local th = goal_tag:getSize().h
-        local line_y = bar_h - math.floor((bar_h - label_h) * goal_s / scale)
-        goal_tag.overlap_offset = {
-            inner - goal_tag:getSize().w, clamp(line_y - math.floor(th / 2), 0, math.max(0, bar_h - th)),
-        }
-        chart = OverlapGroup:new{ dimen = Geom:new{ w = inner, h = bar_h }, bars, goal_tag }
+    local chart_h = bar_h + label_gap + label_h
+    local bars, col_w, line_y = Charts.bars(inner - tag_w, chart_h, { items = items, goal = goal_s })
+    local chart = OverlapGroup:new{ dimen = Geom:new{ w = inner, h = chart_h }, bars }
+    if goal_tag and line_y then
+        local ts = goal_tag:getSize()
+        goal_tag.overlap_offset = { inner - ts.w, clamp(math.floor(line_y - ts.h / 2), 0, math.max(0, chart_h - ts.h)) }
+        chart[2] = goal_tag
     end
-    local marks = labelRow(inner, col_w, labels, 12)
 
     local bottom_box
     if not books_list or #books_list == 0 then
@@ -2212,8 +1704,6 @@ function GeneralStats:cardWeek(w, h, x, y)
         head,
         VerticalSpan:new{ width = gap },
         chart,
-        VerticalSpan:new{ width = label_gap },
-        marks,
         VerticalSpan:new{ width = div_gap },
         sub_head,
         VerticalSpan:new{ width = cov_gap },
@@ -2281,16 +1771,16 @@ function GeneralStats:cardYearSummary(w, h, x, y)
 
     local streak_str = daysText(d.best_streak or 0)
     local has_best = (d.best_day_secs and d.best_day_secs > 0)
-    local record_str = has_best and compactTime(d.best_day_secs) or "–"
+    local record_str = has_best and durationText(d.best_day_secs) or "–"
     local record_cap = (has_best and d.best_day_ts)
         and string.format(_("Best · %s"), LuminaDates.format("%d %b", d.best_day_ts))
         or _("Best day")
 
-    local metrics, metrics_h = cellsRow(metrics_w, {
-        { value = d.finished ~= nil and tostring(d.finished) or "–", caption = _("Finished"), weight = 0.75 },
-        { value = streak_str, caption = _("Best streak"), weight = 1.15 },
-        { value = record_str, caption = record_cap, weight = 1.1 },
-    }, 16, true)
+    local metrics, metrics_h = statPillsRow(metrics_w, U(60), {
+        { d.finished ~= nil and tostring(d.finished) or "–", _("Finished books"), 0.7 },
+        { streak_str, _("Best streak"), 1.2 },
+        { record_str, record_cap, 1.1 },
+    })
 
     local yr = d.year or tonumber(os.date("%Y"))
     local can_prev = (yr > (d.min_year or yr))
@@ -2335,7 +1825,7 @@ function GeneralStats:cardYearSummary(w, h, x, y)
     end
     local left = VerticalGroup:new{
         align = "left", cap, VerticalSpan:new{ width = U(1) }, big,
-        VerticalSpan:new{ width = U(3) }, grey(note, 12, left_w),
+        VerticalSpan:new{ width = U(3) }, greyBox(note, { 12, 11, 10 }, left_w, U(40)),
     }
     local top_h = math.max(left:getSize().h, metrics_h)
     local top_row = HorizontalGroup:new{
@@ -2436,7 +1926,7 @@ function GeneralStats:yearSpot(d, inner, spot_h)
 
     local rank_w = U(18)
     local top1 = books[1]
-    local pill_lbl = text(compactTime(top1.seconds), 12, { bold = true, color = WHITE })
+    local pill_lbl = text(durationText(top1.seconds), 12, { bold = true, color = WHITE })
     local pill_h = pill_lbl:getSize().h + U(6)
     local time_pill = FrameContainer:new{
         bordersize = 0,
@@ -2494,7 +1984,7 @@ function GeneralStats:yearSpot(d, inner, spot_h)
         for i = 2, math.min(3, #books) do
             if i > 2 then group[#group + 1] = VerticalSpan:new{ width = U(5) } end
             local it = books[i]
-            local dur = text(compactTime(it.seconds), 12, { secondary = true, bold = true })
+            local dur = text(durationText(it.seconds), 12, { secondary = true, bold = true })
             local title_w = math.max(U(40), inner - rank_w - dur:getSize().w - U(10))
             local lbl = grey(it.title, 13, title_w)
             local rh = math.max(lbl:getSize().h, dur:getSize().h)
@@ -2522,56 +2012,13 @@ function GeneralStats:yearSpot(d, inner, spot_h)
     return LuminaWidgets.fixed(inner, math.max(spot_h, group:getSize().h), group)
 end
 
--- Year, second card: 3 x 4 monthly pills and Top 3 books in a left card, paired with a
--- separate vertical yearly heatmap card (7 days x ~53 weeks) on the right.
+-- Year, second card: 3 x 4 monthly pills and, under them, the most read books of the year or of the month that is tapped.
 function GeneralStats:cardYearGrid(w, h, x, y)
     local d = self:general()
     if not d then return emptyCard(w, h, _("Nothing to show yet.")) end
     local pad = U(16)
-    local card_gap = U(12)
     local sel = self.sel
-
-    -- Compact vertical heatmap block on the right (full card height `h`)
-    local yr = d.year or tonumber(os.date("%Y"))
-    local now = os.date("*t")
-    local is_cur_year = (yr == (d.current_year or now.year))
-    local jan1_ts = os.time{ year = yr, month = 1, day = 1, hour = 12 }
-    local dec31_ts = os.time{ year = yr, month = 12, day = 31, hour = 12 }
-    local first_wday = LuminaDates.weekColumn(os.date("*t", jan1_ts).wday)
-    local days_in_year = os.date("*t", dec31_ts).yday
-    local heat_rows = math.ceil(((first_wday - 1) + days_in_year) / 7)
-    local today_yday = is_cur_year and now.yday or days_in_year
-
-    local sel_bk = sel and d.buckets[sel]
-    local days_str
-    if sel_bk then
-        days_str = sel_bk.future and "–" or daysText(sel_bk.days or 0)
-    else
-        days_str = daysText(d.days or 0)
-    end
-    local days_lbl = fitText(days_str, { 11, 10, 9 }, U(72), { bold = true, color = BLACK })
-
-    local right_pad = U(10)
-    local hdr_gap = U(5)
-    local grid_avail_h = math.max(U(120), h - 2 * right_pad - days_lbl:getSize().h - hdr_gap)
-    local min_gap = math.max(1, U(1))
-    local heat_cell = clamp(math.floor((grid_avail_h - (heat_rows - 1) * min_gap) / heat_rows), U(3), U(10))
-    local heat_gap = min_gap
-    for g_try = U(4), min_gap, -1 do
-        if heat_rows * heat_cell + (heat_rows - 1) * g_try <= grid_avail_h then
-            heat_gap = g_try
-            break
-        end
-    end
-    local ind_w, ind_gap = math.max(2, U(2)), U(3)
-    local side_w = ind_w + ind_gap
-    local heat_w = 2 * side_w + 7 * heat_cell + 6 * heat_gap
-    local right_inner_w = math.max(heat_w, days_lbl:getSize().w, U(52))
-    local right_w = right_inner_w + 2 * right_pad
-
-    -- Left card: 3 columns x 4 rows of monthly pills + separator + Top 3 books
-    local left_card_w = w - right_w - card_gap
-    local left_w = left_card_w - 2 * pad
+    local inner = w - 2 * pad
     local spot_h = yearSpotHeight()
     local div_gap = U(11)
     local sep_h = 2 * div_gap + U(1)
@@ -2581,7 +2028,7 @@ function GeneralStats:cardYearGrid(w, h, x, y)
     local avail_h = h - 2 * pad - spot_h - sep_h
     local cell_h = clamp(math.floor((avail_h - (rows - 1) * gy) / rows), U(34), U(56))
     local radius = math.floor(cell_h / 2)
-    local cell_w = math.floor((left_w - (cols - 1) * gx) / cols)
+    local cell_w = math.floor((inner - (cols - 1) * gx) / cols)
 
     local grid = VerticalGroup:new{ align = "left" }
     for r = 1, rows do
@@ -2614,7 +2061,7 @@ function GeneralStats:cardYearGrid(w, h, x, y)
             local m_col = is_sel and WHITE or (is_future and LINE or MIDTEXT)
             local t_col = is_sel and WHITE or (has_read and BLACK or (is_future and LINE or MIDTEXT))
             local m_lbl = text(bk and bk.label or "", 10, { secondary = true, bold = is_sel, color = m_col })
-            local t_str = has_read and compactTime(bk.seconds) or "–"
+            local t_str = has_read and durationText(bk.seconds) or "–"
             local t_lbl = fitText(t_str, { 14, 13, 12, 11 }, math.max(U(24), cell_w - U(10)), {
                 bold = true,
                 color = t_col,
@@ -2649,93 +2096,16 @@ function GeneralStats:cardYearGrid(w, h, x, y)
         grid[#grid + 1] = row_grp
     end
 
-    local left_group = VerticalGroup:new{
+    local group = VerticalGroup:new{
         align = "left",
         grid,
         VerticalSpan:new{ width = div_gap },
-        LineWidget:new{ dimen = Geom:new{ w = left_w, h = U(1) }, background = LINE },
+        LineWidget:new{ dimen = Geom:new{ w = inner, h = U(1) }, background = LINE },
         VerticalSpan:new{ width = div_gap },
-        self:yearSpot(d, left_w, spot_h),
+        self:yearSpot(d, inner, spot_h),
     }
-    local left_h = left_group:getSize().h
-
-    -- Resolve daily seconds for the year (uses d.day_secs if available, else cached monthly passes)
-    local day_secs = d.day_secs
-    if not day_secs then
-        self.cache.year_day_secs = self.cache.year_day_secs or {}
-        if self.cache.year_day_secs[yr] == nil then
-            local map = {}
-            for m = 1, 12 do
-                if yr < now.year or (yr == now.year and m <= now.month) then
-                    local m_back = (now.year - yr) * 12 + (now.month - m)
-                    local ok, md = pcall(LuminaStats.general, "month", nil, m_back)
-                    if ok and md and md.buckets then
-                        for day, bk in ipairs(md.buckets) do
-                            if bk.seconds and bk.seconds > 0 then
-                                map[string.format("%04d-%02d-%02d", yr, m, day)] = bk.seconds
-                            end
-                        end
-                    end
-                end
-            end
-            self.cache.year_day_secs[yr] = map
-        end
-        day_secs = self.cache.year_day_secs[yr]
-    end
-
-    -- Build vertical heatmap cells (P90 cap so a single marathon day does not flatten the scale)
-    local active = {}
-    for _k, s in pairs(day_secs) do
-        if s > 0 then active[#active + 1] = s end
-    end
-    table.sort(active)
-    local cap_secs = (#active > 0) and active[math.max(1, math.ceil(#active * 0.9))] or 0
-
-    local is_leap = (yr % 4 == 0 and (yr % 100 ~= 0 or yr % 400 == 0))
-    local mdays = { 31, is_leap and 29 or 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 }
-    local heat_cells, yday = {}, 0
-    for m = 1, 12 do
-        for day = 1, mdays[m] do
-            yday = yday + 1
-            local level = 0
-            if is_cur_year and yday > today_yday then
-                level = 5
-            else
-                local s = day_secs[string.format("%04d-%02d-%02d", yr, m, day)] or 0
-                if s > 0 and cap_secs > 0 then
-                    level = clamp(math.ceil(4 * math.min(s, cap_secs) / cap_secs), 1, 4)
-                end
-            end
-            heat_cells[yday] = { level = level, month = m }
-        end
-    end
-
-    local heat = YearHeat:new{
-        rows = heat_rows, cell = heat_cell, gap = heat_gap,
-        first_wday = first_wday, cells = heat_cells, sel_month = sel,
-        ind_w = ind_w, ind_gap = ind_gap,
-    }
-    local right_col = VerticalGroup:new{
-        align = "center",
-        days_lbl,
-        VerticalSpan:new{ width = hdr_gap },
-        heat,
-    }
-
-    local left_card = cardFrame(left_card_w, h, pad, left_group, true)
-    local right_card = cardFrame(right_w, h, right_pad, CenterContainer:new{
-        dimen = Geom:new{ w = right_inner_w, h = right_col:getSize().h },
-        right_col,
-    }, true)
-    local main_row = HorizontalGroup:new{
-        align = "top",
-        left_card,
-        HorizontalSpan:new{ width = card_gap },
-        right_card,
-    }
-
     -- where a tap on a pill lands
-    local extra_y = math.max(0, math.floor((h - 2 * pad - left_h) / 2))
+    local extra_y = math.max(0, math.floor((h - 2 * pad - group:getSize().h) / 2))
     local grid_x0 = x + pad
     local grid_y0 = y + pad + extra_y
     self.year_pills = {}
@@ -2750,7 +2120,7 @@ function GeneralStats:cardYearGrid(w, h, x, y)
         }
     end
 
-    return main_row
+    return cardFrame(w, h, pad, group, true)
 end
 
 -- id, the least and the most height (dp) of each card.
@@ -2768,63 +2138,39 @@ function GeneralStats:cardGoalDay(w, h, x, y)
     for _i, b in ipairs(wk.buckets) do
         if b.current then today_s = b.seconds end
     end
-    local frac = math.min(1, today_s / goal_s)
-
-    local ring_size = U(92)
-    local pct = fitText(math.floor(frac * 100 + 0.5) .. "%", { 22, 20, 17 }, ring_size - U(30), { bold = true })
-    local ring_box = OverlapGroup:new{
-        dimen = Geom:new{ w = ring_size, h = ring_size },
-        Ring:new{ size = ring_size, thickness = U(10), fraction = frac },
-        CenterContainer:new{ dimen = Geom:new{ w = ring_size, h = ring_size }, pct },
-    }
-    local right_w = inner - ring_size - U(14)
-    local note = today_s >= goal_s and _("Goal reached")
-        or string.format(_("%s to go"), durationText(goal_s - today_s))
+    local ring_size = clamp(h - 2 * pad - U(62), U(84), U(114))
+    local ring_box = Charts.goalRing(ring_size, today_s, goal_s)
+    local right_w = inner - ring_size - U(18)
+    local reached, over = today_s >= goal_s, math.floor((today_s - goal_s) / 60 + 0.5)
     local right = VerticalGroup:new{
         align = "left",
         grey(_("Daily goal"), 13, right_w),
-        VerticalSpan:new{ width = U(3) },
-        fitText(string.format(_("%s of %s"), durationText(today_s), durationText(goal_s)),
-            { 22, 20, 17, 15 }, right_w, { bold = true }),
-        VerticalSpan:new{ width = U(3) },
-        grey(note, 13, right_w),
+        VerticalSpan:new{ width = U(2) },
+        fitText(reached and _("Goal reached") or string.format(_("%s to go"), durationText(goal_s - today_s)),
+            { 24, 22, 20, 17, 15 }, right_w, { bold = true }),
     }
+    if reached and over > 0 then
+        right[#right + 1] = VerticalSpan:new{ width = U(2) }
+        right[#right + 1] = grey("+" .. durationText(over * 60), 14, right_w)
+    end
     local top = HorizontalGroup:new{
         align = "center",
         ring_box,
-        HorizontalSpan:new{ width = U(14) },
+        HorizontalSpan:new{ width = U(18) },
         LeftContainer:new{ dimen = Geom:new{ w = right_w, h = ring_size }, right },
     }
 
-    local col_w = math.floor(inner / math.max(1, #wk.buckets))
-    local d, bs = U(20), U(2)
-    local row = HorizontalGroup:new{ align = "top" }
-    for _i, b in ipairs(wk.buckets) do
-        local dot
-        if b.seconds >= goal_s then
-            dot = rect(d, d, BLACK, math.floor(d / 2))
-        elseif b.current then
-            -- a ring: a black circle with a smaller one of the card's colour over it
-            local inner_d = d - 2 * bs
-            dot = OverlapGroup:new{
-                dimen = Geom:new{ w = d, h = d },
-                rect(d, d, BLACK, math.floor(d / 2)),
-                CenterContainer:new{
-                    dimen = Geom:new{ w = d, h = d },
-                    rect(inner_d, inner_d, SOFT, math.floor(inner_d / 2)),
-                },
-            }
-        else
-            dot = rect(d, d, LINE, math.floor(d / 2))
-        end
-        local lbl = text(tostring(b.label or ""), 12,
-            { secondary = true, bold = b.current, color = b.current and BLACK or nil, max_width = col_w })
-        row[#row + 1] = CenterContainer:new{
-            dimen = Geom:new{ w = col_w, h = d + U(4) + lbl:getSize().h },
-            VerticalGroup:new{ align = "center", dot, VerticalSpan:new{ width = U(4) }, lbl },
-        }
+    local days, labels = {}, {}
+    local col_w = inner / #wk.buckets
+    for i, b in ipairs(wk.buckets) do
+        days[i] = { seconds = b.seconds, today = b.current }
+        labels[i] = { text = tostring(b.label or ""), bold = b.current, color = b.current and BLACK or nil }
     end
-    local group = VerticalGroup:new{ align = "left", top, VerticalSpan:new{ width = U(14) }, row }
+    local group = VerticalGroup:new{
+        align = "left", top, VerticalSpan:new{ width = U(12) },
+        Charts.month(inner, U(28), { days = days, shift = 0, goal = goal_s, minutes = true }), VerticalSpan:new{ width = U(3) },
+        (labelRow(inner, col_w, labels, 12)),
+    }
     return cardFrame(w, h, pad, group, true)
 end
 
@@ -2881,7 +2227,7 @@ function GeneralStats:cardGoalBooks(w, h, x, y)
         VerticalSpan:new{ width = U(2) },
         row,
         VerticalSpan:new{ width = U(8) },
-        progressBar(inner, U(10), done and (done / goal) or 0),
+        Charts.bar(inner, U(8), done and (done / goal) or 0),
     }
     return cardFrame(w, h, pad, group, true)
 end
@@ -2988,7 +2334,6 @@ local CARD = {
     overview     = { id = "overview",     min = SUMMARY_H, max = SUMMARY_H, build = GeneralStats.cardOverview },
     all_summary  = { id = "all_summary",  min = 236, max = 290, build = GeneralStats.cardAllSummary },
     week         = { id = "week",         min = 290, max = 460, build = GeneralStats.cardWeek, fill = true },
-    chart        = { id = "chart",        min = 176, max = 300, build = GeneralStats.cardChart, fill = true },
     month        = { id = "month",        min = 250, max = 400, build = GeneralStats.cardMonth, fill = true },
     year_summary = { id = "year_summary", min = SUMMARY_H, max = SUMMARY_H, build = GeneralStats.cardYearSummary },
     year_grid    = { id = "year_grid",    min = 300, max = 380, build = GeneralStats.cardYearGrid, fill = true },
@@ -3043,9 +2388,6 @@ function GeneralStats:cards(room, gap)
             CARD.habits,
         }
     end
-    if self.range == "week" then
-        return { CARD.overview, CARD.week }
-    end
     if self.range == "month" then
         local cards = { CARD.month, top }
         return sideBySide(cards) and { MONTH_PAIR } or cards
@@ -3057,7 +2399,7 @@ function GeneralStats:cards(room, gap)
         return { CARD.year_summary, self:finishedCard("year_finished", GeneralStats.cardYearFinished),
             CARD.year_review, CARD.year_grid }
     end
-    return { CARD.overview, CARD.chart, top }
+    return { CARD.overview, CARD.week }
 end
 
 -- The cards in pages, as many in each as fit `body_h` at their least height.

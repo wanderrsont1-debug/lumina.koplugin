@@ -44,6 +44,7 @@ local LuminaPopup     = require("lumina.ui.popup")
 local LuminaTaps      = require("lumina.ui.taps")
 local LuminaWidgets   = require("lumina.ui.widgets")
 local OptionSheet     = require("lumina.ui.option_sheet")
+local Charts          = require("lumina.ui.charts")
 local Rounded         = require("lumina.ui.rounded")
 local ShareImage      = require("lumina.ui.share_image")
 local Review          = require("lumina.data.review")
@@ -193,7 +194,7 @@ end
 -- A thin rounded progress bar: a grey track and a black fill.
 local function progressBar(w, h, frac)
     local track = FrameContainer:new{
-        bordersize = 0, padding = 0, radius = math.floor(h / 2), background = LINE,
+        bordersize = 0, padding = 0, radius = math.floor(h / 2), background = Blitbuffer.Color8(0xC4),
         block(w, h),
     }
     if frac <= 0 then return track end
@@ -387,17 +388,7 @@ end
 -- Nothing to show yet: one calm card that says so.
 
 -- 5 h 12 min, 42 min, 3 h, "< 1 min"
-local function durationText(seconds)
-    seconds = math.floor((tonumber(seconds) or 0) + 0.5)
-    if seconds <= 0 then return string.format(_("%d min"), 0) end
-    if seconds < 60 then return _("< 1 min") end
-    local h = math.floor(seconds / 3600)
-    local m = math.floor((seconds % 3600) / 60 + 0.5)
-    if m == 60 then h, m = h + 1, 0 end
-    if h == 0 then return string.format(_("%d min"), m) end
-    if m == 0 then return string.format(_("%d h"), h) end
-    return string.format(_("%d h %d min"), h, m)
-end
+local durationText = LuminaDates.duration
 
 -- the time one page takes: in seconds when it is under a minute
 local function perPageText(seconds)
@@ -493,51 +484,21 @@ end
 local function weekCard(days, w, bar_h, M, sel, footer)
     local card_pad = U(M.card_pad)
     local inner = w - 2 * card_pad
-    local col_w = math.floor(inner / #days)
-    local bar_w = math.max(U(10), math.min(U(28), math.floor(col_w * 0.42)))
-    local most, total, pages = 0, 0, 0
+    local total, pages = 0, 0
     for _i, d in ipairs(days) do
-        most = math.max(most, d.seconds)
         total = total + d.seconds
         pages = pages + (d.pages or 0)
     end
-    local dot_h = U(6)
     local label_gap = U(6)
     local cap_face = LuminaWidgets.secondaryFace(13)
     local probe = TextWidget:new{ text = "M", face = cap_face }
     local label_h = probe:getSize().h
     pcall(function() probe:free() end)
 
-    local cols = HorizontalGroup:new{ align = "top" }
-    for i, d in ipairs(days) do
-        -- black: the tapped day, or today while no day is tapped
-        local black = (sel ~= nil and i == sel) or (sel == nil and d.today)
-        -- with a day tapped, the other bars step back to the light grey
-        local quiet = (sel ~= nil) and LINE or LuminaWidgets.subtitleColor()
-        local h, color = dot_h, black and BLACK or LINE
-        if d.seconds > 0 and most > 0 then
-            h = math.max(dot_h, math.floor(bar_h * d.seconds / most))
-            color = black and BLACK or quiet
-        end
-        local bar = FrameContainer:new{
-            bordersize = 0, padding = 0, radius = math.min(math.floor(bar_w / 2), math.floor(h / 2)),
-            background = color, block(bar_w, h),
-        }
-        local label = TextWidget:new{
-            text = d.label, face = cap_face, bold = black,
-            fgcolor = black and BLACK or LuminaWidgets.subtitleColor(), max_width = col_w,
-        }
-        cols[#cols + 1] = CenterContainer:new{
-            dimen = Geom:new{ w = col_w, h = bar_h + label_gap + label_h },
-            VerticalGroup:new{
-                align = "center",
-                VerticalSpan:new{ width = bar_h - h },
-                bar,
-                VerticalSpan:new{ width = label_gap },
-                label,
-            },
-        }
-    end
+    -- black: the tapped day, or today while no day is tapped
+    local items = {}
+    for i, d in ipairs(days) do items[i] = { seconds = d.seconds, label = d.label, strong = sel == i or (sel == nil and d.today) } end
+    local cols, col_w = Charts.bars(inner, bar_h + label_gap + label_h, { items = items, numbers = bar_h >= U(44) })
 
     local caption_text, value_text = _("Last 7 days"), durationText(total)
     local day = sel and days[sel]

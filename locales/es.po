@@ -281,7 +281,7 @@ msgid "On hold"
 msgstr "En pausa"
 
 msgid "Finished"
-msgstr "Terminado"
+msgstr "Leído"
 
 msgid "%d%% read"
 msgstr "%d%% leído"
@@ -1088,7 +1088,7 @@ msgid "Shelves"
 msgstr "Estantes"
 
 msgid "The chips along the top of Home: their order, which are on, and folder chips."
-msgstr "Las etiquetas de la parte superior del Inicio: su orden, cuáles están activas y las etiquetas de carpetas."
+msgstr "Las pestañas de la parte superior del Inicio: su orden, cuáles están activas y las pestañas de carpetas."
 
 msgid "Library options"
 msgstr "Opciones de la biblioteca"
@@ -1196,16 +1196,16 @@ msgid "Check for updates"
 msgstr "Buscar actualizaciones"
 
 msgid "Chips"
-msgstr "Etiquetas"
+msgstr "Pestañas"
 
 msgid "Add a chip"
-msgstr "Añadir una etiqueta"
+msgstr "Añadir una pestaña"
 
 msgid "A chip for one folder of your books, or for one collection. The chip takes its name."
-msgstr "Una etiqueta para una carpeta de tus libros o para una colección. La etiqueta toma su nombre."
+msgstr "Una pestaña para una carpeta de tus libros o para una colección. La pestaña toma su nombre."
 
 msgid "Maximum of %d chips on. Turn one off first."
-msgstr "Máximo de %d etiquetas activas. Desactiva una primero."
+msgstr "Máximo de %d pestañas activas. Desactiva una primero."
 
 msgid "Shelf boards"
 msgstr "Tablas de los estantes"
@@ -1220,16 +1220,16 @@ msgid "List the Favorites collection here, on Home. Off: it is hidden from this 
 msgstr "Muestra la colección Favoritos aquí, en el Inicio. Desactivado: queda oculta en estas Colecciones. La biblioteca tiene su propio interruptor en Opciones de la biblioteca > Pestañas > Colecciones."
 
 msgid "Chip"
-msgstr "Etiqueta"
+msgstr "Pestaña"
 
 msgid "Remove chip"
-msgstr "Quitar etiqueta"
+msgstr "Quitar pestaña"
 
 msgid "Takes this folder's chip off the shelves. The folder and its books stay."
-msgstr "Quita la etiqueta de esta carpeta de los estantes. La carpeta y sus libros se conservan."
+msgstr "Quita la pestaña de esta carpeta de los estantes. La carpeta y sus libros se conservan."
 
 msgid "Takes this collection's chip off the shelves. The collection and its books stay."
-msgstr "Quita la etiqueta de esta colección de los estantes. La colección y sus libros se conservan."
+msgstr "Quita la pestaña de esta colección de los estantes. La colección y sus libros se conservan."
 
 msgid "Remove \"%s\" from the shelves?"
 msgstr "¿Quitar «%s» de los estantes?"
@@ -1238,10 +1238,10 @@ msgid "Folders"
 msgstr "Carpetas"
 
 msgid "Adds a chip with this collection's name, showing its books."
-msgstr "Añade una etiqueta con el nombre de esta colección que muestra sus libros."
+msgstr "Añade una pestaña con el nombre de esta colección que muestra sus libros."
 
 msgid "That collection already has a chip."
-msgstr "Esa colección ya tiene una etiqueta."
+msgstr "Esa colección ya tiene una pestaña."
 
 msgid "No collections to add."
 msgstr "No hay colecciones para añadir."
@@ -1250,13 +1250,13 @@ msgid "This folder"
 msgstr "Esta carpeta"
 
 msgid "Add this folder as a chip"
-msgstr "Añadir esta carpeta como etiqueta"
+msgstr "Añadir esta carpeta como pestaña"
 
 msgid "Adds a chip with this folder's name, showing the books under it."
-msgstr "Añade una etiqueta con el nombre de esta carpeta que muestra los libros que contiene."
+msgstr "Añade una pestaña con el nombre de esta carpeta que muestra los libros que contiene."
 
 msgid "That folder already has a chip."
-msgstr "Esa carpeta ya tiene una etiqueta."
+msgstr "Esa carpeta ya tiene una pestaña."
 
 msgid "Lumina failed to restart."
 msgstr "Lumina no pudo reiniciarse."
@@ -1265,7 +1265,7 @@ msgid "At least one tab must stay on."
 msgstr "Al menos una pestaña debe quedar activada."
 
 msgid "At least one chip must stay on."
-msgstr "Al menos una etiqueta debe quedar activada."
+msgstr "Al menos una pestaña debe quedar activada."
 
 msgid "Closing the book…"
 msgstr "Cerrando el libro…"
@@ -1814,7 +1814,7 @@ msgid "Primary: most of the text. Secondary: the details, like notes, values and
 msgstr "Principal: la mayoría de los textos. Secundaria: los detalles, como notas, valores y encabezados de sección."
 
 msgid "Most of the text: titles, rows, menus, buttons, tabs, chips, names and the status bar."
-msgstr "La mayoría de los textos: títulos, filas, menús, botones, pestañas, chips, nombres y la barra de estado."
+msgstr "La mayoría de los textos: títulos, filas, menús, botones, pestañas, nombres y la barra de estado."
 
 msgid "The details: authors, book counts, section headings, notes, hints, values and counters."
 msgstr "Los detalles: autores, cantidad de libros, encabezados de sección, notas, pistas, valores y contadores."
@@ -2079,13 +2079,13 @@ msgid "%d of %d"
 msgstr "%d de %d"
 
 msgid "Which actions the Actions chip of Home shows, and in what order."
-msgstr "Qué acciones muestra el chip Acciones de Inicio, y en qué orden."
+msgstr "Qué acciones muestra la pestaña Acciones de Inicio, y en qué orden."
 
 msgid "Show in Home"
 msgstr "Mostrar en Inicio"
 
 msgid "The Actions chip of Home shows this action. Off: it stays in your actions, Home does not show it."
-msgstr "El chip Acciones de Inicio muestra esta acción. Apagado: queda en tus acciones, pero Inicio no la muestra."
+msgstr "La pestaña Acciones de Inicio muestra esta acción. Apagado: queda en tus acciones, pero Inicio no la muestra."
 
 msgid "Delete action"
 msgstr "Eliminar acción"
@@ -2097,10 +2097,10 @@ msgid "Action"
 msgstr "Acción"
 
 msgid "Choose which actions the Actions chip of Home shows, and in what order."
-msgstr "Elegí qué acciones muestra el chip Acciones de Inicio, y en qué orden."
+msgstr "Elegí qué acciones muestra la pestaña Acciones de Inicio, y en qué orden."
 
 msgid "The Actions chip is off. Turn it on in Shelves to see these actions on Home."
-msgstr "El chip Acciones está apagado. Encendelo en Estantes para ver estas acciones en Inicio."
+msgstr "La pestaña Acciones está apagada. Encendela en Estantes para ver estas acciones en Inicio."
 
 msgid "No actions yet."
 msgstr "Todavía no hay acciones."
@@ -2112,7 +2112,7 @@ msgid "It is deleted for good. What it runs is not changed."
 msgstr "Se elimina para siempre. Lo que ejecuta no se modifica."
 
 msgid "Home (Chip)"
-msgstr "Inicio (Chip)"
+msgstr "Inicio (Pestaña)"
 
 msgid "Action center"
 msgstr "Centro de acciones"
@@ -2340,10 +2340,10 @@ msgid "All time"
 msgstr "Total"
 
 msgid "Books finished"
-msgstr "Libros terminados"
+msgstr "Libros leídos"
 
 msgid "Not started"
-msgstr "Sin empezar"
+msgstr "Sin leer"
 
 msgid "Week"
 msgstr "Semana"
@@ -2451,10 +2451,10 @@ msgid "Enter a number from %d to %d."
 msgstr "Escribí un número del %d al %d."
 
 msgid "Finished in %d"
-msgstr "Terminados en %d"
+msgstr "Leídos en %d"
 
 msgid "No books finished in %d yet."
-msgstr "Todavía no terminaste ningún libro en %d."
+msgstr "Todavía no leíste ningún libro en %d."
 
 msgid "%s today"
 msgstr "%s hoy"
@@ -2544,7 +2544,7 @@ msgid "Turn on the views you want and put them in order. The first one is shown 
 msgstr "Activá las vistas que quieras y ponelas en orden. La primera se abre con el Inicio; para cambiar, deslizá o tocá las flechas."
 
 msgid "The other tabs of KOReader's menu go and only the Action center stays, as with the Hide button."
-msgstr "Los otros tabs del menú de KOReader desaparecen y solo queda el Centro de acciones, como con el botón Ocultar."
+msgstr "Las otras pestañas del menú de KOReader desaparecen y solo queda el Centro de acciones, como con el botón Ocultar."
 
 msgid "Which actions the Action center shows, and in what order."
 msgstr "Qué acciones muestra el Centro de acciones, y en qué orden."
@@ -2793,7 +2793,7 @@ msgid "See highlights"
 msgstr "Ver subrayados"
 
 msgid "Mark as finished"
-msgstr "Marcar como terminado"
+msgstr "Marcar como leído"
 
 msgid "Mark as reading"
 msgstr "Marcar como leyendo"
@@ -3408,7 +3408,7 @@ msgid "Out of the queue."
 msgstr "Fuera de la cola."
 
 msgid "Finished books"
-msgstr "Terminados"
+msgstr "Leídos"
 
 msgid "Card design"
 msgstr "Diseño de las tarjetas"

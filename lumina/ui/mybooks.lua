@@ -1928,7 +1928,7 @@ end
 -- the reading state (a tag for Read / On hold, or a bar with its percentage)
 -- with the time left at its right end. At the right of the row, the "…" menu
 -- button. The file type and the size are in the book details. Exactly row_h tall.
-local TRACK, C_FILL, TAG = 0xCC, Blitbuffer.Color8(0x33), 0xDD
+local TRACK, C_FILL, TAG = 0xC4, Blitbuffer.COLOR_BLACK, 0xDD
 
 -- Rounded progress bar (same as Home's list).
 local ListBar = Widget:extend{ width = 0, height = 0, percentage = 0 }
