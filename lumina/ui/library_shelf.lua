@@ -1122,6 +1122,14 @@ function LibraryShelf:hasFolders()
     return false
 end
 
+-- The status, the kind and the language chosen inside a folder of the Home chip are for that folder, while it is open. Kept, they
+-- left the next ones with no books, and the page of the folders, where they are not to be seen, had no way to take them off.
+function LibraryShelf:showWhole()
+    if not (self.statuses.folders or self.kinds.folders or self.langs.folders) then return end
+    self.statuses.folders, self.kinds.folders, self.langs.folders = nil, nil, nil
+    self:saveFilters()
+end
+
 -- The Home chip is at its start, with one of its pages (see home_pages.lua) and not inside a folder.
 function LibraryShelf:onHomePage()
     return self:inFiles() and not self.loose and (self.path == nil or self.path == self:rootDir()) and self:homePage() ~= "files"
@@ -1254,6 +1262,7 @@ function LibraryShelf:openGroup(group)
         return
     end
     self.back_pages[self.path or ""] = self.page
+    if group.loose or group.path then self:showWhole() end
     if group.loose then  -- (the card of the books that are in no folder)
         self.loose, self.page = true, 1
     elseif group.path then  -- a folder (the selection goes on inside it)
@@ -2260,10 +2269,25 @@ end
 -- many books they hold. Grey lines separate the folder rows only.
 -- look: "rows", or the dense and the roomy ones (see book_row.lua), which are for the lists that have books.
 -- piece: only some rows, that go somewhere on a page (see recent_parts.lua), all of them: { width, row_h }.
-function LibraryShelf:buildList(entries, avail, look, piece)
+function LibraryShelf:buildList(entries, avail, look, piece, fill)
     local body_w = piece and piece.width or self.body_w
     local selecting = self:selecting()
     local line_h   = math.max(1, U(1))
+    -- Landscape: the books and the actions go in two columns (no divider between
+    -- them), and the folders keep a whole row of their own, as in one column.
+    -- A slot is one row of the page: one entry alone, or two of a kind side by side.
+    local two_cols = not piece and Screen:getWidth() > Screen:getHeight()
+    local slots = {}
+    for _i, e in ipairs(entries) do
+        local last = slots[#slots]
+        if two_cols and (e.kind == "book" or e.kind == "tile") and last and last.kind == e.kind and not last[2] then
+            last[2] = e
+        else
+            slots[#slots + 1] = { kind = e.kind, e }
+        end
+    end
+    -- (fill: when there are few, they all go on one page and share its height)
+    local few = fill and BookRow.share(look, avail, #slots, line_h)
     -- The number of rows that fits best is chosen, and the covers grow or
     -- shrink a little so those rows fill the page exactly. A row is the cover
     -- plus a margin of 8% of it above and below (about 1.16 x the cover).
@@ -2278,6 +2302,7 @@ function LibraryShelf:buildList(entries, avail, look, piece)
     rows = math.max(3, rows)
     local row_target = math.floor((avail + line_h) / rows) - line_h
     if piece then rows, row_target = #entries, piece.row_h end
+    if few and look == "rows" then rows, row_target = #slots, few end
     local thumb_h  = math.floor(row_target / 1.16)
     local margin   = math.floor((row_target - thumb_h) / 2)
     local book_w   = math.floor(thumb_h * 0.72)
@@ -2287,8 +2312,8 @@ function LibraryShelf:buildList(entries, avail, look, piece)
     local text_gap = math.floor(thumb_h * 0.15)
     local compact  = thumb_h < min_thumb   -- the title does not get a second line
     if look ~= "rows" then
-        rows = piece and #entries or BookRow.count(look, avail, line_h)
-        row_h = piece and piece.row_h or math.floor((avail + line_h) / rows) - line_h
+        rows = piece and #entries or few and #slots or BookRow.count(look, avail, line_h)
+        row_h = piece and piece.row_h or few or math.floor((avail + line_h) / rows) - line_h
         margin = BookRow.pad(look)
         thumb_h = row_h - 2 * margin
         book_w = math.floor(thumb_h * 0.72)
@@ -2301,21 +2326,8 @@ function LibraryShelf:buildList(entries, avail, look, piece)
     local card_text_w = text_w - arrow_w
     local gap      = look == "dense" and U(1) or compact and U(2) or U(4)
 
-    -- Landscape: the books and the actions go in two columns (no divider between
-    -- them), and the folders keep a whole row of their own, as in one column.
-    -- A slot is one row of the page: one entry alone, or two of a kind side by side.
-    local two_cols = not piece and Screen:getWidth() > Screen:getHeight()
     local col_gap  = U(24)
     local cell_w   = two_cols and math.floor((body_w - col_gap) / 2) or body_w
-    local slots = {}
-    for _i, e in ipairs(entries) do
-        local last = slots[#slots]
-        if two_cols and (e.kind == "book" or e.kind == "tile") and last and last.kind == e.kind and not last[2] then
-            last[2] = e
-        else
-            slots[#slots + 1] = { kind = e.kind, e }
-        end
-    end
 
     if piece then self.page = 1 end
     self.total_pages = math.max(1, math.ceil(#slots / rows))
@@ -2564,6 +2576,7 @@ end
 
 function LibraryShelf:rebuild()
     local t_all = LuminaPerf.start()
+    if self:onHomePage() and (self:homePage() ~= "folders" or self:hasFolders()) then self:showWhole() end
     self:syncView()
     self.needs_tap_registration = true
 
@@ -2588,7 +2601,9 @@ function LibraryShelf:rebuild()
     if empty then
         self.page_items, self.page_kinds, self.item_rects, self.total_pages = {}, {}, {}, 1
         local msg = _("Nothing here yet")
-        if self.tab == "folders" then
+        if self.lang or self.status or self.kind then
+            msg = _("No books match this filter.")
+        elseif self.tab == "folders" then
             msg = _("No books in this folder.")
         elseif self.tab == "recents" then
             msg = (self.lang or self.parts or self.kind) and msg or _("The books you open show here.")
@@ -2619,7 +2634,7 @@ function LibraryShelf:rebuild()
     else
         local function draw(list, room)
             if layoutFor(self:layoutKey()) == "list" then
-                return self:buildList(list, room, kind ~= "actions" and BookRow.look() or "rows")
+                return self:buildList(list, room, kind ~= "actions" and BookRow.look() or "rows", nil, kind == "mixed")
             end
             return self:buildShelves(list, room)
         end

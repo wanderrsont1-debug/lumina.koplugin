@@ -121,4 +121,10 @@ end
 lines = {}
 BookRow.group("dense", { w = 400, h = 54, name = "Emma", files = { "a" }, progress = P })
 assert(#lines == 1 and lines[1].p == P and not lines[1].short, "one line")
+-- A few rows share the page: as high as it lets them, up to what looks well; and one page less when they nearly fit.
+scale = 1
+assert(BookRow.share("dense", 519, 5, 1) == 103, "five fill the page")
+assert(BookRow.share("dense", 519, 2, 1) == 104 and BookRow.share("roomy", 519, 1, 1) == 210, "no higher than looks well")
+assert(BookRow.share("rows", 519, 5, 1) == 103 and BookRow.share("rows", 519, 6, 1) == nil, "too many: as always, by pages")
+assert(BookRow.share("dense", 519, 0, 1) == nil, "none")
 print("ok")

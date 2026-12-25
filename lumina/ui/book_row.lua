@@ -12,6 +12,8 @@
 --   BookRow.look()                   the one that was chosen
 --   BookRow.pad(look)                what is left free over and under the cover
 --   BookRow.count(look, room, line)  how many fit in `room` px, with a line of `line` px between them
+--   BookRow.share(look, room, n, line)  the height of each of `n` rows that fill `room` px, no taller than looks well; nil when
+--                                    they are too many for one page
 --   BookRow.least(look)              the least a row can be, for its text (the usual ones: 0, they have a size of their own)
 --   BookRow.STATE_W                  dp for the bar and the percentage of a dense row
 --   BookRow.text(look, o)            the text, o.w x o.h. o: title; author, a function that gives its line, no wider
@@ -46,6 +48,8 @@ local BookRow = { STATE_W = 94 }
 -- dp of a row, with room for its text; and the least a roomy one shrinks to, to fit one more
 local ROW = { dense = 54, roomy = 172 }
 local PAD = { dense = 4, roomy = 9 }
+-- dp, the least and the most a row can be when a few of them share the page
+local SHARE = { dense = { 54, 104 }, rows = { 100, 150 }, roomy = { 140, 210 } }
 
 function BookRow.look() return LuminaPrefs.choice("list_look") end
 
@@ -78,6 +82,13 @@ function BookRow.count(look, room, line)
     if look == "dense" then return max(1, floor((room + line) / (max(U(ROW.dense), least) + line))) end
     local n = floor((room + line) / (U(ROW.roomy) + line) + 0.5)
     return max(1, min(n, floor((room + line) / (least + line))))
+end
+
+function BookRow.share(look, room, n, line)
+    if n < 1 then return nil end
+    local h, size = floor((room + line) / n) - line, SHARE[look] or SHARE.rows
+    if h < max(U(size[1]), BookRow.least(look)) then return nil end
+    return min(h, U(size[2]))
 end
 
 local function dense(o)

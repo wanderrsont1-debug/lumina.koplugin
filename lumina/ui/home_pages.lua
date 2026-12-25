@@ -228,6 +228,22 @@ function Frame:empty(title, text, others)
     end
 end
 
+-- Cards that share the page: how many across and down, and their size, so that the most of the `n` there are show, and the
+-- larger of two that show as many. o: most, how many across at the most; least, the least they can be high; height(w), how
+-- high they look well with that width.
+function HomePages.fill(width, room, gap, n, o)
+    local down = max(1, floor((room + gap) / (o.least + gap)))
+    local best, cols, rows, w, h = nil, nil, nil, nil, nil
+    for c = o.most, 2, -1 do
+        local r = min(down, ceil(n / c))
+        local cw = floor((width - (c - 1) * gap) / c)
+        local ch = min(floor((room + gap) / r) - gap, floor(o.height(cw)))
+        local score = min(n, c * r) * 1e9 + cw * ch
+        if not best or score > best then best, cols, rows, w, h = score, c, r, cw, ch end
+    end
+    return cols, rows, w, h
+end
+
 -- ── The page ──
 function HomePages.build(shelf, content, avail, list, draw)
     local id = LuminaPrefs.choice("home_folders")

@@ -105,6 +105,8 @@ function LuminaLibrary.scan()
     local t = LuminaPerf.start()
     local books, dirs, sdr, dir_count = {}, {}, {}, 0
     local home = G_reader_settings and G_reader_settings:readSetting("home_dir")
+    -- (saved with a "/" at its end, it would give "books//Author/...", which is in none of the folders)
+    if type(home) == "string" and #home > 1 then home = home:gsub("(.)/+$", "%1") end
 
     if home and lfs.attributes(home, "mode") == "directory" then
         local function walk(dir, depth)

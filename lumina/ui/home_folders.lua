@@ -17,10 +17,11 @@ local floor, ceil, max, min = math.floor, math.ceil, math.max, math.min
 local function U(n) return Screen:scaleBySize(n) end
 
 local GAP = 8                             -- dp, between two cards
-local CARD_W, CARD_H, CARD_MAX = 125, 160, 250    -- dp, the large cards: no narrower or lower than this, and no taller
+local CARD_W, CARD_H = 125, 160           -- dp, the large cards: no narrower and no lower than this
 local LOW_W, LOW_H, LOW_MAX = 168, 82, 118        -- dp, the ones with the text beside
 
 local HomeFolders = {}
+local HomePages = require("lumina.ui.home_pages")
 
 local function count(folder)
     local total = #folder.files
@@ -32,14 +33,21 @@ local function count(folder)
     return read == total and _("All read") or string.format(_("%d of %d read"), read, total)
 end
 
+-- In a large card: the height of the first cover, and the height of the card with which it is as large as its width lets it.
+-- (There is always room for two lines of name, so the ones of a row start level.)
+local PAD = 11
+local function cover(f, w, h)
+    local words = 2 * ceil(1.1 * LuminaWidgets.titleFace(15).size) + f:lineHeight(12) + U(4)
+    local most = floor((w - 2 * U(PAD)) / 1.4 * 1.5)
+    return max(U(30), min(h - 2 * U(PAD) - words, most)), most + 2 * U(PAD) + words
+end
+
 local function large(f, folder, x, y, w, h)
-    local pad = U(11)
+    local pad = U(PAD)
     local inner = w - 2 * pad
     f.page:box(x, y, w, h, 0xEE, U(12))
     local name, name_h = f:lines(folder.name, 15, inner, 2, { title = true, bold = true, tile = true })
-    -- (always with room for two lines, so the names of a row start level)
-    local words = 2 * ceil(1.1 * LuminaWidgets.titleFace(15).size) + f:lineHeight(12) + U(4)
-    local ch = max(U(30), min(h - 2 * pad - words, floor(inner / 1.4 * 1.5)))
+    local ch = cover(f, w, h)
     local cw = floor(ch / 1.5)
     local step = floor((inner - cw) / 2)
     for k = min(3, #folder.files), 1, -1 do
@@ -94,21 +102,28 @@ function HomeFolders.draw(f, content)
     local gap, room = U(GAP), f.h - top
     local total = #cards
     -- the large ones, if all of them fit
-    local card, cols, rows, h = large, nil, max(1, floor((room + gap) / (U(CARD_H) + gap))), nil
+    local card, cols, _w, rows, h = large, nil, nil, max(1, floor((room + gap) / (U(CARD_H) + gap))), nil
     local most = max(3, floor((f.w + gap) / (U(CARD_W) + gap)))
     if total <= rows * most then
-        cols = max(min(3, most), ceil(total / rows))
-        rows = ceil(total / cols)
-        h = min(U(CARD_MAX), floor((room + gap) / rows) - gap)
+        -- as many across as fill the page best, with large covers
+        local best, limit = 0, rows
+        for c = 2, most do
+            local r = ceil(total / c)
+            if r <= limit then
+                local cw = floor((f.w - (c - 1) * gap) / c)
+                local _ch, natural = cover(f, cw, 0)
+                local card_h = min(natural, floor((room + gap) / r) - gap)
+                local score = total * cw * card_h * math.sqrt((cover(f, cw, card_h)))
+                if score > best then best, cols, rows, h = score, c, r, card_h end
+            end
+        end
     else
         card = low
-        cols = max(2, floor((f.w + gap) / (U(LOW_W) + gap)))
-        rows = max(1, floor((room + gap) / (U(LOW_H) + gap)))
-        if total <= cols * rows then rows = ceil(total / cols) end
-        h = min(U(LOW_MAX), floor((room + gap) / rows) - gap)
+        -- (no higher than what leaves the name some width beside the covers)
+        cols, rows, _w, h = HomePages.fill(f.w, room, gap, total, { most = max(2, floor((f.w + gap) / (U(LOW_W) + gap))), least = U(LOW_H),
+            height = function(w) return min(U(LOW_MAX), w * 0.6) end })
     end
     local w = floor((f.w - (cols - 1) * gap) / cols)
-    if card == low then h = min(h, floor(w * 0.6)) end      -- (or the covers would leave no width for the name)
     local from = (f:turn(ceil(total / (cols * rows))) - 1) * cols * rows
     for i = 1, min(cols * rows, total - from) do
         local x, y = (i - 1) % cols * (w + gap), top + floor((i - 1) / cols) * (h + gap)
