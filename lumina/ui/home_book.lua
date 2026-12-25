@@ -22,6 +22,7 @@
 --   line       [cover]  Title  42%    the same for the top of Home in one line (home_strip.lua)
 --                       [==---]
 --
+-- (half: the classic one; the new one is in home_fresh.lua)
 -- HomeBook.build(shape, o) returns the widget and the rects for home.lua's taps (screen coordinates); `o` is
 -- the one of HomeCurrent.build. hits.whole: a tap where there is no button opens the book too (else its
 -- details). When the book is finished and its series goes on (o.next_title), the button, or the card when it
@@ -38,6 +39,7 @@ local _               = require("lumina.i18n")
 local CoverColor      = require("lumina.data.cover_color")
 local HomeCurrent     = require("lumina.ui.home_current")
 local Kit             = require("lumina.ui.home_kit")
+local Fresh           = require("lumina.ui.home_fresh")
 local LuminaDates     = require("lumina.data.dates")
 local LuminaWidgets   = require("lumina.ui.widgets")
 local Rounded         = require("lumina.ui.rounded")
@@ -256,6 +258,9 @@ end
 
 local SHAPES = { compact = compact, showcase = showcase, half = half }
 
-function HomeBook.build(shape, o) return SHAPES[shape](o) end
+function HomeBook.build(shape, o)
+    if shape == "half" and Fresh.on() then return Fresh.book(o) end
+    return SHAPES[shape](o)
+end
 
 return HomeBook

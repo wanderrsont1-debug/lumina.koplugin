@@ -27,6 +27,15 @@ assert(top({ home_top = "clock" }) == "clock", "the clock stays")
 assert(top(items("+current", "+recent", "+goal", "-clock")) == "current,goal", "recent goes, the others stay in order")
 assert(top(items("+goal", "+recent", "-current")) == "goal", "what was off stays off")
 assert(top(items("+recent", "-clock", "-goal", "-current")) == "current", "only recent was on: the current book")
+-- The views that came later are in the list, turned off, whatever was saved.
+data = { lumina_settings = items("+goal", "-current") }
+local list = Prefs.homeTopList()
+assert(#list == 9 and list[7].id == "finish" and list[8].id == "year" and list[9].id == "next", "at the end")
+assert(not (list[7].enabled or list[8].enabled or list[9].enabled) and not Prefs.homeTopHas("next"), "and off")
+assert(Prefs.setHomeTopEnabled("next", true) and Prefs.homeTopHas("next") and Prefs.homeTopHas("goal"), "turned on")
+Prefs.set("home_top_show", false)
+assert(not Prefs.homeTopHas("next"), "with no top there are none")
+top(items("+current"))
 assert(Prefs.setHomeTopEnabled("current", false) == false, "the last one cannot be turned off")
 
 local function chips(saved)

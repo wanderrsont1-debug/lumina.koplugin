@@ -351,6 +351,32 @@ local function pagesSince(conn, from, to)
     return PAGES:format((when:gsub("start_time", "s.start_time")))
 end
 
+-- The days a book was read, by its partial md5, the first one first: { { ts = os.time (noon), seconds, part } }, `part` how
+-- far in the book the last page of that day was (0 to 1; nil when it cannot be told). {} when there is nothing.
+function LuminaStats.bookDays(md5)
+    if type(md5) ~= "string" or not md5:match("^%x+$") then return {} end
+    local r = query("days:" .. md5, function(conn)
+        local real = timeTable(conn) == "page_stat_data"
+        -- (with one MAX in the query, SQLite takes `page` from the row that has it: the last one of the day)
+        local rows = conn:exec(string.format("SELECT date(start_time, 'unixepoch', 'localtime') AS d, SUM(duration), page, %s, MAX(start_time)"
+            .. " FROM %s WHERE id_book IN (SELECT id FROM book WHERE md5 = '%s') GROUP BY d ORDER BY d;",
+            real and "total_pages" or "0", timeTable(conn), md5))
+        local out = {}
+        for i, d in ipairs(rows and rows[1] or {}) do
+            local y, m, dd = tostring(d):match("^(%d+)-(%d+)-(%d+)$")
+            local seconds, page, total = tonumber(rows[2][i]) or 0, tonumber(rows[3][i]), tonumber(rows[4][i]) or 0
+            if y and seconds > 0 then
+                out[#out + 1] = {
+                    ts = os.time{ year = tonumber(y), month = tonumber(m), day = tonumber(dd), hour = 12 }, seconds = seconds,
+                    part = page and total > 0 and math.min(1, page / total) or nil,
+                }
+            end
+        end
+        return out
+    end)
+    return r and r.value or {}
+end
+
 -- Seconds read in the last `days` days, today included; nil when there are no statistics. (By the index of the times,
 -- so it is quick: it does not need the pass below.)
 function LuminaStats.secondsSince(days)

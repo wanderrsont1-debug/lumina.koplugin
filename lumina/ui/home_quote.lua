@@ -27,6 +27,7 @@ local LuminaPrefs     = require("lumina.data.prefs")
 local LuminaWidgets   = require("lumina.ui.widgets")
 local Rounded         = require("lumina.ui.rounded")
 local Kit             = require("lumina.ui.home_kit")
+local Fresh           = require("lumina.ui.home_fresh")
 
 local U = Kit.U
 local PANEL = Kit.PANEL
@@ -135,6 +136,7 @@ local function withCover(o)
 end
 
 function HomeQuote.build(o)
+    if Fresh.on() then return Fresh.quote(o) end
     -- On a very low card (the screen held sideways) the marks of the views go beside the sentence, not over it:
     -- that is one more line.
     if o.pager_w and o.h < U(100) and o.w > U(420) then

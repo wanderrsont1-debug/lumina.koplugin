@@ -33,6 +33,7 @@ local LuminaPrefs     = require("lumina.data.prefs")
 local LuminaWidgets   = require("lumina.ui.widgets")
 local ClockDial       = require("lumina.ui.clock_dial")
 local Kit             = require("lumina.ui.home_kit")
+local Fresh           = require("lumina.ui.home_fresh")
 local Literary        = require("lumina.data.literary")
 local QuoteLayout     = require("lumina.ui.quote_layout")
 
@@ -86,6 +87,8 @@ end
 local function dateText(pattern, t)
     return (LuminaClock.expand(pattern, t):gsub(" de (%u)", function(c) return " de " .. c:lower() end))
 end
+
+HomeClock.dateText = dateText
 
 local function free(...)
     for _i, w in ipairs({ ... }) do w:free() end
@@ -183,7 +186,7 @@ local function withQuote(W, H, now)
         TextWidget:new{ text = dateText(_("%B %e"), now), face = LuminaWidgets.secondaryFace(15), max_width = left_w },
     }
     local left
-    if LuminaPrefs.choice("clock_look") == "analog" then
+    if LuminaPrefs.choice("clock_look") == "analog" and not Fresh.on() then
         left = dialOver(left_w, H, now, day)
     else
         local time, top, digits = timeWidget(now, 60, left_w)
@@ -229,10 +232,11 @@ function HomeClock.signature()
     }, "|")
 end
 
--- Options (o): w, h (the size of the card), now (default: now).
+-- Options (o): w, h (the size of the card), now (default: now), pad (the free space over and under it).
 function HomeClock.build(o)
     -- (beside another card there is no room for the line from a book)
     local card = LuminaPrefs.get("clock_quote") == true and o.w >= U(420) and withQuote
+        or Fresh.on() and function() return Fresh.clock(o) end
         or LuminaPrefs.choice("clock_look") == "analog" and withHands or plain
     return LuminaWidgets.fixed(o.w, o.h, card(o.w, o.h, o.now or os.time()))
 end

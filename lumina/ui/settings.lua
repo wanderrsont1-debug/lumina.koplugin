@@ -90,6 +90,7 @@ local BATTERY_LABELS = { fill = _("Fill"), percent = _("Percentage") }
 local HOME_TOP_LABELS = {
     current = _("Current book"), goal = _("Daily goal"), quote = _("Highlight of the day"),
     week = _("Your week"), calendar = _("Reading calendar"), clock = _("Clock"),
+    finish = _("End of the book"), year = _("Books of the year"), next = _("Read next"),
 }
 -- The choices of how the top of Home and the two bars look: { setting, what it is called, its explanation, { id, name, under it } }
 -- (card: their drawings are a card, not a whole Home)
@@ -100,6 +101,12 @@ local LOOKS = {
         { "one", _("One view at a time"), _("Swipe it or tap its arrows to see the others") },
         { "pair", _("Two views side by side"), _("The views you turned on, two by two") },
         { "strip", _("In one line"), _("The first two views, short; more room for the shelves") },
+    },
+    top_look = {
+        title = _("Card design"), icon = "palette.svg", card = true,
+        desc = _("How the cards of the views are drawn."),
+        { "fresh", _("New"), _("What matters large, the details around it") },
+        { "classic", _("Classic"), _("As they were before, with a choice of drawing for each card") },
     },
     current_layout = {
         title = _("Current book"), icon = "book-open-text.svg",
@@ -1502,14 +1509,22 @@ function LuminaSettings:getPageDefinition(page_id)
         -- Only the choices that change something: the ones of the views that are on. The card of the current
         -- book has other shapes when it is alone, and the compact one has its own button; in one line every
         -- view has a drawing of its own.
-        local looks, on = { "home_top_layout" }, {}
-        for _i, entry in ipairs(list) do on[entry.id] = entry.enabled end
-        if layout == "one" and on.current then
-            looks[2] = "current_layout"
-            if LuminaPrefs.choice("current_layout") ~= "compact" then looks[3] = "current_buttons" end
+        local looks, on, count = { "home_top_layout" }, {}, 0
+        for _i, entry in ipairs(list) do
+            on[entry.id] = entry.enabled
+            count = count + (entry.enabled and 1 or 0)
         end
-        for _i, id in ipairs(layout ~= "strip" and { "goal", "quote", "week", "calendar", "clock" } or {}) do
-            if on[id] then looks[#looks + 1] = id .. "_look" end
+        local drawn = {}      -- (the views with more than one drawing)
+        for _i, id in ipairs({ "goal", "quote", "week", "calendar", "clock" }) do
+            if on[id] then drawn[#drawn + 1] = id .. "_look" end
+        end
+        if layout ~= "strip" and (count > 1 or #drawn > 0) then looks[2] = "top_look" end
+        if layout == "one" and on.current then
+            looks[#looks + 1] = "current_layout"
+            if LuminaPrefs.choice("current_layout") ~= "compact" then looks[#looks + 1] = "current_buttons" end
+        end
+        if layout ~= "strip" and LuminaPrefs.choice("top_look") == "classic" then
+            for _i, name in ipairs(drawn) do looks[#looks + 1] = name end
         end
         for _i, name in ipairs(looks) do
             items[#items + 1] = lookRow(name)
@@ -1532,6 +1547,10 @@ function LuminaSettings:getPageDefinition(page_id)
         items[#items + 1] = {
             kind = "note", lines = 3,
             text = _("The highlight of the day shows when a book you have opened has a highlighted sentence."),
+        }
+        items[#items + 1] = {
+            kind = "note", lines = 3,
+            text = _("Read next is the first book of your To be read collection that you have not begun. When there is none, a suggestion: the next volume of a series, or a new book."),
         }
         items[#items + 1] = { section = _("Clock") }
         items[#items + 1] = {

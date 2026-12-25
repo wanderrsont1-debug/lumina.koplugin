@@ -29,6 +29,7 @@ local LuminaReader    = require("lumina.ui.reader")
 local LuminaTaps      = require("lumina.ui.taps")
 local LuminaWidgets   = require("lumina.ui.widgets")
 local LibraryShelf    = require("lumina.ui.library_shelf")
+local Fresh           = require("lumina.ui.home_fresh")
 local _               = require("lumina.i18n")
 local logger          = require("logger")
 
@@ -83,6 +84,7 @@ end
 local TOP_CARDS = {
     goal = "lumina.ui.home_goal", week = "lumina.ui.home_week",
     calendar = "lumina.ui.home_calendar", quote = "lumina.ui.home_quote",
+    finish = "lumina.ui.home_finish", year = "lumina.ui.home_year", next = "lumina.ui.home_next",
 }
 
 -- The highlight of the day, or nil when there is none to show.
@@ -98,8 +100,10 @@ function LuminaHome:activeTopModes()
     local modes = {}
     for _i, id in ipairs(enabled) do
         local has = true
-        if id == "current" then
+        if id == "current" or id == "finish" then
             has = current and current.file
+        elseif id == "next" then
+            has = self:nextPick()
         elseif id == "quote" then
             has = dailyHighlight()
         end
@@ -109,6 +113,17 @@ function LuminaHome:activeTopModes()
     end
     if #modes == 0 then modes[1] = "goal" end   -- no book opened yet: the one that needs none
     return modes
+end
+
+-- The book of the "Read next" card, or nil: worked out once (it reads the library), and again when a book or the queue
+-- changes.
+function LuminaHome:nextPick()
+    local memo, revision = self.next_memo, Queue.revision()
+    if not memo or memo.revision ~= revision then
+        memo = { revision = revision, pick = require("lumina.ui.home_next").pick() }
+        self.next_memo = memo
+    end
+    return memo.pick
 end
 
 -- What the top of Home is: "none" (turned off), a "pair" of views side by side, a "strip" (one line) or,
@@ -197,6 +212,7 @@ local function bookTitles()
 end
 
 function LuminaHome:loadData()
+    self.next_memo = nil
     self.data = LuminaHomeData.getHomeData()
     self.read_stamp = self:readStamp()
     self.titles = bookTitles()
@@ -312,7 +328,8 @@ end
 
 -- Where the bands of Home are, from the top of the screen down, with the shelf showing `grid`
 -- (Settings > Covers per page; nil: the automatic one).
-local function geometry(grid)
+-- `marks`: the marks of the views go under the cards, in the middle.
+local function geometry(grid, marks)
     local shape = topShape()
     local W, H = Screen:getWidth(), Screen:getHeight()
     local bar       = LuminaMetrics.statusBar()
@@ -371,6 +388,12 @@ local function geometry(grid)
         end
     end
 
+    -- (their height is taken from the cards, so the shelves are where they are without them)
+    if marks and read_h > 0 then
+        local room = Screen:scaleBySize(LuminaMetrics.isLandscape() and 7 or 12)
+        read_h, shelf_gap = read_h - room, shelf_gap + room
+    end
+
     local y_read  = margin_top + status_h + status_gap
     local y_lib   = y_read + read_h + shelf_gap
     return {
@@ -379,9 +402,12 @@ local function geometry(grid)
     }
 end
 
+-- Were the marks of the views under the cards the last time Home was built?
+local marks_under = false
+
 -- How a page of covers comes out with that grid (see ui/grid_picker.lua).
 function LuminaHome.measureGrid(grid)
-    local G = geometry(grid)
+    local G = geometry(grid, marks_under)
     return LibraryShelf.measureGrid(G.content_w, G.shelf_h, grid)
 end
 
@@ -394,7 +420,10 @@ function LuminaHome:build()
     local margin    = bar.margin
     local content_w = W - 2 * margin
 
-    local G = geometry(LuminaPrefs.homeGrid(LuminaMetrics.isLandscape()))
+    -- With the new drawings the marks of the views are under the cards; with the classic ones, on them.
+    local pages = self:topPages()
+    marks_under = #pages > 1 and Fresh.on()
+    local G = geometry(LuminaPrefs.homeGrid(LuminaMetrics.isLandscape()), marks_under)
     local margin_top, status_h, nav_h, read_h = G.margin_top, G.status_h, G.nav_h, G.read_h
     local status_gap, shelf_gap = G.status_gap, G.shelf_gap
     local y_read, y_lib, shelf_h = G.y_read, G.y_lib, G.shelf_h
@@ -410,7 +439,6 @@ function LuminaHome:build()
     local hdr_top    = Screen:scaleBySize(8)
 
     local current = data.reading and data.reading[1]
-    local pages = self:topPages()
     self.top_index = math.max(1, math.min(self.top_index or 1, #pages))
     local modes = pages[self.top_index] or {}
     -- The marks of the Top of Home modes (one per mode) sit inside the top of
@@ -419,7 +447,7 @@ function LuminaHome:build()
     self._lumina_top_dots = nil
     local pager, pager_w, pager_h
     if #pages > 1 then
-        pager = LuminaWidgets.topPager(#pages, self.top_index)
+        pager = LuminaWidgets.topPager(#pages, self.top_index, marks_under)
         local ps = pager:getSize()
         pager_w, pager_h = ps.w, ps.h
     end
@@ -464,7 +492,7 @@ function LuminaHome:build()
     -- corner of the block.
     local pager_y = pager and hdr_top + math.max(0, math.floor((hdr_h - pager_h) / 2)) or 0
     -- how far down the marks of the views come, inside a card
-    local clear = pager and math.max(0, hdr_top + math.floor((hdr_h + pager_h) / 2) - pad_y) or 0
+    local clear = pager and not marks_under and math.max(0, hdr_top + math.floor((hdr_h + pager_h) / 2) - pad_y) or 0
 
     -- One view on a grey block of its own, `w` wide and `x` from the margin. `marks`: the pager is on it.
     local zones = {}      -- where each view is, for the taps: { mode, x, w } from the margin
@@ -472,11 +500,11 @@ function LuminaHome:build()
         -- where the inside of the block starts, and its size (the clock keeps its own space above and below)
         local L = {
             x = margin + x + pad, w = w - 2 * pad, y = y_read + pad_y, h = read_h - 2 * pad_y,
-            clear = marks and clear or 0, pager_w = marks and pager_w or nil,
+            clear = marks and clear or 0, pager_w = marks and not marks_under and pager_w or nil,
         }
         local card
         if mode == "clock" then
-            L.y, L.h = y_read, read_h
+            L.y, L.h, L.pad = y_read, read_h, pad_y
             card = self:buildClockCard(L)
         elseif TOP_CARDS[mode] then
             card = self:buildTopCard(mode, L)
@@ -485,14 +513,14 @@ function LuminaHome:build()
         end
         card.overlap_offset = { pad, L.y - y_read }
         local inside = OverlapGroup:new{ dimen = Geom:new{ w = w, h = read_h }, card }
-        if marks then
+        if marks and not marks_under then
             pager.overlap_offset = { w - pad - pager_w, pager_y }
             inside[2] = pager
         end
         zones[#zones + 1] = { mode = mode, x = x, w = w }
         return Panel:new{
             width = w, height = read_h, child = inside,
-            dark = mode == "quote" and LuminaPrefs.choice("quote_look") == "black",
+            dark = mode == "quote" and LuminaPrefs.choice("quote_look") == "black" and not Fresh.on(),
         }
     end
 
@@ -514,6 +542,13 @@ function LuminaHome:build()
         top_widget = block(modes[1], 0, content_w, G.shape == "pair" and "cover" or G.shape, pager ~= nil)
     end
 
+    -- Under the cards: the space to the shelf, with the marks in it.
+    local under_top = VerticalSpan:new{ width = shelf_gap }
+    if marks_under then
+        pager.overlap_offset = { math.floor((content_w - pager_w) / 2), math.floor((shelf_gap - pager_h) / 2) }
+        under_top = OverlapGroup:new{ dimen = Geom:new{ w = content_w, h = shelf_gap }, pager }
+    end
+
     local body = FrameContainer:new{
         width = W, bordersize = 0, padding = margin, padding_top = margin_top, padding_bottom = 0,
         VerticalGroup:new{
@@ -521,7 +556,7 @@ function LuminaHome:build()
             LuminaWidgets.sharedStatusBar(self),
             VerticalSpan:new{ width = status_gap },
             top_widget or VerticalSpan:new{ width = 0 },
-            VerticalSpan:new{ width = shelf_gap },
+            under_top,
             self.library_shelf,
         },
     }
@@ -534,7 +569,13 @@ function LuminaHome:build()
     -- zone KOReader asks first is not something to count on.
     local reach = Screen:scaleBySize(18)
     local zx, zy, zw, zh, mid
-    if pager then
+    if marks_under then      -- (the space under the cards, and a little of them)
+        reach = Screen:scaleBySize(36)
+        zx, zw = margin + math.floor((content_w - pager_w) / 2) - reach, pager_w + 2 * reach
+        zy = y_read + read_h - Screen:scaleBySize(12)
+        zh = Screen:scaleBySize(12) + shelf_gap
+        mid = zx + math.floor(zw / 2)
+    elseif pager then
         zx = margin + content_w - pad - pager_w - reach
         zw = pager_w + 2 * reach
         zy = y_read + math.max(0, pager_y - Screen:scaleBySize(14))
@@ -567,6 +608,8 @@ function LuminaHome:build()
             local mode = viewAt(ges)
             local file = mode == "current" and self.card_file
                 or mode == "quote" and self.top_highlight and self.top_highlight.file
+                or mode == "finish" and current and current.file
+                or mode == "next" and self:nextPick() and self:nextPick().file
             if file then self:openBookMenu(file) end
         end)
     else
@@ -619,12 +662,18 @@ function LuminaHome:topTapped(mode, pos)
         end
     elseif mode == "quote" then
         if self.top_highlight then self:openCardDetails(self.top_highlight.file, "annotations") end
+    elseif mode == "finish" then
+        local current = self.data.reading and self.data.reading[1]
+        if current then self:openCardDetails(current.file) end
+    elseif mode == "next" then
+        local pick = self:nextPick()
+        if pick then LuminaReader.tapOpen(self, pick.file) end
     elseif TOP_CARDS[mode] then
         -- the screen of the statistics it is taken from
         UIManager:nextTick(function()
             pcall(function()
                 require("lumina.ui.general_stats").show{
-                    goals = mode == "goal" or nil,
+                    goals = mode == "goal" or mode == "year" or nil,
                     range = mode == "calendar" and "year" or nil,
                 }
             end)
@@ -725,7 +774,7 @@ function LuminaHome:buildStrip(item, modes, L)
         if mode == "current" then o.book = self:currentBook(item) end
         if TOP_CARDS[mode] then self:rememberCard(mode) end
     end
-    o.highlight = self.top_highlight
+    o.highlight, o.file, o.pick = self.top_highlight, item and item.file, self.next_memo and self.next_memo.pick
     local strip, zones, clock = require("lumina.ui.home_strip").build(o)
     self.card_hits = { whole = true }
     if clock then
@@ -739,8 +788,8 @@ end
 -- only child is swapped, so a new minute does not build the whole of Home.
 function LuminaHome:buildClockCard(L)
     local now = os.time()
-    local holder = LuminaWidgets.fixed(L.w, L.h, require("lumina.ui.home_clock").build{ w = L.w, h = L.h, now = now })
-    self:keepClock(holder, { x = L.x, y = L.y, w = L.w, h = L.h }, now)
+    local holder = LuminaWidgets.fixed(L.w, L.h, require("lumina.ui.home_clock").build{ w = L.w, h = L.h, now = now, pad = L.pad })
+    self:keepClock(holder, { x = L.x, y = L.y, w = L.w, h = L.h, pad = L.pad }, now)
     return holder
 end
 
@@ -774,8 +823,10 @@ end
 function LuminaHome:buildTopCard(mode, L)
     local Card = require(TOP_CARDS[mode])
     self:rememberCard(mode)
+    local current = self.data.reading and self.data.reading[1]
     local ok, card, pending = pcall(Card.build, {
         w = L.w, h = L.h, clear = L.clear, pager_w = L.pager_w, highlight = self.top_highlight,
+        file = current and current.file, pick = mode == "next" and self:nextPick() or nil,
     })
     if not ok or not card then
         logger.warn("Lumina: the", mode, "card of Home failed:", tostring(card))
@@ -823,7 +874,7 @@ function LuminaHome:refreshClockCard()
     if a.line then
         ok, card = pcall(HomeClock.line, now, a.w)
     else
-        ok, card = pcall(HomeClock.build, { w = a.w, h = a.h, now = now })
+        ok, card = pcall(HomeClock.build, { w = a.w, h = a.h, now = now, pad = a.pad })
     end
     if not ok or not card then return false end
     local old = self.clock_holder[1]

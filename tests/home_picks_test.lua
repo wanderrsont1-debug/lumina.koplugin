@@ -26,8 +26,8 @@ package.preload["lumina.data.chips"] = function()
     local function name() return "to be read" end
     return { collectionKey = name, ensureTbr = name }
 end
-local look = "queue"
-package.preload["lumina.data.prefs"] = function() return { choice = function() return look end } end
+local look, card = "queue", false
+package.preload["lumina.data.prefs"] = function() return { choice = function() return look end, homeTopHas = function(id) return id == "next" and card end } end
 package.preload["lumina.data.mybooks"] = function()
     return {
         getBooks = function() return books end, resolve = function(list) return list end,
@@ -51,7 +51,7 @@ end
 for _i, f in ipairs({ "a", "b", "c", "d" }) do book(f) end
 book("begun", { status = "reading", percent = 0.3 })
 check(true, Queue.on())
-look = "mixed" check(false, Queue.on()) look = "queue"
+look = "mixed" check(false, Queue.on()) card = true check(true, Queue.on()) look, card = "queue", false
 local rev = Queue.revision()
 for _i, f in ipairs({ "a", "b", "c", "d" }) do assert(Queue.takes(f) and Queue.add(f) and not Queue.takes(f)) end
 check("a b c d", table.concat(Queue.waiting(), " "))

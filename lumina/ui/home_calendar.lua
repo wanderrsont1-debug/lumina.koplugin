@@ -18,6 +18,7 @@ local LuminaDates   = require("lumina.data.dates")
 local LuminaPrefs   = require("lumina.data.prefs")
 local LuminaStats   = require("lumina.data.stats")
 local Kit           = require("lumina.ui.home_kit")
+local Fresh         = require("lumina.ui.home_fresh")
 
 local U = Kit.U
 local EDGE = Blitbuffer.Color8(0xC4)      -- a day that has not come yet, the dot of a week without reading
@@ -265,6 +266,7 @@ local function weeksCard(o, goal)
 end
 
 function HomeCalendar.build(o)
+    if Fresh.on() then return Fresh.calendar(o, goalSeconds()) end
     if not (LuminaStats.exists() and LuminaStats.hasData()) then
         return Kit.message(o.w, o.h, _("Nothing to show yet."))
     end

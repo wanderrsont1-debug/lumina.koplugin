@@ -43,6 +43,9 @@ local DRAWINGS = {
     black    = { { 4, 10, 92, 80, BLACK }, { 14, 30, 72, 8, WHITE }, { 14, 46, 60, 8, WHITE }, { 14, 66, 28, 5, MID } },
     digital  = { { 4, 10, 92, 80, PANEL }, text = "9:41", at = 0.5 },
     analog   = { { 4, 10, 92, 80, PANEL }, { 31, 21.5, 38, 57, BLACK, true }, { 34, 26, 32, 48, WHITE, true }, path = { 41, 38, 49, 49, 58, 41 } },
+    -- how the cards are drawn: what matters large, with a line over it and one under it; or as each of them was
+    fresh    = { { 4, 10, 92, 80, PANEL }, { 11, 19, 26, 5, MID }, { 73, 19, 16, 5, BLACK }, { 11, 34, 56, 24, BLACK }, { 11, 76, 24, 5, MID }, { 67, 76, 22, 5, MID } },
+    classic  = { { 4, 10, 92, 80, PANEL }, { 12, 32, 24, 36, BLACK, true }, { 16.5, 38.5, 15, 23, PANEL, true }, { 47, 28, 24, 5, MID }, { 47, 40, 34, 9, BLACK }, { 47, 56, 20, 5, MID }, { 47, 67, 28, 5, MID } },
     -- covers on a board
     same     = { { 4, 10, 92, 80, PANEL }, { 10, 20, 24, 56, MID }, { 38, 20, 24, 56, EDGE }, { 66, 20, 24, 56, MID }, { 8, 77, 84, 5, BLACK } },
     even     = { { 4, 10, 92, 80, PANEL }, { 10, 20, 19, 56, MID }, { 33, 20, 32, 56, EDGE }, { 69, 20, 21, 56, MID }, { 8, 77, 84, 5, BLACK } },

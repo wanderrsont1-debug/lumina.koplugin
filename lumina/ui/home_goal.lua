@@ -43,6 +43,7 @@ local LuminaStats     = require("lumina.data.stats")
 local LuminaWidgets   = require("lumina.ui.widgets")
 local OptionSheet     = require("lumina.ui.option_sheet")
 local Kit             = require("lumina.ui.home_kit")
+local Fresh           = require("lumina.ui.home_fresh")
 
 local BLACK = Blitbuffer.COLOR_BLACK
 
@@ -81,6 +82,7 @@ local function booksThisYear()
             done = math.max(0, tonumber(yr.finished) or 0),
             goal = goal,
             year = tonumber(yr.year) or os.date("*t").year,
+            list = yr.finished_books or {},      -- { md5, file, last }, the last one first
         }
     end)
     if ok and res then
@@ -89,6 +91,8 @@ local function booksThisYear()
     end
     return nil
 end
+
+HomeGoal.booksThisYear = booksThisYear
 
 -- The streak: the flame beside the days in bold (so the block is short and stays under the marks of the
 -- top of Home) and a small grey caption under them.
@@ -440,6 +444,10 @@ function HomeGoal.build(o)
         local wk = LuminaStats.exists() and LuminaStats.general("week", nil, 0) or nil
         if not wk or not wk.buckets or #wk.buckets == 0 then
             return messageCard(W, H, _("Nothing to show yet."))
+        end
+        if Fresh.on() then
+            local seconds, goal = today(wk)
+            return Fresh.goal(o, { seconds = seconds, goal = goal, streak = currentStreak(), books = booksThisYear() })
         end
         local look, wide = LOOKS[LuminaPrefs.choice("goal_look")], W >= U(420)
         if look then return LuminaWidgets.fixed(W, H, look[wide and 1 or 2](o, wk)) end

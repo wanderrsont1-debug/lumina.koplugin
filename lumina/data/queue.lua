@@ -4,7 +4,8 @@
 -- that was begun is not in the queue any more, but it is not taken out of the collection: that is the reader's.
 -- Builds no widgets.
 --
---   Queue.on()            is "My queue" what Home shows? (only then do the menus of the books talk about it)
+--   Queue.on()            does Home show it ("My queue" in its first tab, or the "Read next" card at its top)? Only then
+--                         do the menus of the books talk about it
 --   Queue.files()         the files of the collection that are there, in order, begun or not
 --   Queue.waiting()       the ones that were not begun: the queue
 --   Queue.place(file)     its place in the queue, or nil
@@ -23,7 +24,7 @@ local MyBooksData = require("lumina.data.mybooks")
 local Queue = {}
 local revision = 0
 
-function Queue.on() return LuminaPrefs.choice("home_folders") == "queue" end
+function Queue.on() return LuminaPrefs.choice("home_folders") == "queue" or LuminaPrefs.homeTopHas("next") end
 
 -- The path KOReader keeps in its collections: the real one, when the folder of the books is a link to another.
 function Queue.real(file)

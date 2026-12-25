@@ -16,6 +16,7 @@ local function saved(t) data = { lumina_settings = t } end
 -- Nothing chosen: Home as it always was.
 saved(nil)
 assert(Prefs.get("home_top_show") == true, "the top is there")
+assert(Prefs.choice("top_look") == "fresh", "the new drawings")
 assert(Prefs.choice("home_top_layout") == "one" and Prefs.choice("current_layout") == "cover"
     and Prefs.choice("current_buttons") == "all", "one view at a time, the cover beside the text, three buttons")
 
@@ -45,7 +46,7 @@ saved(nil)
 local seen = { [Prefs.homeTopSignature()] = true }
 for _i, c in ipairs({
     { "home_top_show", false }, { "home_top_layout", "pair" }, { "home_top_layout", "strip" },
-    { "current_layout", "compact" }, { "current_layout", "showcase" }, { "current_buttons", "read" }, { "current_buttons", "none" },
+    { "top_look", "classic" }, { "current_layout", "compact" }, { "current_layout", "showcase" }, { "current_buttons", "read" }, { "current_buttons", "none" },
     { "goal_look", "bar" }, { "goal_look", "number" }, { "week_look", "circles" }, { "week_look", "line" },
     { "calendar_look", "month" }, { "calendar_look", "weeks" },
     { "quote_look", "beside" }, { "quote_look", "black" }, { "clock_look", "analog" },
@@ -142,7 +143,7 @@ for setting, block in source:match("local LOOKS = (%b{})"):gmatch("([%w_]+) = (%
             or drawings:find("DRAWINGS%." .. id .. "%s+= {") or drawings:find("[{ ]" .. id .. " = 0%.%d+")
             or drawings:find('bar("' .. id .. '"', 1, true), "no drawing for " .. id)
     end
-    local count = { clock_look = 2, clock_place = 2, bar_icons = 2, group_look = 8, cover_look = 2,
+    local count = { top_look = 2, clock_look = 2, clock_place = 2, bar_icons = 2, group_look = 8, cover_look = 2,
         home_folders = 6, library_folders = 2, outline_look = 2 }
     assert(n == (count[setting] or 3), setting .. " has all its choices")
 end

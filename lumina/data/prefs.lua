@@ -33,6 +33,7 @@ local DEFAULTS = {
     -- How it looks (the same page of Settings; see CHOICES below for what each one can be):
     home_top_show      = true,           -- off: no top, the shelves take the whole screen
     home_top_layout    = "one",          -- one view at a time, a "pair" side by side, or a "strip" of one line
+    top_look           = "fresh",        -- how the cards of the views are drawn: "fresh", or the "classic" ones with the looks below
     current_layout     = "cover",        -- the Current book card: "cover" beside the text, "compact" or "showcase"
     current_buttons    = "all",          -- its buttons: "all" three, "read" (only Read now) or "none"
     goal_look          = "ring",         -- the Daily goal card: a "ring", a "bar" or a big "number"
@@ -99,6 +100,7 @@ local DEFAULTS = {
 -- Lumina wrote it) counts as the default.
 local CHOICES = {
     home_top_layout = { one = true, pair = true, strip = true },
+    top_look        = { fresh = true, classic = true },
     current_layout  = { cover = true, compact = true, showcase = true },
     current_buttons = { all = true, read = true, none = true },
     goal_look       = { ring = true, bar = true, number = true },
@@ -179,11 +181,12 @@ function LuminaPrefs.resetAll()
     revision = revision + 1
 end
 
--- Top of Home views: ordered list of { id = "current"|"goal"|"quote"|"week"|"calendar"|"clock", enabled = bool }.
+-- Top of Home views: ordered list of { id = one of HOME_TOP_ORDER, enabled = bool }.
 -- A view that is not in the saved list yet (a new one) is added at the end, turned off.
 -- (There was a "recent" view, the row of recent books: it is the Recent chip of the shelf now.)
-local HOME_TOP_ORDER = { "current", "goal", "quote", "week", "calendar", "clock" }
-local HOME_TOP_VALID = { current = true, goal = true, quote = true, week = true, calendar = true, clock = true }
+local HOME_TOP_ORDER = { "current", "goal", "quote", "week", "calendar", "clock", "finish", "year", "next" }
+local HOME_TOP_VALID = {}
+for _i, id in ipairs(HOME_TOP_ORDER) do HOME_TOP_VALID[id] = true end
 
 function LuminaPrefs.homeTopList()
     local t = all()
@@ -231,6 +234,15 @@ function LuminaPrefs.homeTopEnabled()
         if e.enabled then out[#out + 1] = e.id end
     end
     return out
+end
+
+-- Is this view on, and the top of Home shown?
+function LuminaPrefs.homeTopHas(id)
+    if LuminaPrefs.get("home_top_show") == false then return false end
+    for _i, e in ipairs(LuminaPrefs.homeTopList()) do
+        if e.id == id then return e.enabled end
+    end
+    return false
 end
 
 local function saveHomeTopList(list)
@@ -298,7 +310,7 @@ function LuminaPrefs.homeTopSignature()
     end
     parts[#parts + 1] = tostring(LuminaPrefs.get("home_top_show"))
     for _i, name in ipairs({
-        "home_top_layout", "current_layout", "current_buttons",
+        "home_top_layout", "top_look", "current_layout", "current_buttons",
         "goal_look", "week_look", "calendar_look", "quote_look", "clock_look",
     }) do
         parts[#parts + 1] = LuminaPrefs.choice(name)

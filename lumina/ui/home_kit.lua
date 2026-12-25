@@ -104,7 +104,14 @@ end
 
 -- The card with only a message in the middle (no reading statistics yet, or an error).
 function Kit.message(w, h, message)
-    local t = Kit.grey(message, 14, w - 2 * U(24))
+    local t = Kit.grey(message, 14)
+    if t:getSize().w > w - 2 * U(24) then
+        t:free()
+        t = TextBoxWidget:new{
+            text = message, face = LuminaWidgets.secondaryFace(14), fgcolor = LuminaWidgets.subtitleColor(), bgcolor = Kit.PANEL,
+            width = w - 2 * U(16), alignment = "center",
+        }
+    end
     return CenterContainer:new{ dimen = Geom:new{ w = w, h = h }, t }
 end
 

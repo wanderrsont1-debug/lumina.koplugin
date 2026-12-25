@@ -3486,3 +3486,99 @@ msgstr "Saiu da fila."
 
 msgid "Finished books"
 msgstr "Terminados"
+
+msgid "Card design"
+msgstr "Desenho dos cartões"
+
+msgid "How the cards of the views are drawn."
+msgstr "Como os cartões das visualizações são desenhados."
+
+msgid "What matters large, the details around it"
+msgstr "O que importa em destaque, com os detalhes em volta"
+
+msgid "Classic"
+msgstr "Clássico"
+
+msgid "As they were before, with a choice of drawing for each card"
+msgstr "Como eram antes, com um desenho à escolha para cada cartão"
+
+msgid "End of the book"
+msgstr "Fim do livro"
+
+msgid "Books of the year"
+msgstr "Livros do ano"
+
+msgid "Read next"
+msgstr "A seguir"
+
+msgid "Read next is the first book of your To be read collection that you have not begun. When there is none, a suggestion: the next volume of a series, or a new book."
+msgstr "A seguir mostra o primeiro livro da sua coleção Para ler que você ainda não começou. Quando não há nenhum, uma sugestão: o próximo volume de uma série ou um livro novo."
+
+msgid "Today's goal"
+msgstr "Meta de hoje"
+
+msgid "Still to go"
+msgstr "Faltam"
+
+msgid "before: %s"
+msgstr "antes: %s"
+
+msgid "%d day read"
+msgstr "%d dia lido"
+
+msgid "%d days read"
+msgstr "%d dias lidos"
+
+msgid "left in chapter"
+msgstr "no capítulo"
+
+msgid "volume %s"
+msgstr "volume %s"
+
+msgid "You finish %s on"
+msgstr "Você termina %s em"
+
+msgid "You finish this book on"
+msgstr "Você termina este livro em"
+
+msgid "You finish %s"
+msgstr "Você termina %s"
+
+msgid "You finish this book"
+msgstr "Você termina este livro"
+
+msgid "You finished %s on"
+msgstr "Você terminou %s em"
+
+msgid "You finished this book on"
+msgstr "Você terminou este livro em"
+
+msgid "today"
+msgstr "hoje"
+
+msgid "tomorrow"
+msgstr "amanhã"
+
+msgid "%s, in %d days"
+msgstr "%s, daqui a %d dias"
+
+msgid "Last read on %s"
+msgstr "Última leitura: %s"
+
+msgid "Read a little more to see when you finish it."
+msgstr "Leia mais um pouco para ver quando você termina."
+
+msgid "end of the book"
+msgstr "fim do livro"
+
+msgid "%d book to go"
+msgstr "Falta %d livro"
+
+msgid "%d books to go"
+msgstr "Faltam %d livros"
+
+msgid "%d in %s"
+msgstr "%d em %s"
+
+msgid "books in %d"
+msgstr "livros em %d"

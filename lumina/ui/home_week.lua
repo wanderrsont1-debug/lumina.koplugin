@@ -22,6 +22,7 @@ local _             = require("lumina.i18n")
 local LuminaPrefs   = require("lumina.data.prefs")
 local LuminaStats   = require("lumina.data.stats")
 local Kit           = require("lumina.ui.home_kit")
+local Fresh         = require("lumina.ui.home_fresh")
 
 local U = Kit.U
 local BLACK = Blitbuffer.COLOR_BLACK
@@ -181,6 +182,7 @@ function HomeWeek.build(o)
         return Kit.message(o.w, o.h, _("Nothing to show yet."))
     end
     local look, goal = LuminaPrefs.choice("week_look"), goalSeconds()
+    if Fresh.on() then return Fresh.week(o, wk, goal), wk.pending end
     if look == "circles" and o.w >= 2 * o.h and o.h >= U(130) then return circlesCard(o, wk, goal) end
     local card = Kit.split(o, function(w, h)
         if look == "circles" then return circles(wk.buckets, goal, w, h) end

@@ -1079,6 +1079,23 @@ function StatusDots:free() end
 -- mode that way and light grey when there is not (first / last mode).
 local TopPager = Widget:extend{ count = 2, current = 1 }
 
+-- The marks of the views under the cards (the new drawings): a dot for each page, a longer one for the page shown.
+local TopMarks = Widget:extend{ count = 2, current = 1 }
+
+function TopMarks:getSize()
+    local d, long, gap = Screen:scaleBySize(6), Screen:scaleBySize(18), Screen:scaleBySize(7)
+    return Geom:new{ w = (self.count - 1) * (d + gap) + long, h = d }
+end
+
+function TopMarks:paintTo(bb, x, y)
+    local d, long, gap = Screen:scaleBySize(6), Screen:scaleBySize(18), Screen:scaleBySize(7)
+    for i = 1, self.count do
+        local w = i == self.current and long or d
+        bb:paintRoundedRect(x, y, w, d, i == self.current and Blitbuffer.COLOR_BLACK or Blitbuffer.Color8(0x99), math.floor(d / 2))
+        x = x + w + gap
+    end
+end
+
 function TopPager:init()
     self.dots = StatusDots:new{ count = self.count, current = self.current, small = true }
     local ds = self.dots:getSize()
@@ -1118,8 +1135,9 @@ end
 
 function TopPager:free() self.dots:free() end
 
-function LuminaWidgets.topPager(count, current)
-    return TopPager:new{ count = count, current = current or 1 }
+-- `under`: the ones that go under the cards.
+function LuminaWidgets.topPager(count, current, under)
+    return (under and TopMarks or TopPager):new{ count = count, current = current or 1 }
 end
 
 -- Shared top status bar: the clock on the left or in the middle (time, or time and date, as
