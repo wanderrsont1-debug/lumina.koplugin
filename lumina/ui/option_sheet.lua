@@ -5,17 +5,6 @@
 -- above it. The chosen option of a row is filled black with an inverted icon;
 -- the others are filled grey with a black icon.
 --
--- A row can also be a section heading: { heading = "Sort & Filter" } draws a bold
--- title with a rule under it, like the sheet's own title, and starts a new
--- section. A row can hold several choices side by side, each with its own
--- subtitle: { cols = { { label = "Alphabetical", ... }, { label = "Language", ... } } }.
---
--- A row with shown, a function, is there only while it returns true: it is asked
--- again after every tap, so a choice can bring the ones that go with it.
---
--- With multi = true a row takes more than one choice: selected is then { [id] = true }, a tap puts one in or takes it
--- out, and on_pick gets the id and whether it is in.
---
 -- With even = true every option of the row is as wide as the widest one (labels with
 -- no icons, such as single letters).
 --
@@ -157,7 +146,6 @@ local Sheet = InputContainer:extend{
     corner = nil,   -- radius of the top corners
     bottom_corner = nil,  -- radius of the bottom corners when anchored to a window
     on_close = nil,       -- runs once when the sheet goes away
-    on_clear = nil,       -- "Clear all" at the right of the title (see OptionSheet.show)
 }
 
 function Sheet:init()
@@ -191,55 +179,12 @@ function Sheet:release()
     end
 end
 
--- True when a toggle row (or a column of one) has a choice on.
-function Sheet:hasSelection()
-    local function chosen(src)
-        if src.multi then return not src.stays and next(src.selected) ~= nil end
-        return src.toggle and not src.stays and src.selected ~= nil
-    end
-    for _i, row in ipairs(self.rows) do
-        if row.cols then
-            for _j, col in ipairs(row.cols) do
-                if chosen(col) then return true end
-            end
-        elseif chosen(row) then
-            return true
-        end
-    end
-    return false
-end
-
--- "Clear all": every toggle row goes back to no choice, on_clear does the same
--- to what is behind the sheet (once, not once per row), and the sheet is drawn
--- again with nothing chosen.
-function Sheet:clearAll()
-    local function reset(src)
-        if src.stays then return end
-        if src.multi then src.selected = {} elseif src.toggle then src.selected = nil end
-    end
-    for _i, row in ipairs(self.rows) do
-        if row.cols then
-            for _j, col in ipairs(row.cols) do reset(col) end
-        else
-            reset(row)
-        end
-    end
-    if self.on_clear then self.on_clear() end
-    self:build()
-    UIManager:setDirty(self, "ui", self:region())
-end
-
 -- `tight`: smaller chips and gaps, for a sheet that would not fit the screen otherwise
 -- (many rows on a screen held sideways).
 function Sheet:build(tight)
     self:release()
-    self.every_row = self.every_row or self.rows
-    self.rows = {}
-    for _i, row in ipairs(self.every_row) do
-        if not row.shown or row.shown() then self.rows[#self.rows + 1] = row end
-    end
     self.widgets, self.chips = {}, {}
-    self.labels, self.heads = {}, {}
+    self.labels = {}
     local function keep(w)
         self.widgets[#self.widgets + 1] = w
         return w
@@ -256,134 +201,49 @@ function Sheet:build(tight)
     self.heading = keep(TextWidget:new{ text = self.title, face = LuminaWidgets.titleFace(17), bold = true })
     local center = y + U(tight and 48 or 61)
     self.heading_pos = { x = inset, y = center - math.floor(self.heading:getSize().h / 2) }
-    -- "Clear all", underlined, at the right end of the title line: only when
-    -- the sheet has an on_clear and some choice of a toggle row is on.
-    -- A section heading marked clear = true (the "Sort & Filter" under "View")
-    -- takes it in the place of the sheet's title.
-    self.clear_btn = nil
-    -- Same size as the headings, so it sits on the line of "Sort & Filter" at the
-    -- same height. A white copy of the text is for the pressed state (a black
-    -- rectangle behind it).
-    local function clearButton(cy)
-        local label = _("Clear all")
-        local text = keep(TextWidget:new{ text = label, face = LuminaWidgets.face(17) })
-        local pressed = keep(TextWidget:new{ text = label, face = LuminaWidgets.face(17), fgcolor = WHITE })
-        local ts = text:getSize()
-        return {
-            w = text, white = pressed, x = w - inset - ts.w, y = cy - math.floor(ts.h / 2),
-            tw = ts.w, th = ts.h,
-        }
-    end
-    local heading_hosts = false
-    for _i, row in ipairs(self.rows) do
-        if row.heading and row.clear then heading_hosts = true end
-    end
-    if self.on_clear and not heading_hosts and self:hasSelection() then
-        self.clear_btn = clearButton(center)
-    end
     local rule_y = center + U(24)
     self.rule = { x = U(17.5), y = rule_y, w = w - 2 * U(17.5), h = math.max(1, U(2)) }
     y = rule_y + self.rule.h + U(13)
 
-    local col_gap = U(28)
-
-    -- Measures the chips of one choice (a row, or one column of a row).
-    local function measure(src)
-        local block = { src = src, chips = {} }
-        if src.label then
-            block.lbl = keep(TextWidget:new{
-                text = src.label, face = LuminaWidgets.secondaryFace(14), fgcolor = C_SECONDARY,
-            })
-        end
-        local line = 0
-        for _i, opt in ipairs(src.options or {}) do
-            local selected = (opt.id == src.selected)
-            if src.multi then selected = src.selected[opt.id] == true end
-            local chip = { id = opt.id, src = src, selected = selected }
+    -- The chips of a row, measured.
+    local function chipsOf(row)
+        local chips, widest = {}, 0
+        for _i, opt in ipairs(row.options or {}) do
+            local chip = { id = opt.id, src = row, selected = opt.id == row.selected }
             chip.label = keep(TextWidget:new{
-                text = opt.label, face = LuminaWidgets.face(15),
-                fgcolor = selected and WHITE or BLACK,
+                text = opt.label, face = LuminaWidgets.face(15), fgcolor = chip.selected and WHITE or BLACK,
             })
-            local icon = opt.icon or (src.multi and selected and "check") or nil
-            if icon then
-                chip.image = keep(iconWidget(icon, icon_size, BLACK))
-            end
-            local icon_space = chip.image and (icon_size + icon_gap) or 0
-            chip.w = chip.label:getSize().w + icon_space + 2 * chip_pad
-            block.chips[#block.chips + 1] = chip
-            line = line + chip.w + ((#block.chips > 1) and chip_gap or 0)
+            if opt.icon then chip.image = keep(iconWidget(opt.icon, icon_size, BLACK)) end
+            chip.w = chip.label:getSize().w + (chip.image and icon_size + icon_gap or 0) + 2 * chip_pad
+            widest = math.max(widest, chip.w)
+            chips[#chips + 1] = chip
         end
-        if src.even then
-            local widest = 0
-            for _i, chip in ipairs(block.chips) do widest = math.max(widest, chip.w) end
-            for _i, chip in ipairs(block.chips) do chip.w = widest end
-            line = #block.chips * (widest + chip_gap) - chip_gap
+        if row.even then
+            for _i, chip in ipairs(chips) do chip.w = widest end
         end
-        block.w = math.max(line, block.lbl and block.lbl:getSize().w or 0)
-        return block
+        return chips
     end
 
-    -- Places a measured block with its left edge at x0, its subtitle (if any)
-    -- over its chips; with wrap, chips that do not fit go on the next line.
-    -- Returns the y under it.
-    local function place(block, x0, y0, wrap)
-        local py = y0
-        if block.lbl then
-            self.labels[#self.labels + 1] = { w = block.lbl, x = x0, y = py, h = label_h }
-            py = py + label_h
+    -- Each row: its label (if any) over its chips; the ones that do not fit go on the next line.
+    for _i, row in ipairs(self.rows) do
+        if row.label then
+            local label = keep(TextWidget:new{ text = row.label, face = LuminaWidgets.secondaryFace(14), fgcolor = C_SECONDARY })
+            self.labels[#self.labels + 1] = { w = label, x = inset, y = y, h = label_h }
+            y = y + label_h
         end
-        local x = x0
-        for _i, chip in ipairs(block.chips) do
-            if wrap and x > x0 and x + chip.w > w - inset then
-                -- no room left on this line: continue on the next one
-                x = x0
-                py = py + chip_h + chip_gap
+        local x = inset
+        for _j, chip in ipairs(chipsOf(row)) do
+            if x > inset and x + chip.w > w - inset then
+                x = inset
+                y = y + chip_h + chip_gap
             end
-            chip.rect = Geom:new{ x = x, y = py, w = chip.w, h = chip_h }
+            chip.rect = Geom:new{ x = x, y = y, w = chip.w, h = chip_h }
             chip.label_x = x + chip.w - chip_pad - chip.label:getSize().w
-            if block.src.even then chip.label_x = x + math.floor((chip.w - chip.label:getSize().w) / 2) end
+            if row.even then chip.label_x = x + math.floor((chip.w - chip.label:getSize().w) / 2) end
             self.chips[#self.chips + 1] = chip
             x = x + chip.w + chip_gap
         end
-        return py + chip_h + row_gap
-    end
-
-    for _ri, row in ipairs(self.rows) do
-        if row.heading then
-            -- a section heading: bold title over a rule, like the sheet's own
-            local hw = keep(TextWidget:new{ text = row.heading, face = LuminaWidgets.titleFace(17), bold = true })
-            local hc = y + U(tight and 18 or 26)
-            if row.clear and self.on_clear and self:hasSelection() then
-                self.clear_btn = clearButton(hc)
-            end
-            local hrule_y = hc + U(24)
-            self.heads[#self.heads + 1] = {
-                w = hw, x = inset, y = hc - math.floor(hw:getSize().h / 2), rule_y = hrule_y,
-            }
-            y = hrule_y + math.max(1, U(2)) + U(13)
-        elseif row.cols then
-            -- several choices side by side, each with its own subtitle; when
-            -- they do not fit on one line they stack as separate rows
-            local blocks, total = {}, 0
-            for _i, col in ipairs(row.cols) do
-                local b = measure(col)
-                blocks[#blocks + 1] = b
-                total = total + b.w
-            end
-            total = total + col_gap * math.max(0, #blocks - 1)
-            if total <= w - 2 * inset then
-                local x, ny = inset, y
-                for _i, b in ipairs(blocks) do
-                    ny = math.max(ny, place(b, x, y, false))
-                    x = x + b.w + col_gap
-                end
-                y = ny
-            else
-                for _i, b in ipairs(blocks) do y = place(b, inset, y, true) end
-            end
-        else
-            y = place(measure(row), inset, y, true)
-        end
+        y = y + chip_h + row_gap
     end
     self.height = y + U(5)
     if not tight and self.height > self.bottom - U(8) then return self:build(true) end
@@ -437,24 +297,6 @@ function Sheet:paintTo(bb, x, y)
         top + U(21) - math.floor(self.chevron_size / 2))
     bb:paintRect(x + self.rule.x, top + self.rule.y, self.rule.w, self.rule.h, C_RULE)
     self.heading:paintTo(bb, x + self.heading_pos.x, top + self.heading_pos.y)
-    local cb = self.clear_btn
-    if cb then
-        local ul = math.max(1, U(1))
-        if self.clear_pressed then
-            -- tapped: a black rectangle (square corners) behind the text, which turns white
-            local px, py = U(12), U(5)
-            bb:paintRect(x + cb.x - px, top + cb.y - py, cb.tw + 2 * px, cb.th + ul + U(1) + 2 * py, BLACK)
-            cb.white:paintTo(bb, x + cb.x, top + cb.y)
-            bb:paintRect(x + cb.x, top + cb.y + cb.th + U(1), cb.tw, ul, WHITE)
-        else
-            cb.w:paintTo(bb, x + cb.x, top + cb.y)
-            bb:paintRect(x + cb.x, top + cb.y + cb.th + U(1), cb.tw, ul, BLACK)
-        end
-    end
-    for _i, hd in ipairs(self.heads or {}) do
-        bb:paintRect(x + self.rule.x, top + hd.rule_y, self.rule.w, self.rule.h, C_RULE)
-        hd.w:paintTo(bb, x + hd.x, top + hd.y)
-    end
     for _i, l in ipairs(self.labels or {}) do
         l.w:paintTo(bb, x + l.x, top + l.y + math.floor((l.h - l.w:getSize().h) / 2))
     end
@@ -489,19 +331,6 @@ end
 
 function Sheet:onTapSheet(_ev, ges)
     local pos = ges.pos
-    local cb = self.clear_btn
-    if cb and pos.x >= self.left + cb.x - U(16) and pos.x < self.left + self.width
-        and pos.y >= self.top + cb.y - U(14) and pos.y < self.top + cb.y + cb.th + U(14) then
-        if self.clear_pressed then return true end
-        -- the button turns black for a moment, then everything is cleared
-        self.clear_pressed = true
-        UIManager:setDirty(self, "ui", self:region())
-        UIManager:scheduleIn(0.15, function()
-            self.clear_pressed = false
-            self:clearAll()
-        end)
-        return true
-    end
     -- a tap outside the sheet, or on its handle, closes it
     if pos.y < self.top + U(42) or pos.x < self.left or pos.x >= self.left + self.width then
         return self:dismiss()
@@ -511,21 +340,14 @@ function Sheet:onTapSheet(_ev, ges)
         if pos.x >= self.left + r.x and pos.x < self.left + r.x + r.w
             and pos.y >= self.top + r.y and pos.y < self.top + r.y + r.h then
             local row = chip.src
-            if chip.selected and not (row.toggle or row.multi) then break end
+            if chip.selected and not row.toggle then break end
             -- a toggle row clears its choice when the chosen chip is tapped again
             local value = (not chip.selected) and chip.id or nil
-            if row.multi then
-                row.selected[chip.id] = value and true or nil
-                if row.on_pick then row.on_pick(chip.id, value ~= nil) end
-            else
-                row.selected = value
-                if row.on_pick then row.on_pick(value) end
-            end
+            row.selected = value
+            if row.on_pick then row.on_pick(value) end
             if row.close then return self:dismiss() end
-            local before = self:region()
             self:build()
-            local lower = self:region().h < before.h      -- (a row went away: what was behind it shows again)
-            UIManager:setDirty(lower and "all" or self, "ui", lower and before or self:region())
+            UIManager:setDirty(self, "ui", self:region())
             break
         end
     end
@@ -565,14 +387,7 @@ end
 -- the top of this file), and opts.rows: a list of
 --   { label?, options = { {id, label, icon?}, ... }, selected = id,
 --     on_pick = function(id) end, close? = true, toggle? = true }
--- or a section heading: { heading = "Sort & Filter", clear = true? }
--- or several choices side by side: { cols = { <row>, <row> } }, each with its own
--- label (they stack when they do not fit on one line)
 -- toggle: tapping the chosen option again clears it; on_pick receives nil.
--- stays: "Clear all" leaves that toggle row alone (a switch, not something chosen to narrow the list).
--- opts.on_clear (optional): shows "Clear all", underlined, at the right of the
--- title (or of a heading row with clear = true) while a toggle row has a choice on; tapping it clears every toggle row
--- and calls on_clear once (it clears what the choices changed behind the sheet).
 -- Without rows, a single row can be given as opts.options / opts.selected / opts.on_pick.
 function OptionSheet.show(opts)
     local rows = opts.rows or {
@@ -581,7 +396,7 @@ function OptionSheet.show(opts)
     local sheet = Sheet:new{
         title = opts.title or _("Options"), rows = rows,
         anchor = opts.anchor, corner = opts.radius, bottom_corner = opts.bottom_radius,
-        on_close = opts.on_close, on_clear = opts.on_clear,
+        on_close = opts.on_close,
     }
     -- The screen behind is darkened (a layer of its own under the sheet, see
     -- dim.lua), then the sheet is shown with its own area, not the whole

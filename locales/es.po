@@ -2116,9 +2116,6 @@ msgstr "%s sale de Colecciones. Para volver a activarlo:\n1. Más > Ajustes\n2. 
 msgid "Your Actions"
 msgstr "Tus acciones"
 
-msgid "Clear all"
-msgstr "Borrar todo"
-
 msgid "This action needs a value: "
 msgstr "Esta acción necesita un valor: "
 
