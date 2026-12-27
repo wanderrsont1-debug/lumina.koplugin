@@ -502,6 +502,8 @@ function LuminaHome:build()
         local L = {
             x = margin + x + pad, w = w - 2 * pad, y = y_read + pad_y, h = read_h - 2 * pad_y,
             clear = marks and clear or 0, pager_w = marks and not marks_under and pager_w or nil,
+            -- (a card may draw up to them, see Card.sheet)
+            edge = { x = pad, y = pad_y, w = w, h = read_h },
         }
         local card
         if mode == "clock" then
@@ -826,7 +828,7 @@ function LuminaHome:buildTopCard(mode, L)
     self:rememberCard(mode)
     local current = self.data.reading and self.data.reading[1]
     local ok, card, pending = pcall(Card.build, {
-        w = L.w, h = L.h, clear = L.clear, pager_w = L.pager_w, highlight = self.top_highlight,
+        w = L.w, h = L.h, clear = L.clear, pager_w = L.pager_w, edge = L.edge, highlight = self.top_highlight,
         file = current and current.file, pick = mode == "next" and self:nextPick() or nil,
     })
     if not ok or not card then

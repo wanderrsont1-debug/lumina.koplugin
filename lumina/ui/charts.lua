@@ -6,9 +6,13 @@
 --                                      `label` under it. o.goal: seconds, a dotted line; o.numbers = false: no minutes.
 --                                      Returns the widget, the width of a column and the height of the line (or nil)
 --   Charts.goalRing(size, seconds, goal)   how much of the goal of the day was read, with the minutes inside
+--   Charts.dial(size, seconds, goal)   the same with a mark for each minute of the goal (more minutes in each when it is over an
+--                                      hour), black when it was read: the card of Home
 --   Charts.month(w, h, o)              the days of a month, o.days = { { seconds, future, today } }; o.shift: empty places
 --                                      before the 1st; o.goal; o.sel: the day that was tapped; o.minutes = true: the minutes
 --                                      of each day in place of its number
+--   Charts.days(w, h, o)               the same days, each one in a circle of its own, darker the more was read: under half of the
+--                                      goal, over it, and black when it was reached. o: days, shift, goal; the card of Home
 --   Charts.hours(w, h, o)              a line over the 24 values of o.values, o.most the highest; o.focus: the hour marked
 --   Charts.bar(w, h, part)             how far something is
 -- They stand on the grey of the cards (see smooth.lua).
@@ -23,6 +27,7 @@ local Smooth     = require("lumina.ui.smooth")
 local U = Kit.U
 local floor, max, min = math.floor, math.max, math.min
 local PANEL = 0xEE
+local LITTLE, HALF = 0xCC, 0x99      -- a day with reading that did not reach the goal: under the half of it, and over
 
 local Charts = {}
 
@@ -102,6 +107,43 @@ function Charts.goalRing(size, seconds, goal)
     return page
 end
 
+function Charts.dial(size, seconds, goal)
+    local page = Canvas.of(size, size)
+    local whole, minutes = max(1, floor(goal / 60 + 0.5)), floor(seconds / 60 + 0.5)
+    local each = max(1, math.ceil(whole / 60))
+    local count = whole < 20 and whole * math.ceil(20 / whole) or math.ceil(whole / each)
+    local on = min(count, floor(count * seconds / max(1, goal) + 0.5))
+    if seconds < goal then on = min(on, count - 1) end      -- (all of them only when it was reached)
+    local mid, unit = size / 2, size / 146      -- (drawn on a dial of 146)
+    page:put(Smooth.picture(size, size, function(ink)
+        local thick = (count <= 30 and 5.5 or 3.9) * unit
+        for i = 0, count - 1 do
+            local turn = 2 * math.pi * (i + 0.5) / count
+            local s, c, r = math.sin(turn), -math.cos(turn), (i < on and thick or thick - 1.4 * unit) / 2
+            local from, to = 59 * unit, mid - thick / 2 - 0.5
+            ink:line(mid + s * from, mid + c * from, mid + s * to, mid + c * to, r, i < on and Card.BLACK or Card.SOFT)
+        end
+    end), 0, 0)
+    local scale = size / U(1460) * 10
+    local function stand(text, big, y, room, title)
+        local t
+        for s = floor(big * scale + 0.5), 9, -1 do
+            if t then t:free() end
+            t = title and Card.serif(text, s) or Card.quiet(text, s)
+            if t:getSize().w <= room then break end
+        end
+        page:put(t, mid - t:getSize().w / 2, y - t:getBaseline())
+    end
+    if size < U(84) then
+        stand(tostring(minutes), 60, mid + 21 * unit, 100 * unit, true)
+        return page
+    end
+    stand(tostring(minutes), 54, mid + 12 * unit, 100 * unit, true)
+    local of = string.format(_("%d min"), whole)      -- (in minutes too when it is over an hour: the number over it is)
+    stand(string.format(_("of %s"), of), 13, mid + 33 * unit, 90 * unit)
+    return page
+end
+
 function Charts.month(w, h, o)
     local days, shift, goal = o.days, o.shift, o.goal or 0
     local col = w / 7
@@ -149,6 +191,48 @@ function Charts.month(w, h, o)
         local color = full and Blitbuffer.COLOR_WHITE or (day.seconds > 0 or now) and Blitbuffer.COLOR_BLACK
             or Blitbuffer.Color8(day.future and 0xA0 or 0x66)
         middle(page, Kit.text(tostring(text), font, { bold = full or now, secondary = not (full or now), color = color }), cx, cy)
+    end
+    return page
+end
+
+function Charts.days(w, h, o)
+    local days, shift, goal = o.days, o.shift, o.goal or 0
+    local col, rh = w / 7, h / math.ceil((shift + #days) / 7)
+    local r = min(col * 0.46, rh / 2 - 1)
+    local line, thin = max(1.5, r * 0.17), max(1, r * 0.1)
+    local function at(d)
+        local n = shift + d - 1
+        return (n % 7 + 0.5) * col, (floor(n / 7) + 0.5) * rh
+    end
+    local function full(day) return goal > 0 and day.seconds >= goal end
+    local page = Canvas.of(w, h)
+    page:put(Smooth.picture(w, h, function(ink)
+        for d, day in ipairs(days) do
+            local cx, cy = at(d)
+            local tone = full(day) and Card.BLACK or day.seconds <= 0 and PANEL or day.seconds * 2 >= goal and HALF or LITTLE
+            if day.today then      -- (a ring around it, off it when it is black)
+                ink:disc(cx, cy, r + 0.5, Card.BLACK)
+                if full(day) then
+                    ink:disc(cx, cy, r + 0.5 - thin, PANEL)
+                    ink:disc(cx, cy, r + 0.5 - 2 * thin, Card.BLACK)
+                else
+                    ink:disc(cx, cy, r + 0.5 - line, tone)
+                end
+            elseif day.seconds > 0 then
+                ink:disc(cx, cy, r, tone)
+            elseif r < U(6) then      -- (too small for the numbers)
+                ink:disc(cx, cy, max(1, U(1.5)), day.future and Card.TRACK or Card.BAR)
+            end
+        end
+    end), 0, 0)
+    if r < U(6) then return page end
+    local font = max(9, min(15, floor(r / U(100) * 115 + 0.5)))
+    for d, day in ipairs(days) do
+        local cx, cy = at(d)
+        local bold = full(day) or day.today
+        local color = full(day) and Blitbuffer.COLOR_WHITE or (day.seconds > 0 or day.today) and Blitbuffer.COLOR_BLACK
+            or Blitbuffer.Color8(day.future and 0x90 or 0x66)
+        middle(page, Kit.text(tostring(d), font, { bold = bold, secondary = not bold, color = color }), cx, cy)
     end
     return page
 end

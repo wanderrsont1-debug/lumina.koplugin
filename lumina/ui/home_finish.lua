@@ -9,7 +9,8 @@
 --        ___---···o
 --   4 h 30 min left      27 min / day
 --
--- HomeFinish.build{ w, h, pager_w, file } returns the widget; file: the current book. HomeFinish.line(o) is the one of the
+-- Beside another card the drawing goes from one edge of the grey block to the other.
+-- HomeFinish.build{ w, h, pager_w, edge, file } returns the widget; file: the current book. HomeFinish.line(o) is the one of the
 -- top of Home in one line.
 
 local HorizontalGroup = require("ui/widget/horizontalgroup")
@@ -43,10 +44,9 @@ local function when(plan)
     return plan.days > 300 and text .. " " .. os.date("%Y", plan.date) or text
 end
 
--- With the title of the book in its place, or without it when it does not fit.
-local function heading(p, pattern, title, plain)
+-- With the title of the book in its place, or without it when it does not fit in `edge`.
+local function heading(edge, pattern, title, plain)
     local text = string.format(pattern, title)
-    local edge = p.w - (p.marks and p.marks + U(10) or 0)
     for _i, size in ipairs({ 14, 13 }) do
         local t = Card.quiet(text, size)
         local fits = t:getSize().w <= edge
@@ -56,19 +56,35 @@ local function heading(p, pattern, title, plain)
     return plain
 end
 
--- The part that was read, in grey under a line, and dots up to the end.
-local function way(p, x, y, w, h, plan)
+-- What goes over the day, and the line under it.
+local function texts(plan, edge)
+    if plan.days < 2 then
+        return heading(edge, _("You finish %s"), plan.title, _("You finish this book")),
+            require("lumina.ui.home_clock").dateText(_("%A, %B %e"), plan.date)
+    end
+    return heading(edge, _("You finish %s on"), plan.title, _("You finish this book on")),
+        string.format(_("%s, in %d days"), LuminaClock.expand("%A", plan.date), plan.days)
+end
+
+-- The part that was read, in grey under a line, and dots up to the end. `bleed`: the picture is as wide as the block, so
+-- the line starts at its edge and the end is that far from the other one.
+local function way(p, x, y, w, h, plan, bleed)
     local r, thin = U(5), max(1, U(1.5))
     p:picture(x, y, w, h, function(ink)
-        local W, H = ink.w - 2 * r - U(2), ink.h - 2 * r
+        local left = bleed and 0 or r
+        local W, H = ink.w - left - r - (bleed or U(2)), ink.h - 2 * r
         local points = plan.points
-        local function px(d) return r + W * d / plan.total end
+        local function px(d) return left + W * d / plan.total end
         local function py(part) return r + H * (1 - part) end
         local bottom = ink.h - r
         for i = 1, #points - 1 do
             local a, b = points[i], points[i + 1]
             local xa, xb, ya, yb = px(a.day), px(b.day), py(a.part), py(b.part)
-            if xb > xa then ink:columns(xa, xb - math.floor(xa), bottom, Card.SOFT, function(cx) return ya + (yb - ya) * max(0, min(1, (cx - xa) / (xb - xa))) end) end
+            if xb > xa then
+                ink:columns(xa, xb - math.floor(xa), bottom, Card.SOFT, function(cx)
+                    return ya + (yb - ya) * max(0, min(1, (cx - xa) / (xb - xa)))
+                end)
+            end
         end
         ink:rect(0, bottom, ink.w, max(2, U(1)), 0x9C)
         for i = 1, #points - 1 do
@@ -87,25 +103,42 @@ local function way(p, x, y, w, h, plan)
     end)
 end
 
+-- Beside another card.
+local function half(o, plan)
+    local s = Card.sheet(o)
+    local n, x = s.n, U(13)
+    local right = s.w - x
+    local first = right - x - (o.pager_w and o.pager_w + U(10) or 0)      -- (the marks of the views may be on that line)
+    local over, under = texts(plan, first)
+    s:text(over, 14, x, n(27), { max_w = first, sizes = { 13 } })
+    s:text(when(plan), 31, x - n(1), n(60), { title = true, max_w = right - x, sizes = { 29, 27, 25, 23, 21, 19, 17 } })
+    s:text(under, 14, x, n(81), { max_w = right - x, sizes = { 13, 12 } })
+    local foot = s.h - n(14)
+    local left = s:text(string.format(_("%s left"), Kit.duration(plan.left)), 14, x, foot, { max_w = right - x })
+    local pace = string.format(_("%s / day"), Kit.duration(plan.pace))
+    s:text(pace, 14, right, foot, { align = "right", max_w = right - x - left - n(8), sizes = { 13, 12 } })
+    local top = n(90)
+    way(s, 0, top, s.w, foot - n(17) - top, plan, U(13))
+    return s:done()
+end
+
 function HomeFinish.build(o)
     local book = CurrentBook.get(o.file)
     local plan = BookEnd.plan(book)
+    if plan.state == "going" and not Card.wide(o) then return half(o, plan) end
     local p = Card.page(o)
+    local function room(q) return q.w - (q.marks and q.marks + U(10) or 0) end
     local beside = o.w >= U(420)      -- (a low card beside another one has no room for the texts and the drawing side by side)
     local q = beside and plan.state == "going" and p:part(0, math.floor(o.w * 0.46)) or p
     local SIZES = beside and { 38, 36, 34, 32, 30, 28, 26, 24, 22, 20, 18 } or { 32, 30, 28, 26, 24, 22, 20, 18 }
     local under
     if plan.state == "going" then
-        if plan.days < 2 then
-            q:head(heading(q, _("You finish %s"), plan.title, _("You finish this book")))
-        else
-            q:head(heading(q, _("You finish %s on"), plan.title, _("You finish this book on")))
-        end
-        under = plan.days < 2 and require("lumina.ui.home_clock").dateText(_("%A, %B %e"), plan.date)
-            or string.format(_("%s, in %d days"), LuminaClock.expand("%A", plan.date), plan.days)
+        local over
+        over, under = texts(plan, room(q))
+        q:head(over)
         q:foot(string.format(_("%s left"), Kit.duration(plan.left)), string.format(_("%s / day"), Kit.duration(plan.pace)))
     elseif plan.state == "done" and plan.date then
-        q:head(heading(q, _("You finished %s on"), plan.title, _("You finished this book on")))
+        q:head(heading(room(q), _("You finished %s on"), plan.title, _("You finished this book on")))
         under = LuminaClock.expand("%A", plan.date)
         q:foot(string.format(_("%s of reading"), Kit.duration(plan.spent)), Kit.days(plan.days))
     else
@@ -127,7 +160,12 @@ function HomeFinish.build(o)
 
     local text = plan.state == "going" and when(plan) or plan.state == "onhold" and _("On hold")
         or plan.date and dateOf(plan.date) or _("Finished")
-    local big = Kit.fit(text, SIZES, q.w, { bold = true })
+    local big
+    for _i, size in ipairs(SIZES) do
+        if big then big:free() end
+        big = Card.serif(text, size, size == SIZES[#SIZES] and q.w or nil)
+        if big:getSize().w <= q.w then break end
+    end
     local small = under and Card.quiet(under, 14, q.w)
     local bh, sh = big:getSize().h, small and small:getSize().h or 0
     local draws = plan.state == "going" and not beside and q.bottom - q.top - bh - sh >= U(24)

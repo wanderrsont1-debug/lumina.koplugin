@@ -8,13 +8,14 @@ package.preload["lumina.i18n"] = function() return function(s) return s end end
 local BLACK, BAR, SOFT, TRACK, PANEL = 0x00, 0xA8, 0xBE, 0xC4, 0xEE
 local function text(str, size, o)
     local w, h = math.ceil(#str * size), math.ceil(size * 2.7)
-    return { text = str, bold = o and o.bold, color = o and o.color, getSize = function() return { w = w, h = h } end }
+    return { text = str, bold = o and o.bold, color = o and o.color, getSize = function() return { w = w, h = h } end,
+        getBaseline = function() return math.floor(h * 0.8) end, free = function() end }
 end
 package.preload["lumina.ui.home_kit"] = function() return { U = U, text = text,
     fit = function(str, sizes, w, o) for _, s in ipairs(sizes) do local t = text(str, s, o) if t:getSize().w <= w then return t end end return text(str, sizes[#sizes], o) end,
     duration = function(s) return math.floor(s / 60 + 0.5) .. " min" end } end
 package.preload["lumina.ui.home_card"] = function() return { BLACK = BLACK, BAR = BAR, SOFT = SOFT, TRACK = TRACK,
-    quiet = function(str, size) local t = text(str, size) t.free = function() end return t end,
+    quiet = function(str, size) return text(str, size) end, serif = function(str, size) return text(str, size, { bold = true }) end,
     strong = function(str, size) return text(str, size, { bold = true }) end } end
 local put, ink
 package.preload["lumina.ui.canvas"] = function() return { of = function(w, h)
@@ -26,7 +27,7 @@ package.preload["lumina.ui.smooth"] = function() return { picture = function(w, 
     local function inside(x0, y0, x1, y1) assert(x0 >= -1 and y0 >= -1 and x1 <= w + 1 and y1 <= h + 1, ("out of the picture: %.1f %.1f %.1f %.1f in %dx%d"):format(x0, y0, x1, y1, w, h)) end
     function ink:rect(x, y, rw, rh, grey) inside(x, y, x + rw, y + rh) self.rects[#self.rects + 1] = { x = x, y = y, w = rw, h = rh, grey = grey } end
     function ink:disc(x, y, r, grey) inside(x - r, y - r, x + r, y + r) self.discs[#self.discs + 1] = { x = x, y = y, r = r, grey = grey } end
-    function ink:line(x0, y0, x1, y1, r) inside(math.min(x0, x1) - r, math.min(y0, y1) - r, math.max(x0, x1) + r, math.max(y0, y1) + r) self.lines[#self.lines + 1] = true end
+    function ink:line(x0, y0, x1, y1, r, grey) inside(math.min(x0, x1) - r, math.min(y0, y1) - r, math.max(x0, x1) + r, math.max(y0, y1) + r) self.lines[#self.lines + 1] = { grey = grey } end
     function ink:ring(x, y, r, _, frac) inside(x - r, y - r, x + r, y + r) self.frac = frac end
     function ink:columns(x, cw, bottom, _, top) for cx = x, x + cw - 1 do assert(top(cx) >= -1 and top(cx) <= bottom + 1, "the grey under the line") end end
     draw(ink)
@@ -82,6 +83,40 @@ Charts.month(760, 56, { days = { { seconds = 2940 }, { seconds = 0 }, { seconds 
 local said = {}
 for i = 2, #put do said[#said + 1] = put[i].text end
 assert(table.concat(said, "|") == "49||10||||1", "the minutes in place of the days")
+
+-- ── The month of Home: a circle for each day ──
+local HALF, LITTLE = 0x99, 0xCC
+Charts.days(300, 300, { days = month(31, { [5] = 10, [6] = 15, [9] = 29, [10] = 30, [11] = 90 }, 25), shift = 2, goal = 1800 })
+assert(count(ink.discs, LITTLE) == 1 and count(ink.discs, HALF) == 2 and #ink.rects == 0, "darker from half of the goal on, none of them joined")
+assert(count(ink.discs, BLACK) == 3 and count(ink.discs, PANEL) == 1, "black: the goal, and the ring of today")
+white = {}
+for _, t in ipairs(put) do if t.color == 255 then white[#white + 1] = t.text end end
+assert(table.concat(white, " ") == "10 11" and #put == 32, "white numbers over black, and a number for every day")
+Charts.days(300, 300, { days = month(31, { [24] = 45 }, 25), shift = 2, goal = 1800 })
+assert(count(ink.discs, BLACK) == 2 and count(ink.discs, PANEL) == 1, "today with the goal reached: the ring stays off the circle")
+for shift = 0, 6 do for days = 28, 31 do for _, size in ipairs({ { 300, 290 }, { 310, 120 }, { 700, 60 } }) do
+    Charts.days(size[1], size[2], { days = month(days, { 5, 50, 5, 50 }, 4), shift = shift, goal = 1800 })
+    for i = 2, #ink.discs do
+        local a, b = ink.discs[i - 1], ink.discs[i]
+        assert(a.y ~= b.y or a.x == b.x or math.abs(a.x - b.x) >= a.r + b.r, "a circle over the one beside it")
+    end
+end end end
+
+-- ── The dial: a mark for each minute of the goal ──
+local function marks(minutes, goal)
+    Charts.dial(300, minutes * 60, goal * 60)
+    return #ink.lines .. " " .. count(ink.lines, BLACK) .. " " .. put[2].text .. " " .. put[3].text
+end
+for _, c in ipairs({
+    { 25, 30, "30 25 25 of 30 min" }, { 0, 30, "30 0 0 of 30 min" }, { 42, 30, "30 30 42 of 30 min" }, { 64, 90, "45 32 64 of 90 min" },
+    { 60, 60, "60 60 60 of 60 min" }, { 29.8, 30, "30 29 30 of 30 min" }, { 3, 5, "20 12 3 of 5 min" }, { 130, 240, "60 33 130 of 240 min" },
+}) do
+    local got = marks(c[1], c[2])
+    assert(got == c[3], c[1] .. " of " .. c[2] .. " min: " .. got)
+end
+Charts.dial(100, 600, 1800)
+assert(#put == 2, "a small one has only the number")
+Charts.dial(300, 0, 0)
 
 -- ── The ring, the hours and how far something is ──
 Charts.goalRing(200, 2100, 1800)

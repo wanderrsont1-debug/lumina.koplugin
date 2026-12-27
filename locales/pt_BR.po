@@ -3602,3 +3602,18 @@ msgstr "Como livros, autores, séries, gêneros e coleções aparecem em lista, 
 
 msgid "Cover, title, author, pages and progress"
 msgstr "Capa, título, autor, páginas e andamento"
+
+msgid "Today"
+msgstr "Hoje"
+
+msgid "day read"
+msgstr "dia lido"
+
+msgid "days read"
+msgstr "dias lidos"
+
+msgid "in %B"
+msgstr "em %B"
+
+msgid "%d at goal"
+msgstr "%d na meta"

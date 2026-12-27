@@ -16,8 +16,10 @@
 --                                  files of the last time, which stay where they were (one that is gone gives its place to
 --                                  another). seen: other ones, and not the first `seen` of last
 --   HomePicks.waiting(lib)         -> the books of the reader's queue, in order
---   HomePicks.queue(lib, room)     -> list, how many are in the queue. list: { file, place, why, volume, seconds }, first
---                                  the reader's (with place: 1, 2...), then suggestions (without it) up to `room`
+--   HomePicks.queue(lib, room, timed)
+--                                  -> list, how many are in the queue. list: { file, place, why, volume, seconds }, first
+--                                  the reader's (with place: 1, 2...), then suggestions (without it) up to `room`. timed:
+--                                  only the first so many get their seconds (a book may have to be measured for it)
 --   HomePicks.time(lib, books)     sets b.seconds in these: about how long each takes (see reading_time.lua), or nil
 --
 -- The books are entries of the library (see data/mybooks.lua).
@@ -188,7 +190,7 @@ function HomePicks.waiting(lib)
     return out
 end
 
-function HomePicks.queue(lib, room)
+function HomePicks.queue(lib, room, timed)
     local nexts, fresh, later = ready(lib)
     local why = {}
     for _i, b in ipairs(nexts) do why[b.file] = "next" end
@@ -215,6 +217,7 @@ function HomePicks.queue(lib, room)
     suggest(nexts, "next")
     suggest(fresh)
     suggest(later, "later")
+    for i = #books, (timed or #books) + 1, -1 do books[i] = nil end
     ReadingTime.fill(books, lib.books)
     for i, b in ipairs(books) do out[i].seconds = b.seconds end
     return out, total

@@ -16,8 +16,19 @@
 --   p:part(x, w)                      the same page from x on, with a head and a foot of its own
 --   p:done()                          the widget
 --   Card.wide(o)                      is it so wide that things go side by side?
---   Card.quiet(text, size, max_w), Card.strong(text, size, max_w)
+--   Card.quiet(text, size, max_w), Card.strong(text, size, max_w), Card.serif(text, size, max_w)
+--   Card.title(text, sizes, w, h, air)    the title of a book in the first of `sizes` that fits; cut when none does
 --   Card.book(o)                      a card about a book: see there
+--
+-- A card beside another one is drawn on the whole of its grey block, up to the edges, each thing at its place:
+--   local s = Card.sheet(o)           o.edge: { x, y, w, h }, how far the edges of the block are from the inside, and its size
+--   s.w, s.h                          the size of the block; everything below is counted from its top left corner
+--   s.n(v)                            a length of the drawing (made on a block of 265 x 198) in pixels of this one
+--   s:text(text, size, x, y, o)       standing on the line y. o: bold, title (in the letters of the titles), color, max_w,
+--                                     sizes (smaller ones, for when it is too wide), align ("right", "middle": x is there).
+--                                     -> its width
+--   s:figures(text, size, x, y, max_w)    "3 h 6 min", "42%": the numbers big, what goes with them half as big. -> width
+--   s:put(widget, x, y), s:picture(x, y, w, h, draw), s:done()
 
 local Geom          = require("ui/geometry")
 local TextBoxWidget = require("ui/widget/textboxwidget")
@@ -42,6 +53,10 @@ local Card = {
 function Card.quiet(text, size, max_w) return Kit.text(text, size or SIZE, { secondary = true, color = QUIET, max_width = max_w }) end
 
 function Card.strong(text, size, max_w) return Kit.text(text, size or SIZE, { bold = true, max_width = max_w }) end
+
+function Card.serif(text, size, max_w)
+    return TextWidget:new{ text = text, face = LuminaWidgets.titleFace(size), bold = true, max_width = max_w }
+end
 
 function Card.wide(o) return o.w >= 2 * o.h or o.w >= U(420) end
 
@@ -107,6 +122,77 @@ function Page:foot(left, right, strong)
     return true
 end
 
+-- ── The whole block ──
+
+local Sheet = {}
+Sheet.__index = Sheet
+
+function Card.sheet(o)
+    local edge = o.edge or { x = 0, y = 0, w = o.w, h = o.h }
+    -- (U() rounds up, so it is asked for the whole block and not for each length)
+    local scale = max(0.7, min(1.1, edge.w / U(265), edge.h / U(198)))
+    local unit = scale * U(1000) / 1000
+    return setmetatable({
+        canvas = Canvas.of(o.w, o.h), edge = edge, w = edge.w, h = edge.h, scale = scale,
+        n = function(v) return floor(v * unit + 0.5) end,
+    }, Sheet)
+end
+
+function Sheet:done() return self.canvas end
+
+function Sheet:put(widget, x, y) return self.canvas:put(widget, x - self.edge.x, y - self.edge.y) end
+
+function Sheet:picture(x, y, w, h, draw) self:put(Smooth.picture(w, h, draw), x, y) end
+
+function Sheet:size(size) return max(9, floor(size * self.scale + 0.5)) end
+
+function Sheet:text(text, size, x, y, o)
+    o = o or {}
+    local sizes = { self:size(size) }
+    for _i, s in ipairs(o.sizes or {}) do sizes[#sizes + 1] = self:size(s) end
+    local t
+    for i, s in ipairs(sizes) do
+        local last = i == #sizes
+        t = TextWidget:new{
+            text = text, face = LuminaWidgets[o.title and "titleFace" or o.bold and "face" or "secondaryFace"](s), bold = o.bold or o.title,
+            fgcolor = o.color or not (o.bold or o.title) and QUIET or nil, max_width = last and o.max_w or nil,
+        }
+        if last or not o.max_w or t:getSize().w <= o.max_w then break end
+        t:free()
+    end
+    local w = t:getSize().w
+    self:put(t, x - (o.align == "right" and w or o.align == "middle" and w / 2 or 0), y - t:getBaseline())
+    return w
+end
+
+function Sheet:figures(text, size, x, y, max_w)
+    local pieces, at = {}, 1
+    while at <= #text do
+        local number = text:match("^%d+", at)
+        local piece = number or text:match("^[^%d]+", at)
+        at = at + #piece
+        local word = number or piece:match("^%s*(.-)%s*$")
+        if word ~= "" then pieces[#pieces + 1] = { text = word, number = number ~= nil } end
+    end
+    while true do
+        local w = 0
+        for i, p in ipairs(pieces) do
+            p.widget = TextWidget:new{ text = p.text, face = LuminaWidgets.titleFace(self:size(p.number and size or size / 2)), bold = true }
+            p.gap = i > 1 and self.n(size * (p.number and 0.24 or p.text:match("^%p") and 0.03 or 0.08)) or 0
+            w = w + p.gap + p.widget:getSize().w
+        end
+        if w <= max_w or size <= 14 then break end
+        for _i, p in ipairs(pieces) do p.widget:free() end
+        size = size - 2
+    end
+    local w = 0
+    for _i, p in ipairs(pieces) do
+        self:put(p.widget, x + w + p.gap, y - p.widget:getBaseline())
+        w = w + p.gap + p.widget:getSize().w
+    end
+    return w
+end
+
 -- ── A book ──
 
 local function widestWord(text, face)
@@ -120,11 +206,11 @@ local function widestWord(text, face)
 end
 
 -- The title at the first of `sizes` that fits `w` x `h` with no word broken, or nil.
-local function title(text, sizes, w, h)
+local function title(text, sizes, w, h, air)
     for _i, size in ipairs(sizes) do
         local face = LuminaWidgets.titleFace(size)
         if widestWord(text, face) <= w then
-            local box = TextBoxWidget:new{ text = text, face = face, bold = true, width = w, bgcolor = Kit.PANEL }
+            local box = TextBoxWidget:new{ text = text, face = face, bold = true, width = w, bgcolor = Kit.PANEL, line_height = air }
             if box:getSize().h <= h then return box end
             box:free()
         end
@@ -141,6 +227,8 @@ local function anyTitle(text, w, h)
     probe:free()
     return (Kit.title(text, { { size, max(1, floor(h / line)) } }, w))
 end
+
+function Card.title(text, sizes, w, h, air) return title(text, sizes, w, h, air) or anyTitle(text, w, h) end
 
 -- o: w, h, pager_w; file, title, authors (a text);
 --    part (0 to 1): a bar with how much was read; left (in bold), right: under it;

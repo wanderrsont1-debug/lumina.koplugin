@@ -14,6 +14,7 @@
 --   Kit.pill(w, h, color, child), Kit.bar(w, h, frac)   a rounded box; how far something is
 --   Kit.ring(size, thick, frac, child)                  the same as a ring, with something inside
 --   Kit.icon(name, size, white)    an icon
+--   Kit.edge(w, h, color)          a plain rectangle; the grey of the outline of the covers
 --   Kit.title(str, tries, w, align)   a title in the first of { size, lines } that shows it whole
 --   Kit.middle(h, child)           centred in the height, at the left
 --   Kit.baseline(gap, a, b)        two texts of different sizes standing on the same line
@@ -146,6 +147,14 @@ function Kit.icon(name, size, white)
     local icon = OptionSheet.iconWidget(name, size, BLACK)
     return white and LuminaWidgets.inverted(icon) or icon
 end
+
+local Edge = Widget:extend{ width = 0, height = 0, color = nil }
+
+function Edge:getSize() return Geom:new{ w = self.width, h = self.height } end
+
+function Edge:paintTo(bb, x, y) bb:paintRect(x, y, self.width, self.height, self.color) end
+
+function Kit.edge(w, h, color) return Edge:new{ width = w, height = h, color = color or LuminaWidgets.outlineColor() } end
 
 function Kit.pill(w, h, color, child)
     return FrameContainer:new{
