@@ -10,6 +10,7 @@
 
 local lfs           = require("libs/libkoreader-lfs")
 local LuminaLibrary = require("lumina.data.library")
+local Review        = require("lumina.data.review")
 
 local CurrentBook = {}
 
@@ -40,7 +41,7 @@ function CurrentBook.state(file, known)
     local info = docInfo(file)
     local pct = tonumber(info.percent) or tonumber(known)
     if info.status == "abandoned" then return pct, false, true end   -- On hold
-    if info.status == "complete" or (pct and pct >= 1) then return 1, true end
+    if Review.isRead(info, pct) then return 1, true end
     local rui = reader()
     if rui and rui.document.file == file then
         pcall(function()
@@ -48,7 +49,7 @@ function CurrentBook.state(file, known)
             local live = mod and mod.getLastPercent and mod:getLastPercent()
             if tonumber(live) then pct = tonumber(live) end
         end)
-        if pct and pct >= 1 then return 1, true end
+        if Review.isRead(info, pct) then return 1, true end
     end
     if pct and pct > 0 then return pct, false end
     return nil, false

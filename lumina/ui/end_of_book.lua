@@ -396,7 +396,7 @@ function Page:more(anchor)
     local items = {
         {
             text = summary.status == "complete" and _("Mark as reading") or _("Mark as finished"), icon = "book-open-text",
-            action = function() status:markBook() end,
+            action = function() Review.setStatus(ui.document.file, summary.status == "complete" and "reading" or "finished") end,
         },
         {
             text = _("View Details"), icon = "notepad-text",

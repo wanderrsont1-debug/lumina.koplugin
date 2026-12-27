@@ -64,7 +64,7 @@ function HomePicks.open()
     for _i, b in ipairs(books) do
         lib.by_file[b.file] = b
         -- (read to its last page: finished, also when nobody marked it)
-        if (b.percent or 0) >= 1 and b.status ~= "onhold" then b.status = "finished" end
+        if b.read then b.status = "finished" end
         if b.series and b.series_index then
             local key = Names.lower(b.series)
             local s = by_key[key]

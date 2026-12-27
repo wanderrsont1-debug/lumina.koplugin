@@ -59,7 +59,7 @@ local function findNext(reading)
     local last = reading[1]
     if not last then return nil end
     local MyBooksData = require("lumina.data.mybooks")
-    if MyBooksData.statusOf(last.file) ~= "finished" and (tonumber(last.percent) or 0) < 1 then return nil end
+    if MyBooksData.stateOf(last.file) ~= "finished" then return nil end
     local b = MyBooksData.nextInSeries(last.file)
     if not b then return nil end
     local entry

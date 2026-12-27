@@ -106,6 +106,8 @@ linhas: procure neles pela função, sem ler de ponta a ponta.
   para o arquivo rodar nos testes.
 - Nomes (gênero, autor, série, busca) se comparam com `Names.lower`, de `lumina/data/names.lua`. O `lower()` do Lua não
   conhece acentos: com ele, "FICÇÃO" e "Ficção" eram dois gêneros. Quem faz a chave e quem a compara mudam juntos.
+- Se um livro está lido, quem diz é `Review.isRead` (nas listas, `item.read`), nunca uma conta com 100% feita na tela. O KOReader grava
+  "lendo" sozinho em todo livro que abre: no fim do livro, só vale "lendo" se foi a pessoa que marcou (`lumina_reading`, no `summary`).
 - Medidas em `Screen:scaleBySize(n)` (os arquivos têm um atalho `U(n)`), nunca em pixels. A função
   arredonda para cima, então somar muitas medidas pequenas passa do total.
 - `pcall` em volta do que vem de fora: rede, arquivo de livro, partes internas do KOReader.

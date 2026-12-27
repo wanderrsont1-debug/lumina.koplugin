@@ -1955,8 +1955,7 @@ function LuminaMyBooks:listState(item, w)
     end
     local pct = tonumber(item.percent)
     if not BookState.usual() then
-        local done = item.status == "finished" or (pct and pct >= 1)
-        return BookState.widget(CoverProgress.state(pct, done, item.status == "onhold"), w, self.L.row_look == "dense")
+        return BookState.widget(CoverProgress.state(pct, item.read, item.status == "onhold"), w, self.L.row_look == "dense")
     end
     if item.status == "onhold" then
         local status = HorizontalGroup:new{ align = "center", tag(_("On hold")) }
@@ -1965,7 +1964,7 @@ function LuminaMyBooks:listState(item, w)
             status[#status + 1] = grey(math.floor(pct * 100 + 0.5) .. "%")
         end
         return status
-    elseif item.status == "finished" or (pct and pct >= 1) then
+    elseif item.read then
         return tag(_("Read"))
     elseif pct and pct > 0 then
         local label = grey(math.floor(pct * 100 + 0.5) .. "%")
@@ -2066,7 +2065,7 @@ function LuminaMyBooks:usualText(item, w)
     return UsualRow.build{
         w = w, h = L.thumb_h, title = item.title, author = author, series = series, series_index = item.series_index,
         facts = UsualRow.facts(item, item.status ~= "unread"),
-        state = { pct = pct, done = item.status == "finished" or (pct and pct >= 1), onhold = item.status == "onhold" },
+        state = { pct = pct, done = item.read, onhold = item.status == "onhold" },
         left = item.seconds_left, time = item.status == "unread" and item.seconds or nil, note = note, beside = L.index_w ~= nil,
     }
 end
@@ -2448,7 +2447,7 @@ function LuminaMyBooks:buildGrid()
                 else
                     -- (in selection mode the corner of the cover is for the square)
                     local state = (progress == "foot" or progress == "seal") and not self:selecting() and CoverProgress.state(
-                        item.status == "reading" and item.percent or nil, item.status == "finished", item.status == "onhold") or nil
+                        item.status == "reading" and item.percent or nil, item.read, item.status == "onhold") or nil
                     cover, seal = CoverProgress.cover(file, cell_w, L.grid_cover_h, state)
                     cover = LuminaWidgets.fixed(cell_w, L.grid_cover_h, cover)
                 end
@@ -2489,7 +2488,7 @@ function LuminaMyBooks:buildGrid()
                     }
                     local tag = progress == "under" and ProgressTag.make{
                         w = rect.w, h = L.grid_tag_h, pct = (item.status == "reading") and item.percent or nil,
-                        done = item.status == "finished", onhold = item.status == "onhold",
+                        done = item.read, onhold = item.status == "onhold",
                     }
                     if tag then
                         tag.overlap_offset = { rect.x, L.grid_cover_h }

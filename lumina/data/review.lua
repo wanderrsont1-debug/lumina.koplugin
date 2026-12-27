@@ -16,11 +16,24 @@
 --   Review.setStatus(file, id)     "reading", "onhold" or "finished"
 --   Review.setFavorite(file, on)
 --   Review.resume(file)            a book on hold that was opened is being read again
+--   Review.isRead(info, pct)       whether a book counts as read, from what its sidecar says (see getDocInfo in
+--                                  library.lua); pct: how far it is, when that is known better. Every screen asks this
+--   Review.moved(ui)               the reader is saving the book (Lumina:onSaveSettings)
 -- Each setter returns true when it saved.
 
 local Review = {}
 
 local STATUS_TO_KOREADER = { reading = "reading", onhold = "abandoned", finished = "complete" }
+
+-- KOReader writes "reading" by itself on every book it opens, so at the last page that word says nothing, and the book
+-- counts as read. When it is the reader who says it, this goes with it in "summary", until the book goes back from its end.
+local MARKED = "lumina_reading"
+
+function Review.isRead(info, pct)
+    if info.status == "complete" then return true end
+    if info.status == "abandoned" or info.marked_reading then return false end
+    return (tonumber(pct) or tonumber(info.percent) or 0) >= 1
+end
 
 local function nonEmpty(s)
     if type(s) ~= "string" then return nil end
@@ -36,12 +49,19 @@ local function liveSettings(file)
     local ReaderUI = package.loaded["apps/reader/readerui"]
     local ui = ReaderUI and ReaderUI.instance
     if ui and ui.document and ui.document.file == file and ui.doc_settings then
-        return ui.doc_settings
+        return ui.doc_settings, ui
     end
     return nil
 end
 
--- Runs fn(summary) on the book's summary table and saves it. Returns true
+-- How far the book is (0 to 1): where the reader is now, else what was saved.
+local function position(ds, ui)
+    local at
+    pcall(function() at = (ui.rolling or ui.paging):getLastPercent() end)
+    return tonumber(at) or tonumber(ds:readSetting("percent_finished"))
+end
+
+-- Runs fn(summary, position) on the book's summary table and saves it. Returns true
 -- when it was saved.
 local function updateSummary(file, fn)
     -- A book that was never opened has no sidecar yet: the library scan
@@ -51,7 +71,7 @@ local function updateSummary(file, fn)
     pcall(function()
         had_sidecar = require("lumina.data.library").sidecarStamp(file) ~= nil
     end)
-    local ds = liveSettings(file)
+    local ds, ui = liveSettings(file)
     if not ds then
         local ok, DocSettings = pcall(require, "docsettings")
         if not (ok and DocSettings) then return false end
@@ -62,7 +82,7 @@ local function updateSummary(file, fn)
     local ok = pcall(function()
         local summary = ds:readSetting("summary")
         if type(summary) ~= "table" then summary = {} end
-        fn(summary)
+        fn(summary, position(ds, ui))
         summary.modified = os.date("%Y-%m-%d", os.time())
         ds:saveSetting("summary", summary)
         ds:flush()
@@ -77,7 +97,7 @@ end
 -- Only reads: DocSettings:close() is not called, since it writes the sidecar (and makes one for a
 -- book that was never opened, which KOReader then shows as being read).
 local function readSummary(file)
-    local ds = liveSettings(file)
+    local ds, ui = liveSettings(file)
     if not ds then
         local ok, DocSettings = pcall(require, "docsettings")
         if not (ok and DocSettings) then return {} end
@@ -86,7 +106,7 @@ local function readSummary(file)
         ds = opened
     end
     local summary = ds:readSetting("summary")
-    return type(summary) == "table" and summary or {}
+    return type(summary) == "table" and summary or {}, position(ds, ui)
 end
 
 -- ── Favorites ──────────────────────────────────────────────────────────────
@@ -134,8 +154,8 @@ end
 
 -- The status Lumina shows for a book, as My Books works it out: a book with
 -- progress and no status of its own counts as reading.
-local function statusId(file, summary)
-    if summary.status == "complete" then return "finished" end
+local function statusId(file, summary, pct)
+    if Review.isRead({ status = summary.status, marked_reading = summary[MARKED] }, pct) then return "finished" end
     if summary.status == "abandoned" then return "onhold" end
     if summary.status == "reading" then return "reading" end
     local ok, MyBooks = pcall(require, "lumina.data.mybooks")
@@ -147,12 +167,12 @@ local function statusId(file, summary)
 end
 
 function Review.get(file)
-    local summary = readSummary(file)
+    local summary, pct = readSummary(file)
     local rating = tonumber(summary.rating) or 0
     return {
         rating = math.max(0, math.min(5, math.floor(rating))),
         note = nonEmpty(summary.note),
-        status = statusId(file, summary),
+        status = statusId(file, summary, pct),
         favorite = Review.isFavorite(file),
     }
 end
@@ -174,8 +194,9 @@ end
 function Review.setStatus(file, id)
     local status = STATUS_TO_KOREADER[id]
     if not status then return false end
-    local saved = updateSummary(file, function(summary)
+    local saved = updateSummary(file, function(summary, pct)
         summary.status = status
+        summary[MARKED] = id == "reading" and (pct or 0) >= 1 or nil
     end)
     if saved then
         -- The file browser keeps its own copy of the status (its icons).
@@ -194,6 +215,12 @@ function Review.resume(file)
     local summary = ds and ds:readSetting("summary")
     if type(summary) ~= "table" or summary.status ~= "abandoned" then return false end
     return Review.setStatus(file, "reading")
+end
+
+-- A book marked as being read at its last page went back: the next time it gets to the end, it is read.
+function Review.moved(ui)
+    local summary = ui.doc_settings:readSetting("summary")
+    if type(summary) == "table" and summary[MARKED] and (position(ui.doc_settings, ui) or 1) < 1 then summary[MARKED] = nil end
 end
 
 return Review

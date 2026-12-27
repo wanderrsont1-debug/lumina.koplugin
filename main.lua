@@ -319,6 +319,7 @@ function Lumina:onSaveSettings()
     if not (ui and ui.document and ui.doc_settings) then return end
     -- stable pages turned on or off in KOReader's menu: the book's choice follows, before it is saved
     pcall(function() require("lumina.data.stable_pages").syncNative(ui) end)
+    pcall(function() require("lumina.data.review").moved(ui) end)
     local ok, err = pcall(function()
         local snap = require("lumina.data.chapter_left").snapshot(ui)
         ui.doc_settings:saveSetting("lumina_chapter_left", snap)

@@ -14,6 +14,7 @@ local BookLang          = require("lumina.data.booklang")
 local BookType          = require("lumina.data.booktype")
 local Genres            = require("lumina.data.genres")
 local Names             = require("lumina.data.names")
+local Review            = require("lumina.data.review")
 local _               = require("lumina.i18n")
 
 local LuminaMyBooksData = {}
@@ -92,6 +93,7 @@ end
 --   file, mtime, title, sort_key (see alphabet.lua), authors ("A, B" or nil),
 --   author_list ({ "A", "B" }), series (or nil), series_index (or nil),
 --   status ("unread"|"reading"|"onhold"|"finished", nil until resolved),
+--   read (true: it counts as read, also when nobody marked it, see Review.isRead; the state to show),
 --   percent (0..1, or nil), pages and md5 (from the sidecar, or nil), ext ("EPUB"), size (bytes, or nil)
 -- `book` is { file, mtime, size } from the scan, `props` the cover browser's
 -- row for it (or nil). Built from those two alone, with no file reads, so the
@@ -145,6 +147,7 @@ local function readSidecar(file)
             m.status = "reading"
         end
         m.percent, m.pages, m.md5 = info.percent, info.pages, info.md5
+        m.read = Review.isRead(info)
         m.rating = info.rating and info.rating >= 1 and info.rating or nil
         m.title, m.authors = nonEmpty(info.title), nonEmpty(info.authors)
         m.series, m.series_index = nonEmpty(info.series), tonumber(info.series_index)
@@ -160,7 +163,7 @@ function LuminaMyBooksData.resolve(entries)
     for _i, e in ipairs(entries) do
         if e then
             local m = readSidecar(e.file)
-            e.status, e.percent = m.status, m.percent
+            e.status, e.percent, e.read = m.status, m.percent, m.read
             e.pages, e.md5, e.rating = m.pages, m.md5, m.rating
             if e.title_from_file and m.title then
                 e.title, e.sort_key, e.title_from_file = m.title, Alphabet.key(m.title), false
@@ -206,7 +209,7 @@ end
 -- The same, but a book that was read to its last page is finished also when nobody marked it (as the shelves show it).
 function LuminaMyBooksData.stateOf(file)
     local m = readSidecar(file)
-    return (m.percent or 0) >= 1 and m.status ~= "onhold" and "finished" or m.status
+    return m.read and "finished" or m.status
 end
 
 -- Title order, then path, so books with the same title keep a stable order.

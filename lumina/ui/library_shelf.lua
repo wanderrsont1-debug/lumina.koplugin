@@ -47,6 +47,7 @@ local ImageWidget     = require("ui/widget/imagewidget")
 local TextBoxWidget   = require("ui/widget/textboxwidget")
 local UIManager       = require("ui/uimanager")
 local LuminaLibrary   = require("lumina.data.library")
+local Review          = require("lumina.data.review")
 local lfs             = require("libs/libkoreader-lfs")
 local LuminaMetrics   = require("lumina.ui.metrics")
 local LuminaPrefs     = require("lumina.data.prefs")
@@ -2040,7 +2041,7 @@ local function readState(file)
     info = (ok and type(info) == "table") and info or {}
     local pct = tonumber(info.percent)
     if info.status == "abandoned" then return pct, false, true end   -- On hold
-    if info.status == "complete" or (pct and pct >= 1) then return 1, true end
+    if Review.isRead(info, pct) then return 1, true end
     if pct and pct > 0 then return pct, false end
     return nil, false
 end
