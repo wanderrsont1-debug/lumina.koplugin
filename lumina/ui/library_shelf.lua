@@ -1319,7 +1319,7 @@ function LibraryShelf:homeChoice()
     local options = {}
     for i, id in ipairs(HomePages.IDS) do options[i] = { id = id, label = HomePages.name(id), icon = HomePages.icon(id) } end
     return {
-        icon = "house", name = _("Show"), options = options, selected = LuminaPrefs.choice("home_folders"),
+        icon = "home", name = _("Show"), options = options, selected = LuminaPrefs.choice("home_folders"),
         on_pick = function(id)
             -- (from its start, also when a folder is open)
             self.path, self.loose, self.page = nil, nil, 1
@@ -1512,7 +1512,7 @@ function LibraryShelf:buildAdjustButton()
         buttons[#buttons + 1] = { name = name, widget = widget, width = widget:getSize().w }
     end
     if self:selecting() then
-        add("act", iconWidget("square-arrow-right-enter", U(24), BLACK))
+        add("act", iconWidget("square-pen", U(24), BLACK))
         add("close", LuminaWidgets.icon("close", U(24)))
     else
         local icon = iconWidget("adjust", U(24))
@@ -1766,17 +1766,19 @@ function LibraryShelf:buildHeader(w)
     return HorizontalGroup:new{
         back,
         HorizontalSpan:new{ width = Screen:scaleBySize(28) },
-        label or TextWidget:new{
-            text = title .. books, face = LuminaWidgets.face(17),
-            fgcolor = LuminaWidgets.subtitleColor(), max_width = name_w,
-        },
+        label or GroupCard.named(self.drill and GroupCard.mark(self.drill.kind, self.drill.name), 18, name_w, function(room)
+            return TextWidget:new{
+                text = title .. books, face = LuminaWidgets.face(17),
+                fgcolor = LuminaWidgets.subtitleColor(), max_width = room,
+            }
+        end),
     }
 end
 
 
 -- The icon on a card, which tells what kind of group it is.
 local function cardIcon(group, tab)
-    return GroupCard.icon(group.path and "files" or tab)
+    return GroupCard.icon(group.path and "files" or tab, group.name)
 end
 
 -- How much of a group was read, or nil for a folder and for the books with no author or in no collection:
@@ -2073,7 +2075,7 @@ function LibraryShelf:buildGroupPage(entries, avail)
         for k, file in ipairs(files) do titles[k] = readMeta(file).title end
         groups[i] = {
             name = shownName(e.data.name, self.tab), count = #files, files = files, titles = titles,
-            icon = cardIcon(e.data, self.tab), progress = cardProgress(e.data, self.tab),
+            icon = cardIcon(e.data, self.tab), mark = GroupCard.mark(self.tab, e.data.name), progress = cardProgress(e.data, self.tab),
             author = self.tab == "series" and files[1] and readMeta(files[1]).authors[1] or nil,
         }
     end
@@ -2238,7 +2240,8 @@ function LibraryShelf:buildShelves(entries, avail)
                     cells[#cells + 1] = CaseCard.build({ name = shownName(e.data.name, "series"), members = caseMembers(files) }, w, r.cell_h)
                 else
                     cells[#cells + 1] = GroupCard.build(shownName(e.data.name, self.tab), #files, files, w, r.cell_h,
-                        { icon = cardIcon(e.data, self.tab), above = true, progress = cardProgress(e.data, self.tab) })
+                        { icon = cardIcon(e.data, self.tab), mark = GroupCard.mark(self.tab, e.data.name), above = true,
+                            progress = cardProgress(e.data, self.tab) })
                 end
             elseif e.kind == "book" then
                 local sw, sh = w, m.book.h      -- all the covers are as tall
@@ -2500,17 +2503,19 @@ function LibraryShelf:buildList(entries, avail, look, piece, fill)
                 GroupCard.thumbWidth(math.floor(thumb_h / COVER_RATIO), col_w), thumb_h,
                 { icon = cardIcon(e.data, self.tab), compact = true, above = true })
             local name, progress = shownName(e.data.name, self.tab), cardProgress(e.data, self.tab)
+            local mark = GroupCard.mark(self.tab, e.data.name)
             if look == "rows" then
                 texts = VerticalGroup:new{
                     align = "left",
-                    titleWidget(name, card_text_w),
+                    GroupCard.named(mark, 18, card_text_w, function(w) return titleWidget(name, w) end,
+                        0.85 * tline_h),
                     VerticalSpan:new{ width = gap },
                     GroupProgress.line(progress, count, card_text_w),
                 }
             else
                 local author = self.tab == "series" and readMeta(e.data.files[1]).authors[1]
                 texts = BookRow.group(look, {
-                    w = card_text_w, h = thumb_h, name = name, files = e.data.files, progress = progress,
+                    w = card_text_w, h = thumb_h, name = name, mark = mark, files = e.data.files, progress = progress,
                     author = author and function(w) return grey(author, 14, w, true) end or nil,
                 })
             end
@@ -2836,7 +2841,7 @@ function LibraryShelf:openMoreMenu(anchor)
         if Clipboard.hasBoard() then
             local board = Clipboard.board()
             items[#items + 1] = { text = string.format(_("Paste here (%d)"), #board.paths),
-                icon = "2square-arrow-right-enter",
+                icon = "clipboard-paste",
                 action = function() self:libraryHost():pasteHere() end }
             items[#items + 1] = { text = _("Clear clipboard"), icon = "undo",
                 action = function()

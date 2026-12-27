@@ -3662,3 +3662,36 @@ msgstr "Atualizar"
 
 msgid "Not now"
 msgstr "Agora não"
+
+msgid "Books and reading"
+msgstr "Livros e leitura"
+
+msgid "Library and lists"
+msgstr "Biblioteca e listas"
+
+msgid "Time and goals"
+msgstr "Tempo e metas"
+
+msgid "Device"
+msgstr "Aparelho"
+
+msgid "Text, buttons and arrows"
+msgstr "Texto, botões e setas"
+
+msgid "Book genres"
+msgstr "Gêneros de livros"
+
+msgid "Work and study"
+msgstr "Trabalho e estudo"
+
+msgid "Nature and weather"
+msgstr "Natureza e clima"
+
+msgid "Home and food"
+msgstr "Casa e comida"
+
+msgid "Places and travel"
+msgstr "Lugares e viagens"
+
+msgid "People and leisure"
+msgstr "Pessoas e lazer"

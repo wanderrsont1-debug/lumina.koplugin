@@ -42,6 +42,12 @@ package.preload["lumina.data.prefs"] = function() return { listLook = function(w
 package.preload["ffi/blitbuffer"] = function() return { Color8 = function(grey) return grey end } end
 package.preload["lumina.ui.pictures"] = function() return { paper = function() return 0xFF end } end
 package.preload["lumina.data.synopsis"] = function() return { of = function() return synopsis end } end
+-- (the icon of a genre takes some of the width of its name)
+local named = 0
+package.preload["lumina.ui.group_card"] = function() return { named = function(mark, size, w, make)
+    if mark then named = named + 1 end
+    return make(mark and w - size * scale or w)
+end } end
 -- (the bar takes what it is given, up to 150 dp; the words alone are shorter)
 local lines = {}
 package.preload["lumina.ui.group_progress"] = function() return { line = function(p, total, w, short)
@@ -104,7 +110,7 @@ for _i, s in ipairs({ 1, 1.3, 2.1 }) do
                         local h = kind == "dense" and row_h or row_h - 2 * BookRow.pad(kind)
                         lines = {}
                         local out = BookRow.group(kind, { w = 400 * s, h = h, name = "Science fiction", files = files, total = total, progress = c.p,
-                            author = c.author and function() return text("Someone", 80 * s) end or nil })
+                            author = c.author and function() return text("Someone", 80 * s) end or nil, mark = not c.author and "rocket" or nil })
                         local body = kind == "dense" and out[1][1] or out[1]
                         local where = table.concat({ kind, s, t, room, total, tostring(c.p ~= nil), tostring(c.author) }, " ")
                         assert(out:getSize().w == 400 * s and out:getSize().h == h, where .. ": it takes its place")
@@ -127,4 +133,5 @@ assert(BookRow.share("dense", 519, 5, 1) == 103, "five fill the page")
 assert(BookRow.share("dense", 519, 2, 1) == 104 and BookRow.share("roomy", 519, 1, 1) == 210, "no higher than looks well")
 assert(BookRow.share("rows", 519, 5, 1) == 103 and BookRow.share("rows", 519, 6, 1) == nil, "too many: as always, by pages")
 assert(BookRow.share("dense", 519, 0, 1) == nil, "none")
+assert(named > 0, "the icon of a genre goes with its name")
 print("ok")

@@ -21,7 +21,7 @@
 --                                    the state in a dense row; file, the book the synopsis is of
 --   BookRow.group(look, o)           the text of a group of books, o.w x o.h. o: name; files, its books in order, or the
 --                                    first of them, with total, how many there are; progress, the one of GroupProgress
---                                    (or nil); author, a function as above, for a series
+--                                    (or nil); author, a function as above, for a series; mark, the icon of a genre
 
 local Blitbuffer      = require("ffi/blitbuffer")
 local Device          = require("device")
@@ -33,6 +33,7 @@ local TextBoxWidget   = require("ui/widget/textboxwidget")
 local TextWidget      = require("ui/widget/textwidget")
 local VerticalGroup   = require("ui/widget/verticalgroup")
 local VerticalSpan    = require("ui/widget/verticalspan")
+local GroupCard       = require("lumina.ui.group_card")
 local GroupProgress   = require("lumina.ui.group_progress")
 local LuminaPrefs     = require("lumina.data.prefs")
 local LuminaWidgets   = require("lumina.ui.widgets")
@@ -101,7 +102,9 @@ local function dense(o)
     local room = o.w - (right and right:getSize().w + U(14) or 0)
     local text = VerticalGroup:new{
         align = "left",
-        TextWidget:new{ text = o.title, face = LuminaWidgets.titleFace(16), bold = true, max_width = room },
+        GroupCard.named(o.mark, 17, room, function(w)
+            return TextWidget:new{ text = o.title, face = LuminaWidgets.titleFace(16), bold = true, max_width = w }
+        end),
     }
     local author = o.author(room)
     if author then
@@ -134,10 +137,14 @@ local function roomy(o)
     local rest = (author and author:getSize().h + U(2) or 0) + (o.state and o.state:getSize().h + over_state or 0)
     -- a title of two lines, unless they would leave no room for what is under it
     local title_face = LuminaWidgets.titleFace(19)
-    local title = box(o.title, title_face, true, o.w, 2)
+    local function name(lines)
+        return GroupCard.named(o.mark, 20, o.w, function(w) return box(o.title, title_face, true, w, lines) end,
+            1.1 * title_face.size)
+    end
+    local title = name(2)
     if title:getSize().h + rest > o.h then
         title:free()
-        title = box(o.title, title_face, true, o.w, 1)
+        title = name(1)
     end
     local text = VerticalGroup:new{ align = "left", title }
     if author then
@@ -188,10 +195,10 @@ function BookRow.group(look, o)
         local state = several and GroupProgress.line(p, total, U(GROUP_W), true) or nil
         -- (a series has its author under the name: how many books it has goes to the right)
         if o.author and not state then state = count(U(GROUP_W)) end
-        return dense{ w = o.w, h = o.h, title = o.name, author = o.author or count, state = state }
+        return dense{ w = o.w, h = o.h, title = o.name, mark = o.mark, author = o.author or count, state = state }
     end
     return roomy{
-        w = o.w, h = o.h, title = o.name, author = o.author or function() end, words = titlesOf(o.files),
+        w = o.w, h = o.h, title = o.name, mark = o.mark, author = o.author or function() end, words = titlesOf(o.files),
         state = GroupProgress.line(p, total, o.w),
     }
 end

@@ -111,7 +111,7 @@ function Methods:showCollectionOptions(group, anchor, align)
     -- leave Collections, and Settings brings them back).
     local special = require("lumina.data.chips").collectionKind(RC, name)
     if editable then
-        items[#items + 1] = { text = _("Rename collection"), icon = "square-arrow-right-enter",
+        items[#items + 1] = { text = _("Rename collection"), icon = "square-pen",
             action = function() self:renameCollection(group) end }
     end
     items[#items + 1] = { text = string.format(_("Add to %s"), group.name), icon = "square-plus",

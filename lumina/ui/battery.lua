@@ -4,7 +4,7 @@
 -- charging one is battery-charging.svg), the tip on the left, and the one that
 -- matches the charge is shown. In percentage mode (Settings > Bars and fonts > Battery)
 -- the icon is the same, and the charge percentage is written to its right.
--- KOReader's old icon has a black fill that follows the charge instead.
+-- Beside KOReader's icons, a black fill follows the charge instead of the bars.
 
 local Blitbuffer      = require("ffi/blitbuffer")
 local Device          = require("device")
@@ -38,14 +38,13 @@ local SETS = {
         -- The inside of the outline once turned, for the percentage.
         INNER = { x = 7, y = 7, w = 14, h = 10 },
     },
-    -- The battery Lumina used before its own icons, turned 180 degrees so
-    -- the tip faces left.
+    -- Beside KOReader's icons: the same empty battery, with a fill that follows the charge.
     koreader = {
-        icon = "battery-classic.svg", charging = "battery-classic-charging.svg", rotation = 180,
+        icon = "battery.svg", charging = "battery-charging.svg", rotation = 180,
         -- Its bolt is plain black, so a fill under it would hide it.
         no_fill_while_charging = true,
-        INNER = { x = 7, y = 9, w = 13, h = 6 },
-        FILL  = { x = 8, y = 10, w = 11, h = 4 },
+        INNER = { x = 7, y = 7, w = 14, h = 10 },
+        FILL  = { x = 8.5, y = 8.5, w = 11, h = 7 },
     },
 }
 

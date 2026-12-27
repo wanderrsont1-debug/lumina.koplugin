@@ -16,6 +16,8 @@ package.preload["lumina.ui.group_card"] = function() return { build = function(_
 end } end
 package.preload["lumina.ui.group_progress"] = function() return { bar = function(_p, w, h) bars = bars + 1 return widget(w, h) end } end
 local function face(n) return { size = math.floor(n * scale + 0.5) } end
+package.preload["ffi/blitbuffer"] = function() return {} end
+package.preload["lumina.ui.option_sheet"] = function() return { iconWidget = function(_name, size) return widget(size, size) end } end
 package.preload["lumina.ui.widgets"] = function() return { face = face, titleFace = face } end
 -- The frame of home_pages.lua: letters half as wide as they are high.
 local words, put
@@ -43,12 +45,13 @@ package.preload["lumina.ui.home_pages"] = function() return { frame = function(w
 end } end
 local GroupPage = require("lumina.ui.group_page")
 
+local mark      -- the icon of a genre, before the name
 local function groups(n, books, progress)
     local out = {}
     for i = 1, n do
         local titles = {}
         for k = 1, books do titles[k] = "Volume " .. k end
-        out[i] = { name = "A Chronicle of the Killer of the King", count = books, files = {}, titles = titles, author = "Somebody",
+        out[i] = { name = "A Chronicle of the Killer of the King", count = books, files = {}, titles = titles, author = "Somebody", mark = mark,
             progress = progress and { read = progress, total = books } or nil }
     end
     return out
@@ -75,8 +78,9 @@ for _i, s in ipairs({ 1, 1.7, 2.36 }) do
         landscape = size[3] or false
         local w, h = math.floor(size[1] * s), math.floor(size[2] * s)
         for n = 1, 12 do
-            if GroupPage.measure(w, h, n) then for _k, books in ipairs({ 0, 1, 2, 30 }) do for _l, progress in ipairs({ false, 0, books }) do
-                local what = table.concat({ s, size[1], size[2], n, books, tostring(progress) }, " ")
+            if GroupPage.measure(w, h, n) then for _k, books in ipairs({ 0, 1, 2, 30 }) do for l, progress in ipairs({ false, 0, books, books }) do
+                mark = l == 4 and "rocket" or nil
+                local what = table.concat({ s, size[1], size[2], n, books, tostring(progress), mark or "" }, " ")
                 local m, places = draw(w, h, n, books, progress)
                 assert(m.cols * m.rows >= n, what .. ": all on the page")
                 for a, p in ipairs(places) do
@@ -104,7 +108,7 @@ for _i, s in ipairs({ 1, 1.7, 2.36 }) do
     end
 end
 
-scale, landscape = 1, false
+scale, landscape, mark = 1, false, nil
 draw(539, 486, 2, 30, 4)
 assert(table.concat(words, "|"):find("+%d+|"), "wide: how many more books there are")
 draw(539, 486, 2, 3, 3)

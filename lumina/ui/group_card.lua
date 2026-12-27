@@ -15,16 +15,24 @@
 --                                                     compact (a row of a list, or a cell that has its own text)
 --                                                     there is only the picture, and with fill too the covers
 --                                                     are as wide as it is; mosaic: see LuminaPrefs.groupLook
+--                                                     mark: the icon that goes with its name (see below)
 --   GroupCard.covers(mosaic)                          how many covers the picture that was chosen shows
---   GroupCard.icon(tab)                               what a group of that tab has when there is no cover
+--   GroupCard.icon(tab, name)                         what a group of that tab has when there is no cover
+--   GroupCard.mark(tab, name)                         the icon of a genre, which goes with its name; nil for the others
+--   GroupCard.named(mark, size, w, make, line)        the name that make(w) builds, `mark` before it, `size` dp wide; line: how
+--                                                     tall a line of the name is, when it may have more than one
 
 local Blitbuffer      = require("ffi/blitbuffer")
+local CenterContainer = require("ui/widget/container/centercontainer")
 local Device          = require("device")
 local ffi             = require("ffi")
 local Geom            = require("ui/geometry")
+local HorizontalGroup = require("ui/widget/horizontalgroup")
+local HorizontalSpan  = require("ui/widget/horizontalspan")
 local TextBoxWidget   = require("ui/widget/textboxwidget")
 local TextWidget      = require("ui/widget/textwidget")
 local Widget          = require("ui/widget/widget")
+local GenreIcons      = require("lumina.data.genre_icons")
 local LuminaPrefs     = require("lumina.data.prefs")
 local LuminaWidgets   = require("lumina.ui.widgets")
 local FolderCard      = require("lumina.ui.folder_card")
@@ -46,8 +54,24 @@ local GroupCard = { MOST = 6 }       -- the spines that fit in the box
 local COVERS = { sheets = 1, plain = 1, fan = 3, mosaic = 3, pile = 3, four = 4, box = GroupCard.MOST }
 function GroupCard.covers(mosaic) return COVERS[LuminaPrefs.groupLook(mosaic)] end
 
-local ICONS = { series = "square-library", authors = "pencil", genres = "palette", files = "folder" }
-function GroupCard.icon(tab) return ICONS[tab] or "book-marked" end
+local ICONS = { series = "gallery-horizontal-end", authors = "users", genres = "tags", files = "folder" }
+function GroupCard.mark(tab, name) return tab == "genres" and name and GenreIcons.of(name) or nil end
+function GroupCard.icon(tab, name) return GroupCard.mark(tab, name) or ICONS[tab] or "book-marked" end
+
+function GroupCard.named(mark, size, w, make, line)
+    if not mark then return make(w) end
+    local side, gap = U(size), U(7)
+    local icon = OptionSheet.iconWidget(mark, side, Blitbuffer.COLOR_BLACK)
+    if line then      -- (the letters are a little under the middle of their line)
+        icon = CenterContainer:new{ dimen = Geom:new{ w = side, h = max(side, floor(line)) + floor(side * 0.2) }, icon }
+    end
+    return HorizontalGroup:new{
+        align = line and "top" or "center",
+        icon,
+        HorizontalSpan:new{ width = gap },
+        make(w - side - gap),
+    }
+end
 
 -- ── The fan ──
 local TURN = math.rad(9)             -- how far the covers behind are turned
@@ -162,21 +186,27 @@ local function drawBox(books, count, w, h)
 end
 
 -- ── The widget ──
-local Card = Widget:extend{ w = 0, h = 0, name = "", count = 0, files = nil, look = "plain", icon = nil, compact = nil, fill = nil }
+local Card = Widget:extend{ w = 0, h = 0, name = "", count = 0, files = nil, look = "plain", icon = nil, mark = nil, compact = nil, fill = nil }
 
 function Card:init()
     self.pic_h = self.h
     if not self.compact then
         -- the name on two lines, or on one when they would leave too little for the picture
-        local face = LuminaWidgets.face(min(12, (FolderCard.nameSize(self.name, self.w))))
+        self.name_x = self.mark and U(17) or 0
+        local name_w = self.w - self.name_x
+        local face = LuminaWidgets.face(min(12, (FolderCard.nameSize(self.name, name_w))))
         local one = ceil(1.08 * LuminaWidgets.face(12).size)
         self.line_h = U(17)
         self.name_h = (self.h - self.line_h - 2 * one >= self.h * 0.5 and 2 or 1) * one + U(2)
         self.pic_h = max(1, self.h - self.name_h - self.line_h)
         self.name_widget = TextBoxWidget:new{
-            text = self.name, face = face, bold = true, width = self.w, line_height = 0.08,
+            text = self.name, face = face, bold = true, width = name_w, line_height = 0.08,
             height = self.name_h, height_adjust = true, height_overflow_show_ellipsis = true,
         }
+        if self.mark then
+            self.mark_widget = OptionSheet.iconWidget(self.mark, U(13), Blitbuffer.COLOR_BLACK)
+            self.mark_y = max(0, floor((ceil(1.08 * face.size) - U(13)) / 2)) + U(1)      -- beside the first line
+        end
         self.line = GroupProgress.line(self.progress, self.count, self.w, true)
     end
     if #self.files < 2 or self.count < 2 then self.look = "plain" end
@@ -240,12 +270,13 @@ function Card:paintTo(bb, x, y)
     if self.compact then return end
     local under = y + self.pic_h
     self.line:paintTo(bb, x, under + floor((self.line_h - self.line:getSize().h) / 2) + U(1))
-    self.name_widget:paintTo(bb, x, under + self.line_h)
+    if self.mark_widget then self.mark_widget:paintTo(bb, x, under + self.line_h + self.mark_y) end
+    self.name_widget:paintTo(bb, x + self.name_x, under + self.line_h)
 end
 
 function Card:free()
     self.freed = true
-    for _i, key in ipairs({ "cover", "name_widget", "line", "big_icon" }) do
+    for _i, key in ipairs({ "cover", "name_widget", "mark_widget", "line", "big_icon" }) do
         local widget = self[key]
         if widget and widget.free then pcall(widget.free, widget) end
     end
@@ -256,7 +287,7 @@ function GroupCard.build(name, count, files, w, h, opts)
     if look == "sheets" then return FolderCard.build(name, count, files[1], w, h, opts) end
     return Card:new{
         name = name, count = tonumber(count) or 0, files = files, w = w, h = h, look = look,
-        icon = opts.icon, progress = opts.progress, compact = opts.compact, fill = opts.fill,
+        icon = opts.icon, mark = opts.mark, progress = opts.progress, compact = opts.compact, fill = opts.fill,
     }
 end
 

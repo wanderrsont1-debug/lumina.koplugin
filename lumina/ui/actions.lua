@@ -158,7 +158,7 @@ end
 -- come out in the language KOReader is in.
 local SECTION_ICONS = {
     { "general", "settings-2" },
-    { "device", "zap" },
+    { "device", "smartphone" },
     { "screen", "brightness" },
     { "filemanager", "folder" },
     { "reader", "book-open-text" },

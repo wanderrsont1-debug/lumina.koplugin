@@ -3,6 +3,7 @@
 package.path = "./?.lua;" .. package.path
 package.preload["lumina.i18n"] = function() return function(s) return s end end
 package.preload["lumina.data.booktype"] = function() return { label = function(id) return "type " .. id end } end
+package.preload["lumina.ui.book_state"] = function() return { ICONS = { reading = "book-open", onhold = "circle-pause" } } end
 local pages
 package.preload["lumina.ui.adjust_sheet"] = function() return { show = function(o) pages = o.pages return o end } end
 local ViewSheet = require("lumina.ui.view_sheet")
@@ -82,7 +83,7 @@ assert(quiet.quiet and not quiet.run and quiet.name == "All the tabs are like th
 -- ── What a screen does not have ──
 local o = home({ arranges = function() return false end })
 check("grid list case all", ids("main"))
-o.layout.folders = { name = "Show", icon = "house", selected = "volumes", options = { { id = "volumes", label = "Next volumes" }, { id = "picks", label = "Random picks" } }, on_pick = note("folders") }
+o.layout.folders = { name = "Show", icon = "home", selected = "volumes", options = { { id = "volumes", label = "Next volumes" }, { id = "picks", label = "Random picks" } }, on_pick = note("folders") }
 check("Next volumes", row("main", "folders").value)
 row("folders", "picks").run() check("folders picks nil", last()) check("Random picks", row("main", "folders").value)
 home({ kind = { list = { "book" }, selected = "comic", on_pick = note("kind") } })

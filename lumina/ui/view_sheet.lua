@@ -35,17 +35,19 @@
 
 local _ = require("lumina.i18n")
 local AdjustSheet = require("lumina.ui.adjust_sheet")
+local BookState = require("lumina.ui.book_state")
 local BookType = require("lumina.data.booktype")
 
 local ViewSheet = {}
 
 -- The options are made when the sheet opens, so they follow the language.
 local function statusOptions()
+    local icons = BookState.ICONS
     return {
-        { id = "reading",  label = _("Reading") },
-        { id = "unread",   label = _("Unread") },
-        { id = "finished", label = _("Finished") },
-        { id = "onhold",   label = _("On hold") },
+        { id = "reading",  icon = icons.reading,  label = _("Reading") },
+        { id = "unread",   icon = icons.unread,   label = _("Unread") },
+        { id = "finished", icon = icons.finished, label = _("Finished") },
+        { id = "onhold",   icon = icons.onhold,   label = _("On hold") },
     }
 end
 
@@ -63,10 +65,11 @@ local function ratingOptions()
 end
 
 local function partOptions()
+    local icons = BookState.ICONS
     return {
-        { id = "reading",  label = _("Reading") },
-        { id = "onhold",   label = _("On hold") },
-        { id = "finished", label = _("Finished books") },
+        { id = "reading",  icon = icons.reading,  label = _("Reading") },
+        { id = "onhold",   icon = icons.onhold,   label = _("On hold") },
+        { id = "finished", icon = icons.finished, label = _("Finished books") },
     }
 end
 
@@ -157,7 +160,7 @@ function ViewSheet.show(o)
                     value = labelOf(L.folders.options, L.folders.selected) }
             end
             if L.case and L.selected == "grid" then
-                add{ id = "case", icon = "square-library", name = _("Series in a case"), on = L.case.on,
+                add{ id = "case", icon = "gallery-horizontal-end", name = _("Series in a case"), on = L.case.on,
                     run = function() L.case.on = not L.case.on L.case.on_pick(L.case.on) end }
             end
         end
@@ -195,7 +198,7 @@ function ViewSheet.show(o)
         local rows = { { title = _("Show in parts"), back = true } }
         for _i, x in ipairs(partOptions()) do
             local on = o.parts.selected[x.id] == true
-            rows[#rows + 1] = { id = x.id, name = x.label, on = on, run = function()
+            rows[#rows + 1] = { id = x.id, name = x.label, icon = x.icon, on = on, run = function()
                 o.parts.selected[x.id] = not on or nil
                 o.parts.on_pick(x.id, not on)
             end }

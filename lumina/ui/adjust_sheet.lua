@@ -13,7 +13,7 @@
 --   { title = "Library" }                   the name of the first page, with the button that closes the sheet
 --   { title = "Sort", back = true, link = "Clear", id = , run = }     and of the others: back, and an underlined button or none
 --   { choices = { { id, label, icon } }, selected = id, pick = function(id) end, small = true }     one of a few, side by side
---   { label = "Status", chips = { { id, label } }, selected = id, pick = function(id or nil) end }  one or none, under a name
+--   { label = "Status", chips = { { id, label, icon } }, selected = id, pick = function(id or nil) end }  one or none, under a name
 --   { id = , name = , icon = , value = , to = "sort" }      a line that opens a page
 --   { id = , name = , checked = bool, run = , back = true } a line to choose; back: and the first page shows again
 --   { id = , name = , icon = , on = bool, run = }           a line with a switch
@@ -133,11 +133,13 @@ function draw.chips(self, p, r, y)
     end
     for _i, o in ipairs(r.chips) do
         local on = r.selected == o.id
-        local t = text(o.label, 14, { white = on, bold = on, max = p.w - 2 * p.m - U(28) })
-        local w = t:getSize().w + U(28)
+        local side = o.icon and U(16) + U(6) or 0
+        local t = text(o.label, 14, { white = on, bold = on, max = p.w - 2 * p.m - U(28) - side })
+        local w = t:getSize().w + U(28) + side
         if x > p.m and x + w > p.w - p.m then x, y = p.m, y + h + U(8) end
         p.page:box(x, y, w, h, on and 0 or IDLE, floor(h / 2))
-        middle(p, t, x + U(14), y, h)
+        if o.icon then middle(p, icon(o.icon, U(16), on), x + U(13), y, h) end
+        middle(p, t, x + U(14) + side, y, h)
         self:zone(o.id, x, y, w, h, function() r.pick(not on and o.id or nil) end, on)
         x = x + w + U(8)
     end

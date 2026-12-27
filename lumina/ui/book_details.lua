@@ -42,6 +42,7 @@ local LuminaLibrary   = require("lumina.data.library")
 local LuminaMyBooksData = require("lumina.data.mybooks")
 local LuminaPopup     = require("lumina.ui.popup")
 local LuminaTaps      = require("lumina.ui.taps")
+local BookState       = require("lumina.ui.book_state")
 local LuminaWidgets   = require("lumina.ui.widgets")
 local OptionSheet     = require("lumina.ui.option_sheet")
 local Charts          = require("lumina.ui.charts")
@@ -1414,22 +1415,22 @@ local EDIT_ROWS = {
 
 -- Book settings: what is done to the book's data, as rows of a card.
 local SETTINGS_ROWS = {
-    { id = "reset",   icon = "undo",                      text = _("Reset this document") },
-    { id = "export",  icon = "2square-arrow-right-enter", text = _("Export notes of the document (.md)") },
-    { id = "refresh", icon = "refresh-cw",                text = _("Refresh metadata") },
+    { id = "reset",   icon = "undo",        text = _("Reset this document") },
+    { id = "export",  icon = "file-output", text = _("Export notes of the document (.md)") },
+    { id = "refresh", icon = "refresh-cw",  text = _("Refresh metadata") },
     -- the page count of Metadata used as the book's stable pages (its name carries the number)
-    { id = "stable",  icon = "book-marked",               text = _("Stable pages") },
+    { id = "stable",  icon = "file-text",   text = _("Stable pages") },
 }
 
 -- The book's file: its own row of buttons under the card of rows. Select
 -- takes the book to the Library's Files tab in selection mode (or, with that
 -- tab off, to a full-screen Files of its own: see LuminaBookDetails:selectBook).
 local FILE_ACTIONS = {
-    { id = "rename", icon = "square-arrow-right-enter", text = _("Rename") },
-    { id = "copy",   icon = "copy",                     text = _("Copy") },
-    { id = "cut",    icon = "scissors",                 text = _("Cut") },
-    { id = "select", icon = "square-dot",               text = _("Select") },
-    { id = "delete", icon = "trash-2",                  text = _("Delete") },
+    { id = "rename", icon = "square-pen",  text = _("Rename") },
+    { id = "copy",   icon = "copy",        text = _("Copy") },
+    { id = "cut",    icon = "scissors",    text = _("Cut") },
+    { id = "select", icon = "list-checks", text = _("Select") },
+    { id = "delete", icon = "trash-2",     text = _("Delete") },
 }
 
 function LuminaBookDetails:buildEdit(level)
@@ -1590,9 +1591,15 @@ function LuminaBookDetails:buildEdit(level)
     local segments = HorizontalGroup:new{}
     for i, st in ipairs(STATUSES) do
         local selected = (st.id == rv.status)
-        segments[#segments + 1] = pill(seg_w, seg_h, selected and BLACK or SOFT, TextWidget:new{
-            text = st.text, face = LuminaWidgets.face(16), bold = selected,
-            fgcolor = selected and WHITE or BLACK, max_width = seg_w - U(8),
+        local mark = OptionSheet.iconWidget(BookState.ICONS[st.id], U(17), BLACK)
+        segments[#segments + 1] = pill(seg_w, seg_h, selected and BLACK or SOFT, HorizontalGroup:new{
+            align = "center",
+            selected and LuminaWidgets.inverted(mark) or mark,
+            HorizontalSpan:new{ width = U(6) },
+            TextWidget:new{
+                text = st.text, face = LuminaWidgets.face(16), bold = selected,
+                fgcolor = selected and WHITE or BLACK, max_width = seg_w - U(17) - U(6) - 2 * U(8),
+            },
         })
         rects.status[i] = {
             id = st.id,
@@ -4560,7 +4567,7 @@ end
 --
 -- List: a title bar (back, name, a filter pill, close), the book's name, then
 -- a grey card of rows, one for each annotation: its icon (a bookmark, or the
--- highlight's style: droplet, underline, contrast for invert, strikethrough),
+-- highlight's style: type-outline, underline, contrast for invert, strikethrough),
 -- the quote (or the note, or the chapter of a bookmark) on up to two lines,
 -- under it the chapter and page, and a pencil when it has a note. The filter
 -- pill (kind in words, style as its icon) opens the option sheet: Show (All /
@@ -4582,12 +4589,12 @@ end
 -- move between them). The same filter pill is in its title bar.
 
 local STYLE_ICON = {
-    normal = "droplet", underline = "underline", invert = "contrast", strikethrough = "strikethrough",
+    normal = "type-outline", underline = "underline", invert = "contrast", strikethrough = "strikethrough",
 }
 
 local function entryIcon(e)
     if e.kind == "bookmark" then return "bookmark" end
-    return STYLE_ICON[e.style] or "droplet"
+    return STYLE_ICON[e.style] or "type-outline"
 end
 
 -- "Highlight (Yellow)", "Underline (Red)", "Invert", "Bookmark", "Note".
@@ -4740,7 +4747,7 @@ local function filterPill(f, counts, height, inner_w)
             row[#row + 1] = HorizontalSpan:new{ width = U(8) }
             w = w + U(8)
         end
-        local icon = OptionSheet.iconWidget(STYLE_ICON[f.style] or "droplet", U(18), BLACK)
+        local icon = OptionSheet.iconWidget(STYLE_ICON[f.style] or "type-outline", U(18), BLACK)
         row[#row + 1] = active and LuminaWidgets.inverted(icon) or icon
         w = w + U(18)
     end
@@ -5020,7 +5027,7 @@ function LuminaBookDetails:openAnnotationFilter()
     local style_row
     if styleCount(c) >= 2 then
         local defs = {
-            { id = "normal", label = _("Highlight"), icon = "droplet" },
+            { id = "normal", label = _("Highlight"), icon = "type-outline" },
             { id = "underline", label = _("Underline"), icon = "underline" },
             { id = "invert", label = _("Invert"), icon = "contrast" },
             { id = "strikethrough", label = _("Strikethrough"), icon = "strikethrough" },

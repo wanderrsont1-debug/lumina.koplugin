@@ -7,15 +7,17 @@
 --   GroupPage.measure(w, h, n)          how the cards of `n` groups fill w x h: { cols, rows, w, h, gap, pic_w, under }; nil
 --                                       when they are too many for that (then the grid shows them better)
 --   GroupPage.draw(w, h, groups, m)     the page (a widget) and where each card is in it ({ x, y, w, h })
---                                       groups: { name, count, files (the first ones), titles (of its books, in order), icon,
+--                                       groups: { name, count, files (the first ones), titles (of its books, in order), icon, mark,
 --                                       mosaic, author, progress (GroupProgress.of, or nil) }
 
+local Blitbuffer    = require("ffi/blitbuffer")
 local Device        = require("device")
 local _             = require("lumina.i18n")
 local GroupCard     = require("lumina.ui.group_card")
 local GroupProgress = require("lumina.ui.group_progress")
 local LuminaMetrics = require("lumina.ui.metrics")
 local LuminaWidgets = require("lumina.ui.widgets")
+local OptionSheet   = require("lumina.ui.option_sheet")
 local Pictures      = require("lumina.ui.pictures")
 
 local Screen = Device.screen
@@ -99,9 +101,16 @@ local function drawCard(f, group, x, y, m)
     local author_h = group.author and f:lineHeight(13) or 0
     local one = ceil(1.1 * LuminaWidgets.titleFace(size).size)
     local ty = y + pad - U(3)
-    local name, name_h = f:lines(group.name, size, tw, max(1, min(wide and 2 or 4, floor((foot - ty - author_h) / one))),
+    local name_x = 0
+    if group.mark then
+        -- (beside the first line)
+        local side = U(size)
+        f.page:put(OptionSheet.iconWidget(group.mark, side, Blitbuffer.COLOR_BLACK), tx, ty + floor((one - side) / 2) + U(2))
+        name_x = side + U(7)
+    end
+    local name, name_h = f:lines(group.name, size, tw - name_x, max(1, min(wide and 2 or 4, floor((foot - ty - author_h) / one))),
         { title = true, bold = true, tile = true })
-    f.page:put(name, tx, ty)
+    f.page:put(name, tx + name_x, ty)
     ty = ty + name_h
     if group.author and ty + author_h <= foot then
         f.page:put(f:text(group.author, 13, { soft = true, tile = true, max_width = tw }), tx, ty)

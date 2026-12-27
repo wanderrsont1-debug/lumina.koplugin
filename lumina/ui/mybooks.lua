@@ -1150,10 +1150,12 @@ function LuminaMyBooks:buildGroupHeader()
         },
     }
     local gap = Screen:scaleBySize(12)
-    local title = TextWidget:new{
-        text = tostring((self.case or self.group).name or ""), face = LuminaWidgets.titleFace(20), bold = true,
-        max_width = L.content_w - d - gap,
-    }
+    local mark = not self.case and GroupCard.mark(self.tab, self.group.name)
+    local title = GroupCard.named(mark, 21, L.content_w - d - gap, function(w)
+        return TextWidget:new{
+            text = tostring((self.case or self.group).name or ""), face = LuminaWidgets.titleFace(20), bold = true, max_width = w,
+        }
+    end)
     self.tab_hits = { Geom:new{ x = L.margin, y = L.y_tabs, w = L.content_w, h = L.tabs_h } }
     return LeftContainer:new{
         dimen = Geom:new{ w = L.content_w, h = L.tabs_h },
@@ -1685,7 +1687,7 @@ function LuminaMyBooks:buildPills()
     local selecting = self:selecting()
     if selecting then
         -- Selection mode: the actions menu and the way out.
-        local act = OptionSheet.iconWidget("square-arrow-right-enter", Screen:scaleBySize(26), Blitbuffer.COLOR_BLACK)
+        local act = OptionSheet.iconWidget("square-pen", Screen:scaleBySize(26), Blitbuffer.COLOR_BLACK)
         items[#items + 1] = {
             widget = act, width = act:getSize().w,
             action = function(rect) self:showSelectionMenu(rect) end,
@@ -1862,7 +1864,7 @@ function LuminaMyBooks:openMoreMenu(rect)
     if files then
         add(_("New Folder"), "folder", function() self:newFolder() end)
         if Clipboard.hasBoard() then
-            add(string.format(_("Paste here (%d)"), #Clipboard.board().paths), "2square-arrow-right-enter",
+            add(string.format(_("Paste here (%d)"), #Clipboard.board().paths), "clipboard-paste",
                 function() self:pasteHere() end)
             add(_("Clear clipboard"), "undo", function()
                 Clipboard.clear()
@@ -2164,7 +2166,7 @@ function LuminaMyBooks:buildSeriesRow(group)
     -- The picture, no wider than a cover (see group_card.lua).
     local box_w = math.floor(L.thumb_h / COVER_RATIO)
     local thumb = GroupCard.build(group.name, #group.books, firstFiles(group.books), box_w, L.thumb_h,
-        { icon = GroupCard.icon(self.tab), mosaic = self.tab ~= "collections", compact = true, above = true })
+        { icon = GroupCard.icon(self.tab, group.name), mosaic = self.tab ~= "collections", compact = true, above = true })
 
     -- Authors of a series: the first book's, which the others share in
     -- almost every series. (An author's or a collection's row has no such line.)
@@ -2175,11 +2177,13 @@ function LuminaMyBooks:buildSeriesRow(group)
     local function authorLine(w)
         return TextWidget:new{ text = authors, face = LuminaWidgets.secondaryFace(14), max_width = w }
     end
-    local progress, top = self:progressOf(group), nil
+    local progress, top, mark = self:progressOf(group), nil, GroupCard.mark(self.tab, group.name)
     if L.row_look == "rows" then
         top = VerticalGroup:new{
             align = "left",
-            TextWidget:new{ text = group.name, face = LuminaWidgets.face(17), max_width = text_w },
+            GroupCard.named(mark, 18, text_w, function(w)
+                return TextWidget:new{ text = group.name, face = LuminaWidgets.face(17), max_width = w }
+            end),
         }
         if authors then
             top[#top + 1] = VerticalSpan:new{ width = Screen:scaleBySize(4) }
@@ -2193,7 +2197,7 @@ function LuminaMyBooks:buildSeriesRow(group)
     else
         local files = {}
         for i, b in ipairs(group.books) do files[i] = b.file end
-        top = BookRow.group(L.row_look, { w = text_w, h = self:rowTextHeight(), name = group.name, files = files,
+        top = BookRow.group(L.row_look, { w = text_w, h = self:rowTextHeight(), name = group.name, mark = mark, files = files,
             progress = progress, author = authors and authorLine or nil })
     end
 
@@ -2237,11 +2241,13 @@ function LuminaMyBooks:buildNameRow(item)
     end
     row[#row + 1] = LeftContainer:new{
         dimen = Geom:new{ w = L.list_w, h = L.nrow_h },
-        TextWidget:new{
-            text = item.name or item.title or "",
-            face = is_book and LuminaWidgets.titleFace(17) or LuminaWidgets.face(17),
-            bold = item.is_dir or nil, max_width = text_w,
-        },
+        GroupCard.named(item.books and GroupCard.mark(self.tab, item.name), 19, text_w, function(w)
+            return TextWidget:new{
+                text = item.name or item.title or "",
+                face = is_book and LuminaWidgets.titleFace(17) or LuminaWidgets.face(17),
+                bold = item.is_dir or nil, max_width = w,
+            }
+        end),
     }
     return row
 end
@@ -2432,7 +2438,8 @@ end
 function LuminaMyBooks:buildGroupTile(item)
     local L = self.L
     return GroupCard.build(item.name, #item.books, firstFiles(item.books), L.grid_cell_w, L.grid_cover_h,
-        { icon = GroupCard.icon(self.tab), above = true, progress = self:progressOf(item) })
+        { icon = GroupCard.icon(self.tab, item.name), mark = GroupCard.mark(self.tab, item.name), above = true,
+            progress = self:progressOf(item) })
 end
 
 -- The case of a series among the books: as tall as a cover (what goes under the covers has nothing to tell of it).
@@ -2472,7 +2479,8 @@ function LuminaMyBooks:buildGroupPage(m)
         for k, b in ipairs(item.books) do titles[k] = b.title end
         groups[i] = {
             name = item.name, count = #item.books, files = firstFiles(item.books), titles = titles,
-            icon = GroupCard.icon(self.tab), mosaic = self.tab ~= "collections", progress = self:progressOf(item),
+            icon = GroupCard.icon(self.tab, item.name), mark = GroupCard.mark(self.tab, item.name),
+            mosaic = self.tab ~= "collections", progress = self:progressOf(item),
             author = self.tab == "series" and first and first.authors or nil,
         }
     end
@@ -2527,7 +2535,7 @@ function LuminaMyBooks:buildGrid()
                     cover = nil   -- a folder tile and a card are built whole below
                 elseif is_group then
                     cover = GroupCard.build(item.name, #item.books, firstFiles(item.books), cw, L.grid_cover_h,
-                        { icon = GroupCard.icon(self.tab), mosaic = self.tab ~= "collections", compact = true, fill = true })
+                        { icon = GroupCard.icon(self.tab, item.name), mosaic = self.tab ~= "collections", compact = true, fill = true })
                 else
                     -- (in selection mode the corner of the cover is for the square)
                     local state = (progress == "foot" or progress == "seal") and not self:selecting() and CoverProgress.state(
@@ -2549,8 +2557,10 @@ function LuminaMyBooks:buildGrid()
                             dimen = Geom:new{ w = L.grid_cell_w, h = L.gcount_h },
                             GroupProgress.line(self:progressOf(item), #item.books, cw, true),
                         },
-                        TextBoxWidget:new{ text = item.name, face = LuminaWidgets.face(13), width = L.grid_cell_w,
-                            line_height = 0, height = L.gname_h, height_adjust = true, height_overflow_show_ellipsis = true },
+                        GroupCard.named(GroupCard.mark(self.tab, item.name), 14, L.grid_cell_w, function(w)
+                            return TextBoxWidget:new{ text = item.name, face = LuminaWidgets.face(13), width = w,
+                                line_height = 0, height = L.gname_h, height_adjust = true, height_overflow_show_ellipsis = true }
+                        end, LuminaWidgets.face(13).size),
                     }
                 else
                     local rect = self:coverRect(0, 0, cell_w)

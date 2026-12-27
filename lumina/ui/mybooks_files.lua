@@ -66,7 +66,7 @@ function Methods:showSelectionMenu(rect)
               end },
             { text = string.format(_("Copy (%d)"), n), icon = { "copy" },
               action = function() put("copy") end },
-            { text = string.format(_("Move (%d)"), n), icon = { "scissors", "square-arrow-right-enter" },
+            { text = string.format(_("Move (%d)"), n), icon = "scissors",
               action = function() put("cut") end },
             { text = _("Select all"), icon = { "list-checks", "square-dot" },
               action = function()
@@ -319,9 +319,9 @@ function Methods:showFolderMenu(dir, anchor, align, files)
     local items = {
         { text = name, icon = "folder", bold = true,
           action = function() self:openFolder(dir) end },
-        { text = _("Rename"), icon = "square-arrow-right-enter",
+        { text = _("Rename"), icon = "square-pen",
           action = function() self:renameFolder(dir) end },
-        { text = _("Set as home"), icon = "house",
+        { text = _("Set as home"), icon = "home",
           action = function() self:setHomeFolder(dir) end },
         { text = _("Delete Folder"), icon = "trash-2",
           action = function() self:confirmDeleteFolder(dir) end },

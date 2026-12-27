@@ -63,7 +63,7 @@ function HomePages.name(id)
 end
 
 function HomePages.icon(id)
-    return ({ volumes = "arrow-right", folders = "folder", picks = "refresh-cw", queue = "list" })[id]
+    return ({ volumes = "arrow-right", folders = "folder", picks = "dices", queue = "list-ordered" })[id]
 end
 
 function HomePages.set(shelf, id)

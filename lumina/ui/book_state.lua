@@ -9,6 +9,7 @@
 --   BookState.widget(state, w, big)
 --                                  the widget of a state (see CoverProgress.state), or nil when it is nil. w: the most
 --                                  its words can take; big: it is alone at the end of its row, not under other lines
+--   BookState.ICONS                the icon of each status, where it is chosen: reading, unread, onhold, finished
 
 local Blitbuffer    = require("ffi/blitbuffer")
 local Device        = require("device")
@@ -26,7 +27,8 @@ local Screen = Device.screen
 local floor, max = math.floor, math.max
 local function U(n) return Screen:scaleBySize(n) end
 
-local BookState = {}
+local ICONS = { reading = "book-open", unread = "book-dashed", onhold = "circle-pause", finished = "book-check" }
+local BookState = { ICONS = ICONS }
 
 function BookState.usual() return LuminaPrefs.choice("state_look") == "tags" end
 

@@ -277,7 +277,7 @@ function FileSelector:build()
             dimen = Geom:new{ w = right_w, h = header_h },
             HorizontalGroup:new{
                 align = "center",
-                OptionSheet.iconWidget("square-arrow-right-enter", icon_size, BLACK),
+                OptionSheet.iconWidget("square-pen", icon_size, BLACK),
                 HorizontalSpan:new{ width = between },
                 LuminaWidgets.icon("close", icon_size),
             },
@@ -438,7 +438,7 @@ function FileSelector:showSelectionMenu(rect)
               if needBooks() then return end
               self:pickFolder("copy")
           end },
-        { text = string.format(_("Move (%d)"), n), icon = { "scissors", "square-arrow-right-enter" },
+        { text = string.format(_("Move (%d)"), n), icon = "scissors",
           action = function()
               if needBooks() then return end
               self:pickFolder("cut")

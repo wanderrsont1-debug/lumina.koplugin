@@ -32,6 +32,7 @@
 --     count  how many books it holds
 --     file   path of the first book, or nil (grey body)
 --     opts   icon    "folder" (default), "book-marked" (collections)...: shown when there is no cover
+--            mark    the icon beside the count, in place of the small book (the one of a genre)
 --            compact true: no band
 --            progress  how much of it was read (GroupProgress.of): a bar along the foot of the band
 --            above   true: the card itself is w x h, as tall as the cover of a book beside it, and the
@@ -98,14 +99,14 @@ function FolderCard:init()
     self.rounded = Rounded.enabled()
     if self.compact then return end
 
-    -- the count: a small book and the number
+    -- the count: a small book (or the icon of the genre) and the number
     local count = tonumber(self.count) or 0
     self.num = TextWidget:new{
         text = count > 999 and "999+" or tostring(count), face = LuminaWidgets.face(12),
         fgcolor = Blitbuffer.COLOR_BLACK,
     }
     self.icon_size = U(13)
-    self.icon = OptionSheet.iconWidget("book-marked", self.icon_size, Blitbuffer.COLOR_BLACK)
+    self.icon = OptionSheet.iconWidget(self.mark or "book-marked", self.icon_size, Blitbuffer.COLOR_BLACK)
     self.count_w = self.icon_size + U(3) + self.num:getSize().w
 
     local full_w = math.max(U(20), self.w - 2 * self.pad - 2 * self.lw)
@@ -242,7 +243,7 @@ function M.build(name, count, file, w, h, opts)
     opts = opts or {}
     return FolderCard:new{
         w = w, h = h, name = name, count = count, file = file,
-        icon_name = opts.icon, progress = opts.progress, compact = opts.compact, above = opts.above,
+        icon_name = opts.icon, mark = opts.mark, progress = opts.progress, compact = opts.compact, above = opts.above,
     }
 end
 

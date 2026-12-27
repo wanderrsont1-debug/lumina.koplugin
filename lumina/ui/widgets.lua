@@ -364,7 +364,7 @@ end
 local KOREADER_WIFI = {
     ["wifi-off"] = "wifi.open.0", ["wifi-disconnected"] = "wifi.open.0",
     ["wifi-weak"] = "wifi.open.100", ["wifi-medium"] = "wifi.open.100",
-    ["wifi-strong"] = "wifi.open.100",
+    ["wifi"] = "wifi.open.100",
 }
 
 -- True when Lumina's own icons are used (the default).
@@ -900,7 +900,7 @@ end
 
 -- Name of Lumina's Wi-Fi icon for the current state: wifi-off when Wi-Fi is
 -- off, wifi-disconnected when on but not connected, otherwise the signal:
--- wifi-weak, wifi-medium or wifi-strong (strong when the device does not
+-- wifi-weak, wifi-medium or wifi (all of it when the device does not
 -- report it).
 function LuminaWidgets.wifiIconName()
     local ok, NetworkMgr = pcall(require, "ui/network/manager")
@@ -915,7 +915,7 @@ function LuminaWidgets.wifiIconName()
     local q = type(network) == "table" and tonumber(network.signal_quality)
     if q and q < 40 then return "wifi-weak" end
     if q and q < 70 then return "wifi-medium" end
-    return "wifi-strong"
+    return "wifi"
 end
 
 local STATUS_ICON = 26  -- status bar icon size, before screen scaling

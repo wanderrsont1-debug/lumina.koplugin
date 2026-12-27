@@ -8,7 +8,9 @@
 --
 -- It opens in the plugin's own icons folder (the one the icon that was
 -- already chosen is in, or the last folder used, when there is one); the
--- "Parent folder" tile goes up from there to any folder of KOReader.
+-- "Parent folder" tile goes up from there to any folder of KOReader. The
+-- plugin's own icons are by subject (data/icon_themes.lua), in smaller tiles
+-- without names: each subject starts a page, and is named under the header.
 --
 --   require("lumina.ui.icon_picker").show{
 --       title        = "Choose an icon",
@@ -42,6 +44,7 @@ local VerticalGroup   = require("ui/widget/verticalgroup")
 local VerticalSpan    = require("ui/widget/verticalspan")
 local lfs             = require("libs/libkoreader-lfs")
 local _               = require("lumina.i18n")
+local IconThemes      = require("lumina.data.icon_themes")
 local ActionIcon      = require("lumina.ui.action_icon")
 local LuminaWidgets   = require("lumina.ui.widgets")
 local OptionSheet     = require("lumina.ui.option_sheet")
@@ -200,6 +203,41 @@ function Picker:readDir()
     for _i, f in ipairs(folders) do items[#items + 1] = f end
     for _i, f in ipairs(icons) do items[#items + 1] = f end
     self.items = items
+    self.themes = self:themesOf(dir, icons, items[1])
+end
+
+-- The plugin's own icons by subject, { { title, items }, ... }, or nil in any other folder. `up` is the "Parent
+-- folder" tile, the first of the first page. An icon of no subject (put there by hand) goes last.
+function Picker:themesOf(dir, icons, up)
+    local own = ActionIcon.builtinDir()
+    if not own or (own:gsub("/+", "/")) ~= (dir:gsub("/+", "/")) then return nil end
+    local by_name, out = {}, {}
+    for _i, item in ipairs(icons) do by_name[item.name] = item end
+    for i, theme in ipairs(IconThemes.list()) do
+        local items = { i == 1 and up or nil }
+        for _j, name in ipairs(theme.names) do
+            items[#items + 1] = by_name[name .. ".svg"]
+            by_name[name .. ".svg"] = nil
+        end
+        out[i] = { title = theme.title, items = items }
+    end
+    local rest = {}
+    for _i, item in ipairs(icons) do if by_name[item.name] then rest[#rest + 1] = item end end
+    if #rest > 0 then out[#out + 1] = { title = _("Other"), items = rest } end
+    return out
+end
+
+-- The pages of the open folder, { { title, items }, ... }, with `per_page` tiles in each.
+function Picker:pagesOf(per_page)
+    local out = {}
+    for _i, group in ipairs(self.themes or { { items = self.items } }) do
+        for first = 1, math.max(1, #group.items), per_page do
+            local items = {}
+            for i = first, math.min(#group.items, first + per_page - 1) do items[#items + 1] = group.items[i] end
+            out[#out + 1] = { title = group.title, items = items }
+        end
+    end
+    return out
 end
 
 -- "3 icons" under a folder's name, counted by name alone (nothing is opened or
@@ -255,7 +293,7 @@ function Picker:iconInner(item, size)
 end
 
 -- One cell of the grid: a grey tile with its picture, the name under it and,
--- for a folder, how many icons it holds.
+-- for a folder, how many icons it holds. The plugin's own icons go without a name.
 function Picker:cell(item, cell_w, tile)
     local selected = (item.kind == "icon" and item.path == self.picked)
     local b = selected and U(3) or 0
@@ -274,6 +312,13 @@ function Picker:cell(item, cell_w, tile)
             dimen = Geom:new{ w = inside_w, h = inside_w }, inner,
         }),
     }
+    if self.themes then
+        return VerticalGroup:new{
+            VerticalSpan:new{ width = U(4) },
+            CenterContainer:new{ dimen = Geom:new{ w = cell_w, h = tile }, box },
+            VerticalSpan:new{ width = U(6) },
+        }
+    end
     local label_h, sub_h = U(22), U(18)
     local label = TextWidget:new{
         text = item.name, face = LuminaWidgets.face(14), fgcolor = BLACK,
@@ -341,16 +386,12 @@ function Picker:build()
     body[#body + 1] = VerticalSpan:new{ width = U(6) }
     y = y + U(6)
 
-    -- The line under the header: the folder that is open.
+    -- The line under the header: the folder that is open, or the subject of the page. It is written further
+    -- down, when the page is known.
     local sub_h = U(28)
-    local face = LuminaWidgets.secondaryFace(14)
-    body[#body + 1] = LuminaWidgets.fixed(content_w, sub_h, LeftContainer:new{
-        dimen = Geom:new{ w = content_w, h = sub_h },
-        TextWidget:new{
-            text = tail(self.dir, face, content_w - U(8)), face = face,
-            fgcolor = LuminaWidgets.subtitleColor(),
-        },
-    })
+    local sub_at = #body + 1
+    body[sub_at] = false
+    self.y_sub = y
     y = y + sub_h
     body[#body + 1] = VerticalSpan:new{ width = gap }
     y = y + gap
@@ -359,20 +400,30 @@ function Picker:build()
     local grid_h = H - U(20) - y
     local bar_w, bar_gap, arrow = U(28), U(10), U(24)
     local grid_w = content_w - bar_w - bar_gap
-    local cols = math.max(3, math.min(6, math.floor(grid_w / U(130))))
+    local cols = self.themes and math.max(5, math.min(12, math.floor(grid_w / U(74))))
+        or math.max(3, math.min(6, math.floor(grid_w / U(130))))
     local cell_w = math.floor(grid_w / cols)
-    local tile = cell_w - U(16)
-    local cell_h = U(4) + tile + U(6) + U(22) + U(18) + U(10)
+    local tile = cell_w - (self.themes and U(10) or U(16))
+    local cell_h = U(4) + tile + U(6) + (self.themes and 0 or U(22) + U(18) + U(10))
     local rows_per_page = math.max(1, math.floor(grid_h / cell_h))
     local per_page = cols * rows_per_page
-    self.pages = math.max(1, math.ceil(#self.items / per_page))
+    local pages = self:pagesOf(per_page)
+    self.pages = #pages
     self.page = math.max(1, math.min(self.page, self.pages))
-    local first = (self.page - 1) * per_page
+    local shown = pages[self.page]
+    local face = shown.title and LuminaWidgets.face(16) or LuminaWidgets.secondaryFace(14)
+    body[sub_at] = LuminaWidgets.fixed(content_w, sub_h, LeftContainer:new{
+        dimen = Geom:new{ w = content_w, h = sub_h },
+        TextWidget:new{
+            text = shown.title or tail(self.dir, face, content_w - U(8)), face = face, bold = shown.title ~= nil,
+            fgcolor = shown.title and BLACK or LuminaWidgets.subtitleColor(), max_width = content_w - U(8),
+        },
+    })
     self.y_grid, self.grid_end = y, y + grid_h
     self.cell_hits = {}
 
     local grid = VerticalGroup:new{ align = "left" }
-    if #self.items == 0 then
+    if #shown.items == 0 then
         grid[#grid + 1] = CenterContainer:new{
             dimen = Geom:new{ w = grid_w, h = grid_h },
             TextWidget:new{
@@ -386,7 +437,7 @@ function Picker:build()
             local row = HorizontalGroup:new{}
             local any = false
             for c = 1, cols do
-                local item = self.items[first + r * cols + c]
+                local item = shown.items[r * cols + c]
                 if item then
                     any = true
                     row[#row + 1] = self:cell(item, cell_w, tile)
@@ -456,7 +507,8 @@ function Picker:goToPage(page)
     if page == self.page then return end
     self.page = page
     self:build()
-    local region = Geom:new{ x = 0, y = self.y_grid, w = Screen:getWidth(), h = self.grid_end - self.y_grid }
+    local top = self.themes and self.y_sub or self.y_grid   -- (with the subject)
+    local region = Geom:new{ x = 0, y = top, w = Screen:getWidth(), h = self.grid_end - top }
     UIManager:setDirty(self, function() return "ui", region end)
 end
 

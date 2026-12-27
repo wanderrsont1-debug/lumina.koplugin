@@ -19,6 +19,17 @@ local OptionSheet = require("lumina.ui.option_sheet")
 
 local ActionIcon = {}
 
+-- Icons that had another name up to 1.1.1, or that gave place to a drawing in the style of the others: an action
+-- that was given one of them keeps its picture.
+local RENAMED = {
+    ["house"] = "home", ["droplet"] = "type-outline",
+    ["square-arrow-right-enter"] = "square-pen", ["2square-arrow-right-enter"] = "enter",
+    ["battery-classic"] = "battery", ["battery-empty"] = "battery",
+    ["battery-classic-charging"] = "battery-charging", ["battery-lightning"] = "battery-charging",
+    ["wifi-strong"] = "wifi",
+    ["boxicons--highlight"] = "highlight", ["boxicons--highlight-filled"] = "highlight",
+}
+
 function ActionIcon.isIconFile(name)
     local l = tostring(name):lower()
     return l:match("%.svg$") ~= nil or l:match("%.png$") ~= nil
@@ -32,7 +43,7 @@ end
 function ActionIcon.path(spec)
     if type(spec) ~= "string" or spec == "" then return nil end
     local name = spec:match("^lumina:(.+)$")
-    local path = name and LuminaMeta.icon(name .. ".svg") or spec
+    local path = name and LuminaMeta.icon((RENAMED[name] or name) .. ".svg") or spec
     if path and lfs.attributes(path, "mode") == "file" then return path end
     return nil
 end

@@ -17,7 +17,7 @@ Algumas partes têm licença própria, indicada abaixo, e continuam sob ela.
 | ZenOS | ZenLabs | AGPL-3.0 | a ideia do card na biblioteca do Kindle e o tamanho da capa dele (`kindle/Lumina.sh`) |
 | [Rebind](https://github.com/rameezk/rebind.koplugin) | Rameez Khan | MIT | gravar metadados no EPUB (`lumina/data/epub_writer.lua`) |
 | [SLAXML](https://github.com/Phrogz/SLAXML) | Gavin Kistner | MIT | leitor de XML (`lumina/vendor/`) |
-| [Lucide](https://github.com/lucide-icons/lucide) | Lucide Icons and Contributors | ISC e MIT | a maior parte dos ícones (`icons/`) |
+| [Lucide](https://github.com/lucide-icons/lucide) | Lucide Icons and Contributors | ISC e MIT | os ícones (`icons/`), da versão 1.96.0 |
 
 O texto da AGPL-3.0 está em `LICENSE-AGPL-3.0.txt`. A GPL-3.0 permite, na seção 13,
 combinar código sob as duas licenças.
@@ -28,19 +28,18 @@ As frases em `lumina/data/quotes/en/` são **CC BY-NC-SA 2.5**, não GPL. Enquan
 estiverem no pacote, ele **não pode ter uso comercial**. A origem completa está em
 `lumina/data/quotes/NOTICE.md`.
 
-## Ícones com origem a confirmar
+## Ícones
 
-Estes ícones vieram com o KiKome sem indicação de autor, e a licença deles não foi
-confirmada. Antes de publicar o plugin, confirme a origem ou troque-os:
+Todos os ícones são do Lucide, menos dois:
 
-- `adjust`, `bookmark`, `brightness`, `grid`, `highlight`, `home`, `home-filled`, `img-folder-fav`,
-  `img-folder-fav-filled`, `like`, `like-filled`, `more`, `my-books`, `my-books-filled`,
-  `stats`
-- `battery-classic`, `battery-classic-charging`, `battery-empty`, `battery-lightning`
-- `boxicons--highlight` e `boxicons--highlight-filled` (pelo nome, do Boxicons)
-- `koreader` (marca do projeto KOReader)
+- `lumina.svg` foi feito para este plugin.
+- `koreader.svg` é a marca do projeto [KOReader](https://github.com/koreader/koreader).
 
-O ícone `lumina.svg` foi feito para este plugin.
+Alguns têm aqui outro nome (`brightness` é o `sun` do Lucide, `adjust` é o `sliders-horizontal`).
+Os preenchidos (`*-filled` e `play`) e os níveis do Wi-Fi (`wifi-medium`, `wifi-weak`,
+`wifi-disconnected`) são os mesmos desenhos, com o interior em preto ou parte dos arcos em cinza.
+
+Até a versão 1.1.1, cerca de 20 ícones vindos do KiKome não tinham autor indicado. Eles foram trocados.
 
 ## Textos das licenças permissivas
 
