@@ -16,181 +16,448 @@ local UNKNOWN = "tag"
 
 -- An icon, then what tells it, separated by commas: whole words, in lower case and without accents; "*" at the end is
 -- for the start of a word. The first line that has something in the name is used: a genre made of two words ("science
--- fiction", "historical romance") goes above the ones made of one of them.
+-- fiction", "historical romance") goes above the ones made of one of them. An icon can have several lines, each in its place.
 local WORDS = [[
-    stethoscope         doenca cronica, doencas cronicas, enfermedades cronicas
+    stethoscope         doenca cronica, doencas cronicas, enfermedades cronicas, fisioterap*, physical therapy
+    stethoscope         physiotherap*, physician*
     music               trilha sonora, trilhas sonoras
     flask-conical       investigacao cientifica, investigacion cientifica
-    baby                infant*, crianca*, children, child, kids, ninos, juvenile fiction, juvenile nonfiction, juvenile, picture book*
-    backpack            young adult*, juvenil, juvenis, juveniles, teen*, adolescen*, jovem adulto, jovens adultos, jovens, ya
+    person-standing     corpo humano, cuerpo humano, human body, anatom*, fisiolog*, physiolog*
+    rocking-chair       antiguidades e colecion*, antiguedades y coleccion*, antiques, colecion*, coleccioni*
+    rocking-chair       coleccionab*, collectible*, collecting
+    map-pinned          roteiro de viagem, roteiros de viagem, guia de viagem, guias de viagem, guias de viaje, travel guide*
+    globe               relacoes internacionais, relaciones internacionales, international relations, diplomac*
+    globe               diplomat*, globaliza*
+    clock               gestao do tempo, gestion del tiempo, time management, relogio*, relojes, watches
+    list-checks         gestao de projeto*, gestion de proyecto*, project management, projetos, proyectos
+    users               recursos humanos, human resources, rh, gestao de pessoas
+    infinity            vida apos a morte, vida despues de la muerte, afterlife, life after death, reencarn*
+    infinity            reincarn*, multivers*, ficcao especulativa, ficcion especulativa, speculative fiction
+    bowl-chopsticks     culinaria japonesa, cozinha japonesa, comida japonesa, cocina japonesa, japanese cook*
+    bowl-chopsticks     culinaria asiatica, comida asiatica, asian cook*, sushi, ramen
+    hands-folded        religioes afro*, religiao afro*, umbanda, candomble, orixa*, quimbanda, santeria
+    hand                libras, lingua de sinais, linguas de sinais, lengua de signos, lengua de senas, sign language
+    hospital            sick lit, romance medico, medical romance*, hospital, hospitais, hospitales, hospitals
+    hospital            cirurg*, cirug*, surger*, surgeon*
+    signpost            livro jogo, livros jogos, libro juego, libros juego, librojuego*, gamebook*, choose your own
+    signpost            escolha sua aventura, elige tu propia, interativ*, interactiv*
+    moon                de ninar, canciones de cuna, bedtime, lullab*, sono, sleep, insonia, insomnio, insomnia, sonho
+    moon                sonhos, sueno, suenos, dream, dreams
+    a-large-small       alfabetiza*, literacy, alfabeto, alphabet, primeiras palavras, primeiras letras
+    a-large-small       primeiros leitores, primeros lectores, early reader*, beginning reader*
+    paintbrush          colorir, coloring, colouring, colorear
+    sticker             adesivos, sticker*, figurinha*, pegatina*
+    gamepad             esports, e sports
+    spade               magic trick*, truques de magica, trucos de magia, ilusionis*
+    baby                infant*, crianca*, children, child, kids, ninos, juvenile fiction, juvenile nonfiction
+    baby                juvenile, picture book*, bebe, bebes, babies, toddler*, pop up, livro ilustrado
+    baby                livros ilustrados, libros ilustrados
+    backpack            young adult*, juvenil, juvenis, juveniles, teen*, adolescen*, jovem adulto, jovens adultos
+    backpack            jovens, ya, middle grade, tween*, coming of age, bildungsroman, amadurecimento
 
-    book-image          quadrinh*, hq, hqs, comic, comics, graphic novel*, romance grafico, novela grafica, novelas graficas, historieta*, tebeo*, gibi, gibis, cartoon*, super heroi*, superhero*
-    origami             manga, mangas, anime, animes, light novel*, manhwa, manhua, japao, japones*, japan, japanese, japon
+    rainbow             yaoi, bl, boys love, shounen ai, shonen ai, yuri, gl, girls love, shoujo ai, danmei
+    door-open           isekai, portal fantasy, fantasia de portal, outros mundos, otherworld*
+    book-image          quadrinh*, hq, hqs, comic, comics, graphic novel*, romance grafico, novela grafica
+    book-image          novelas graficas, historieta*, tebeo*, gibi, gibis, cartoon*, super heroi*, superhero*
+    book-image          webcomic*, superpoder*, superpower*
+    rainbow             omegaverse
+    heart-handshake     harem reverso, reverse harem
+    origami             manga, mangas, anime, animes, light novel*, manhwa, manhua, japao, japones*, japan, japanese
+    origami             japon, shounen, shonen, shoujo, shojo, seinen, josei, kodomo*, doujin*, donghua, webtoon*
+    origami             web novel*, webnovel*, harem, ecchi, origami
+    swords              wuxia, xianxia, xuanhuan, murim, samurai*, ninja*, shogun*
     cpu                 cyberpunk, ciberpunk
-    cog                 steampunk
+    cog                 steampunk, dieselpunk
+    leaf                solarpunk
+    dna                 biopunk
+    rectangle-goggles   realidade virtual, realidad virtual, virtual reality, realidade aumentada, augmented reality
+    rectangle-goggles   metavers*
+    history             ucroni*, uchroni*, historia alternativa, historias alternativas, alternate histor*
+    history             alternative histor*
     orbit               space opera, opera espacial
     hourglass           viagem no tempo, viagens no tempo, time travel, viaje en el tiempo, viajes en el tiempo
     radiation           apocal*, posapocal*, postapocal*
     eye                 distop*, dystop*, utop*
-    rocket              ficcao cientifica, science fiction, ciencia ficcion, sci fi, scifi, futurist*, alien, aliens, alienigena*, extraterrestre*
-    bot                 robo, robos, robot*
+    rocket              ficcao cientifica, science fiction, ciencia ficcion, sci fi, scifi, futurist*, alien, aliens
+    rocket              alienigena*, extraterrestr*, ufo, ufos, ufolog*, ovni, ovnis, first contact, primeiro contato
+    rocket              primer contacto, clones, clonagem, interplanet*, interestelar*, interstellar
+    bot                 robo, robos, robot*, mecha
 
+    skull               serial killer*, assassino em serie, assassinos em serie, asesino en serie, asesinos en serie
+    skull               psicopat*, psychopath*, slasher, splatter, gore, creepypasta*, demon, demons, demonic
+    skull               demonio*, exorcis*, possessao, posesion, possession, inferno, infierno, serial murder*
     biohazard           zumbi*, zombi*
-    moon-star           vampir*, lobisom*, werewol*, paranormal, sobrenatura*, supernatural, gotic*, gothic
-    ghost               terror, horror, assombr*, fantasma*, ghost*, halloween
-    siren               true crime, crime real, crimes reais, crimen real, crimenes reales
+    moon-star           vampir*, lobisom*, werewol*, paranormal, sobrenatura*, supernatural, gotic*, gothic, metamorfo
+    moon-star           metamorfos, shifter*, shapeshift*
+    ghost               terror, horror, assombr*, fantasma*, ghost*, halloween, haunted, monstro*, monstruo*, monster*
+    ghost               kaiju, criatura*, creature*, lovecraft*
+    siren               true crime, crime real, crimes reais, crimen real, crimenes reales, prisao, prisoes, prision
+    siren               prisiones, prison, prisons, carcel*, carcere*, bombeiro*, bombero*, firefight*
+    siren               seguranca publica, seguridad publica, public safety, emergencia*
+    scale               thriller juridico, thriller legal, legal thriller*, legal stor*, suspense juridico, tribunal
+    scale               tribunais, tribunales, courtroom
+    vault               roubo*, assalto*, heist*, robbery, robberies, ladrao, ladroes, ladron*, thief, thieves, atraco*
     venetian-mask       suspense, suspenso, thriller*, intriga
-    hat-glasses         espiao, espioes, espion*, espia, espias, spy, spies
-    fingerprint         policia*, crime*, crimen*, detetive*, detective*, noir, novela negra, investiga*, police, murder*, assassin*, mafia, hard boiled, sleuth*
+    hat-glasses         espiao, espioes, espion*, espia, espias, spy, spies, conspira*
+    fingerprint         policia*, crime*, detetive*, detective*, noir, novela negra, investiga*, police, murder*
+    fingerprint         assassin*, mafia, hard boiled, sleuth*, crimen*, crimin*, gangster*, gangue*, gangs, yakuza
+    fingerprint         cartel, carteis, narcotraf*, sequestro*, secuestro*, kidnap*, desaparec*, whodunit*
+    fingerprint         missing person*, missing child*
     search-alert        misterio*, mystery, mysteries, enigma*
+    angry               vinganca, vingancas, venganza*, revenge, bullying
 
     amphora             mitolog*, mytholog*, mito, mitos, myth, myths, grecia, greece, roma antiga, ancient rome
-    sword               espada e feiticaria, sword and sorcery, sword sorcery, alta fantasia, high fantasy, epic fantasy, fantasia epica, fantasia heroica, epico*, epica*, epopeia*, epopeya*
-    castle              conto de fadas, contos de fadas, fairy tale*, fairytale*, cuento de hadas, cuentos de hadas, medieval*, idade media, middle ages, edad media, cavalaria, caballeria
+    amphora             deuses, deusa, deusas, gods, goddess*, dioses, diosa, diosas, roma, rome, romanos, gladiador*
+    amphora             gladiator*, ceramic*, pottery, olaria
+    sword               espada e feiticaria, sword and sorcery, sword sorcery, alta fantasia, high fantasy
+    sword               epic fantasy, fantasia epica, fantasia heroica, epico*, epica*, epopeia*, epopeya*
+    castle              conto de fadas, contos de fadas, fairy tale*, fairytale*, cuento de hadas, cuentos de hadas
+    castle              medieval*, idade media, middle ages, edad media, cavalaria, caballeria, cavaleiro*, caballero*
+    castle              knight*, escocia, escoces*, scottish, scotland, highland*, releitura*, retelling*
+    bow-arrow           elfo*, elfa*, elf, elves, orc, orcs, duende*, gnomo*, goblin*, arqueir*, archer*, robin hood
+    shell               sereia*, mermaid*, sirena, sirenas
     flame-kindling      folclor*, folklor*, lenda, lendas, legend, legends, leyenda*, fabula*, fable*
-    wand-sparkles       fantas*, magia, magic, realismo magico, magical realism, bruxa*, bruxaria, bruja*, witch*, feitic*, hechic*, dragao, dragoes, dragon*, fada, fadas, hadas, fairies, wizard*
+    wand-sparkles       fantas*, magia, magic, realismo magico, magical realism, bruxa*, bruxaria, bruja*, witch*
+    wand-sparkles       feitic*, hechic*, dragao, dragoes, dragon*, fada, fadas, hadas, fairies, wizard*, bruxo
+    wand-sparkles       bruxos, brujo*, unicorn*, magico, magica, harry potter, hobbit*, fae, dwarf*, terra media
+    wand-sparkles       tierra media, middle earth
 
-    scroll-text         romance historico, romances historicos, ficcao historica, historical, novela historica, ficcion historica
-    flame               erotic*, erotism*, sensual*, hot
+    scroll-text         romance historico, romances historicos, ficcao historica, historical, novela historica
+    scroll-text         ficcion historica
+    columns-4           romantismo, romanticismo, romanticism, modernis*, barroc*, baroque, arcadismo, simbolismo
+    columns-4           symbolism, parnasian*, naturalismo, naturalism, realismo, realism, regionalis*
+    ice-hockey          hoquei, hockey
+    trophy              romance esportivo, romances esportivos, romance deportivo, sports romance*
+    banknote            bilionario*, billionaire*, milionario*, millonario*, millionaire*, multimillonario*, ceo, ceos
+    banknote            magnata*
+    flame               erotic*, erotism*, sensual*, hot, hentai, bdsm, smut
+    venus-and-mars      sexualid*, sexuality, sexo, sex, educacao sexual, educacion sexual, estudos de genero
+    venus-and-mars      estudios de genero, gender studies, gender
     rainbow             lgbt*, queer, gay, lesbic*, lesbian*, safico*, saphic, sapphic, transgen*, bissex*, bisex*
-    rose                romance de epoca, romances de epoca, regencia, regency
-    message-circle-heart relacionamento*, relationship*, relacoes, relaciones, casamento*, marriage, matrimonio, namoro, dating, wedding*
+    rose                romance de epoca, romances de epoca, regencia, regency, vitorian*, victorian*, romantas*
+    heart-handshake     casamento arranjado, casamento por contrato, casamento de conveniencia, arranged marriage*
+    heart-handshake     marriage of convenience, fake dating, namoro falso, segunda chance, second chance*
+    heart-handshake     segunda oportunidad, slow burn, enemies to lovers, friends to lovers, triangulo amoroso
+    heart-handshake     love triangle*
+    persons-holding-hands amizade*, amistad*, friendship*, amigos, friends
+    message-circle-heart relacionamento*, relationship*, relacoes, relaciones, casamento*, marriage, matrimonio
+    message-circle-heart namoro, dating, wedding*
     mail                romance epistolar, romances epistolares
     flag                romance brasileiro, romances brasileiros
-    book-open-text      romance de formacao, romance psicologico, romance filosofico, romance ingles, romance portugues, romance frances, romance americano, romance norte americano, romance russo, romance alemao, romance italiano, romance espanhol
+    book-open-text      romance de formacao, romance psicologico, romance filosofico, romance ingles
+    book-open-text      romance portugues, romance frances, romance americano, romance norte americano, romance russo
+    book-open-text      romance alemao, romance italiano, romance espanhol
     heart-handshake     romance*, romant*, amor, amores, love, new adult, chick lit
 
-    guitar              rock, guitar*, violao, blues
-    theater             teatr*, theat*, dramaturg*, performing arts, artes cenicas, artes escenicas, opera
-    clapperboard        cinema*, cine, film, films, filme*, movie*, televis*, tv, roteiro*, screenplay*, animacao, animation, animacion
+    mic-vocal           rap, hip hop, canto, singing, karaoke, cantor, cantores, cantora*, singers, k pop, kpop
+    hand-metal          heavy metal, metal, punk
+    disc-3              jazz, soul, funk, disco, discos, vinil, vinyl, techno, dj, djs, reggae*, musica eletronica
+    disc-3              musica electronica, electronic music
+    drum                samba*, percuss*, bateria, maracatu*, afrobeat
+    piano               piano*, pianis*
+    guitar              rock, guitar*, violao, blues, mpb, bossa nova, sertanej*, flamenco
+    theater             teatr*, theat*, dramaturg*, performing arts, artes cenicas, artes escenicas, opera, plays
+    clapperboard        cinema*, cine, film, films, filme*, movie*, roteiro*, screenplay*, animacao, animation, animacion
+    tv                  televis*, tv, streaming, youtube
+    radio               radio, radios, radiodifus*
+    spade               poker, poquer, baralho*, naipes, card game*, jogo de cartas, jogos de cartas, juegos de cartas
     dices               rpg, role playing, jogos de tabuleiro, board games, juegos de mesa
     chess-queen         xadrez, chess, ajedrez
-    puzzle              passatempo*, pasatiempo*, quebra cabeca*, rompecabeza*, puzzle*, palavras cruzadas, crossword*, sudoku
+    puzzle              passatempo*, pasatiempo*, quebra cabeca*, rompecabeza*, puzzle*, palavras cruzadas, crossword*
+    puzzle              sudoku
     gamepad             jogo*, game, games, gaming, videojuego*, juego*, litrpg, gamelit
-    toy-brick           brinquedo*, brincadeira*, toys, juguete*
-    laugh               humor*, humour*, comed*, satir*, piada*, joke*, anedota*, chiste*
+    toy-brick           brinquedo*, brincadeira*, toys, juguete*, lego, miniatura*, modelismo, maquete*, maqueta*
+    laugh               humor*, humour*, comed*, satir*, piada*, joke*, anedota*, chiste*, parod*
     drama               drama, dramas, dramatic*, tragedi*, traged*
+    quote               citacao, citacoes, quote, quotes, quotations, citas, frases, aforism*, aphoris*, proverb*, refran*
+    coffee              slice of life, cotidiano, cotidiana, vida diaria, daily life, everyday life
+    book-heart          fanfic*, fan fic*
     feather             poesi*, poet*, poem*, haicai*, haiku*, cordel, soneto*, sonnet*
     headphones          audiolivro*, audiobook*, audiolibro*
     podcast             podcast*
-    mail                cartas, letters, epistol*, correspondenc*
+    mail                cartas, letters, epistol*, correspondenc*, selos, sellos, filatel*, philatel*
     notebook-pen        diario, diarios, diary, diaries, journals
+    user-round-pen      historias reais, historia real, historias de vida, vidas reais, true stor*
     notebook-text       conto*, cuento*, short stor*, cronica*, relato*, antolog*, antholog*, historias
     speech              discurso*, speech*, oratoria, retoric*, rhetoric, public speaking, entrevista*, interview*
-    pen-line            ensaio*, essay*, ensayo*, critica literaria, literary criticism, escrita, escritura, writing, redacao, redaccion
+    pen-line            ensaio*, essay*, ensayo*, critica literaria, literary criticism, escrita, escritura, writing
+    pen-line            redacao, redaccion, escritor*, writers
     user-round-pen      biogra*, autobiogra*, memoir*, memoria, memorias, testemunho*, testimon*
+    star                celebridad*, celebrit*, famosos, fama, fame
+    network             genealog*
 
-    chess-knight        faroeste*, western, westerns, velho oeste, viejo oeste, cowboy*
+    chess-knight        faroeste*, western, westerns, velho oeste, viejo oeste, cowboy*, cavalo*, caballo*, horse*
+    chess-knight        hipism*, hipic*, equestr*, equin*
     axe                 viking*, norse
-    pyramid             egit*, egip*, egypt*, arqueolog*, archaeolog*, archeolog*, antiguidade*, antiguedad*, ancient, maias, mayas, incas, astecas, aztecas
-    anchor              pirata*, pirate*, nautic*, naval, maritim*, marinh*, sea stories
+    pyramid             egit*, egip*, egypt*, arqueolog*, archaeolog*, archeolog*, antiguidade*, antiguedad*, ancient
+    pyramid             maias, mayas, incas, astecas, aztecas
+    anchor              pirata*, pirate*, nautic*, naval, maritim*, marinh*, sea stories, naufrag*, shipwreck*, seafaring
+    ship-wheel          navegac*, navegador*, descobriment*, descubrimient*, sailing, explorador*, explorer*
+    footprints          caminhada*, caminata*, hiking, trekking, senderismo, peregrin*, pilgrim*, caminho de santiago
+    footprints          camino de santiago
     tent                sobrevivenc*, supervivenc*, surviv*, acampamento*, campamento*, camping, outdoor*, trilha*
-    bomb                guerra mundial, guerras mundiais, guerras mundiales, segunda guerra, primeira guerra, primera guerra, world war*
+    bomb                guerra mundial, guerras mundiais, guerras mundiales, segunda guerra, primeira guerra
+    bomb                primera guerra, world war*, terroris*
     swords              guerra*, war, wars, warfare, batalha*, batalla*, belico*, belica*, belici*
     shield              militar*, military, exercito, ejercito, army
-    crown               realeza, royal*, monarqu*, monarch*, rainha*, reina, reinas, queens, kings
+    crown               realeza, royal*, monarqu*, monarch*, rainha*, reina, reinas, queens, kings, princesa*
+    crown               princess*, principe, principes, prince, princes, nobreza, nobleza, nobility, aristocrac*
 
-    hands-folded        espirit*, spiritual*, spirit, mind spirit, body, corpo, meditac*, meditat*, mindfulness, yoga, ioga, oracao, oracoes, oracion*, prayer*, devocion*, devotion*, budis*, buddh*, zen, hindu*, tao, taoism*
+    person-arms-spread  yoga, ioga, pilates, alongament*, estiramient*, stretching
+    hands-folded        espirit*, spiritual*, spirit, mind spirit, body, corpo, meditac*, meditat*, mindfulness
+    hands-folded        oracao, oracoes, oracion*, prayer*, devocion*, devotion*, budis*, buddh*, zen, hindu*, tao
+    hands-folded        taoism*, kardec*, anjo, anjos, angel, angels, angeles, milagre*, milagro*, miracle*, tora
+    hands-folded        torah, cabala, kabbal*, talmud*, vedas
     sun-moon            astrolog*, horoscop*, tarot, taro, esoter*, ocult*, occult*, wicca, mistic*, mystic*
+    sun-moon            numerolog*, cristais, cristales, crystals, feng shui, reiki, chakra*, zodiac*, profec*
+    sun-moon            prophec*, xama*, shaman*, chaman*, pagan*, druid*
     mosque              islam*, muculman*, musulman*, muslim*, alcorao, coran, quran
-    cross               biblia*, bible*, biblic*, cristian*, christian*, crista, cristao, cristaos, evangel*, jesus, catolic*, catholic*, teolog*, theolog*, gospel
-    church              relig*, igreja*, iglesia*, church*, fe, faith
+    cross               biblia*, bible*, biblic*, cristian*, christian*, crista, cristao, cristaos, evangel*, jesus
+    cross               catolic*, catholic*, teolog*, theolog*, gospel
+    church              relig*, igreja*, iglesia*, church*, fe, faith, santos, saints, vatican*, papado
 
+    umbrella            seguro, seguros, insurance
+    key                 imoveis, imobiliari*, real estate, inmobiliari*, bienes raices
+    trending-up         bolsa de valores, mercado de acoes, stock market*, stocks, trading, trader*, day trade
     piggy-bank          financ*, finanz*, dinheiro, dinero, money, investiment*, investing, investment*, inversion*
-    calculator          contab*, accounting
-    coins               criptomoeda*, criptomoneda*, crypto*, bitcoin, blockchain
+    piggy-bank          aposentad*, jubilac*, retirement, previdencia
+    calculator          contab*, accounting, imposto*, impuesto*, tax, taxes, taxation, auditor*
+    shopping-cart       e commerce, ecommerce, comercio eletronico, comercio electronico, varejo, retail*, consumo
+    shopping-cart       consumis*, consumer*
+    truck               logistic*, supply chain*, cadeia de suprimentos, cadena de suministro, comercio exterior
+    coins               criptomoeda*, criptomoneda*, crypto*, bitcoin, blockchain, numismat*, moedas, monedas
     megaphone           marketing, publicidad*, propaganda, advertising, vendas, ventas, sales, comunicac*, communication*
     handshake           lideranca, liderazgo, leadership, negociac*, negotiat*, gestao, gestion, management, administrac*
-    briefcase-business  negocio*, business, empreend*, emprend*, entrepreneur*, empresa*, carreira*, carrera*, career*, startup*, trabalho, trabajo
+    briefcase-business  negocio*, business, empreend*, emprend*, entrepreneur*, empresa*, carreira*, carrera*, career*
+    briefcase-business  startup*, trabalho, trabajo
     chart-line          econom*, mercado*
+    award               premio*, premiad*, award*, nobel, pulitzer, best seller*, bestseller*, sucesso, exito, success
+    award               riqueza*, wealth, prosperidad*, prosperity
+    sparkles            criatividad*, creatividad*, creativity, inovac*, innovac*, innovation*
+    binoculars          futuro, future, futurolog*, tendencias, trends
     target              produtividad*, productividad, productivity, organizac*, estrateg*, strateg*
+    hand-fist           racis*, antirracis*, antiracis*, ativis*, activis*, movimentos sociais, movimientos sociales
+    hand-fist           social movement*, direitos civis, derechos civiles, civil rights, sindicat*, sindical*
+    hand-fist           labor unions, protestos, protestas, protests, race relations, relacoes raciais
+    hand-fist           relaciones raciales
+    hand-coins          pobreza, poverty, desigualdad*, inequalit*, filantrop*, philanthrop*, ong, ongs, ngo, ngos
+    hand-coins          fome, hambre
+    ban                 censura, censorship, livros proibidos, libros prohibidos, banned books
     hand-heart          direitos humanos, derechos humanos, human rights, voluntari*, caridade, charity
-    gavel               direito*, derecho*, law, laws, legal, juridic*, leis, leyes, advoca*, abogad*
-    vote                politi*, eleic*, eleccion*, democra*, governo*, gobierno*, government*, geopoliti*, comunis*, communis*, socialis*, capitalis*, marxis*, anarquis*, fascis*
+    gavel               direito*, derecho*, law, laws, legal, juridic*, leis, leyes, advoca*, abogad*, constituic*
+    gavel               constituc*, constitution*
+    vote                politi*, eleic*, eleccion*, democra*, governo*, gobierno*, government*, geopoliti*, comunis*
+    vote                communis*, socialis*, capitalis*, marxis*, anarquis*, fascis*, nacionalis*, nationalis*
+    vote                populis*, liberalis*, neoliberal*, conservadoris*, conservatis*, ideolog*, cidadania
+    vote                ciudadania, citizenship, corrupc*, corruption
     venus               feminis*, mulher*, mujer*, women*, woman
     mars                masculin*
-    heart-crack         luto, duelo, grief, morte, muerte, death
-    accessibility       deficienc*, disabil*, discapac*, autis*, acessibilidad*, accesibilidad*
-    sprout              autoajuda, auto ajuda, self help, autoayuda, auto ayuda, superacao, superacion, desenvolvimento pessoal, desarrollo personal, personal development, crescimento pessoal, crecimiento personal, personal growth, self improvement, motivac*, motivat*, habito*, habits, inspirac*, inspirat*
-    house-heart         famil*, parenting, maternidad*, paternidad*, gravidez, embarazo, pregnan*, criacao de filhos, crianza
+    heart-crack         luto, duelo, grief, morte, muerte, death, adulterio, adultery, divorc*, infidelidad*
+    heart-crack         infidelity, traicao, traicion, betrayal
+    luggage             imigra*, immigra*, inmigra*, emigra*, migrac*, migrant*, migration*, refugiad*, refugee*
+    luggage             exil*, diaspora*
+    smile               felicidad*, happiness, alegria, joy, otimis*, optimis*
+    life-buoy           vicio, vicios, addict*, adicc*, alcoolis*, alcoholis*, dependencia quimica, suicid*
+    life-buoy           abuso de drogas, drug abuse, substance abuse, drug addiction
+    archive             minimalis*, organizacao da casa, orden en casa, decluttering, tidying
+    accessibility       deficienc*, disabil*, discapac*, autis*, acessibilidad*, accesibilidad*, sindrome de down
+    accessibility       down syndrome
+    sprout              autoajuda, auto ajuda, self help, autoayuda, auto ayuda, superacao, superacion
+    sprout              desenvolvimento pessoal, desarrollo personal, personal development, crescimento pessoal
+    sprout              crecimiento personal, personal growth, self improvement, motivac*, motivat*, habito*, habits
+    sprout              inspirac*, inspirat*, autoconhec*, autoconoc*, self knowledge, self awareness, autoestima
+    sprout              self esteem, autocuidado, self care, resilienc*, coaching, coach, pnl, autocontrol*, mindset
+    house-heart         famil*, parenting, maternidad*, paternidad*, gravidez, embarazo, pregnan*, criacao de filhos
+    house-heart         crianza, irmaos, irmas, hermanos, hermanas, siblings, sisters, brothers, orfao, orfaos
+    house-heart         huerfan*, orphan*, adocao, adopcion, adoption, pais e filhos, padres e hijos, maes, madres
+    house-heart         mothers, fathers, daughters
 
-    brain-circuit       inteligencia artificial, artificial intelligence, machine learning, deep learning, aprendizado de maquina, ia
-    database            banco de dados, bancos de dados, bases de datos, base de datos, database*, data science, ciencia de dados, ciencia de datos, big data
+    brain-circuit       inteligencia artificial, artificial intelligence, machine learning, deep learning
+    brain-circuit       aprendizado de maquina, ia
+    database            banco de dados, bancos de dados, bases de datos, base de datos, database*, data science
+    database            ciencia de dados, ciencia de datos, big data
     lock                hacker*, hacking, seguranca da informacao, ciberseguranca, ciberseguridad, cybersecurity
     code                programac*, programming, software, javascript, python, web
     laptop              computa*, computer*, informatic*, internet
     drafting-compass    engenhari*, engineer*, ingenier*
     cpu                 tecnolog*, technolog*, eletronic*, electronic*
-    brain               psicolog*, psycholog*, psiqu*, psychiatr*, psican*, psicoan*, psychoan*, neuro*, mente, mental, mind, comportament*
-    lightbulb           filosof*, philosoph*, etica, ethic*, logica, logic, estoic*, stoic*
+    brain               psicolog*, psycholog*, psiqu*, psychiatr*, psican*, psicoan*, psychoan*, neuro*, mente, mental
+    brain               mind, comportament*, ansiedad*, anxiety, depress*, estresse, estres, stress, burnout, tdah
+    brain               adhd, bipolar*, transtorno*, trastorno*, hipno*, hypno*
+    lightbulb           filosof*, philosoph*, etica, ethic*, logica, logic, estoic*, stoic*, ateis*, atheis*, agnostic*
     columns-4           classicos, classicas, clasicos, clasicas, classics
 
+    salad               vegan*, vegetarian*, salada*, ensalada*, salad*
+    beef                churrasc*, barbecue, bbq, asado*, parrilla*, grilling, carnes
+    croissant           pao, paes, bread*, panific*, padaria*, panader*, bakery
+    pizza               pizza*, massas, pasta, pastas
+    cheese              queijo*, queso*, cheese*
+    ice-cream-cone      sorvete*, helado*, ice cream*, gelato*
+    candy               chocolat*, doces, dulces, candy, candies, bombons
+    soup                sopa, sopas, soup*
     chef-hat            culinari*, cook*, receita*, receta*, recipe*, cozinh*, cocina*, gastronom*, comida*, food
-    cake                confeit*, sobremesa*, dessert*, postre*, reposteria, baking
+    chef-hat            fermentac*, fermentation
+    cake                confeit*, sobremesa*, dessert*, postre*, reposteria, baking, bolo, bolos, torta, tortas
+    cake                tartas, cakes
     wine                vinho*, vino, vinos, wine*, bebida*, drinks, beverage*, coquet*, cocktail*
     beer                cerveja*, cerveza*, beer*
-    coffee              cafe, cafes, coffee
-    apple               dieta*, diet*, nutric*, nutrit*, emagrec*, adelgaz*, weight loss, alimentac*
-    dumbbell            fitness, educacao fisica, educacion fisica, exercicio*, ejercicio*, exercise*, treino*, entrenamiento*, workout*, musculac*, corrida, running
-    volleyball          futebol, futbol, football, soccer, basquete*, baloncesto, basketball, volei*, voleibol
-    trophy              esport*, sport*, deport*, olimpi*, olympic*, artes marciais, artes marciales, martial arts
-    heart-pulse         saude, salud, health*, bem estar, bienestar, wellness, wellbeing, well being, doenca*, enfermedad*
-    stethoscope         medic*, enfermagem, enfermeria, enfermeir*, nursing, nurse*, odontolog*, farmac*, pharmac*
+    coffee              cafe, cafes, coffee, cha, chas, tea, teas
+    apple               dieta*, diet*, nutric*, nutrit*, emagrec*, adelgaz*, weight loss, alimentac*, low carb
+    apple               cetogen*, keto, jejum, ayuno, fasting
+    dumbbell            fitness, educacao fisica, educacion fisica, exercicio*, ejercicio*, exercise*, treino*
+    dumbbell            entrenamiento*, workout*, musculac*, atividade fisica, atividades fisicas, actividad fisica
+    dumbbell            physical activit*, physical fitness, physical education
+    rugby-ball          futebol americano, futbol americano, american football, nfl, rugby
+    football            futebol, futbol, football, soccer
+    basketball          basquete*, baloncesto, basketball, nba
+    baseball            beisebol, beisbol, baseball
+    volleyball          volei*, voleibol, volleyball, handebol, handball, balonmano
+    tennis-ball         tenis, tennis
+    golf-ball           golfe, golf
+    person-swimming     natac*, nadador*, swimming, swimmer*
+    bike                ciclis*, cycling, biciclet*, bicycle*
+    car                 corrida de carros, formula 1, formula um, formula one, f1, automobilis*, racing
+    person-running      corrida, corredor*, running, runners, maraton*, marathon*, atletismo, triatlo*, triathlon*
+    boxing-glove        boxe, boxeo, boxing, jiu jitsu, jiujitsu, judo, karate, kung fu, taekwondo, capoeira, mma
+    boxing-glove        muay thai, wrestling, artes marciais, artes marciales, martial arts, lutas, luchas
+    trophy              esport*, sport*, deport*, olimpi*, olympic*, skate, skateboard*
+    virus               virus, virolog*, pandemi*, pandemic*, covid*, coronavirus, epidemi*, bacteria*, bacteriolog*
+    virus               microbiolog*, imunolog*, inmunolog*, immunolog*
+    syringe             vacina*, vacuna*, vaccin*
+    bandage             primeiros socorros, primeros auxilios, first aid
+    clover              homeopat*, fitoterap*, ervas, hierbas, herbal*, medicina alternativa, medicinas alternativas
+    clover              alternative medicine, medicina natural, acupunt*, ayurved*
+    pill                drogas, drugs, farmac*, pharmac*
+    heart-pulse         saude, salud, health*, bem estar, bienestar, wellness, wellbeing, well being, doenca*
+    heart-pulse         enfermedad*, cancer, oncolog*, cardiolog*, diabet*, alzheimer*, demencia*, dementia, menopaus*
+    heart-pulse         envelhec*, envejec*, aging, ageing, velhice, vejez, longevidad*, longevity, massag*, masaj*
+    stethoscope         medic*, enfermagem, enfermeria, enfermeir*, nursing, nurse*, odontolog*, pediatr*
 
-    plane               viage*, viaje*, travel*, turis*, touris*, aviac*, aviation
+    plane               viage*, viaje*, travel*, turis*, touris*, aviac*, aviation, aeronaut*, drones
     map                 geogra*, mapa, mapas, maps, atlas, cartogra*
-    recycle             meio ambiente, medio ambiente, environment*, ecolog*, climat*, clima, climate, sustentab*, sostenib*, sustainab*
+    cloud-lightning     meteorolog*, weather, tempestade*, tormenta*, storms, furac*, huracan*, hurricane*, tornado*
+    cloud-lightning     desastres naturais, desastres naturales, natural disaster*
+    volcano             geolog*, geocienc*, vulcao, vulcoes, vulcan*, volcan*, terremoto*, earthquake*, mineral*
+    volcano             rochas, rocks
+    trees               florest*, forest*, selva*, jungle*, bosque*, arvore*, arbol*, trees, amazonia*, amazonic*
+    recycle             meio ambiente, medio ambiente, environment*, ecolog*, climat*, clima, climate, sustentab*
+    recycle             sostenib*, sustainab*
     fishing-rod         pesca, pescaria, fishing
+    fish                peixe*, peces, fish, fishes, aquari*, tubarao, tubaroes, tiburon*, shark*, baleia*, ballena*
+    fish                whale*, golfinho*, delfin*, dolphin*
+    waves               ocean*, mar, mares, sea, seas, surf*, rios, rivers
+    tree-palm           praia*, playa*, beach*, verao, verano, summer, ilha, ilhas, isla, islas, island*, tropica*
+    tree-palm           caribe, caribbean
+    snowflake           inverno, invierno, winter, neve, nieve, snow, esqui, skiing, snowboard*, antart*, antarct*
+    snowflake           artico, arctic, polo sul, polo sur, polo norte, south pole, north pole
     dog                 cachorro*, caes, perro*, dogs
     cat                 gatos, cats
     bird                aves, passaros, pajaros, birds
-    paw-print           animal*, animais, pets, mascota*, zoolog*, veterinari*, wildlife, fauna
+    bug                 inset*, insect*, abelha*, abeja*, bees, beekeep*, apicultur*, borbolet*, maripos*, butterfl*
+    bug                 formiga*, hormiga*, ants, entomolog*, aranhas, aranas, spiders
+    turtle              repteis, reptil*, tartaruga*, tortuga*, turtle*, cobras, serpente*, serpiente*, snake*, lagart*
+    rabbit              coelhos, conejo*, rabbit*, bunnies, pascoa, pascua, easter
+    paw-print           animal*, animais, pets, mascota*, zoolog*, veterinari*, wildlife, fauna, lobos, wolves, wolf
+    paw-print           ursos, osos, bears, elefante*, elephant*, primata*, primates
+    plant-pot           bonsai*, suculent*, succulent*, cactos, cactus, houseplant*, plantas de interior
+    flower              flor, flores, flower*, floricultur*, orquide*, orchid*, primavera
     shovel              jardin*, jardim, garden*, horta, hortas, huerto*, paisagis*, paisajis*
     tractor             agricult*, agro*, farm, farming, pecuaria, ganaderia
     mountain            montanh*, montan*, mountain*, alpinis*, escalada, climbing
-    leaf                natureza, naturaleza, nature, historia natural, natural history, planta*, plants, botanic*, botany
+    leaf                natureza, naturaleza, nature, historia natural, natural history, planta*, plants, botanic*
+    leaf                botany, outono, otono, autumn, cogumelo*, mushroom*, fungos, fungi, sementes, semillas, seeds
 
     languages           idioma*, language*, lingua, linguas, lingui*, lengua, lenguas, gramatica*, grammar, latim, ingles
     camera              fotogra*, photogra*
-    building-2          arquitet*, arquitect*, architect*, urbanis*, urban
-    hammer              faca voce mesmo, hazlo tu mismo, diy, do it yourself, marcenaria, carpint*, woodwork*, home improvement, bricola*
+    spray-can           grafite, graffiti, grafiti*, arte de rua, arte urbana, arte callejero, street art
+    building-2          arquitet*, arquitect*, architect*, urbanis*, urban, cidades, ciudades, cities, metropol*
+    building-2          mobilidade urbana, movilidad urbana
+    hammer              faca voce mesmo, hazlo tu mismo, diy, do it yourself, marcenaria, carpint*, woodwork*
+    hammer              home improvement, bricola*
     sofa                decorac*, decorat*, interiores, lar, hogar, house, home
     pencil-ruler        design*, diseno*
     spool               costura*, sewing, croche*, crochet*, ganchillo, trico*, knit*, bordado*, embroider*
-    scissors            artesan*, craft*, manualidad*
-    shirt               moda, modas, fashion, beleza, belleza, beauty
+    scissors            artesan*, craft*, manualidad*, papercraft*, scrapbook*, recortes
+    shirt               moda, modas, fashion
+    perfume-bottle      beleza, belleza, beauty, maquiag*, maquill*, makeup, make up, cosmetic*, perfum*, cabelo*
+    perfume-bottle      cabello*, hair, skincare
+    gem                 joia, joias, joya, joyas, joyeria, jewel*, pedras preciosas, piedras preciosas, gemas, gemstone*
+    signature           caligraf*, calligraph*, lettering
+    type                tipograf*, typograph*
+    pen-tool            tatuag*, tatuaj*, tattoo*
     music               music*, cancion*, songs, danca, dancas, danza, dance, ballet
-    palette             historia da arte, historia del arte, art, arts, arte, artes, artist*, pintura*, painting*, desenho*, dibujo*, drawing*, ilustrac*, illustrat*, escultura*
+    palette             historia da arte, historia del arte, art, arts, arte, artes, artist*, pintura*, painting*
+    palette             desenho*, dibujo*, drawing*, ilustrac*, illustrat*, escultura*
 
-    book-a              dicionari*, diccionari*, dictionar*, referenc*, enciclop*, encyclop*, glossari*, glosari*, almanaq*, almanac*, manual, manuais, manuales, handbook*
-    newspaper           jornal*, journalis*, periodis*, reportage*, reportaje*, noticia*, news, current affairs, atualidades, actualidad, revista*, magazine*
-    library-big         biblioteca*, bibliotecon*, libraries, library, bibliogra*
-    school              didatic*, didactic*, textbook*, libros de texto, study aids, escola*, escuela*, school*, vestibular*, enem, concurso*
-    graduation-cap      educac*, education*, ensino, ensenanza, teaching, pedagog*, universi*, academic*, estudo*, estudio*, study
+    book-a              dicionari*, diccionari*, dictionar*, referenc*, enciclop*, encyclop*, glossari*, glosari*
+    book-a              almanaq*, almanac*, manual, manuais, manuales, handbook*, guia, guias, guide, guides, tutoria*
+    book-a              passo a passo, paso a paso, how to
+    circle-question-mark curiosidad*, trivia, quiz*, voce sabia, sabias que, did you know, recordes, records, guinness, facts
+    calendar-days       agenda, agendas, planner*, calendario*, calendar*
+    file-text           resumo, resumos, resumen, resumenes, summary, summaries
+    newspaper           jornal*, journalis*, periodis*, reportage*, reportaje*, noticia*, news, current affairs
+    newspaper           atualidades, actualidad, revista*, magazine*, desinformac*, misinformation, disinformation
+    library-big         biblioteca*, bibliotecon*, libraries, library, bibliogra*, bibliofil*, livraria*, libreria*
+    library-big         bookstore*, bookshop*, booksell*, livros sobre livros, books about books
+    school              didatic*, didactic*, textbook*, libros de texto, study aids, escola*, escuela*, school*
+    school              vestibular*, enem, concurso*, prova, provas, exame, exames, exam, exams, examen, examenes
+    school              simulado*, apostila*, oab, test prep*, testes, tests
+    graduation-cap      educac*, education*, ensino, ensenanza, teaching, pedagog*, universi*, academic*, estudo*
+    graduation-cap      estudio*, study, tese, teses, tesis, thesis, dissertac*, dissertation*, monografia*, tcc
+    graduation-cap      dark academia, college, campus
     sigma               estatistic*, estadistic*, statistic*, algebra, calculo, calculus
     pi                  matemat*, math*, geometr*
-    telescope           astronom*, astrofisic*, astrophysic*, cosmolog*, espaco, espacio, space, universo, universe
-    atom                fisica, physic*, quantic*, cuantic*, quantum
+    telescope           astronom*, astrofisic*, astrophysic*, cosmolog*
+    galaxy              espaco, espacio, space, universo, universe, galaxia*, galaxy, sistema solar, solar system
+    galaxy              planetas, planets, estrelas, estrellas, stars, marte, lua, luna, moon, nasa, astronaut*
+    atom                fisica, physic*, quantic*, cuantic*, quantum, nanotec*
+    zap                 energia, energias, energy, eletricidad*, electricidad*, electricity, eletricista*, petroleo
+    zap                 eletrica, electrica
+    wrench              mecanic*, mechanic*, encanament*, plumbing, hidraulic*, manutenc*, mantenimient*, maintenance
     test-tube           quimic*, chemis*
-    dna                 biolog*, genetic*, evoluc*, evolution*, life sciences
-    microscope          pesquisa*, research, metodolog*, methodolog*, laborat*
-    users-round         sociolog*, socia*, antropolog*, anthropolog*, sociedad*, society, cultur*, etnogra*, ciencias humanas, humanidades, humanities
+    dna                 biolog*, genetic*, evoluc*, evolution*, life sciences, darwin*, biotec*
+    microscope          pesquisa*, research, metodolog*, methodolog*, laborat*, forens*, toxicolog*
+    users-round         sociolog*, socia*, antropolog*, anthropolog*, sociedad*, society, cultur*, etnogra*
+    users-round         ciencias humanas, humanidades, humanities, indigen*, native american*, povos originarios
+    users-round         pueblos originarios, afro*, african american*, negritud*, black authors, quilomb*, demograf*
+    users-round         demograph*
     flask-conical       cienc*, cientific*, science*, scientific
 
-    hands-folded        judai*, jewish
-    bone                dinossauro*, dinosaur*
+    hands-folded        judai*, jewish, jews
+    bone                dinossauro*, dinosaur*, prehistor*, pre histor*, paleont*, fossil*, fossei*, idade da pedra
+    bone                edad de piedra, stone age
     train-front         trem, trens, trenes, trains, ferrovia*, ferrocarril*, railroad*, railway*
     ship                barco*, navio*, ships, boats
     car                 carro*, coches, cars, automov*, automoti*, transport*, motocic*, motorcycle*
-    tree-pine           natal, christmas, navidad*
-    compass             aventura*, adventur*, explorac*, exploration, acao, accion, action
+    tree-pine           natal, christmas, navidad*, natalin*
+    party-popper        feriado*, holiday*, festas, fiestas, aniversario*, cumpleanos, birthday*
+    ferris-wheel        circo*, circus, recreac*, recreation, lazer, leisure, ocio
+    compass             aventura*, adventur*, explorac*, exploration, acao, accion, action, deserto*, desierto*
+    compass             desert, deserts, tesouro*, tesoro*, treasure*, quest, quests
     landmark            histor*, nazis*, holocaust*, escravidao, esclavitud, slavery, ditadura*, dictadura*, imperio
+    landmark            colonial*, coloniza*, renasciment*, renacimient*, renaissance, revoluc*, revolution*, napole*
+    landmark            museu*, museo*, museum*, idade moderna, edad moderna
     sword               epic, epics
     earth               estrangeir*, extranjer*, foreign, mundo, world
-    flag                brasil*, brazil*, nacional
+    flag                brasil*, brazil*, nacional, nordeste, sertao
+    shapes              surreal*, absurdo, absurdist*, nonsense, bizarr*, weird, insolit*, experimental*, vanguard*
+    shapes              avant garde
+    puzzle              hobby, hobbies, atividade*, actividades, activities
+    book-copy           colecao, colecoes, coleccion, colecciones, collection*, coletanea*, trilog*, duolog*, saga
+    book-copy           sagas, serie, series, box, box set*, obra completa, obras completas, complete works
     book-text           nao ficcao, no ficcion, nonfiction, non fiction
-    book-open-text      literatur*, literari*, literary, ficcao, ficcion, fiction, novel*, narrativ*, contemporane*, contemporary, classic*, clasic*
-    languages           english
+    book-open-text      literatur*, literari*, literary, ficcao, ficcion, fiction, novel*, narrativ*, contemporane*
+    book-open-text      contemporary, classic*, clasic*, prosa, prose, autofic*, metafic*, alegori*, allegor*
+    languages           english, portugues, portuguese, espanhol, espanol, spanish, frances, french, alemao, aleman
+    languages           german, italiano, italian, russo, ruso, russian, chines, chino, chinese, coreano, korean
+    languages           arabe, arabic, traducao, traduccion, translation*, bilingu*, esperanto
+    earth               africa*, asia*, europ*, oriente, america latina, latin america, latinoameric*, america do sul
+    earth               south america, portugal, espanha, espana, spain, franca, france, italia, italy, alemanha
+    earth               alemania, germany, inglaterra, england, russia, rusia, china, coreia, corea, korea, india
+    earth               mexico, argentina, estados unidos, united states, gra bretanha, gran bretana, great britain
+    earth               reino unido, united kingdom
+    user                adulto, adultos, adult, adults
+    book-open           leitura, lectura, reading, livro, livros, libro, libros, book, books, ebook, ebooks
 ]]
 
 -- "Ficção Científica" → "ficcao cientifica". Only the letters of the three languages lose their accents. (Some books

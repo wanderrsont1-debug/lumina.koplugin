@@ -15,21 +15,24 @@ local THEMES = {
         quote text-quote newspaper scroll-text file-text]] },
     { function() return _("Book genres") end, [[
         wand-sparkles sword swords castle axe bow-arrow flame-kindling amphora pyramid crown
-        rocket orbit bot cpu cog radiation biohazard infinity
-        ghost skull bone moon-star venetian-mask hat-glasses siren fingerprint search-alert bomb shield
-        heart-handshake message-circle-heart heart-crack rose rainbow origami chess-knight anchor
-        laugh drama theater clapperboard film music guitar disc-3 mic-vocal podcast feather
+        rocket orbit galaxy bot cpu cog radiation biohazard infinity rectangle-goggles
+        ghost skull bone moon-star venetian-mask hat-glasses siren fingerprint search-alert bomb shield vault
+        heart-handshake message-circle-heart heart-crack rose rainbow venus-and-mars origami chess-knight ship-wheel anchor
+        laugh drama theater clapperboard film music guitar disc-3 mic-vocal podcast radio feather
         baby backpack toy-brick
-        landmark scroll columns-4 omega user-round-pen users-round vote gavel scale megaphone speech
+        landmark scroll columns-4 omega user-round-pen users-round vote gavel scale megaphone speech hand-fist
         church cross mosque hands-folded sprout brain lightbulb house-heart venus mars accessibility
-        piggy-bank coins hand-coins handshake briefcase-business
-        atom dna test-tube flask-conical microscope telescope pi sigma code brain-circuit database
-        stethoscope heart-pulse syringe pill dumbbell biceps-flexed volleyball
-        chef-hat cooking-pot wine palette camera building-2 drafting-compass pencil-ruler hammer spool shirt
-        paw-print shovel tractor recycle fishing-rod car]] },
+        piggy-bank coins banknote hand-coins handshake briefcase-business
+        atom dna test-tube flask-conical microscope volcano telescope pi sigma code brain-circuit database
+        stethoscope virus heart-pulse syringe bandage pill dumbbell biceps-flexed
+        person-running person-swimming person-arms-spread boxing-glove volleyball football basketball baseball tennis-ball golf-ball
+        rugby-ball ice-hockey
+        chef-hat cooking-pot wine palette camera building-2 drafting-compass pencil-ruler hammer spool shirt perfume-bottle
+        pen-tool spray-can
+        paw-print shovel plant-pot tractor recycle fishing-rod car]] },
     { function() return _("Library and lists") end, [[
-        home home-filled like like-filled img-folder-fav img-folder-fav-filled user users tag tags
-        folder folders folder-open folder-heart folder-plus folder-search archive archive-restore inbox package layers
+        home home-filled like like-filled star img-folder-fav img-folder-fav-filled user users tag tags
+        folder folders folder-open folder-heart folder-plus folder-search network archive archive-restore inbox package layers
         gallery-horizontal-end gallery-vertical-end shelving-unit store warehouse
         grid list layout-list layout-dashboard list-checks list-ordered list-filter funnel adjust
         arrow-down-a-z arrow-down-wide-narrow arrow-up-wide-narrow search history dices shuffle]] },
@@ -38,7 +41,8 @@ local THEMES = {
         clock alarm-clock timer hourglass calendar calendar-days calendar-check calendar-clock
         circle-dashed circle-dot circle-pause loader sunrise sunset moon bed]] },
     { function() return _("Work and study") end, [[
-        briefcase school presentation calculator ruler ruler-dimension-line signature stamp glasses languages laptop wrench tool-case]] },
+        briefcase school presentation calculator ruler ruler-dimension-line signature stamp glasses languages laptop wrench
+        tool-case]] },
     { function() return _("Device") end, [[
         brightness sun-dim sun-medium sun-moon lightbulb-off lamp lamp-desk contrast
         wifi wifi-medium wifi-weak wifi-disconnected wifi-off wifi-cog bluetooth
@@ -51,8 +55,9 @@ local THEMES = {
     { function() return _("Text, buttons and arrows") end, [[
         type type-outline a-large-small case-sensitive text-initial underline strikethrough line-squiggle
         text-align-start text-align-center text-align-justify wrap-text space text-search
-        columns-2 clipboard clipboard-list clipboard-paste files copy scissors eye eye-off thumbs-up shapes
-        play pause plus minus x check circle-plus circle-check square square-check square-plus square-minus square-dot square-round-corner
+        columns-2 clipboard clipboard-list clipboard-paste files copy scissors sticker eye eye-off thumbs-up shapes
+        play pause plus minus x check circle-plus circle-check square square-check square-plus square-minus square-dot
+        square-round-corner
         ban info circle-question-mark triangle-alert trash-2 eraser crop image more ellipsis menu grip-vertical hand
         arrow-left arrow-right arrow-up arrow-down arrow-up-down chevron-left chevron-right chevron-up chevron-down
         corner-down-left undo redo-2 rotate-ccw rotate-cw refresh-cw enter square-arrow-right-exit file-output
@@ -63,11 +68,11 @@ local THEMES = {
         leaf flower flower-2 clover wheat trees tree-pine tree-palm mountain mountain-snow waves
         snowflake umbrella wind droplets cloud-sun cloud-rain cloud-snow cloud-lightning cloud-fog]] },
     { function() return _("Home and food") end, [[
-        sofa armchair bath bed-double refrigerator utensils coffee beer milk
-        soup sandwich pizza salad croissant popcorn cake ice-cream-cone candy lollipop apple cherry]] },
+        sofa armchair rocking-chair bath bed-double refrigerator utensils coffee beer milk
+        soup sandwich beef cheese bowl-chopsticks pizza salad croissant popcorn cake ice-cream-cone candy lollipop apple cherry]] },
     { function() return _("Places and travel") end, [[
-        plane ship sailboat kayak train-front bus bike footprints luggage
-        map map-pinned compass earth signpost binoculars tent hotel hospital factory building shopping-cart]] },
+        plane ship sailboat kayak train-front bus truck bike footprints luggage
+        map map-pinned compass earth signpost life-buoy binoculars tent hotel hospital factory building shopping-cart]] },
     { function() return _("People and leisure") end, [[
         smile meh frown annoyed angry person-standing persons-holding-hands hand-heart
         gamepad gamepad-2 joystick puzzle chess-queen club spade

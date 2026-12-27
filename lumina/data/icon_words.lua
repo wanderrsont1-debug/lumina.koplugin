@@ -518,6 +518,41 @@ local WORDS = [[
     drum                    tambor bateria musica
     hand-metal              rock mao metal mano
     pickaxe                 picareta mineracao pico mineria
+    galaxy                  galaxia espiral universo espaco espacio estrelas estrellas
+    rectangle-goggles       oculos gafas realidade virtual realidad vr
+    vault                   cofre caja fuerte banco roubo robo
+    ship-wheel              leme timon volante navio barco navegar
+    radio                   radio ondas transmissao transmision antena
+    venus-and-mars          masculino feminino femenino genero sexo homem mulher hombre mujer
+    hand-fist               punho mao fechada luta protesto puno mano lucha
+    banknote                nota dinheiro cedula billete dinero rico
+    virus                   virus germe germen doenca enfermedad pandemia
+    bandage                 curativo atadura vendaje primeiros socorros primeros auxilios
+    volcano                 vulcao volcan lava erupcao erupcion geologia
+    person-running          pessoa correndo corrida corredor persona corriendo carrera
+    person-swimming         pessoa nadando natacao nadador persona natacion piscina
+    person-arms-spread      pessoa bracos abertos ioga yoga persona brazos abiertos
+    boxing-glove            luva boxe luta guante boxeo lucha
+    football                bola futebol pelota balon futbol
+    basketball              bola basquete pelota baloncesto
+    baseball                bola beisebol pelota beisbol
+    tennis-ball             bola tenis pelota
+    golf-ball               bola golfe pelota golf
+    rugby-ball              bola futebol americano rugbi pelota rugby
+    ice-hockey              hoquei gelo taco disco hockey hielo
+    perfume-bottle          perfume frasco maquiagem beleza maquillaje belleza
+    pen-tool                caneta bico pena tatuagem desenho pluma tatuaje
+    spray-can               spray lata tinta grafite aerosol grafiti
+    plant-pot               vaso planta maceta
+    network                 rede arvore genealogica organograma red arbol
+    star                    estrela estrella famoso favorito
+    sticker                 adesivo figurinha pegatina
+    beef                    carne bife churrasco
+    cheese                  queijo queso
+    bowl-chopsticks         tigela hashi pauzinhos macarrao cuenco palillos fideos sushi
+    rocking-chair           cadeira balanco antiguidade silla mecedora antiguedad
+    truck                   caminhao entrega camion reparto
+    life-buoy               boia salva vidas ajuda socorro salvavidas ayuda
 ]]
 
 -- ── Finding ──

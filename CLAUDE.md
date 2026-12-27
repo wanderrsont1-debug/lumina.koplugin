@@ -135,7 +135,7 @@ fugir dele, e também um nome que o código pede e que não está em `icons/`.
 4. Para mudar o nome de um ícone ou tirá-lo, acrescente o antigo a `RENAMED`, em
    `lumina/ui/action_icon.lua`: alguém pode ter escolhido esse ícone para uma ação.
 
-O ícone de um gênero sai do nome dele: `lumina/data/genre_icons.lua` tem uma linha por ícone, com as palavras que
+O ícone de um gênero sai do nome dele: `lumina/data/genre_icons.lua` tem uma ou mais linhas por ícone, com as palavras que
 o indicam em português, inglês e espanhol, sem acento. Vale a primeira linha que servir, então o mais específico
 ("ficcao cientifica") fica acima do mais geral ("ciencia"). Um gênero que não está lá ganha uma etiqueta. Ao mexer,
 acrescente o caso a `tests/genre_icons_test.lua`. Quem usa pode trocar o ícone de um gênero (segurar a pasta dele): a
