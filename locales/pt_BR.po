@@ -928,6 +928,9 @@ msgstr "1 item"
 msgid "%d items"
 msgstr "%d itens"
 
+msgid "Empty"
+msgstr "Vazia"
+
 msgid "The book menu is not available."
 msgstr "O menu do livro não está disponível."
 
@@ -3184,9 +3187,6 @@ msgstr "Novo"
 msgid "about %d days"
 msgstr "uns %d dias"
 
-msgid "All read"
-msgstr "Tudo lido"
-
 msgid "Put in the queue"
 msgstr "Pôr na fila"
 
@@ -3618,12 +3618,6 @@ msgstr "Voltar ao ícone automático"
 
 msgid "Unpin"
 msgstr "Desafixar"
-
-msgid "%d read"
-msgstr "%d lidos"
-
-msgid "1 read"
-msgstr "1 lido"
 
 msgid "Search icons"
 msgstr "Buscar ícones"

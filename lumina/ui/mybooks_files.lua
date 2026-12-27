@@ -11,6 +11,7 @@ local Alphabet        = require("lumina.data.alphabet")
 local ConfirmSheet = require("lumina.ui.confirm_sheet")
 local FileActions  = require("lumina.ui.file_actions")
 local GroupMenu    = require("lumina.ui.group_menu")
+local GroupProgress = require("lumina.ui.group_progress")
 local RenamePrompt = require("lumina.ui.rename_prompt")
 local Toast        = require("lumina.ui.toast")
 local Clipboard    = require("lumina.data.clipboard")
@@ -318,8 +319,8 @@ function Methods:showFolderMenu(dir, anchor, near, files)
     }) do items[#items + 1] = row end
     require("lumina.ui.book_menu").show{
         items = items, screen = self, anchor = anchor, near = near,
-        -- (how many books it holds, or its items when it has no book)
-        header = { title = name, path = dir, subtitle = #files > 0 and summary or nil, action = function() self:openFolder(dir) end },
+        header = { title = name, subtitle = #files > 0 and summary or GroupProgress.things(dir),
+            action = function() self:openFolder(dir) end },
     }
 end
 

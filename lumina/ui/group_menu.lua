@@ -9,10 +9,11 @@
 --
 --   GroupMenu.show(host, group)
 --       group: { kind = "authors" | "series" | "genres", name, title (as it is shown; the name when nil),
---                files (its books: a series by volume), unknown (the books with no author), open = function,
---                anchor, near (where it is on the screen, see book_menu.lua) }
---   GroupMenu.reading(host, files, in_order)   -> a row for book_menu.lua, or nil when everything was read;
---                                                 and "12 books · 3 read", for the header
+--                files (its books: a series by volume), all (the ones that its card counts, when a filter leaves
+--                some out of files), unknown (the books with no author), plain (its card says only how many books
+--                it has), open = function, anchor, near (where it is on the screen, see book_menu.lua) }
+--   GroupMenu.reading(host, files, in_order, plain)   -> a row for book_menu.lua, or nil when everything was read;
+--                                                        and "3 of 12 read" (or, with plain, "12 books"), for the header
 --   GroupMenu.pin(host, kind, name)            -> a row for book_menu.lua
 --
 -- host is the screen it opens over, or what stands in for it (LibraryShelf:libraryHost). It gives
@@ -27,17 +28,9 @@ local MyBooksData = require("lumina.data.mybooks")
 local Pins        = require("lumina.data.pins")
 local ActionIcon  = require("lumina.ui.action_icon")
 local GroupCard   = require("lumina.ui.group_card")
+local GroupProgress = require("lumina.ui.group_progress")
 
 local GroupMenu = {}
-
-local function booksText(n) return n == 1 and _("1 book") or string.format(_("%d books"), n) end
-
--- "12 books · 3 read", for the header of the menu
-local function summary(files, what)
-    local text = booksText(#files)
-    if what.read == 0 then return text end
-    return text .. " \u{00B7} " .. (what.read == 1 and _("1 read") or string.format(_("%d read"), what.read))
-end
 
 local function titleOf(file) return require("lumina.ui.library_shelf").bookMeta(file).title end
 
@@ -47,11 +40,11 @@ function GroupMenu.toRead(files, in_order)
     local entries = {}
     for i, file in ipairs(files) do entries[i] = { file = file } end
     MyBooksData.resolve(entries)
-    local times, out = MyBooksData.openedTimes(), { unread = {}, read = 0 }
+    local times, out = MyBooksData.openedTimes(), { unread = {} }
     local latest, last_read = -1, 0
     for i, e in ipairs(entries) do
         if e.status == "finished" then
-            out.read, last_read = out.read + 1, i
+            last_read = i
         elseif e.status == "reading" then
             local when = times[e.file] or 0
             if when > latest then latest, out.reading, out.percent = when, e.file, e.percent end
@@ -86,9 +79,11 @@ local function rowFor(host, what)
     end
 end
 
-function GroupMenu.reading(host, files, in_order)
-    local what = GroupMenu.toRead(files, in_order)
-    return rowFor(host, what), summary(files, what)
+-- What the header of the menu says: the same as the card or the row of the group.
+local function summary(files, plain) return GroupProgress.words(not plain and GroupProgress.of(files) or nil, #files) end
+
+function GroupMenu.reading(host, files, in_order, plain)
+    return rowFor(host, GroupMenu.toRead(files, in_order)), summary(files, plain)
 end
 
 function GroupMenu.pin(host, kind, name)
@@ -139,7 +134,7 @@ function GroupMenu.show(host, group)
     end
     require("lumina.ui.book_menu").show{
         items = items, screen = host, anchor = group.anchor, near = group.near,
-        header = { title = title, subtitle = summary(files, what), action = group.open },
+        header = { title = title, subtitle = summary(group.all or files, group.plain or group.unknown), action = group.open },
     }
 end
 

@@ -56,7 +56,6 @@ local VerticalGroup   = require("ui/widget/verticalgroup")
 local VerticalSpan    = require("ui/widget/verticalspan")
 local Widget          = require("ui/widget/widget")
 local _               = require("lumina.i18n")
-local lfs             = require("libs/libkoreader-lfs")
 local Clipboard       = require("lumina.data.clipboard")
 local LuminaCovers    = require("lumina.data.covers")
 local LuminaFonts     = require("lumina.data.fonts")
@@ -1801,6 +1800,7 @@ function LuminaMyBooks:holdGroup(item, anchor, near)
     for i, b in ipairs(item.books) do files[i] = b.file end
     GroupMenu.show(self, {
         kind = item.case and "series" or self.tab, name = item.name, files = files, unknown = item.unknown,
+        plain = LuminaMyBooksData.isFiltering(self:filters()),
         open = function() self:openGroup(item) end, anchor = anchor, near = near,
     })
 end
@@ -2398,24 +2398,9 @@ function LuminaMyBooks:selectIcon(selected)
     return self.select_icons[name]
 end
 
--- How many items a folder holds (hidden files and .sdr folders left out).
-local function folderCount(path)
-    local count = 0
-    local ok, iter, state = pcall(lfs.dir, path)
-    if ok then
-        for name in iter, state do
-            if name:sub(1, 1) ~= "." and not name:match("%.sdr$") then count = count + 1 end
-        end
-    end
-    return count
-end
-
-local function itemsText(count)
-    return count == 1 and _("1 item") or string.format(_("%d items"), count)
-end
-
--- What a folder of the Files grid shows: how many books it holds (those in its
--- subfolders too) and its first books, whose covers (or spines) are on the card.
+-- What a folder of the Files tab shows: `count`, how many books it holds (those in its
+-- subfolders too), or the words that say what is in it when it has none; `progress`, how much of them was read; and
+-- `files`, its first books, whose covers (or spines) are on the card.
 -- The first ones are those that come first by name among the books directly
 -- in the folder, and then the ones of its subfolders. All of it comes from
 -- the library scan (already in memory), never from reading the disk again.
@@ -2427,19 +2412,19 @@ function LuminaMyBooks:folderInfo(path)
         local ok, books = pcall(LuminaLibrary.scan)
         self.folder_books = (ok and type(books) == "table") and books or false
     end
-    local info = { count = 0, files = {} }
+    local info, all = { files = {} }, {}
     if self.folder_books then
         local prefix = path .. "/"
         -- a home folder saved with a trailing "/" gives the scan paths with "//"
         local home = G_reader_settings and G_reader_settings:readSetting("home_dir")
         local doubled = type(home) == "string" and home:sub(-1) == "/"
-        local n, first = 0, {}       -- first: { key, file }, in order, no more than a card can show
+        local first = {}       -- { key, file }, in order, no more than a card can show
         for _i, b in ipairs(self.folder_books) do
             local f = b.file
             local cmp = f
             if f and doubled then cmp = f:gsub("//+", "/") end
             if cmp and cmp:sub(1, #prefix) == prefix then
-                n = n + 1
+                all[#all + 1] = f
                 local rel = cmp:sub(#prefix + 1)
                 -- books in the folder itself ("0") before those in subfolders ("1")
                 local key = (rel:find("/", 1, true) and "1" or "0") .. rel:lower()
@@ -2451,12 +2436,10 @@ function LuminaMyBooks:folderInfo(path)
                 end
             end
         end
-        info.count = n
         for i, e in ipairs(first) do info.files[i] = e.file end
-        info.file = info.files[1]
-    else
-        info.count = folderCount(path)
     end
+    info.count = #all > 0 and #all or GroupProgress.things(path)
+    info.progress = GroupProgress.of(all)
     self.folder_info[path] = info
     return info
 end
@@ -2469,7 +2452,7 @@ end
 function LuminaMyBooks:buildFolderTile(item)
     local L = self.L
     local info = self:folderInfo(item.path)
-    return GroupCard.build(item.name, info.count, info.files, L.grid_cell_w, L.grid_cover_h, { above = true })
+    return GroupCard.build(item.name, info.count, info.files, L.grid_cell_w, L.grid_cover_h, { above = true, progress = info.progress })
 end
 
 -- A collection (or an author, a series, a genre) in grid view, when its picture
@@ -2769,11 +2752,10 @@ end
 
 -- Files tab ------------------------------------------------------------
 
--- A folder row: folder icon, name, and how many items are inside.
+-- A folder row: its picture, its name and how much of it was read, as in the row of a series.
 function LuminaMyBooks:buildFolderRow(item)
     local L = self.L
     local _n, _slot, row_h = self:rowSize()
-    local count = folderCount(item.path)
     -- the folders' card with the folder icon in its header in the name's
     -- place (the text beside has the name and the count)
     local info = self:folderInfo(item.path)
@@ -2788,16 +2770,11 @@ function LuminaMyBooks:buildFolderRow(item)
             align = "left",
             TextWidget:new{ text = item.name, face = LuminaWidgets.face(17), max_width = text_w },
             VerticalSpan:new{ width = Screen:scaleBySize(4) },
-            TextWidget:new{
-                text = itemsText(count),
-                face = LuminaWidgets.secondaryFace(14),
-                fgcolor = LuminaWidgets.subtitleColor(),
-                max_width = text_w,
-            },
+            GroupProgress.line(info.progress, info.count, text_w),
         }
     else
         text = BookRow.group(L.row_look, { w = text_w, h = self:rowTextHeight(), name = item.name,
-            files = info.files, total = info.count })
+            files = info.files, total = info.count, progress = info.progress })
     end
     return HorizontalGroup:new{
         CenterContainer:new{

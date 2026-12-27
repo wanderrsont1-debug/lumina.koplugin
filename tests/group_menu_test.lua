@@ -17,6 +17,15 @@ package.loaded["lumina.data.mybooks"] = {
     end,
     openedTimes = function() return times end,
 }
+-- (what it says of a group is tested in group_progress_test.lua)
+package.loaded["lumina.ui.group_progress"] = {
+    of = function(files)
+        local read = 0
+        for _i, file in ipairs(files) do read = read + (state[file] == "finished" and 1 or 0) end
+        return read > 0 and { read = read } or nil
+    end,
+    words = function(p, total) return p and p.read .. " of " .. total or total .. " books" end,
+}
 local Menu = dofile("lumina/ui/group_menu.lua")
 
 local function row(files, in_order, read)
@@ -29,9 +38,10 @@ local function row(files, in_order, read)
         if s == "~" then times[name] = at end
     end
     local item, summary = Menu.reading({}, list, in_order)
-    local want = (#list == 1 and "1 book" or #list .. " books")
-        .. (read == 1 and " \u{00B7} 1 read" or read and " \u{00B7} " .. read .. " read" or "")
+    local want = read and read .. " of " .. #list or #list .. " books"
     assert(summary == want, files .. ": " .. summary .. ", not " .. want)
+    local _item, plain = Menu.reading({}, list, in_order, true)
+    assert(plain == #list .. " books", "the books in no collection are nothing to finish")
     return item and item.text .. (item.note and ": " .. item.note or "")
 end
 local function is(got, want) assert(got == want, tostring(got) .. ", not " .. tostring(want)) end
@@ -68,4 +78,16 @@ is(menu("authors", { files = {} }), "[Pin]")
 is(menu("genres"), "Pick a book at random [Pin] [Collections] [Icon]")
 own_icon = "lumina:sword"
 is(menu("genres"), "Pick a book at random [Pin] [Collections] [Icon] Back to the automatic icon")
+
+-- Its header says what the card says, also when a filter leaves some of its books out.
+local function header(more)
+    state = { a = "finished", b = "finished" }
+    local group = { kind = "authors", name = "x", files = { "a" }, all = { "a", "b", "c" } }
+    for k, v in pairs(more) do group[k] = v end
+    Menu.show({}, group)
+    return shown.header.subtitle
+end
+is(header({}), "2 of 3")
+is(header({ plain = true }), "3 books")
+is(header({ unknown = true }), "3 books")
 print("menu of a folder: ok")

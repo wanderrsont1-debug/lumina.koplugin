@@ -63,13 +63,7 @@ function GroupPage.measure(w, h, n)
     return best
 end
 
-local function countText(group)
-    local p, total = group.progress, group.count
-    if not p then return total == 1 and _("1 book") or string.format(_("%d books"), total) end
-    if total == 1 then return p.read == 1 and _("1 book, read") or _("1 book, being read") end
-    if p.read == total then return _("All read") end
-    return string.format(_("%d of %d read"), p.read, total)
-end
+local function countText(group) return GroupProgress.words(group.progress, group.count) end
 
 local function drawCard(f, group, x, y, m)
     local pad, w, h = U(PAD), m.w, m.h

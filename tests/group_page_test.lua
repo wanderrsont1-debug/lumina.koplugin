@@ -14,7 +14,10 @@ package.preload["lumina.ui.group_card"] = function() return { build = function(_
     pictures[#pictures + 1] = { w = w, h = h }
     return widget(w, h)
 end } end
-package.preload["lumina.ui.group_progress"] = function() return { bar = function(_p, w, h) bars = bars + 1 return widget(w, h) end } end
+package.preload["lumina.ui.group_progress"] = function() return {
+    bar = function(_p, w, h) bars = bars + 1 return widget(w, h) end,
+    words = function(p, total) return p and p.read .. " of " .. total .. " read" or total .. " books" end,
+} end
 local function face(n) return { size = math.floor(n * scale + 0.5) } end
 package.preload["ffi/blitbuffer"] = function() return {} end
 package.preload["lumina.ui.option_sheet"] = function() return { iconWidget = function(_name, size) return widget(size, size) end } end
@@ -113,9 +116,9 @@ scale, landscape, mark = 1, false, nil
 draw(539, 486, 2, 30, 4)
 assert(table.concat(words, "|"):find("+%d+|"), "wide: how many more books there are")
 draw(539, 486, 2, 3, 3)
-assert(table.concat(words, "|"):find("Volume 3", 1, true) and table.concat(words, "|"):find("All read", 1, true))
+assert(table.concat(words, "|"):find("Volume 3", 1, true) and table.concat(words, "|"):find("3 of 3 read", 1, true))
 draw(539, 486, 5, 1, 0)
-assert(table.concat(words, "|"):find("1 book, being read", 1, true) and not table.concat(words, "|"):find("0 of 1", 1, true))
+assert(table.concat(words, "|"):find("0 of 1 read", 1, true) and not table.concat(words, "|"):find("1 books", 1, true))
 -- the icon of a genre: over the name in a narrow card, which then has all the width; beside it in a wide one
 mark = "rocket"
 for _i, c in ipairs({ { 2, false }, { 5, true } }) do

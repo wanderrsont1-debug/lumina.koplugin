@@ -9,7 +9,6 @@
 local Device        = require("device")
 local _             = require("lumina.i18n")
 local GroupProgress = require("lumina.ui.group_progress")
-local LuminaPrefs   = require("lumina.data.prefs")
 local LuminaWidgets = require("lumina.ui.widgets")
 local PinMark       = require("lumina.ui.pin_mark")
 
@@ -25,13 +24,7 @@ local HomeFolders = {}
 local HomePages = require("lumina.ui.home_pages")
 
 local function count(folder)
-    local total = #folder.files
-    if folder.loose or LuminaPrefs.get("group_show") == false then
-        return total == 1 and _("1 book") or string.format(_("%d books"), total)
-    end
-    local p = GroupProgress.of(folder.files)
-    local read = p and p.read or 0
-    return read == total and _("All read") or string.format(_("%d of %d read"), read, total)
+    return GroupProgress.words(not folder.loose and GroupProgress.of(folder.files) or nil, #folder.files)
 end
 
 -- In a large card: the height of the first cover, and the height of the card with which it is as large as its width lets it.

@@ -154,7 +154,8 @@ que der.
 - **Estatísticas:** toda aba segue a mesma ordem (resumo, desenho, livros), com os mesmos quatro números no resumo e sem caixa
   dentro de caixa. O Total não tem gráfico de horas nem de dias da semana: tem os recordes.
 - **Pastas** (autor, série, coleção, gênero, pasta de arquivos): tocar abre, segurar mostra o menu, igual no Início e na
-  Biblioteca. Cada aba da Biblioteca guarda a sua visão; mudar uma não muda as outras.
+  Biblioteca. Cada aba da Biblioteca guarda a sua visão; mudar uma não muda as outras. O que se diz de uma pasta ("1 de 3
+  lidos", "3 livros", "Vazia") sai só de `GroupProgress.words` e `things`, em `lumina/ui/group_progress.lua`: nunca escrito à parte.
 - **Menu de segurar:** um cartão pequeno ao lado do que foi segurado, sem escurecer a tela. Em cima o nome, que abre; depois
   o que ler; os ícones lado a lado, com uma palavra curta cada (Fixar é sempre o primeiro numa pasta); as outras linhas; e o
   que apaga por último, separado.

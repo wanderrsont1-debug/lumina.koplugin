@@ -83,7 +83,7 @@ function Methods:showCollectionOptions(group, anchor, near)
     -- "Uncollected" is a list, not a collection: nothing to rename, add to
     -- or remove. Its menu opens it, or turns the list off (Settings brings it back).
     if group.no_collection then
-        local row, summary = GroupMenu.reading(self, collectionFiles(group))
+        local row, summary = GroupMenu.reading(self, collectionFiles(group), false, true)
         local items = { row }
         items[#items + 1] = { text = _("Disable collection"), icon = "square-minus", danger = true,
             action = function() self:confirmDisableUncollected() end }

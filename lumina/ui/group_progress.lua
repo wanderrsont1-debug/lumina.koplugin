@@ -1,17 +1,21 @@
 -- lumina/ui/group_progress.lua — Lumina
--- How much of an author, a series, a collection or a genre was read: a bar with one piece for each
+-- How much of an author, a series, a collection, a genre or a folder was read: a bar with one piece for each
 -- book (black when read, filled as far as it goes when being read, grey when not) and "1 of 3 read".
 -- With more books than there is room for, one single bar.
+-- The words for a group are written only here, so that it says the same on every screen.
 --
 --   GroupProgress.of(books, in_order)  books: files, or entries with a `file`. nil when nothing of it
 --                                      was read, or when it is not to be shown (Settings > Lists and groups >
 --                                      Progress of the groups). in_order: the pieces keep the order of the books (a
 --                                      series, where it tells which volume is missing); else what was
 --                                      read goes first.
+--   GroupProgress.words(p, total)      "1 of 3 read"; with one book "1 book, read"; only "3 books" when p is nil
+--   GroupProgress.things(path)         for a folder with no books: "2 items", which are not books, or "Empty"
 --   GroupProgress.bar(p, w, h)         the bar
 --   GroupProgress.line(p, total, w, short)
---                                      bar and words in one line, no wider than w; only "3 books" when p
---                                      is nil. short: for under a cover ("1 of 3").
+--                                      bar and words in one line, no wider than w; only the words when p
+--                                      is nil. short: for under a cover ("1 of 3"). total: how many books, or
+--                                      what to say in place of it (see things).
 
 local Blitbuffer      = require("ffi/blitbuffer")
 local Device          = require("device")
@@ -82,6 +86,25 @@ end
 
 function GroupProgress.bar(p, w, h) return Bar:new{ p = p, w = w, h = h } end
 
+function GroupProgress.words(p, total)
+    if type(total) == "string" then return total end
+    if not p then return total == 1 and _("1 book") or string.format(_("%d books"), total) end
+    if total == 1 then return p.read == 1 and _("1 book, read") or _("1 book, being read") end
+    return string.format(_("%d of %d read"), p.read, total)
+end
+
+function GroupProgress.things(path)
+    local count = 0
+    local ok, iter, state = pcall(require("libs/libkoreader-lfs").dir, path)
+    if ok then
+        for name in iter, state do      -- (the .sdr folders of the books do not count)
+            if name:sub(1, 1) ~= "." and not name:match("%.sdr$") then count = count + 1 end
+        end
+    end
+    if count == 0 then return _("Empty") end
+    return count == 1 and _("1 item") or string.format(_("%d items"), count)
+end
+
 local MAX_BAR = 150     -- dp, in a row of a list
 
 function GroupProgress.line(p, total, w, short)
@@ -89,11 +112,8 @@ function GroupProgress.line(p, total, w, short)
         return TextWidget:new{ text = str, face = LuminaWidgets.secondaryFace(short and 12 or 14),
             fgcolor = LuminaWidgets.subtitleColor(), max_width = w }
     end
-    if not p then return words(total == 1 and _("1 book") or string.format(_("%d books"), total)) end
-    if total == 1 then
-        return words(p.read == 1 and _("1 book, read") or _("1 book, being read"))
-    end
-    local label = words(string.format(short and _("%d of %d") or _("%d of %d read"), p.read, total))
+    if not p or total == 1 then return words(GroupProgress.words(p, total)) end
+    local label = words(short and string.format(_("%d of %d"), p.read, total) or GroupProgress.words(p, total))
     local gap = U(short and 7 or 12)
     local bar_w = w - gap - label:getSize().w
     if not short then bar_w = math.min(bar_w, U(MAX_BAR)) end

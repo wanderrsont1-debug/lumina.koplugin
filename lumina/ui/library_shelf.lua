@@ -715,10 +715,10 @@ function LibraryShelf:computeFolder()
     if not path or path:sub(1, #root) ~= root then path = root end
     self.path = path
     local prefix = path .. "/"
-    local folders, by_name, books, total = {}, {}, {}, 0
+    local folders, by_name, books, all = {}, {}, {}, {}
     for _i, file in ipairs(self.files or {}) do
         if file:sub(1, #prefix) == prefix then
-            total = total + 1
+            all[#all + 1] = file
             local seg = file:sub(#prefix + 1):match("^([^/]+)/")
             if seg then
                 local f = by_name[seg]
@@ -744,8 +744,8 @@ function LibraryShelf:computeFolder()
         if fa ~= fb then return fa < fb end
         return a < b
     end)
-    if self.loose then folders, total = {}, #books end
-    self.folder_total = total
+    if self.loose then folders, all = {}, books end
+    self.folder_files = all
     return { folders = folders, books = books }
 end
 
@@ -1761,18 +1761,25 @@ function LibraryShelf:swipeChips(direction)
     return true
 end
 
+-- The books with no author, in no collection or in no folder are together only because of what they lack: they are nothing
+-- to finish.
+local function nothingToFinish(group, tab)
+    return group.loose or group.no_collection or (tab == "authors" and group.name == UNKNOWN_AUTHOR)
+end
+
 -- Back row, shown only inside a series, author, collection or folder: a plain
 -- arrow and word (no box) and the name of what is open. It takes the place of
 -- the chips (`w` is the room they have): a row of its own would leave less
 -- height for the shelf, and the covers changed size on opening a folder.
 function LibraryShelf:buildHeader(w)
-    local title, count, trail
+    local title, files, plain, trail
     if self.drill then
-        title, count = shownName(self.drill.name, self.drill.kind), #self.drill.files
+        title, files = shownName(self.drill.name, self.drill.kind), self.drill.files
+        plain = nothingToFinish(self.drill, self.drill.kind)
     elseif self.tab == "folders" and self.loose then
-        title, count = _("Loose books"), self.folder_total or 0
+        title, files, plain = _("Loose books"), self.folder_files or {}, true
     elseif self.tab == "folders" and self.path and self.path ~= self:rootDir() then
-        title, count = flipArticle(baseName(self.path)), self.folder_total or 0
+        title, files = flipArticle(baseName(self.path)), self.folder_files or {}
         trail = Folders.trail(self:rootDir(), self.path)
     else
         return nil
@@ -1784,7 +1791,7 @@ function LibraryShelf:buildHeader(w)
     }
     self.back_w = back:getSize().w + Screen:scaleBySize(28)
     local name_w = math.max(w - self.back_w - Screen:scaleBySize(20), 50)
-    local books = "  \u{00B7}  " .. (count == 1 and _("1 book") or (count .. _(" books")))
+    local books = "  \u{00B7}  " .. GroupProgress.words(not plain and GroupProgress.of(files) or nil, #files)
     local label
     if trail and trail ~= title then      -- the whole way to the folder, when there is room for it
         label = TextWidget:new{ text = trail .. books, face = LuminaWidgets.face(17), fgcolor = LuminaWidgets.subtitleColor() }
@@ -1811,10 +1818,9 @@ local function cardIcon(group, tab)
     return GroupCard.icon(group.path and "files" or tab, group.name)
 end
 
--- How much of a group was read, or nil for a folder and for the books with no author or in no collection:
--- they are nothing to finish.
+-- How much of a group was read, or nil to say only how many books it has.
 local function cardProgress(group, tab)
-    if group.path or group.no_collection or (tab == "authors" and group.name == UNKNOWN_AUTHOR) then return nil end
+    if nothingToFinish(group, tab) then return nil end
     return GroupProgress.of(group.files, tab == "series")
 end
 
@@ -3012,7 +3018,7 @@ function LibraryShelf:holdCard(item, anchor, near)
         GroupMenu.show(host, {
             kind = kind, name = item.name, title = shownName(item.name, kind),
             -- (a series by volume, and only the books that pass the filters, as when it is open)
-            files = item.case and item.files or self:filtered(item.files),
+            files = item.case and item.files or self:filtered(item.files), all = item.files,
             unknown = kind == "authors" and item.name == UNKNOWN_AUTHOR,
             open = function() host:openGroup(item) end, anchor = anchor, near = near,
         })

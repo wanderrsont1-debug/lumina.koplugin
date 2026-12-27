@@ -30,9 +30,9 @@ local _                 = require("lumina.i18n")
 local Alphabet          = require("lumina.data.alphabet")
 local Canvas            = require("lumina.ui.canvas")
 local Folders           = require("lumina.data.folders")
-local LuminaMyBooksData = require("lumina.data.mybooks")
 local LuminaPrefs       = require("lumina.data.prefs")
 local Pins              = require("lumina.data.pins")
+local GroupProgress     = require("lumina.ui.group_progress")
 local LuminaWidgets     = require("lumina.ui.widgets")
 local OptionSheet       = require("lumina.ui.option_sheet")
 
@@ -42,7 +42,7 @@ local function U(n) return Screen:scaleBySize(n) end
 local BLACK, WHITE, SOFT = Blitbuffer.COLOR_BLACK, Blitbuffer.COLOR_WHITE, Blitbuffer.Color8(0x55)
 
 local ROW, ROW_LEAST = 56, 46        -- dp, a line of the index
-local COUNTED = 80                   -- with more books than these, how many were read is not looked up
+local COUNTED = 80                   -- with more books than these in the library, how many were read is not looked up
 
 local FolderIndex = {}
 
@@ -186,14 +186,9 @@ local function drawTitle(screen, page, x, w, h)
     local on, files = FolderIndex.scope(screen.index, root, dir, screen.loose)
     local name = on == "all" and _("All books") or on == "loose" and _("Loose books") or dir:match("[^/]+$") or dir
     screen.index_up = type(on) == "table" and dir ~= on.open and dir ~= on.path or on == nil     -- a folder inside the one of the index
-    local count = #files == 1 and _("1 book") or string.format(_("%d books"), #files)
-    if LuminaPrefs.get("group_show") ~= false and #files > 0 and #files <= COUNTED then
-        local read = 0
-        for _i, file in ipairs(files) do
-            if LuminaMyBooksData.statusOf(file) == "finished" then read = read + 1 end
-        end
-        count = string.format(_("%d of %d read"), read, #files)
-    end
+    local plain = on == "loose" or on == "all" and #files > COUNTED
+    local count = #files == 0 and on ~= "loose" and GroupProgress.things(dir)
+        or GroupProgress.words(not plain and GroupProgress.of(files) or nil, #files)
     local n = TextWidget:new{ text = count, face = LuminaWidgets.face(12), fgcolor = SOFT }
     local size, icon = n:getSize(), 0
     local mid = (h - U(8)) / 2

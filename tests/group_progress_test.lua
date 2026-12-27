@@ -79,7 +79,37 @@ end
 assert(words({ "b" }, 200) == "1 book" and words({ "b", "h" }, 200) == "2 books")
 assert(words({ "a" }, 200) == "1 book, read" and words({ "d" }, 200) == "1 book, being read")
 assert(words({ "a", "b" }, 200) == "1 of 2 read" and words({ "a", "b" }, 100, true) == "1 of 2")
+assert(words({ "a", "c" }, 200) == "2 of 2 read" and words({ "a", "c" }, 100, true) == "2 of 2", "all read: with how many they are")
 assert(select(2, words({ "a", "b" }, 900)) == 150, "in a list the bar does not grow with the screen")
 local text, bar = words({ "a", "b" }, 50, true)
 assert(text == "1 of 2" and bar == nil, "a very narrow cover has only the words")
+
+-- the same words with no bar, for a card or a menu
+for books, want in pairs({ ["a b"] = "1 of 2 read", ["b h"] = "2 books", ["b"] = "1 book", ["a"] = "1 book, read", ["a c"] = "2 of 2 read" }) do
+    local list = {}
+    for name in books:gmatch("%a") do list[#list + 1] = name end
+    local got = GP.words(GP.of(list), #list)
+    assert(got == want and words(list, 900) == want, books .. ": " .. got)
+end
+shown = false
+assert(GP.words(GP.of({ "a", "b" }), 2) == "2 books", "turned off in Settings")
+shown = true
+
+-- a folder with no books says what it has
+local inside
+package.preload["libs/libkoreader-lfs"] = function() return { dir = function(path)
+    assert(path == "/x")
+    if not inside then error("no such folder") end
+    local i = 0
+    return function() i = i + 1 return inside[i] end
+end } end
+inside = { ".", "..", ".hidden", "Book.sdr", "photo.jpg", "Sub" }
+assert(GP.things("/x") == "2 items", GP.things("/x"))
+inside = { ".", "..", "one" }
+assert(GP.things("/x") == "1 item")
+inside = { ".", ".." }
+assert(GP.things("/x") == "Empty")
+inside = nil
+assert(GP.things("/x") == "Empty", "a folder that is gone")
+assert(GP.line(nil, "2 items", 200).text == "2 items" and GP.line(nil, "Empty", 100, true).text == "Empty")
 print("ok")

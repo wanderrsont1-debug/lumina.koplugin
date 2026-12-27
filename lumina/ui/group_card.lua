@@ -15,7 +15,8 @@
 --                                                     compact (a row of a list, or a cell that has its own text)
 --                                                     there is only the picture, and with fill too the covers
 --                                                     are as wide as it is; mosaic: see LuminaPrefs.groupLook
---                                                     mark: the icon that goes with its name (see below)
+--                                                     mark: the icon that goes with its name (see below). count: or, for
+--                                                     a folder with no books, the words that say it (GroupProgress.things)
 --   GroupCard.covers(mosaic)                          how many covers the picture that was chosen shows
 --   GroupCard.icon(tab, name)                         what a group of that tab has when there is no cover
 --   GroupCard.mark(tab, name)                         the icon of a genre, which goes with its name (the one the user
@@ -213,7 +214,7 @@ function Card:init()
             self.mark_widget = OptionSheet.iconWidget(self.mark, U(13), Blitbuffer.COLOR_BLACK)
             self.mark_y = max(0, floor((ceil(1.08 * face.size) - U(13)) / 2)) + U(1)      -- beside the first line
         end
-        self.line = GroupProgress.line(self.progress, self.count, self.w, true)
+        self.line = GroupProgress.line(self.progress, self.said, self.w, true)
     end
     if #self.files < 2 or self.count < 2 then self.look = "plain" end
     if self.look ~= "box" and self.look ~= "fan" then
@@ -292,7 +293,7 @@ function GroupCard.build(name, count, files, w, h, opts)
     local look = LuminaPrefs.groupLook(opts.mosaic)
     if look == "sheets" then return FolderCard.build(name, count, files[1], w, h, opts) end
     return Card:new{
-        name = name, count = tonumber(count) or 0, files = files, w = w, h = h, look = look,
+        name = name, count = tonumber(count) or 0, said = count, files = files, w = w, h = h, look = look,
         icon = opts.icon, mark = opts.mark, progress = opts.progress, compact = opts.compact, fill = opts.fill,
     }
 end

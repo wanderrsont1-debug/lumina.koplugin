@@ -103,22 +103,6 @@ local function bookText(file)
     return title, author, ext
 end
 
--- How many things a folder holds (the .sdr folders of the books do not count).
-local function folderCount(path)
-    local count = 0
-    local ok, iter, state = pcall(lfs.dir, path)
-    if ok then
-        for name in iter, state do
-            if name:sub(1, 1) ~= "." and not name:match("%.sdr$") then count = count + 1 end
-        end
-    end
-    return count
-end
-
-local function itemsText(count)
-    return count == 1 and _("1 item") or string.format(_("%d items"), count)
-end
-
 -- The rows about the reader's queue (see data/queue.lua), only when Home shows it.
 function LuminaBookMenu:queueRows()
     local rows = {}
@@ -161,11 +145,7 @@ function LuminaBookMenu:collect()
         end
         return { title = selectedText(self.selected) }, items
     elseif self.items then
-        local h = self.header
-        if h and h.path and not h.subtitle then
-            h = { title = h.title, action = h.action, subtitle = itemsText(folderCount(h.path)) }
-        end
-        return h, self.items
+        return self.header, self.items
     end
     local title, author, ext = bookText(self.file)
     local items = {
