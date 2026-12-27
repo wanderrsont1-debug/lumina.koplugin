@@ -51,6 +51,8 @@ local DEFAULTS = {
     series_case        = false,          -- in grid view, the volumes of a series together in a case (see data/series_case.lua)
     progress_show      = true,           -- how far each book is, on the covers of the grids
     progress_look      = "under",        -- where: "under" the cover, along its "foot" or in a round "seal"
+    cover_name_show    = false,          -- something written under the covers of the grids (see ui/cover_name.lua)
+    cover_name         = "by_place",     -- what: the most useful "by_place", the "title", the "author" or the "volume"
     group_look         = "auto",         -- the picture of an author, a series, a genre, a collection or a folder (see
                                          -- groupLook): "sheets" behind a card, a "mosaic" of three covers, a "pile" of them,
                                          -- "four" (two by two), a "fan", a "box" with the spines or the "plain" first cover
@@ -111,6 +113,7 @@ local CHOICES = {
     nav_look        = { icons = true, names = true, pill = true },
     cover_look      = { same = true, even = true },
     progress_look   = { under = true, foot = true, seal = true },
+    cover_name      = { by_place = true, title = true, author = true, volume = true },
     group_look      = { auto = true, sheets = true, mosaic = true, pile = true, four = true, fan = true, box = true, plain = true },
     list_look       = { rows = true, dense = true, roomy = true },
     state_look      = { tags = true, signs = true, words = true },
@@ -351,6 +354,11 @@ function LuminaPrefs.progressLook()
     return LuminaPrefs.get("progress_show") == false and "off" or LuminaPrefs.choice("progress_look")
 end
 
+-- What is written under the covers of the grids: one of CHOICES.cover_name, or "off".
+function LuminaPrefs.nameLook()
+    return LuminaPrefs.get("cover_name_show") == true and LuminaPrefs.choice("cover_name") or "off"
+end
+
 -- The outline and the corners of the covers: one of their CHOICES, or "off".
 function LuminaPrefs.outlineLook()
     return LuminaPrefs.get("cover_outline") == false and "off" or LuminaPrefs.choice("outline_look")
@@ -381,7 +389,7 @@ function LuminaPrefs.shelfSignature()
     for where, look in pairs(ownLooks()) do looks[#looks + 1] = tostring(where) .. "=" .. tostring(look) end
     table.sort(looks)
     return table.concat({
-        LuminaPrefs.choice("cover_look"), LuminaPrefs.progressLook(), LuminaPrefs.choice("group_look"),
+        LuminaPrefs.choice("cover_look"), LuminaPrefs.progressLook(), LuminaPrefs.nameLook(), LuminaPrefs.choice("group_look"),
         LuminaPrefs.choice("list_look"), LuminaPrefs.choice("state_look"), tostring(LuminaPrefs.get("group_show")),
         tostring(LuminaPrefs.get("series_case")),
         LuminaPrefs.choice("home_folders"), table.concat(looks, ","),

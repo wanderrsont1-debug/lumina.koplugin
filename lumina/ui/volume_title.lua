@@ -109,6 +109,14 @@ function VolumeTitle.line(title, face, w, bold)
     end)
 end
 
+-- "Vol." and its number on the same line, when the title ends with them. (It never takes one line more: when they were
+-- apart, the number was alone on the last one.)
+local function together(title)
+    local _head, tail = VolumeTitle.split(title)
+    if not tail or title:sub(-#tail) ~= tail then return title end
+    return title:sub(1, -#tail - 1) .. tail:gsub(" ", "\u{00A0}")
+end
+
 function VolumeTitle.box(title, face, w, lines)
     local one = ceil((1 + VolumeTitle.SPREAD) * face.size)
     local function box(str, tall)
@@ -127,7 +135,7 @@ function VolumeTitle.box(title, face, w, lines)
             return n <= lines
         end, lines > 1)
     end)
-    return box(str, lines)
+    return box(together(str), lines)
 end
 
 return VolumeTitle

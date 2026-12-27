@@ -52,6 +52,10 @@ local DRAWINGS = {
     under    = { { 4, 10, 92, 80, PANEL }, { 38, 17, 24, 52, MID }, { 38, 74, 24, 7, WHITE, true }, { 38, 74, 15, 7, BLACK, true } },
     foot     = { { 4, 10, 92, 80, PANEL }, { 36, 17, 28, 64, MID }, { 36, 71, 28, 10, WHITE }, { 36, 71, 17, 10, BLACK } },
     seal     = { { 4, 10, 92, 80, PANEL }, { 36, 17, 28, 64, MID }, { 47, 53, 16, 24, BLACK, true }, { 49.5, 57, 11, 16, WHITE, true } },
+    by_place = { { 4, 10, 92, 80, PANEL }, { 38, 16, 24, 46, MID }, { 38, 67, 24, 6, BLACK }, { 38, 77, 17, 5, MID } },
+    title    = { { 4, 10, 92, 80, PANEL }, { 38, 16, 24, 46, MID }, { 38, 67, 24, 6, BLACK }, { 38, 76, 15, 6, BLACK } },
+    author   = { { 4, 10, 92, 80, PANEL }, { 37, 16, 26, 52, MID }, { 37, 74, 20, 6, BLACK } },
+    volume   = { { 4, 10, 92, 80, PANEL }, { 37, 16, 26, 52, MID }, { 37, 74, 9, 6, BLACK } },
     -- groups of books (auto: a card and a mosaic, the ones of Home and of the Library)
     auto     = { { 4, 10, 92, 80, PANEL }, { 16, 17, 27, 66, MID }, { 16, 62, 27, 21, WHITE }, { 19, 67, 16, 4, BLACK }, { 19, 75, 9, 4, MID }, { 57, 17, 16, 66, MID }, { 74.5, 17, 9.5, 32, PALE }, { 74.5, 51, 9.5, 32, EDGE } },
     sheets   = { { 4, 10, 92, 80, PANEL }, { 38, 15, 24, 8, EDGE }, { 36, 18, 28, 8, MID }, { 34, 22, 32, 60, EDGE }, { 34, 61, 32, 21, WHITE }, { 37, 66, 18, 4, BLACK }, { 37, 74, 10, 4, MID } },
@@ -69,6 +73,7 @@ do
     DRAWINGS.thick = { board, { 34, 15, 32, 70, BLACK }, { 37.6, 20.4, 24.8, 59.2, WHITE } }
     DRAWINGS.no_outline_look = { board, { 34, 15, 32, 70, WHITE } }
     DRAWINGS.no_corner_look = { board, { 34, 15, 32, 70, MID, 0 } }
+    DRAWINGS.no_cover_name = { board, { 36, 17, 28, 64, MID } }
     DRAWINGS.no_progress_look = { board, { 36, 17, 28, 64, MID } }
     for id, r in pairs({ little = 0.015, middle = 0.05, much = 0.13 }) do DRAWINGS[id] = { board, { 34, 15, 32, 70, MID, r } } end
 end

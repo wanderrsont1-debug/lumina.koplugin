@@ -3784,3 +3784,24 @@ msgstr "Sin filtro"
 
 msgid "Nothing matches this filter."
 msgstr "Nada coincide con este filtro."
+
+msgid "Name under the covers"
+msgstr "Nombre bajo las portadas"
+
+msgid "What is written under each book in grid view, on Home and in the Library. The covers get a little smaller."
+msgstr "Lo que se escribe bajo cada libro en la cuadrícula, en Inicio y en la Biblioteca. Las portadas quedan un poco más pequeñas."
+
+msgid "In a series, the volume and the title; elsewhere, the title and the author"
+msgstr "En una serie, el volumen y el título; en el resto, el título y el autor"
+
+msgid "On up to two lines"
+msgstr "En hasta dos líneas"
+
+msgid "One line: the covers shrink less"
+msgstr "Una línea: las portadas se reducen menos"
+
+msgid "Only for the books of a series"
+msgstr "Solo en los libros de una serie"
+
+msgid "Vol. %s"
+msgstr "Vol. %s"

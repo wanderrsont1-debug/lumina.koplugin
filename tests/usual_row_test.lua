@@ -145,7 +145,7 @@ usual = false check("Dune | x | sign  3 h left", beside{ state = { pct = 0.4 }, 
 for w = 110, 420, 10 do for _i, h in ipairs({ 50, 80, 120 }) do for _j, side in ipairs({ true, false }) do
     local seen = {}
     for n = 1, 12 do
-        local text = said(build{ w = w, h = h, beside = side, title = "Spy x Family: a family that was made up, Vol. " .. n, series = false, time = 3600 })
+        local text = said(build{ w = w, h = h, beside = side, title = "Spy x Family: a family that was made up, Vol. " .. n, series = false, time = 3600 }):gsub("\u{00A0}", " ")      -- (the number stays beside its word)
         local title = text:match("S[^|]*Vol%. %d+") or text
         assert(title:find("Vol%. " .. n .. "$") and not seen[title], w .. "x" .. h .. ": " .. text)
         seen[title] = true

@@ -81,7 +81,7 @@ assert(Prefs.choice("cover_look") == "same" and Prefs.progressLook() == "under" 
 seen = { [Prefs.shelfSignature()] = true }
 for _i, c in ipairs({
     { "cover_look", "even" }, { "progress_look", "foot" }, { "progress_look", "seal" },
-    { "progress_show", false }, { "group_look", "sheets" }, { "group_look", "mosaic" },
+    { "progress_show", false }, { "cover_name_show", true }, { "group_look", "sheets" }, { "group_look", "mosaic" },
     { "group_look", "pile" }, { "group_look", "four" }, { "group_look", "fan" }, { "group_look", "box" }, { "group_look", "plain" },
     { "list_look", "dense" }, { "list_look", "roomy" }, { "group_show", false }, { "series_case", true },
     { "home_folders", "volumes" }, { "home_folders", "picks" }, { "home_folders", "queue" }, { "state_look", "signs" }, { "state_look", "words" },
@@ -106,6 +106,10 @@ saved({ list_look = "roomy", list_looks = { home = "upside down" } })
 assert(Prefs.listLook("home") == "roomy" and Prefs.listLook("tbr") == "roomy" and Prefs.listLook() == "roomy", "a word that is not known")
 saved({ list_looks = "broken" })
 assert(Prefs.listLook("home") == "rows" and Prefs.shelfSignature(), "and something that is not a list of them")
+saved({ cover_name = "title" })
+assert(Prefs.nameLook() == "off", "nothing under the covers until it is turned on")
+saved({ cover_name_show = true, cover_name = "subtitle" })
+assert(Prefs.nameLook() == "by_place", "a word that is not known")
 saved({ progress_show = false, progress_look = "seal" })
 assert(Prefs.progressLook() == "off", "not shown, wherever it was")
 -- (the shelf of spines was taken out: whoever had it chosen gets the covers)
@@ -164,7 +168,7 @@ for setting, block in source:match("local LOOKS = (%b{})"):gmatch("([%w_]+) = (%
         ::continue::
     end
     local count = { top_look = 2, clock_look = 2, clock_place = 2, bar_icons = 2, group_look = 8, cover_look = 2,
-        home_folders = 4, library_folders = 2, outline_look = 2 }
+        home_folders = 4, library_folders = 2, cover_name = 4, outline_look = 2 }
     assert(n == (count[setting] or 3), setting .. " has all its choices")
 end
 

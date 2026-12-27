@@ -62,6 +62,7 @@ local GroupProgress   = require("lumina.ui.group_progress")
 local BookRow         = require("lumina.ui.book_row")
 local BookState       = require("lumina.ui.book_state")
 local CoverBadge      = require("lumina.ui.cover_badge")
+local CoverName       = require("lumina.ui.cover_name")
 local CoverProgress   = require("lumina.ui.cover_progress")
 local CoverRow        = require("lumina.ui.cover_row")
 local Spine           = require("lumina.ui.spine")
@@ -298,6 +299,14 @@ local TOP_DP = 7          -- the least air above a row (the three together decid
 
 -- The height of that line: none when the progress is on the covers, or not shown (Settings > Covers).
 local function tagHeight() return LuminaPrefs.progressLook() == "under" and U(TAG_DP) or 0 end
+
+-- What is under the covers of books: the height of what is written there (see cover_name.lua), and of that line. When
+-- the line is not there, the text keeps this little over the board.
+local NAME_AIR_DP = 4
+local function underCovers()
+    local name_h = CoverName.height()
+    return name_h, math.max(tagHeight(), name_h > 0 and U(NAME_AIR_DP) or 0)
+end
 local ShelfBoard = Widget:extend{ width = 0, height = 0 }
 
 local function boardLip(h) return math.max(2, math.floor(h * 0.21)) end
@@ -489,6 +498,7 @@ function LibraryShelf:init()
     self.gap        = Screen:scaleBySize(14)
     self.board_h    = Screen:scaleBySize(BOARD_DP)
     self.tag_h      = tagHeight()
+    self.name_h     = 0                      -- what is written under the covers (see buildShelves)
     self.top_min    = Screen:scaleBySize(TOP_DP)
     self.cap_gap    = Screen:scaleBySize(4)
     self.cap_name_h = Screen:scaleBySize(26)
@@ -1833,7 +1843,10 @@ function LibraryShelf:shelfMetrics(scale)
     local wb = math.floor((self.body_w - base_gap * (nb - 1)) / nb)
     local bw = math.floor(wb * scale)
     local gap = base_gap
-    if scale < 1 then
+    if self.name_h > 0 then
+        -- (the columns stay: what is written under a cover goes on under the space beside it, see CoverName.room)
+        gap = wb + base_gap - bw
+    elseif scale < 1 then
         -- The covers got smaller: work the columns out again from their real
         -- width, so another one fits across when there is room for it, instead
         -- of the width they freed turning into wide gaps between the books.
@@ -1876,7 +1889,7 @@ end
 -- same_cols: never one more column, even with wide gaps (the parts of Recent have less height for the covers already).
 function LibraryShelf:fitScale(entries, avail, same_cols)
     local m = self:shelfMetrics(1)
-    local fixed, flex = self.top_min + self.tag_h + self.board_h, m.book.h
+    local fixed, flex = self.top_min + self.name_h + self.tag_h + self.board_h, m.book.h
     -- (the rows are counted with the line of the progress, there or not: without it a page has the same rows, and
     -- its height goes to the covers instead of to one more row of smaller ones)
     local usual = fixed - self.tag_h + U(TAG_DP)
@@ -1916,7 +1929,7 @@ function LibraryShelf:fixedMetrics(grid, avail)
     local least = custom and LuminaMetrics.minCoverW() or U(56)
     local tall
     while true do
-        tall = math.floor((math.floor(avail / rows) - self.top_min - self.tag_h - self.board_h) / COVER_RATIO)
+        tall = math.floor((math.floor(avail / rows) - self.top_min - self.name_h - self.tag_h - self.board_h) / COVER_RATIO)
         if rows == 1 or tall >= least then break end
         rows = rows - 1
     end
@@ -1924,7 +1937,7 @@ function LibraryShelf:fixedMetrics(grid, avail)
     w = math.max(math.min(w, least), math.floor(w * size / 100))
     local book = { w = w, h = math.floor(w * COVER_RATIO) }
     return {
-        gap = math.floor((self.body_w - cols * w) / (cols - 1)),
+        gap = self.name_h > 0 and wide + self.gap - w or math.floor((self.body_w - cols * w) / (cols - 1)),
         book_cols = cols, card_cols = cols,
         card = { w = book.w, h = book.h, cap_h = 0 },
         book = book,
@@ -1945,10 +1958,11 @@ end
 
 -- How a page of covers of `grid` comes out on a shelf of that size (see ui/grid_picker.lua): the
 -- covers (w, h), the rows and columns, the space between covers, where the first row starts and how
--- far the next one is, and what is under a cover (tag: how far the book is, then the board).
+-- far the next one is, and what is under a cover (tag: its name and how far the book is, then the board).
 function LibraryShelf.measureGrid(width, height, grid)
+    local name_h, tag_h = underCovers()
     local shelf = {
-        body_w = width, gap = U(14), top_min = U(TOP_DP), tag_h = tagHeight(), board_h = U(BOARD_DP),
+        body_w = width, gap = U(14), top_min = U(TOP_DP), name_h = name_h, tag_h = tag_h, board_h = U(BOARD_DP),
     }
     if not grid then
         local cols, rows = automaticGrid(width, shelf.gap)
@@ -1956,12 +1970,12 @@ function LibraryShelf.measureGrid(width, height, grid)
     end
     local avail = height - U(CHIP_DP) - 2 * U(CHIP_PAD_DP)
     local m, rows = LibraryShelf.fixedMetrics(shelf, grid, avail)
-    local row_h = shelf.top_min + m.book.h + shelf.tag_h + shelf.board_h
+    local row_h = shelf.top_min + m.book.h + shelf.name_h + shelf.tag_h + shelf.board_h
     local air, lead = rowAir(avail, rows, row_h)
     return {
         width = width, height = avail, cols = m.book_cols, rows = rows,
         w = m.book.w, h = m.book.h, gap = m.gap,
-        first = lead + air + shelf.top_min, pitch = air + row_h, tag = shelf.tag_h, board = shelf.board_h,
+        first = lead + air + shelf.top_min, pitch = air + row_h, tag = shelf.name_h + shelf.tag_h, board = shelf.board_h,
     }
 end
 
@@ -1979,7 +1993,8 @@ function LibraryShelf.heightFor(width, grid, max_rows)
     end
     if max_rows then rows = math.min(rows, max_rows) end
     local cover_h = math.floor(math.floor((width - gap * (cols - 1)) / cols) * COVER_RATIO)
-    return U(CHIP_DP) + 2 * U(CHIP_PAD_DP) + rows * (cover_h + U(TOP_DP) + tagHeight() + U(BOARD_DP) + 2)
+    local name_h, tag_h = underCovers()
+    return U(CHIP_DP) + 2 * U(CHIP_PAD_DP) + rows * (cover_h + U(TOP_DP) + name_h + tag_h + U(BOARD_DP) + 2)
 end
 
 -- The things to show as one flat list: { kind = "card" | "book", data }.
@@ -2037,7 +2052,8 @@ function LibraryShelf:placeRow(items, gap, cols)
     if LuminaPrefs.choice("cover_look") == "even" and items[1].kind ~= "empty" and items[1].kind ~= "tile" then
         local widths = {}
         for i, e in ipairs(items) do widths[i] = e.w end
-        return CoverRow.fit(widths, self.body_w, gap, #items >= cols)
+        -- (with something written under them the last one keeps room for its text: the row does not go up to the edge)
+        return CoverRow.fit(widths, self.body_w, gap, #items >= cols and self.name_h == 0)
     end
     local out, x = {}, 0
     for i, e in ipairs(items) do
@@ -2114,6 +2130,15 @@ function LibraryShelf:buildFewBooks(entries, avail)
     return self:buildList(entries, avail, "roomy", nil, "all")
 end
 
+-- What is written under the cover of a book, or nil (see cover_name.lua).
+function LibraryShelf:coverName(file, w)
+    local m, kind = readMeta(file), self.drill and self.drill.kind
+    return CoverName.make(w, {
+        title = m.title, author = m.authors[1], series = m.series, volume = m.series_index,
+        place = kind == "series" and "series" or kind == "authors" and "author" or nil,
+    })
+end
+
 -- Grid: covers and cards over boards, with how far each book is between the two. They flow left to right and a
 -- row takes whatever fits, so a lone folder shares its shelf with books
 -- instead of leaving the rest of the row empty. Pages are filled row by row,
@@ -2127,6 +2152,14 @@ function LibraryShelf:buildShelves(entries, avail)
     local names_h = entries[1] and entries[1].part and Canvas.headingHeight() or 0
     self.top_min = top_min + names_h
     self.board_h = U(boards and BOARD_DP or NO_BOARD_DP)
+    -- What is written under the covers (Settings > Covers). A list of cards has their names on them already.
+    self.name_h, self.tag_h = 0, tagHeight()
+    for _i, e in ipairs(entries) do
+        if e.kind == "book" then
+            self.name_h, self.tag_h = underCovers()
+            break
+        end
+    end
     -- The covers per page chosen in Settings, else worked out from the screen. (The
     -- actions are not covers: their names need the room of the automatic size.)
     local grid = self.tab ~= "actions" and LuminaPrefs.homeGrid(LuminaMetrics.isLandscape())
@@ -2135,7 +2168,7 @@ function LibraryShelf:buildShelves(entries, avail)
         m, max_rows = self:fixedMetrics(grid, avail)
     else
         self:setColumns(avail)
-        m = self:shelfMetrics(self:fitScale(entries, avail, names_h > 0))
+        m = self:shelfMetrics(self:fitScale(entries, avail, names_h > 0 or self.name_h > 0))
     end
     local gap = m.gap
     local look = LuminaPrefs.choice("cover_look")
@@ -2160,7 +2193,7 @@ function LibraryShelf:buildShelves(entries, avail)
         end
         r.cell_h = math.max(has_card and m.card.h or 0, has_book and m.book.h or 0)
         r.cap_h  = has_card and m.card.cap_h or 0
-        r.h      = self.top_min + r.cell_h + self.tag_h + self.board_h + r.cap_h
+        r.h      = self.top_min + r.cell_h + self.name_h + self.tag_h + self.board_h + r.cap_h
     end
 
     -- Greedy page breaks
@@ -2198,7 +2231,7 @@ function LibraryShelf:buildShelves(entries, avail)
         else
             pad = { items = {}, pad_n = m.book_cols, pad_w = m.book.w, cell_h = m.book.h, cap_h = 0 }
         end
-        pad.h = self.top_min + pad.cell_h + self.tag_h + self.board_h + pad.cap_h
+        pad.h = self.top_min + pad.cell_h + self.name_h + self.tag_h + self.board_h + pad.cap_h
         while boards and avail - used >= pad.h and not (max_rows and #page_rows >= max_rows) do
             local copy = {}
             for k, v in pairs(pad) do copy[k] = v end
@@ -2211,16 +2244,19 @@ function LibraryShelf:buildShelves(entries, avail)
     -- rows are where a full page has them, also on the last one (see rowAir).
     local per, lead = 0, 0
     if max_rows then
-        per, lead = rowAir(avail, max_rows, self.top_min + m.book.h + self.tag_h + self.board_h)
+        per, lead = rowAir(avail, max_rows, self.top_min + m.book.h + self.name_h + self.tag_h + self.board_h)
     elseif #page_rows > 0 then
         per = math.min(math.floor(math.max(0, avail - used) / #page_rows), U(10))
     end
 
     -- A page where no book has anything to tell (folders, series, books not started) has no
     -- empty line under its covers: they stand on the board, and that height goes above them.
-    local tag_h = 0
+    local tag_h, name_h = 0, 0
     for _i, r in ipairs(page_rows) do
         for _j, e in ipairs(r.items) do
+            if e.kind == "book" and name_h == 0 and self.name_h > 0 then
+                name_h, tag_h = self.name_h, math.max(tag_h, U(NAME_AIR_DP))
+            end
             if e.kind == "book" and (entryState(e) or self:isNext(e.data)) then tag_h = self.tag_h end
         end
     end
@@ -2230,7 +2266,7 @@ function LibraryShelf:buildShelves(entries, avail)
     local slot, y = 0, lead
     local rows_out = { VerticalSpan:new{ width = lead } }
     for _i, r in ipairs(page_rows) do
-        local top_gap = self.top_min + per + (self.tag_h - tag_h)
+        local top_gap = self.top_min + per + (self.name_h - name_h) + (self.tag_h - tag_h)
         local slots = r.items
         if #slots == 0 then
             slots = {}
@@ -2244,6 +2280,7 @@ function LibraryShelf:buildShelves(entries, avail)
         local places = self:placeRow(slots, gap, m.book_cols)
         local cells, caps = HorizontalGroup:new{}, HorizontalGroup:new{}
         local tags = {}   -- how far each book of the row is, for the line over the board
+        local names = {}  -- and what is written between that line and the cover
         for k, e in ipairs(slots) do
             local x, w = places[k].x, places[k].w
             if e.kind == "card" then
@@ -2277,7 +2314,14 @@ function LibraryShelf:buildShelves(entries, avail)
                 end
                 slot = slot + 1
                 self.page_items[slot], self.page_kinds[slot] = e.data, "books"
-                self.item_rects[slot] = { x = x, y = y + top_gap + (r.cell_h - sh), w = sw, h = sh }
+                self.item_rects[slot] = { x = x, y = y + top_gap + (r.cell_h - sh), w = sw, h = sh + name_h }
+                local reach = name_h > 0 and CoverName.room(places, k, self.body_w, m.book.w + gap)
+                self.item_rects[slot].reach = reach or nil      -- (how far to the right a tap is still on the book)
+                local name = reach and self:coverName(e.data, reach)
+                if name then
+                    name.overlap_offset = { x, 0 }
+                    names[#names + 1] = name
+                end
                 if tag then
                     tag.overlap_offset = { x, 0 }
                     tags[#tags + 1] = tag
@@ -2349,13 +2393,17 @@ function LibraryShelf:buildShelves(entries, avail)
         end
         rows_out[#rows_out + 1] = names_h > 0 and partNames(slots, places, self.body_w, top_gap, names_h) or VerticalSpan:new{ width = top_gap }
         rows_out[#rows_out + 1] = cells
+        if name_h > 0 then
+            names.dimen = Geom:new{ w = self.body_w, h = name_h }
+            rows_out[#rows_out + 1] = OverlapGroup:new(names)
+        end
         if tag_h > 0 then
             tags.dimen = Geom:new{ w = self.body_w, h = tag_h }
             rows_out[#rows_out + 1] = OverlapGroup:new(tags)
         end
         rows_out[#rows_out + 1] = ShelfBoard:new{ width = self.body_w, height = self.board_h, hidden = not boards }
         if r.cap_h > 0 then rows_out[#rows_out + 1] = caps end
-        y = y + top_gap + r.cell_h + tag_h + self.board_h + r.cap_h
+        y = y + top_gap + r.cell_h + name_h + tag_h + self.board_h + r.cap_h
     end
     rows_out.align = "left"
     self.top_min = top_min
@@ -3233,14 +3281,15 @@ function LibraryShelf:registerTaps()
                     end)
                 end
             else
-                LuminaTaps.add(home, "shelf_grid_" .. i, x, y, w, h, function(ges)
+                local reach = rc.reach or w
+                LuminaTaps.add(home, "shelf_grid_" .. i, x, y, reach, h, function(ges)
                     if self:pagerTap(ges) then return end
                     -- selection mode: a tap anywhere on a book ticks it
                     if self:selecting() then self:toggleSelect(item) return end
                     if kind == "details" then self.onTapDetails(item) return end
                     if self.onTapFile then self.onTapFile(item) end
                 end)
-                LuminaTaps.hold(home, "shelf_grid_hold_" .. i, x, y, w, h, function(ges)
+                LuminaTaps.hold(home, "shelf_grid_hold_" .. i, x, y, reach, h, function(ges)
                     local anchor = Geom:new{ x = x, y = y, w = w, h = h }
                     if self:selecting() then self:toggleSelect(item) return end
                     -- (the ones on the pages of Home are in any folder: they are not for the actions of this one)

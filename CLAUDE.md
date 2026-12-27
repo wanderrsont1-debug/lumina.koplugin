@@ -63,7 +63,7 @@ Cada arquivo começa com um comentário que diz o que ele faz e como é usado. L
 | Menu de segurar: o cartão de livro, pasta e seleção, e os menus de poucas opções | `book_menu` | |
 | Cartões de escolher uma letra (o ABC da Biblioteca) ou um número (as metas) | `letter_card`, `number_card`; a base dos dois: `small_card` | `alphabet` |
 | O que o menu de uma pasta tem, no Início e na Biblioteca | `group_menu`, `pin_mark` | `pins` (as fixadas), `genre_icons` |
-| Capas, selos e progresso | `rounded`, `cover_badge`, `cover_progress`, `progress_tag`, `drawn_cover`, `spine`, `case_card` | `covers`, `cover_disk`, `cover_color`, `series_case` |
+| Capas, selos, progresso e o nome embaixo delas | `rounded`, `cover_badge`, `cover_progress`, `progress_tag`, `cover_name`, `drawn_cover`, `spine`, `case_card` | `covers`, `cover_disk`, `cover_color`, `series_case` |
 | Janela do livro: abrir, fechar, toques, o que redesenha | `book_details`; peças comuns em `book_kit` | `book_facts` (tudo o que se sabe do livro) |
 | Detalhes, sinopse inteira | `book_page` | `review`, `stats` |
 | Editar, Mais opções | `book_edit`, `book_fields` (os dados e como se gravam), `file_actions` | `metadata`, `epub_writer`, `stable_pages`, `file_dialog_buttons` |
@@ -177,6 +177,9 @@ que der.
 - **Ordenar e filtrar pastas** (autores, séries, coleções, gêneros): as mesmas ordens e situações no Início e na Biblioteca, por
   `GroupOrder.arrange`. A situação é a da pasta (por ler, em andamento, tudo lido); a dos livros só aparece dentro de uma, e cada
   uma fica guardada à parte. As fixadas vêm sempre primeiro, e "Autor desconhecido" e "Sem coleção", por último.
+- **Nome embaixo das capas:** desligado de fábrica, e com "Nada" a grade fica igual ponto a ponto. Ligado, as colunas não mudam: a
+  capa encolhe e o texto segue pelo vão ao lado dela (`CoverName.room`), onde o toque também vale. O que se escreve sai só de
+  `CoverName.of`, igual no Início e na Biblioteca.
 - **Menu de segurar:** um cartão pequeno ao lado do que foi segurado, sem escurecer a tela. Em cima o nome, que abre; depois
   o que ler; os ícones lado a lado, com uma palavra curta cada (Fixar é sempre o primeiro numa pasta); as outras linhas; e o
   que apaga por último, separado.

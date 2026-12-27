@@ -47,11 +47,15 @@ check("S\u{2026} Vol. 3", V.line(LONG, face, 90))
 check(LONG, V.line(LONG, face, 40))                    -- (no room for anything: the widget cuts its end)
 check("Uma família de mentirinha", V.line("Uma família de mentirinha", face, 100))
 for w = 90, 500, 10 do assert(letters(V.line(LONG, face, w)) * 10 <= w, w) end
--- in a box of two lines, whole words; in one line, or when the first word is too long, part of one
-check("Spy x Family: uma família de\u{2026} Vol. 3", V.box(LONG, face, 200, 2).text)
-check("Spy x Famil\u{2026} Vol. 3", V.box(LONG, face, 190, 1).text)
-check("Extraordi\u{2026} Vol. 3", V.box("Extraordinariamente longe, Vol. 3", face, 170, 1).text)
-check(LONG, V.box(LONG, face, 300, 3).text)
+-- in a box of two lines, whole words; in one line, or when the first word is too long, part of one. Its number never goes to
+-- another line without its word
+local function together(s) return (s:gsub("Vol%. ", "Vol.\u{00A0}")) end
+check(together("Spy x Family: uma família de\u{2026} Vol. 3"), V.box(LONG, face, 200, 2).text)
+check(together("Spy x Famil\u{2026} Vol. 3"), V.box(LONG, face, 190, 1).text)
+check(together("Extraordi\u{2026} Vol. 3"), V.box("Extraordinariamente longe, Vol. 3", face, 170, 1).text)
+check(together(LONG), V.box(LONG, face, 300, 3).text)
+check("Harry Potter, Livro 4: O Cálice de Fogo", V.box("Harry Potter, Livro 4: O Cálice de Fogo", face, 900, 2).text)
+check("Duna", V.box("Duna", face, 300, 2).text)
 -- the same title is not measured again, and another letter size is another title
 local before = built
 V.line(LONG, face, 300) assert(built == before, "kept")

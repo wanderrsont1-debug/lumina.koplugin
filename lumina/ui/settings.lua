@@ -198,6 +198,15 @@ local LOOKS = {
         { "seal", _("Round seal"), _("The percentage in the corner") },
         { "off", _("Off"), _("Only the covers") },
     },
+    cover_name = {
+        title = _("Name under the covers"), icon = "type.svg", card = true,
+        desc = _("What is written under each book in grid view, on Home and in the Library. The covers get a little smaller."),
+        { "off", _("Nothing"), _("Only the covers") },
+        { "by_place", _("Automatic"), _("In a series, the volume and the title; elsewhere, the title and the author") },
+        { "title", _("Title"), _("On up to two lines") },
+        { "author", _("Author"), _("One line: the covers shrink less") },
+        { "volume", _("Volume"), _("Only for the books of a series") },
+    },
     group_look = {
         title = _("Picture of the group"), icon = "book-image.svg", card = true,
         desc = _("The picture of authors, series, genres, collections and folders, the same on Home and in the Library."),
@@ -534,7 +543,7 @@ function LuminaSettings:editClockPattern()
 end
 
 -- These have a switch of their own (they are two settings): off is one of the choices of the page.
-local SWITCHES = { outline_look = "cover_outline", corner_look = "rounded_corners", progress_look = "progress_show", nav_look = "nav_show" }
+local SWITCHES = { outline_look = "cover_outline", corner_look = "rounded_corners", progress_look = "progress_show", cover_name = "cover_name_show", nav_look = "nav_show" }
 local function lookNow(name)
     return SWITCHES[name] and LuminaPrefs.get(SWITCHES[name]) == false and "off" or LuminaPrefs.choice(name)
 end
@@ -629,6 +638,7 @@ function LuminaSettings:getPageDefinition(page_id)
     if page_id == "covers" then
         return { title = _("Covers"), items = {
             lookRow("progress_look"),
+            lookRow("cover_name"),
             lookRow("outline_look"),
             lookRow("corner_look"),
             {
