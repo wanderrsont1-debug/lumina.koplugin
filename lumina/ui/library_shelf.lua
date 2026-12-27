@@ -2163,7 +2163,9 @@ function LibraryShelf:buildLook(entries, avail)
     local look = LuminaPrefs.gridLook(self:layoutKey())
     if look == "covers" or not self:hasGridLooks() then return nil end
     local top = U(FolderCard.ABOVE_DP)
-    local m = GridLooks.measure(look, self.body_w, avail - top, self.x, Screen:getWidth() - self.x - self.body_w)
+    local cols, rows = LuminaPrefs.gridParts(LuminaPrefs.homeGrid(LuminaMetrics.isLandscape()))
+    local m = GridLooks.measure(look, self.body_w, avail - top,
+        { left = self.x, right = Screen:getWidth() - self.x - self.body_w, cols = cols, rows = rows })
     if not m then return nil end
     -- (the large one would be the same as the one on the card, right above it)
     local from = look == "feature" and entries[2] and entries[1].kind == "book" and entries[1].data == self:fileOnTop() and 1 or 0
@@ -2195,6 +2197,7 @@ function LibraryShelf:buildLook(entries, avail)
             things[i] = {
                 file = e.data, title = meta.title, author = meta.authors[1], pct = pct, done = done, onhold = onhold,
                 next = self:isNext(e.data), mark = selecting and self:selectIcon(Clipboard.isSelected(e.data)) or nil,
+                name = function(w) return self:coverName(e.data, w) end,
             }
         end
     end

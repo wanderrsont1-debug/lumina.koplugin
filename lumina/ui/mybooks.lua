@@ -834,8 +834,10 @@ end
 function LuminaMyBooks:gridLook()
     if not self:isGrid() or self:showsGroups() then return nil end
     local L = self.L
-    return GridLooks.measure(LibraryViews.grid(self.tab), L.grid_w, L.grid_h,
-        not self:showsIndex() and L.list_x or 0, L.W - L.list_x - L.list_w)
+    return GridLooks.measure(LibraryViews.grid(self.tab), L.grid_w, L.grid_h, {
+        left = not self:showsIndex() and L.list_x or 0, right = L.W - L.list_x - L.list_w,
+        cols = L.grid_chosen and L.grid_cols or nil, rows = L.grid_chosen and L.grid_books.rows or nil,
+    })
 end
 
 function LuminaMyBooks:perPage()
@@ -2463,6 +2465,7 @@ function LuminaMyBooks:buildLook(m)
                 file = item.file, title = item.title, author = item.author_list and item.author_list[1] or item.authors,
                 pct = item.status == "reading" and item.percent or nil, done = item.read, onhold = item.status == "onhold",
                 mark = self:selecting() and self:selectIcon(Clipboard.isSelected(item.file)) or nil,
+                name = function(w) return self:coverName(item, w) end,
             }
         else
             local pinned = self:isPinned(item)
@@ -2616,7 +2619,7 @@ function LuminaMyBooks:gridCellAt(pos)
     if self.grid_cards then
         local x, y = pos.x - L.list_x, pos.y - L.y_list - L.grid_top
         for i, c in ipairs(self.grid_cards) do
-            if x >= c.x and x <= c.x + c.w and y >= c.y and y <= c.y + c.h then
+            if x >= c.x and x <= c.x + (c.reach or c.w) and y >= c.y and y <= c.y + c.h then
                 return self.page_items[i], L.list_x + c.x, L.y_list + L.grid_top + c.y, c.w, c.h
             end
         end

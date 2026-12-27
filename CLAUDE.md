@@ -183,8 +183,8 @@ que der.
   `CoverName.of`, igual no Início e na Biblioteca.
 - **Modos da grade:** Normal, Mural, Destaque e Fichas, na segunda linha da folha de ajustes, um por aba. O Normal é a grade de
   sempre, ponto a ponto. Só valem para livros (e as pastas e estojos entre eles), nunca para uma lista de autores, séries, coleções ou
-  gêneros. Um modo muda o desenho; o tamanho é de "Capas por página", que só vale no Normal, como o nome embaixo das capas. No
-  Início, o Destaque pula o livro que já está no cartão do topo. **Não propor de novo** o modo Vitrine (capas em carrossel ou
+  gêneros. Um modo muda o desenho; o tamanho é de "Capas por página": o Mural e o Destaque chegam perto do que foi escolhido, com as colunas e
+  linhas que enchem a página, e as Fichas têm tamanho próprio. O nome embaixo das capas só entra no Destaque. No Início, o Destaque pula o livro que já está no cartão do topo. **Não propor de novo** o modo Vitrine (capas em carrossel ou
   sobrepostas), nem um modo que só mude o tamanho das capas: o dono do projeto recusou os dois.
 - **Menu de segurar:** um cartão pequeno ao lado do que foi segurado, sem escurecer a tela. Em cima o nome, que abre; depois
   o que ler; os ícones lado a lado, com uma palavra curta cada (Fixar é sempre o primeiro numa pasta); as outras linhas; e o

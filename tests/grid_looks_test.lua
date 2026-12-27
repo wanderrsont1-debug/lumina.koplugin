@@ -8,7 +8,9 @@ package.preload["device"] = function() return { screen = { scaleBySize = functio
 package.preload["ffi/blitbuffer"] = function() return { Color8 = function(n) return n end } end
 local progress = "under"
 package.preload["lumina.data.prefs"] = function() return { progressLook = function() return progress end } end
-local put, covers, tags, titles, cards
+local put, covers, tags, titles, cards, names
+local name_h = 0
+package.preload["lumina.ui.cover_name"] = function() return { height = function() return name_h end } end
 local function widget(w, h) return { getSize = function() return { w = w, h = h } end } end
 package.preload["lumina.ui.cover_badge"] = function() return { Overlay = { new = function(_, o) return widget(o.w, o.h) end } } end
 package.preload["lumina.ui.cover_progress"] = function() return {
@@ -46,15 +48,15 @@ local GridLooks = require("lumina.ui.grid_looks")
 local function books(n, folders)
     local out = {}
     for i = 1, n do
-        out[i] = { file = "book " .. i, title = "A Chronicle of the Killer of the King, " .. i, author = "Somebody", pct = i % 2 == 0 and 0.5 or nil }
+        out[i] = { name = function(w) names[#names + 1] = w return widget(w, name_h) end, file = "book " .. i, title = "A Chronicle of the Killer of the King, " .. i, author = "Somebody", pct = i % 2 == 0 and 0.5 or nil }
         if i <= (folders or 0) then out[i] = { tile = function(w, h) return widget(w, h) end, group = { name = "folder " .. i } } end
     end
     return out
 end
-local function draw(look, w, h, side, things)
-    local m = GridLooks.measure(look, w, h, side, side)
+local function draw(look, w, h, side, things, cols, rows)
+    local m = GridLooks.measure(look, w, h, { left = side, right = side, cols = cols, rows = rows })
     if not m then return nil end
-    put, covers, tags, titles, cards = {}, {}, 0, {}, {}
+    put, covers, tags, titles, cards, names = {}, {}, 0, {}, {}, {}
     if type(things) ~= "table" then things = books(things or m.n) end
     local page, places = GridLooks.draw(m, w, h, things, U(24))
     assert(page.paintTo and #places == #things, "each one has its place")
@@ -73,7 +75,7 @@ for _i, s in ipairs({ 1, 2.12 }) do
     scale = s
     local seen, last = {}, nil
     for h = U(200), U(800) do
-        local m = GridLooks.measure("wall", U(539), h, U(30), U(30))
+        local m = GridLooks.measure("wall", U(539), h, { left = U(30), right = U(30) })
         local now = m.cols .. "x" .. m.rows
         assert(now == last or not seen[now], "the wall comes back to " .. now)
         seen[now], last = true, now
@@ -142,4 +144,48 @@ local marked = books(2)
 marked[2].mark = widget(24, 24)
 draw("wall", 539, 575, 30, marked)
 assert(covers["book 2"].state == nil and #put == 3)
+
+-- Covers per page (Settings): more of them asked for, never fewer on the page, and something close to it. The cards do not use it.
+progress = "under"
+for _i, page in ipairs({
+    { 539, 575, 30, { { 2, 2 }, { 3, 2 }, { 4, 3 }, { 5, 3 }, { 5, 4 }, { 6, 5 }, { 8, 8 } } },
+    { 740, 377, 30, { { 4, 1 }, { 6, 2 }, { 7, 2 }, { 9, 3 } } },
+    { 539, 405, 30, { { 2, 1 }, { 3, 1 }, { 4, 2 }, { 5, 2 }, { 5, 3 } } },
+    { 740, 215, 30, { { 5, 1 }, { 6, 1 }, { 7, 1 } } },
+}) do
+    for _j, s in ipairs({ 1, 2.12 }) do
+        scale = s
+        for _k, nh in ipairs({ 0, 37 }) do
+            name_h = U(nh)
+            local last = {}
+            for _l, grid in ipairs(page[4]) do
+                local asked = grid[1] * grid[2]
+                for _m, look in ipairs({ "wall", "feature", "cards" }) do
+                    local what = table.concat({ look, s, nh, page[1], page[2], grid[1] .. "x" .. grid[2] }, " ")
+                    local m, places = draw(look, U(page[1]), U(page[2]), U(page[3]), nil, grid[1], grid[2])
+                    assert(m.n >= (last[look] or 0), what .. ": not fewer than with fewer covers asked for")
+                    last[look] = m.n
+                    if look == "wall" and asked <= 27 then assert(m.n >= asked / 1.6 and m.n <= asked * 1.6, what .. ": about as many: " .. m.n) end
+                    if look == "cards" then assert(m.n == GridLooks.measure("cards", U(page[1]), U(page[2]), {}).n, what) end
+                    for a, p in ipairs(places) do
+                        local right = p.x + (p.reach or p.w)
+                        assert(right <= U(page[1]) + (look == "wall" and U(page[3]) or 0) and p.y + p.h <= U(page[2]), what .. ": inside the page")
+                        for b = a + 1, #places do
+                            local q = places[b]
+                            assert(right <= q.x or q.x + (q.reach or q.w) <= p.x or p.y + p.h <= q.y or q.y + q.h <= p.y, what .. ": apart, with the names")
+                        end
+                    end
+                    -- Name under the covers: only the featured look, under all of them or, where they would be too small, none
+                    assert(#names == (look == "feature" and m.name_h > 0 and m.n or 0), what .. ": names")
+                    if #names > 0 then assert(m.cw >= U(50) and names[1] > names[2] and names[2] >= m.cw and (m.cols == 3 or names[2] > m.cw), what .. ": the text goes on beside the cover") end
+                end
+            end
+        end
+    end
+end
+scale, name_h = 1, 37
+assert(draw("feature", 539, 575, 30).n == 9 and #names == 9 and draw("feature", 740, 215, 30) and #names == 0, "the same page, with names; none sideways")
+-- small covers: also the last column has room for a few words
+draw("feature", 539, 575, 30, nil, 5, 4)
+for _i, w in ipairs(names) do assert(w >= 80, "the names are " .. w .. " wide") end
 print("grid looks: ok")

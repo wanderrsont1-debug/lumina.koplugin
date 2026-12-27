@@ -6,20 +6,27 @@
 --   feature   the first book twice as large as the others, which go beside it and under it
 --   cards     each book on a grey card: its cover, its title, its author and how far it is
 --
--- How many books there are on a page comes from the drawing: "Covers per page" and "Name under the covers" (Settings) are for
--- the usual grid. A list of authors, series... is never drawn like this; a folder or the case of a series among the books is.
+-- What Settings says of the covers, where it is good for the drawing:
+--   Covers per page         the wall and the feature come close to it, with whatever columns and rows fill the page; the
+--                           cards do not use it, as their text needs its width
+--   Name under the covers   only the feature: the wall has nothing written, and the cards have the title and the author
+-- A list of authors, series... is never drawn like this; a folder or the case of a series among the books is.
 --
---   GridLooks.measure(look, w, h, left, right)   what fits in w x h, as a table for draw; m.n: how many on a page. left, right:
---                                                from there to the edges of the screen, for the wall. nil when there is no
---                                                room for it, or when it is the usual grid
---   GridLooks.draw(m, w, h, things, mark_size)   the page (a widget) and where each thing is in it ({ x, y, w, h })
---       things: a book   { file, title, author, pct, done, onhold, next, mark }     mark: the square of the selection mode
+--   GridLooks.measure(look, w, h, o)             what fits in w x h, as a table for draw; m.n: how many on a page. nil when
+--                                                there is no room for it, or when it is the usual grid. o: { left, right:
+--                                                from there to the edges of the screen, for the wall; cols, rows: the covers
+--                                                per page chosen in Settings, nil when it is automatic }
+--   GridLooks.draw(m, w, h, things, mark_size)   the page (a widget) and where each thing is in it ({ x, y, w, h }; reach:
+--                                                how far a tap is still on it, when its name goes on beside the cover)
+--       things: a book   { file, title, author, pct, done, onhold, next, mark, name }     mark: the square of the selection
+--                        mode; name = function(w): what goes under the cover, a widget or nil
 --               another  { tile = function(w, h, above), group }     its picture, and what GroupPage.card says of it
 
 local Blitbuffer    = require("ffi/blitbuffer")
 local Device        = require("device")
 local LuminaPrefs   = require("lumina.data.prefs")
 local CoverBadge    = require("lumina.ui.cover_badge")
+local CoverName     = require("lumina.ui.cover_name")
 local CoverProgress = require("lumina.ui.cover_progress")
 local GroupPage     = require("lumina.ui.group_page")
 local LuminaWidgets = require("lumina.ui.widgets")
@@ -34,7 +41,10 @@ local function U(n) return Screen:scaleBySize(n) end
 local RATIO = 1.5
 local LOWEST = 1.3                            -- the shape of a cover of the wall: not lower than this
 local TILE, TRACK = 0xEE, 0xBB
+local NAMED = 50                              -- dp, a cover with something written under it is not narrower than this
 local TAG = 18                                -- dp, the line that tells how far a book is
+
+local function beside() return U(10) end      -- between the name of a book and the one of the next
 
 local GridLooks = {}
 local measure, draw = {}, {}
@@ -69,21 +79,30 @@ local function tag(f, t, x, y, w, track)
     if line then f.page:put(line, x, y) end
 end
 
+-- How far a page of cols x rows is from the covers per page that were chosen: 0 for the same number.
+local function away(cols, rows, o) return abs(math.log(cols * rows / (o.cols * o.rows))) end
+
 -- ── The wall ──
--- The columns and rows that cut the covers the least, with covers of about 135 dp: much smaller ones would be a page of stamps.
--- (that number is not halfway between two of the usual widths, or a few points more of height would change them all)
-function measure.wall(w, h, left, right)
-    local across, best = w + left + right, nil
-    for cols = max(2, ceil(across / U(165))), max(2, floor(across / U(95))) do
+-- The columns and rows that cut the covers the least: with about as many covers as were chosen in Settings, or with covers of
+-- about 135 dp, as much smaller ones would be a page of stamps. (That number is not halfway between two of the usual widths,
+-- or a few points more of height would change them all.)
+function measure.wall(w, h, o)
+    local left = o.left or 0
+    local across, best = w + left + (o.right or 0), nil
+    local least, most = U(95), U(165)
+    local highest = 1.65
+    if o.cols then least, most, highest = U(44), across / 2, 1.7 end
+    for cols = max(2, ceil(across / most)), max(2, floor(across / least)) do
         local cw = across / cols
         for rows = 1, max(1, floor(h / (cw * LOWEST))) do
             local ch, off = h / rows, nil
-            if ch > cw * 1.65 then          -- (too tall: the page is not filled)
+            if ch > cw * highest then          -- (too tall: the page is not filled)
                 ch = cw * RATIO
                 off = 1 + 1 - rows * ch / h
             else
-                off = abs(ch / cw / RATIO - 1) + 0.5 * abs(cw / U(135) - 1) + (ch < cw * LOWEST and 1 or 0)
+                off = abs(ch / cw / RATIO - 1) + (ch < cw * LOWEST and 1 or 0)
             end
+            off = off + (o.cols and away(cols, rows, o) or 0.5 * abs(cw / U(135) - 1))
             if not best or off < best.off then best = { off = off, cols = cols, rows = rows, n = cols * rows, ch = ch } end
         end
     end
@@ -104,33 +123,53 @@ function draw.wall(f, things, m)
 end
 
 -- ── The first one large ──
--- It takes the place of two columns and two rows. The rows are the ones that leave the others closest to 110 dp; where it is
--- the width that decides, as beside the index of the folders, as many as fit.
-function measure.feature(w, h)
+-- It takes the place of two columns and two rows. The columns and rows: about as many as were chosen in Settings, without wide
+-- gaps nor an empty foot of the page; or the ones that leave the small covers closest to 110 dp (where it is the width that
+-- decides, as beside the index of the folders, as many rows as fit). Something written under the covers makes them smaller, in
+-- the same columns, and goes on under the space beside them (see cover_name.lua).
+local function featured(w, h, o, name_h)
     local under = U(LuminaPrefs.progressLook() == "under" and TAG or 9) + U(5)
-    local least, best = U(12), nil
-    for rows = 2, 6 do
-        local cw = (floor(h / rows) - under) / RATIO
-        local cols = floor((w + least) / (cw + least))
-        if cols < 3 then
-            cols = 3
-            cw = (w - 2 * least) / 3
+    local gap, best = U(12), nil
+    local function try(cols, rows, cw)
+        local named = name_h > 0 and floor(min(cw, (floor(h / rows) - under - name_h) / RATIO)) or cw
+        if cw < U(36) or name_h > 0 and named < U(NAMED) then return end
+        -- (the height that is left goes between the rows, and what is still left after that is an empty foot)
+        local space, line = (w - cols * cw) / (cols - 1), cw * RATIO + under
+        local foot = 1 - (rows * line + (rows - 1) * U(28)) / h
+        local off = o.cols and away(cols, rows, o) + 1.5 * max(0, space / cw - 0.45) + 1.5 * max(0, foot) or abs(cw - U(110))
+        if not best or off < best.off or off == best.off and not o.cols then
+            local ch = floor(named * RATIO)
+            local pitch = ch + name_h + under
+            if o.cols then pitch = min(pitch + U(28), floor((h - pitch) / (rows - 1))) end
+            -- (the last column ends with its cover, or with room for a few words when that is a small one)
+            local last = name_h > 0 and max(named, floor(min(U(84), (w + beside()) / cols - beside()))) or named
+            best = { off = off, rows = rows, cols = cols, n = cols * rows - 3, cw = named, ch = ch, pitch = pitch, under = under,
+                name_h = name_h, gap = floor((w - last - (cols - 1) * named) / (cols - 1)) }
         end
-        cw = floor(cw)
-        local off = abs(cw - U(110))
-        if cw >= U(36) and (not best or off <= best.off) then
-            best = { off = off, rows = rows, cols = cols, n = cols * rows - 3, cw = cw, ch = floor(cw * RATIO), under = under,
-                gap = floor((w - cols * cw) / (cols - 1)) }
+    end
+    for rows = 2, 7 do
+        local tall = (floor(h / rows) - under) / RATIO
+        if o.cols then
+            for cols = 3, 14 do try(cols, rows, floor(min(tall, (w - (cols - 1) * gap) / cols))) end
+        elseif rows < 7 then
+            local cols = floor((w + gap) / (tall + gap))
+            if cols < 3 then try(3, rows, floor((w - 2 * gap) / 3)) else try(cols, rows, floor(tall)) end
         end
     end
     return best
+end
+
+function measure.feature(w, h, o)
+    local name_h = CoverName.height()
+    -- (nothing written where that would leave the covers too small, as with the screen held sideways)
+    return name_h > 0 and featured(w, h, o, name_h) or featured(w, h, o, 0)
 end
 
 function draw.feature(f, things, m)
     local spots, places = {}, {}
     for r = 0, m.rows - 1 do
         for c = 0, m.cols - 1 do
-            if r > 1 or c > 1 then spots[#spots + 1] = { c * (m.cw + m.gap), r * (m.ch + m.under) } end
+            if r > 1 or c > 1 then spots[#spots + 1] = { c * (m.cw + m.gap), r * m.pitch } end
         end
     end
     -- (a book before a folder: the card of a folder has nothing to show in that size)
@@ -139,16 +178,21 @@ function draw.feature(f, things, m)
     local k = 0
     for i, t in ipairs(things) do
         local x, y, w, h = 0, 0, m.cw, m.ch
+        local reach = m.cw + m.gap - beside()
         if i == first then
-            h = 2 * m.ch + m.under
+            h = m.pitch + m.ch
             w = floor(min(2 * m.cw + m.gap, h / 1.46))
+            reach = 2 * (m.cw + m.gap) - beside()
         else
             k = k + 1
             x, y = spots[k][1], spots[k][2]
         end
         picture(f, t, x, y, w, h, { above = true })
-        tag(f, t, x, y + h, w)
-        places[i] = { x = x, y = y, w = w, h = h + m.under - U(5) }
+        reach = max(w, min(reach, f.w - x))
+        local name = m.name_h > 0 and t.name and t.name(reach)
+        if name then f.page:put(name, x, y + h) end
+        tag(f, t, x, y + h + m.name_h, w)
+        places[i] = { x = x, y = y, w = w, h = h + m.name_h + m.under - U(5), reach = name and reach or nil }
     end
     return places
 end
@@ -196,9 +240,9 @@ function draw.cards(f, things, m)
 end
 
 -- ── The page ──
-function GridLooks.measure(look, w, h, left, right)
+function GridLooks.measure(look, w, h, o)
     if not measure[look] or w <= 0 or h <= 0 then return nil end
-    local m = measure[look](w, h, left or 0, right or 0)
+    local m = measure[look](w, h, o or {})
     if m then m.look = look end
     return m
 end
