@@ -2860,6 +2860,15 @@ msgstr "Compacta"
 msgid "Roomy list"
 msgstr "Espaçosa"
 
+msgid "Wall"
+msgstr "Mural"
+
+msgid "Featured"
+msgstr "Destaque"
+
+msgid "Cards"
+msgstr "Fichas"
+
 msgid "How much of each series, author, genre and collection you have read: the bar and \"1 of 3 read\". Off: only how many books it has."
 msgstr "Quanto você já leu de cada série, autor, gênero e coleção: a barra e \"1 de 3 lidos\". Desativado: só o número de livros."
 

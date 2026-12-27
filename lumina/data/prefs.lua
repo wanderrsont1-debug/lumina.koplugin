@@ -59,6 +59,8 @@ local DEFAULTS = {
     group_show         = true,           -- how much of each group of books was read
     list_look          = "rows",         -- the lists of books and of groups: the usual "rows", "dense" (twice as many) or "roomy" (with
                                          -- the synopsis), see ui/book_row.lua. A list can have its own: see listLook
+    grid_look          = "covers",       -- the books in grid view: the usual "covers", a "wall" of them, the first one large ("feature") or
+                                         -- "cards" with the text beside, see ui/grid_looks.lua. Each grid has its own: see gridLook
     state_look         = "tags",         -- in those lists, how a book is: the usual "tags" and bar, "signs" (only icons) or "words"
     night_stripes      = false,          -- the lists of the Library in night mode: every other row on grey, with no lines
     -- The covers everywhere (Settings > Covers). (Without a default here: "cover_outline" and
@@ -116,6 +118,7 @@ local CHOICES = {
     cover_name      = { by_place = true, title = true, author = true, volume = true },
     group_look      = { auto = true, sheets = true, mosaic = true, pile = true, four = true, fan = true, box = true, plain = true },
     list_look       = { rows = true, dense = true, roomy = true },
+    grid_look       = { covers = true, wall = true, feature = true, cards = true },
     state_look      = { tags = true, signs = true, words = true },
     outline_look    = { thin = true, thick = true },
     corner_look     = { little = true, middle = true, much = true },
@@ -162,26 +165,37 @@ function LuminaPrefs.set(name, value)
     revision = revision + 1
 end
 
-local function ownLooks()
-    local own = LuminaPrefs.get("list_looks")
+-- (kind: "list" or "grid")
+local function ownLooks(kind)
+    local own = LuminaPrefs.get(kind .. "_looks")
     return type(own) == "table" and own or {}
+end
+
+local function setLooks(kind, looks)
+    local out = {}
+    for where, look in pairs(ownLooks(kind)) do out[where] = look end
+    for where, look in pairs(looks) do out[where] = look end
+    LuminaPrefs.set(kind .. "_looks", out)
 end
 
 -- The format of one list: a tab of Home (its id) or one of the Library (see library_views.lua). The one chosen there with the
 -- adjust button, or else the one of `older` (another list, that it follows), or else the one of Settings.
 function LuminaPrefs.listLook(where, older)
-    local own = ownLooks()
+    local own = ownLooks("list")
     local look = where and own[where] or older and own[older]
     return look and CHOICES.list_look[look] and look or LuminaPrefs.choice("list_look")
 end
 
 -- looks: { [where] = format }, for some lists; the others stay as they are.
-function LuminaPrefs.setListLooks(looks)
-    local out = {}
-    for where, look in pairs(ownLooks()) do out[where] = look end
-    for where, look in pairs(looks) do out[where] = look end
-    LuminaPrefs.set("list_looks", out)
+function LuminaPrefs.setListLooks(looks) setLooks("list", looks) end
+
+-- The same for how the books of one grid are drawn: one of CHOICES.grid_look.
+function LuminaPrefs.gridLook(where)
+    local look = ownLooks("grid")[where]
+    return look and CHOICES.grid_look[look] and look or LuminaPrefs.choice("grid_look")
 end
+
+function LuminaPrefs.setGridLooks(looks) setLooks("grid", looks) end
 
 -- Tells the open screens that something changed (the Library tabs, which are
 -- kept elsewhere, use it): the revision goes up, nothing is saved.
@@ -386,7 +400,9 @@ end
 -- The same as homeTopSignature for the books and the groups of the shelves.
 function LuminaPrefs.shelfSignature()
     local looks = {}
-    for where, look in pairs(ownLooks()) do looks[#looks + 1] = tostring(where) .. "=" .. tostring(look) end
+    for _i, kind in ipairs({ "list", "grid" }) do
+        for where, look in pairs(ownLooks(kind)) do looks[#looks + 1] = kind .. " " .. tostring(where) .. "=" .. tostring(look) end
+    end
     table.sort(looks)
     return table.concat({
         LuminaPrefs.choice("cover_look"), LuminaPrefs.progressLook(), LuminaPrefs.nameLook(), LuminaPrefs.choice("group_look"),

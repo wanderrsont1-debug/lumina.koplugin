@@ -7,8 +7,10 @@
 --   seal       a ring and "62%"     black, a tick     white, a pause    white, an arrow
 --
 --   CoverProgress.state(pct, done, onhold, next)   what there is to tell of a book, or nil: { pct, done, onhold, next }
---   CoverProgress.cover(file, w, h, state)         its cover (w x h, corners and all) and, when the seal is the one
---                                                  chosen, the seal: it goes to CoverBadge.Overlay as its `more`
+--   CoverProgress.cover(file, w, h, state, o)      its cover (w x h, corners and all) and, when the seal is the one
+--                                                  chosen, the seal: it goes to CoverBadge.Overlay as its `more`.
+--                                                  o: look, in the place of the one of Settings; square: with no round corners
+--                                                  and no shadow
 --   CoverProgress.sealSize()                       (and this as its `more_size`)
 --   CoverProgress.number(n)                        a number in a black circle, for the same place, and its size
 --   CoverProgress.text(state)                      "62%"
@@ -139,13 +141,12 @@ end
 function CoverProgress.number(n) return Number:new{ n = n }, U(NUMBER) end
 
 -- ── The cover ──
-function CoverProgress.cover(file, w, h, state)
-    local look = state and LuminaPrefs.progressLook()
-    if look == "foot" then
-        local cover = Foot:new{ child = LuminaWidgets.makeCover(file, w, h, { fill = true }), state = state }
-        return Rounded.wrap(cover, LuminaWidgets.outlineWidth(nil, w))
-    end
-    return Rounded.cover(file, w, h, { fill = true }), look == "seal" and Seal:new{ state = state } or nil
+function CoverProgress.cover(file, w, h, state, o)
+    local look = state and (o and o.look or LuminaPrefs.progressLook())
+    local cover = LuminaWidgets.makeCover(file, w, h, { fill = true })
+    if look == "foot" then cover = Foot:new{ child = cover, state = state } end
+    if not (o and o.square) then cover = Rounded.wrap(cover, LuminaWidgets.outlineWidth(nil, w)) end
+    return cover, look == "seal" and Seal:new{ state = state } or nil
 end
 
 return CoverProgress

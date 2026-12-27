@@ -1,11 +1,13 @@
 -- lumina/data/library_views.lua — Lumina
--- How each tab of the Library shows what it has: a grid, a list or only the names, and the format of its list. Every tab
--- has its own, chosen with the adjust button (the chips of Home are kept the same way, by library_shelf.lua).
+-- How each tab of the Library shows what it has: a grid, a list or only the names, the format of its list and how the books of
+-- its grid are drawn. Every tab has its own, chosen with the adjust button (the chips of Home are kept the same way, by library_shelf.lua).
 --
 --   LibraryViews.of(tab)            "list", "grid" or "names"
 --   LibraryViews.set(tab, view)
 --   LibraryViews.look(tab)          the format of its list: "rows", "dense" or "roomy"
 --   LibraryViews.setLook(tab, look)
+--   LibraryViews.grid(tab)          how the books of its grid are drawn: "covers", "wall", "feature" or "cards"
+--   LibraryViews.setGrid(tab, look)
 --   LibraryViews.allLike(tab, tabs)    do all of `tabs` (a list of ids) show their things as `tab` does?
 --   LibraryViews.putInAll(tab, tabs)   makes it so. Returns what they had, for putBack
 --   LibraryViews.putBack(before)
@@ -51,30 +53,37 @@ function LibraryViews.look(tab) return LuminaPrefs.listLook(lookId(tab), OLD_LOO
 
 function LibraryViews.setLook(tab, look) LuminaPrefs.setListLooks({ [lookId(tab)] = look }) end
 
+function LibraryViews.grid(tab) return LuminaPrefs.gridLook(lookId(tab)) end
+
+function LibraryViews.setGrid(tab, look) LuminaPrefs.setGridLooks({ [lookId(tab)] = look }) end
+
 function LibraryViews.allLike(tab, tabs)
-    local view, look = LibraryViews.of(tab), LibraryViews.look(tab)
+    local view, look, grid = LibraryViews.of(tab), LibraryViews.look(tab), LibraryViews.grid(tab)
     for _i, id in ipairs(tabs) do
         if LibraryViews.of(id) ~= view then return false end
         if view == "list" and LibraryViews.look(id) ~= look then return false end
+        if view == "grid" and LibraryViews.grid(id) ~= grid then return false end
     end
     return true
 end
 
 function LibraryViews.putInAll(tab, tabs)
-    local before = { views = {}, looks = LuminaPrefs.get("list_looks") }
+    local before = { views = {}, looks = LuminaPrefs.get("list_looks"), grids = LuminaPrefs.get("grid_looks") }
     for id, view in pairs(saved()) do before.views[id] = view end
-    local view, look = LibraryViews.of(tab), LibraryViews.look(tab)
-    local views, looks = saved(), {}
-    for _i, id in ipairs(tabs) do views[id], looks[lookId(id)] = view, look end
+    local view, look, grid = LibraryViews.of(tab), LibraryViews.look(tab), LibraryViews.grid(tab)
+    local views, looks, grids = saved(), {}, {}
+    for _i, id in ipairs(tabs) do views[id], looks[lookId(id)], grids[lookId(id)] = view, look, grid end
     save(views)
-    -- (a grid has no format to give: each list keeps its own for when it comes back)
+    -- (only of the view that is given: each tab keeps its own of the others for when they come back)
     if view == "list" then LuminaPrefs.setListLooks(looks) end
+    if view == "grid" then LuminaPrefs.setGridLooks(grids) end
     return before
 end
 
 function LibraryViews.putBack(before)
     save(before.views)
     LuminaPrefs.set("list_looks", before.looks)
+    LuminaPrefs.set("grid_looks", before.grids)
 end
 
 function LibraryViews.anyRows(tabs)

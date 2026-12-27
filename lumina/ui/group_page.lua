@@ -8,7 +8,9 @@
 --                                       when they are too many for that (then the grid shows them better)
 --   GroupPage.draw(w, h, groups, m)     the page (a widget) and where each card is in it ({ x, y, w, h })
 --                                       groups: { name, count, files (the first ones), titles (of its books, in order), icon, mark,
---                                       mosaic, author, progress (GroupProgress.of, or nil), pinned }
+--                                       mosaic, author, progress (GroupProgress.of, or nil), pinned, picture }
+--                                       picture(w, h): what it has in the place of the usual one, for the case of a series
+--   GroupPage.card(f, group, x, y, m)   only one of those cards, on a page of others (see grid_looks.lua)
 
 local Blitbuffer    = require("ffi/blitbuffer")
 local Device        = require("device")
@@ -69,7 +71,7 @@ local function drawCard(f, group, x, y, m)
     local pad, w, h = U(PAD), m.w, m.h
     local ph = floor(m.pic_w * 1.5)
     f.page:box(x, y, w, h, TILE, U(12))
-    f.page:put(GroupCard.build(group.name, group.count, group.files, m.pic_w, ph,
+    f.page:put(group.picture and group.picture(m.pic_w, ph) or GroupCard.build(group.name, group.count, group.files, m.pic_w, ph,
         { icon = group.icon, mosaic = group.mosaic, compact = true, above = true }), x + pad, y + pad)
     local tx = x + pad + m.pic_w + U(13)
     local tw = x + w - U(10) - tx
@@ -130,6 +132,8 @@ local function drawCard(f, group, x, y, m)
         f.page:put(f:text("+" .. #titles - shown, 14, { soft = true, tile = true, max_width = tw }), tx, ty + shown * step)
     end
 end
+
+GroupPage.card = drawCard
 
 function GroupPage.draw(w, h, groups, m)
     local f = require("lumina.ui.home_pages").frame(w, h)

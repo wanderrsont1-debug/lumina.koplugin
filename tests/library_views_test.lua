@@ -24,6 +24,13 @@ package.loaded["lumina.data.prefs"] = {
         for k, v in pairs(looks) do out[k] = v end
         prefs.list_looks = out
     end,
+    gridLook = function(where) return (prefs.grid_looks or {})[where] or "covers" end,
+    setGridLooks = function(looks)
+        local out = {}
+        for k, v in pairs(prefs.grid_looks or {}) do out[k] = v end
+        for k, v in pairs(looks) do out[k] = v end
+        prefs.grid_looks = out
+    end,
 }
 local Views = dofile("lumina/data/library_views.lua")
 local TABS = { "books", "authors", "genres" }
@@ -51,6 +58,17 @@ assert(Views.anyRows(TABS) and not Views.anyRows({ "authors" }))
 -- a grid put in all of them leaves the formats alone
 before = Views.putInAll("books", TABS)
 assert(Views.of("authors") == "grid" and Views.look("authors") == "dense")
+Views.putBack(before)
+
+-- each grid has its own drawing too, that goes to the others only when a grid is given
+Views.setGrid("books", "wall")
+assert(Views.grid("books") == "wall" and Views.grid("authors") == "covers" and not Views.allLike("books", { "books", "genres" }))
+before = Views.putInAll("books", TABS)
+assert(Views.grid("authors") == "wall" and Views.grid("genres") == "wall" and Views.allLike("books", TABS))
+Views.putBack(before)
+assert(Views.grid("books") == "wall" and Views.grid("genres") == "covers")
+before = Views.putInAll("authors", TABS)      -- (a list)
+assert(Views.grid("books") == "wall" and Views.grid("genres") == "covers")
 Views.putBack(before)
 
 -- the format all the tabs had before, and values that are not one of the views

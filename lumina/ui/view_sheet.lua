@@ -3,7 +3,8 @@
 -- new collection:
 --
 --   first page   Grid / List (and Names in the Library); for a list, its format (Normal / Compact / Roomy: see
---                book_row.lua); then a line for each other thing, with what is chosen now: Sort, Filter...
+--                book_row.lua), and for a grid, how its books are drawn (Normal / Wall / Featured / Cards: see
+--                grid_looks.lua); then a line for each other thing, with what is chosen now: Sort, Filter...
 --   Sort         one list with every order: the alphabetical ones are in it
 --   Filter       Status, Rating, Type and Language (only the ones there is something to choose in), and "Clear"
 --
@@ -14,6 +15,8 @@
 --       layout = { selected = "grid", names = true, on_pick = function(id) end,     -- names: offer it too
 --                  format = { selected = "rows", on_pick = function(id) end,        -- optional: the format of the list
 --                             applies = function() end },     -- optional: false while the list is not one of those
+--                  grid = { selected = "covers", on_pick = function(id) end, applies = function() end },    -- optional: the
+--                             same for the drawing of the grid
 --                  case = { on = false, on_pick = function(on) end },       -- optional, for a grid: the series in a case
 --                  folders = { name = , icon = , options = { { id, label, icon } }, selected = , on_pick = function(id) end },
 --                                                             -- optional: what Home shows, or how the folders are shown
@@ -178,6 +181,13 @@ function ViewSheet.show(o)
             if F and L.selected == "list" and (not F.applies or F.applies()) then
                 add{ small = true, selected = F.selected, pick = function(id) F.selected, applied = id, nil F.on_pick(id) end, choices = {
                     { id = "rows", label = _("Normal") }, { id = "dense", label = _("Compact list") }, { id = "roomy", label = _("Roomy list") },
+                } }
+            end
+            local G = L.grid
+            if G and L.selected == "grid" and (not G.applies or G.applies()) then
+                add{ small = true, selected = G.selected, pick = function(id) G.selected, applied = id, nil G.on_pick(id) end, choices = {
+                    { id = "covers", label = _("Normal") }, { id = "wall", label = _("Wall") }, { id = "feature", label = _("Featured") },
+                    { id = "cards", label = _("Cards") },
                 } }
             end
             if L.folders then

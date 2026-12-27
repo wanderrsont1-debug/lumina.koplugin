@@ -62,6 +62,7 @@ Cada arquivo começa com um comentário que diz o que ele faz e como é usado. L
 | As linhas das listas, as mesmas no Início e na Biblioteca | `usual_row` (formato Normal), `book_row` (densa e espaçosa), `volume_title` (o título cortado antes do número) | `reading_time` |
 | Menu de segurar: o cartão de livro, pasta e seleção, e os menus de poucas opções | `book_menu` | |
 | Cartões de escolher uma letra (o ABC da Biblioteca) ou um número (as metas) | `letter_card`, `number_card`; a base dos dois: `small_card` | `alphabet` |
+| Os modos da grade (Mural, Destaque, Fichas), os mesmos no Início e na Biblioteca | `grid_looks` | `prefs` (`gridLook`: um por aba), `library_views` |
 | O que o menu de uma pasta tem, no Início e na Biblioteca | `group_menu`, `pin_mark` | `pins` (as fixadas), `genre_icons` |
 | Capas, selos, progresso e o nome embaixo delas | `rounded`, `cover_badge`, `cover_progress`, `progress_tag`, `cover_name`, `drawn_cover`, `spine`, `case_card` | `covers`, `cover_disk`, `cover_color`, `series_case` |
 | Janela do livro: abrir, fechar, toques, o que redesenha | `book_details`; peças comuns em `book_kit` | `book_facts` (tudo o que se sabe do livro) |
@@ -180,6 +181,11 @@ que der.
 - **Nome embaixo das capas:** desligado de fábrica, e com "Nada" a grade fica igual ponto a ponto. Ligado, as colunas não mudam: a
   capa encolhe e o texto segue pelo vão ao lado dela (`CoverName.room`), onde o toque também vale. O que se escreve sai só de
   `CoverName.of`, igual no Início e na Biblioteca.
+- **Modos da grade:** Normal, Mural, Destaque e Fichas, na segunda linha da folha de ajustes, um por aba. O Normal é a grade de
+  sempre, ponto a ponto. Só valem para livros (e as pastas e estojos entre eles), nunca para uma lista de autores, séries, coleções ou
+  gêneros. Um modo muda o desenho; o tamanho é de "Capas por página", que só vale no Normal, como o nome embaixo das capas. No
+  Início, o Destaque pula o livro que já está no cartão do topo. **Não propor de novo** o modo Vitrine (capas em carrossel ou
+  sobrepostas), nem um modo que só mude o tamanho das capas: o dono do projeto recusou os dois.
 - **Menu de segurar:** um cartão pequeno ao lado do que foi segurado, sem escurecer a tela. Em cima o nome, que abre; depois
   o que ler; os ícones lado a lado, com uma palavra curta cada (Fixar é sempre o primeiro numa pasta); as outras linhas; e o
   que apaga por último, separado.

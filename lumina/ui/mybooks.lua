@@ -80,6 +80,7 @@ local LuminaTaps      = require("lumina.ui.taps")
 local LuminaWidgets   = require("lumina.ui.widgets")
 local Rounded         = require("lumina.ui.rounded")
 local BookRow         = require("lumina.ui.book_row")
+local GridLooks       = require("lumina.ui.grid_looks")
 local GroupPage       = require("lumina.ui.group_page")
 local BookState       = require("lumina.ui.book_state")
 local Pictures        = require("lumina.ui.pictures")
@@ -828,8 +829,19 @@ function LuminaMyBooks:fewGroups()
     return GroupPage.measure(L.grid_w, L.grid_h, #self.list)
 end
 
+-- The measures of a page of books in the drawing this tab chose for its grid (see grid_looks.lua), or nil: the usual one.
+-- The wall goes up to the edges of the screen, but not over the index of the Files tab.
+function LuminaMyBooks:gridLook()
+    if not self:isGrid() or self:showsGroups() then return nil end
+    local L = self.L
+    return GridLooks.measure(LibraryViews.grid(self.tab), L.grid_w, L.grid_h,
+        not self:showsIndex() and L.list_x or 0, L.W - L.list_x - L.list_w)
+end
+
 function LuminaMyBooks:perPage()
     self:followFew()
+    local drawn = self:gridLook()
+    if drawn then return drawn.n end
     if self:isGrid() then
         self:useGridSet()
         local few = self:fewGroups()
@@ -2370,10 +2382,9 @@ end
 -- the background (grey when it has no book) with a folder icon on it holding
 -- the number of books inside (see folder_card.lua). The card follows Settings
 -- > Rounded corners and the cover outline.
-function LuminaMyBooks:buildFolderTile(item)
-    local L = self.L
+function LuminaMyBooks:buildFolderTile(item, w, h, above)
     local info = self:folderInfo(item.path)
-    return GroupCard.build(item.name, info.count, info.files, L.grid_cell_w, L.grid_cover_h, { above = true, progress = info.progress })
+    return GroupCard.build(item.name, info.count, info.files, w, h, { above = above, progress = info.progress })
 end
 
 -- A collection (or an author, a series, a genre) in grid view, when its picture
@@ -2387,10 +2398,10 @@ function LuminaMyBooks:buildGroupTile(item)
 end
 
 -- The case of a series among the books: as tall as a cover (what goes under the covers has nothing to tell of it).
-function LuminaMyBooks:buildCaseTile(item, w)
+function LuminaMyBooks:buildCaseTile(item, w, h)
     local members = {}
     for i, b in ipairs(item.books) do members[i] = { file = b.file, title = b.title, volume = Spine.volume(b.series_index) } end
-    return CaseCard.build({ name = item.name, members = members }, w, self.L.grid_cover_h)
+    return CaseCard.build({ name = item.name, members = members }, w, h)
 end
 
 -- What is written under the cover of a book, or nil (see cover_name.lua).
@@ -2443,6 +2454,36 @@ function LuminaMyBooks:buildGroupPage(m)
     return VerticalGroup:new{ align = "left", VerticalSpan:new{ width = L.grid_top }, page }
 end
 
+-- A page of books in another drawing (see gridLook). As tall as buildGrid.
+function LuminaMyBooks:buildLook(m)
+    local L, things = self.L, {}
+    for i, item in ipairs(self.page_items) do
+        if item.file and not (item.is_dir or item.case) then
+            things[i] = {
+                file = item.file, title = item.title, author = item.author_list and item.author_list[1] or item.authors,
+                pct = item.status == "reading" and item.percent or nil, done = item.read, onhold = item.status == "onhold",
+                mark = self:selecting() and self:selectIcon(Clipboard.isSelected(item.file)) or nil,
+            }
+        else
+            local pinned = self:isPinned(item)
+            local function tile(w, h, above)
+                local card = item.case and self:buildCaseTile(item, w, h) or self:buildFolderTile(item, w, h, above)
+                return pinned and PinMark.over(card, card.pic_w or card:getSize().w) or card
+            end
+            local info = item.is_dir and self:folderInfo(item.path)
+            things[i] = { tile = tile, group = {
+                name = item.name, count = info and info.count or #item.books, files = info and info.files or firstFiles(item.books),
+                titles = {}, progress = info and info.progress or not info and self:progressOf(item) or nil, pinned = pinned,
+                icon = info and "folder" or nil,
+                picture = item.case and function(w, h) return self:buildCaseTile(item, w, h) end or nil,
+            } }
+        end
+    end
+    local page, places = GridLooks.draw(m, L.grid_w, L.grid_h, things, selectSize())
+    self.grid_cards = places
+    return VerticalGroup:new{ align = "left", VerticalSpan:new{ width = L.grid_top }, page }
+end
+
 -- Grid view: rows of covers. A book is its cover, with nothing on it, and how far
 -- it is under it; an author, a series, a genre or a collection has its picture, and
 -- under it how much of it was read and its name, or is a card (see groupCards).
@@ -2460,6 +2501,8 @@ function LuminaMyBooks:buildGrid()
             },
         }
     end
+    local drawn = self:gridLook()
+    if drawn then return self:buildLook(drawn) end
     local few = self:fewGroups()
     if few then return self:buildGroupPage(few) end
     local grid = VerticalGroup:new{ align = "left", VerticalSpan:new{ width = L.grid_lead } }
@@ -2500,9 +2543,9 @@ function LuminaMyBooks:buildGrid()
                     cover = LuminaWidgets.fixed(cell_w, L.grid_cover_h, cover)
                 end
                 if item.is_dir then
-                    row[#row + 1] = marked(self:buildFolderTile(item))
+                    row[#row + 1] = marked(self:buildFolderTile(item, L.grid_cell_w, L.grid_cover_h, true))
                 elseif item.case then
-                    row[#row + 1] = marked(self:buildCaseTile(item, cell_w))
+                    row[#row + 1] = marked(self:buildCaseTile(item, cell_w, L.grid_cover_h))
                 elseif is_group and group_cards then
                     row[#row + 1] = marked(self:buildGroupTile(item))
                 elseif is_group then
@@ -2638,7 +2681,7 @@ function LuminaMyBooks:onGridHold(pos)
         return
     end
     -- a book, wherever it is: its menu (inside a collection it also has "Remove from collection")
-    local cover = self:coverRect(cell_x, cell_y, cell_w)
+    local cover = self.grid_cards and cell or self:coverRect(cell_x, cell_y, cell_w)
     self:openBookMenu(item.file, Geom:new{ x = cover.x, y = cover.y, w = cover.w, h = cover.h }, pos.x, item)
 end
 
@@ -2812,6 +2855,13 @@ function LuminaMyBooks:showViewDialog()
             selected = LibraryViews.look(self.tab),
             on_pick = function(id)
                 LibraryViews.setLook(self.tab, id)
+                measureAgain()
+            end,
+        },
+        grid = {
+            selected = LibraryViews.grid(self.tab), applies = function() return not self:showsGroups() end,
+            on_pick = function(id)
+                LibraryViews.setGrid(self.tab, id)
                 measureAgain()
             end,
         },

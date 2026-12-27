@@ -55,6 +55,16 @@ check("grid list rows dense roomy sort filter all", ids("main"))      -- (the fo
 row("main", "dense").run() check("format dense nil", last()) check(true, row("main", "dense").on)
 applies = false check("grid list sort filter all", ids("main")) applies = true
 
+-- how the books of a grid are drawn: only for a grid, and only where there are books
+local drawn = true
+local with = home()
+with.layout.grid = { selected = "covers", on_pick = note("drawing"), applies = function() return drawn end }
+check("grid list covers wall feature cards case sort filter all", ids("main")) check(true, row("main", "covers").on)
+row("main", "wall").run() check("drawing wall nil", last()) check(true, row("main", "wall").on)
+drawn = false check("grid list case sort filter all", ids("main")) drawn = true
+row("main", "list").run() check("grid list rows dense roomy sort filter all", ids("main"))
+home()
+
 -- the orders are one list: one at a time
 check("usual recent oldest added_newest added_oldest az za", ids("sort"):gsub("^ ", ""))
 check(true, row("sort", "usual").checked)
