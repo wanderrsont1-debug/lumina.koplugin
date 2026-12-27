@@ -83,6 +83,7 @@ local ActionIcon      = require("lumina.ui.action_icon")
 local BookLang        = require("lumina.data.booklang")
 local BookType        = require("lumina.data.booktype")
 local Genres          = require("lumina.data.genres")
+local GroupOrder      = require("lumina.data.group_order")
 local Names           = require("lumina.data.names")
 local LuminaBookInfo  = require("lumina.data.bookinfo")
 local LuminaPerf      = require("lumina.data.perf")
@@ -123,7 +124,8 @@ local TAB_KEY = "lumina_shelf_tab"         -- the chip that was open last
 -- { views = { [chip] = id }, alphas = ..., langs = ..., statuses = ..., kinds = ... }. And "shown", the parts of Recent,
 -- which are not a filter: "Clear all" leaves them as they are (see recent_parts.lua).
 local FILTERS_KEY = "lumina_shelf_filters"
-local FILTER_FIELDS = { "views", "alphas", "langs", "statuses", "kinds", "shown" }
+local FILTER_FIELDS = { "views", "alphas", "langs", "statuses", "kinds", "shown", "group_orders", "group_states" }
+local GROUP_CHIPS = { authors = true, series = true, collections = true, genres = true }
 
 local function layoutFor(tab)
     local ok, saved = pcall(function() return G_reader_settings:readSetting(LAYOUT_KEY) end)
@@ -272,18 +274,6 @@ local function readMeta(file)
 end
 
 -- Forget what was read, so edits made in the book information show up.
--- file -> last time it was opened, from KOReader's history
-local function readTimes()
-    local t = {}
-    for _i, h in ipairs(ReadHistory.hist or {}) do
-        if h.file then
-            local when = h.time or 0
-            if not t[h.file] or when > t[h.file] then t[h.file] = when end
-        end
-    end
-    return t
-end
-
 local function memberLess(kind)
     return function(a, b)
         local ma, mb = readMeta(a), readMeta(b)
@@ -545,6 +535,13 @@ function LibraryShelf:readFilters(st)
             if type(id) == "string" then self[field][chip] = id end
         end
     end
+    -- (up to 1.1.9 a list of groups followed the order and the status of the books that are inside)
+    if not (st.group_orders or saved.group_orders) then
+        for chip in pairs(GROUP_CHIPS) do
+            self.group_orders[chip] = self.views[chip] or self.alphas[chip]
+            self.group_states[chip], self.statuses[chip] = GroupOrder.fromOld(self.statuses[chip]), nil
+        end
+    end
     -- (Recent had a status to choose, one at a time: now it is one of its parts)
     local old = self.statuses.recents
     self.statuses.recents = nil
@@ -566,6 +563,7 @@ function LibraryShelf:getState()
     return {
         tab = self.tab, views = self.views, alphas = self.alphas, langs = self.langs,
         statuses = self.statuses, kinds = self.kinds, shown = self.shown,
+        group_orders = self.group_orders, group_states = self.group_states,
         page = self.page, path = self.path, loose = self.loose, home_page = self.home_page, back_pages = self.back_pages,
         drill = drill and { kind = drill.kind, name = drill.name, case = drill.case, from = drill.from, parent = parent } or nil,
     }
@@ -590,16 +588,15 @@ function LibraryShelf:free()
 end
 
 -- ── What each tab shows ────────────────────────────────────────────────────
--- Groups of books for the Series, Authors, Collections and Genres tabs, most
--- recently read first.
+-- Groups of books for the Series, Authors, Collections and Genres tabs, in no
+-- order (viewGroups gives them one).
 function LibraryShelf:computeGroups(kind)
     if self.groups_cache[kind] then return self.groups_cache[kind] end
-    local times = readTimes()
     local map, list = {}, {}
     local function ensure(name)
         local g = map[name]
         if not g then
-            g = { name = name, files = {}, last = 0, added = 0 }
+            g = { name = name, files = {} }
             map[name] = g
             list[#list + 1] = g
         end
@@ -608,10 +605,6 @@ function LibraryShelf:computeGroups(kind)
     local function add(name, file)
         local g = ensure(name)
         g.files[#g.files + 1] = file
-        local t = times[file] or 0
-        if t > g.last then g.last = t end
-        local a = lfs.attributes(file, "modification") or 0
-        if a > g.added then g.added = a end
     end
     -- Names that differ only in capitals are one group, called as the first of them.
     local by_key = {}
@@ -664,12 +657,6 @@ function LibraryShelf:computeGroups(kind)
     end
     local less = memberLess(kind)
     for _i, g in ipairs(list) do table.sort(g.files, less) end
-    table.sort(list, function(a, b)
-        -- "Uncollected" stays at the end
-        if (a.no_collection or false) ~= (b.no_collection or false) then return not a.no_collection end
-        if a.last ~= b.last then return a.last > b.last end
-        return Alphabet.key(a.name) < Alphabet.key(b.name)
-    end)
     self.groups_cache[kind] = list
     return list
 end
@@ -948,62 +935,23 @@ function LibraryShelf:ordered(files)
     return self:viewFiles(files, true)
 end
 
--- The same four views for groups (series, authors, collections). The groups
--- come most recently read first; a view re-sorts a copy of that list.
+-- The order of the list of groups that is open: the ones read last first, unless another was chosen.
+function LibraryShelf:groupOrder()
+    return self.group_orders[self:locKey()] or "recent"
+end
+
+-- The groups to show, in their order. A language or a type keeps the ones that have at least one book of it, and a state looks
+-- only at those books.
 function LibraryShelf:viewGroups(groups)
-    local view = self.view
-    local list = {}
-    -- A language or status keeps the groups that have at least one book that
-    -- passes it.
+    local list, files = {}, {}
     for _i, g in ipairs(groups) do
-        local keep = true
-        if self.lang or self.status or self.kind then
-            keep = false
-            for _j, file in ipairs(g.files) do
-                if self:keepFile(file) then keep = true; break end
-            end
-        end
-        if keep then list[#list + 1] = g end
+        files[g] = self:filtered(g.files)
+        if #files[g] > 0 or files[g] == g.files then list[#list + 1] = g end
     end
-    local za = (self.alpha == "za")
-    local function nameLess(a, b)
-        local na, nb = Alphabet.key(a.name), Alphabet.key(b.name)
-        if self.alpha and na ~= nb then
-            if za then return na > nb end
-            return na < nb
-        end
-        return na < nb
-    end
-    if not view then
-        if self.alpha then table.sort(list, nameLess) end
-        return list
-    end
-    if view == "recent" then
-        local kept = {}
-        for _i, g in ipairs(list) do
-            if g.last > 0 then kept[#kept + 1] = g end
-        end
-        list = kept
-        table.sort(list, function(a, b)
-            if a.last ~= b.last then return a.last > b.last end
-            return nameLess(a, b)
-        end)
-    elseif view == "oldest" then
-        table.sort(list, function(a, b)
-            if a.last ~= b.last then return a.last < b.last end
-            return nameLess(a, b)
-        end)
-    else
-        local newest_first = (view ~= "added_oldest")
-        table.sort(list, function(a, b)
-            if a.added ~= b.added then
-                if newest_first then return a.added > b.added end
-                return a.added < b.added
-            end
-            return nameLess(a, b)
-        end)
-    end
-    return list
+    return GroupOrder.arrange(list, self:groupOrder(), self.group_state, function(g)
+        return { name = shownName(g.name, self.tab), books = files[g],
+            last = g.no_collection or (self.tab == "authors" and g.name == UNKNOWN_AUTHOR) }
+    end)
 end
 
 -- The books under a folder, at any depth (for a folder chip).
@@ -1232,13 +1180,20 @@ function LibraryShelf:locKey()
     return self.tab
 end
 
--- self.view is the view of the chip being shown.
+-- The list of authors, series, collections or genres, with none of them open.
+function LibraryShelf:showsGroups()
+    return GROUP_CHIPS[self.tab] == true and not self.drill
+end
+
+-- self.view is the view of the chip being shown. A list of groups has an order and a state of its own (see
+-- data/group_order.lua): the ones of the books wait for a group to be opened.
 function LibraryShelf:syncView()
-    local key = self:locKey()
-    self.view  = self.views[key]
-    self.alpha = self.alphas[key]
+    local key, groups = self:locKey(), self:showsGroups()
+    self.view  = not groups and self.views[key] or nil
+    self.alpha = not groups and self.alphas[key] or nil
     self.lang  = self.langs[key]
-    self.status = self.statuses[key]
+    self.status = not groups and self.statuses[key] or nil
+    self.group_state = groups and self.group_states[key] or nil
     self.kind  = self.kinds[key]
     self.parts = key == "recents" and RecentParts.read(self.shown[key]) or nil
 end
@@ -1262,6 +1217,21 @@ function LibraryShelf:setOrder(view, alpha)
     self:rebuild()
 end
 
+-- The same for a list of groups, which is always in one of them.
+function LibraryShelf:setGroupOrder(id)
+    self.group_orders[self:locKey()] = id
+    self.page = 1
+    self:saveFilters()
+    self:rebuild()
+end
+
+function LibraryShelf:setGroupState(id)
+    self.group_states[self:locKey()] = id  -- nil (the chosen one tapped again): every group
+    self.page = 1
+    self:saveFilters()
+    self:rebuild()
+end
+
 function LibraryShelf:setLang(id)
     self.langs[self:locKey()] = id
     self.page = 1
@@ -1280,6 +1250,7 @@ end
 function LibraryShelf:clearFilters()
     local key = self:locKey()
     self.statuses[key], self.kinds[key], self.langs[key] = nil, nil, nil
+    if self:showsGroups() then self.group_states[key] = nil end
     self.page = 1
     self:saveFilters()
     self:rebuild()
@@ -1386,6 +1357,9 @@ function LibraryShelf:openLayoutMenu(_anchor)
         return value, value == "list" and formats() and BookRow.look(key) or nil
     end
     local before      -- how every chip was, for Undo
+    local groups = self:showsGroups()
+    local order = groups and self:groupOrder()
+    local by_name = order == "az" or order == "za"
     local has_cases = self:hasCases() or (self.drill ~= nil and self.drill.case ~= nil)
     ViewSheet.show{
         title = title,
@@ -1425,14 +1399,17 @@ function LibraryShelf:openLayoutMenu(_anchor)
                 end,
             },
         },
-        status = self.tab ~= "recents" and { selected = self.status, on_pick = function(id) self:setStatus(id) end } or nil,
+        state  = groups and { selected = self.group_state, on_pick = function(id) self:setGroupState(id) end } or nil,
+        status = not groups and self.tab ~= "recents" and { selected = self.status, on_pick = function(id) self:setStatus(id) end } or nil,
         parts  = self.tab == "recents" and {
             selected = RecentParts.read(self.shown.recents) or {}, on_pick = function(id, on) self:setPart(id, on) end,
         } or nil,
         kind   = { list = self:kindsOfFiles(), selected = self.kind, on_pick = function(id) self:setKind(id) end },
-        sort   = { selected = self.view },
-        alpha  = { selected = self.alpha },
-        on_order = function(sort, alpha) self:setOrder(sort, alpha) end,
+        sort   = groups and { selected = not by_name and order or nil, groups = true } or { selected = self.view },
+        alpha  = groups and { selected = by_name and order or nil, always = true } or { selected = self.alpha },
+        on_order = function(sort, alpha)
+            if groups then self:setGroupOrder(sort or alpha) else self:setOrder(sort, alpha) end
+        end,
         lang   = {
             list = self:languages(), selected = self.lang,
             on_pick = function(id) self:setLang(id) end,
@@ -1547,7 +1524,7 @@ function LibraryShelf:buildAdjustButton()
         add("close", LuminaWidgets.icon("close", U(24)))
     else
         local icon = iconWidget("adjust", U(24))
-        if self.status or self.kind or self.lang or (self.parts and not RecentParts.all(self.parts)) then
+        if self.status or self.group_state or self.kind or self.lang or (self.parts and not RecentParts.all(self.parts)) then
             -- a dot: a filter is on, so there are books that do not show
             local dot = FrameContainer:new{
                 bordersize = U(2), color = WHITE, background = BLACK, margin = 0, padding = U(4), radius = U(6),
@@ -2739,6 +2716,8 @@ function LibraryShelf:rebuild()
         local msg = _("Nothing here yet")
         if self.lang or self.status or self.kind then
             msg = _("No books match this filter.")
+        elseif self.group_state then
+            msg = _("Nothing matches this filter.")
         elseif self.tab == "folders" then
             msg = _("No books in this folder.")
         elseif self.tab == "recents" then

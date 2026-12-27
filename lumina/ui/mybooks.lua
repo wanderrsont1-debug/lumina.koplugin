@@ -67,6 +67,7 @@ local LuminaMyBooksData = require("lumina.data.mybooks")
 local BookLang        = require("lumina.data.booklang")
 local BookType        = require("lumina.data.booktype")
 local Genres          = require("lumina.data.genres")
+local GroupOrder      = require("lumina.data.group_order")
 local LuminaTabs      = require("lumina.data.tabs")
 local LibraryViews    = require("lumina.data.library_views")
 local Pins            = require("lumina.data.pins")
@@ -106,7 +107,8 @@ local PAGE_TURNS_PER_FLASH = 10  -- see refreshList
 -- { books = { filter = "reading", sort = "recent" }, authors = {...} }, kept between
 -- sessions under this key.
 local BY_TAB_KEY = "lumina_mybooks_by_tab"
-local TAB_FIELDS = { filter = true, lang = true, kind = true, rating = true, sort = true, alpha = true }
+local TAB_FIELDS = { filter = true, lang = true, kind = true, rating = true, sort = true, alpha = true,
+    group_order = true, group_state = true }      -- (the last two: of the list of groups, see data/group_order.lua)
 
 -- Older versions had one of each for all the tabs, under these keys. What was
 -- chosen then goes to the Books tab (see loadByTab).
@@ -115,7 +117,7 @@ local SORT_KEY       = "lumina_mybooks_sort"        -- recent / oldest / added_n
 local ALPHA_KEY      = "lumina_mybooks_alpha"       -- az / za
 local LANG_KEY       = "lumina_mybooks_lang"        -- a language code, e.g. "ES"
 local TYPE_KEY       = "lumina_mybooks_type"        -- book / comic / document
-local GROUP_SORT_KEY = "lumina_mybooks_group_sort"
+local GROUP_SORT_KEY = "lumina_mybooks_group_sort"  -- name_asc / name_desc, of the four lists of groups (up to 1.1.9)
 
 -- Older versions saved one sort that also held the title order; its new homes.
 local OLD_SORTS = {
@@ -188,11 +190,26 @@ local function loadSort()
     return readChoice(SORT_KEY, LuminaMyBooksData.VIEW_SORTS, nil), alpha
 end
 
+-- Up to 1.1.9 the lists of groups had one order, A to Z or Z to A, for the four of them, and the status of the books.
+local function ownGroups(saved)
+    if saved.groups_apart then return saved end
+    local za = G_reader_settings:readSetting(GROUP_SORT_KEY) == "name_desc"
+    for _i, tab in ipairs({ "authors", "series", "collections", "genres" }) do
+        local c = type(saved[tab]) == "table" and saved[tab] or {}
+        c.group_order, c.group_state, c.filter = za and "za" or nil, GroupOrder.fromOld(c.filter), nil
+        saved[tab] = c
+    end
+    saved.groups_apart = true
+    G_reader_settings:saveSetting(BY_TAB_KEY, saved)
+    G_reader_settings:delSetting(GROUP_SORT_KEY)
+    return saved
+end
+
 -- The choices of each tab. The first time, the older ones shared by all the tabs.
 local function loadByTab()
     if not G_reader_settings then return {} end
     local saved = G_reader_settings:readSetting(BY_TAB_KEY)
-    if type(saved) == "table" then return saved end
+    if type(saved) == "table" then return ownGroups(saved) end
     local sort, alpha = loadSort()
     local filter = readChoice(FILTER_KEY, LuminaMyBooksData.FILTERS, "all")
     saved = { books = {
@@ -205,7 +222,7 @@ local function loadByTab()
     for _i, key in ipairs({ FILTER_KEY, SORT_KEY, ALPHA_KEY, LANG_KEY, TYPE_KEY }) do
         G_reader_settings:delSetting(key)
     end
-    return saved
+    return ownGroups(saved)
 end
 
 -- `v` when it is one of `valid`, else nil.
@@ -483,7 +500,6 @@ function LuminaMyBooks:init()
     self.by_tab     = loadByTab()
     self:setTab(LuminaTabs.first())
     self.group      = nil  -- the author / series / collection / genre being shown
-    self.group_sort = readChoice(GROUP_SORT_KEY, LuminaMyBooksData.GROUP_SORTS, "name_asc")
     self.page       = 1
     self.books      = LuminaMyBooksData.getBooks()
 
@@ -736,6 +752,8 @@ function LuminaMyBooks:setTab(id)
     self.rating = oneOf(c.rating, LuminaMyBooksData.RATINGS)
     self.sort   = oneOf(c.sort, LuminaMyBooksData.VIEW_SORTS)
     self.alpha  = oneOf(c.alpha, { "az", "za" })
+    self.group_order = oneOf(c.group_order, GroupOrder.IDS) or "az"
+    self.group_state = oneOf(c.group_state, GroupOrder.STATES)
     self.pill_page = 1
 end
 
@@ -744,11 +762,12 @@ function LuminaMyBooks:saveTabChoices()
     self.by_tab[self.tab] = {
         filter = (self.filter ~= "all") and self.filter or nil,
         kind = self.kind, lang = self.lang, rating = self.rating, sort = self.sort, alpha = self.alpha,
+        group_order = self.group_order, group_state = self.group_state,
     }
     saveChoice(BY_TAB_KEY, self.by_tab)
 end
 
--- True on the Authors, Series and Collections lists (not inside a group).
+-- True on the Authors, Series, Collections and Genres lists (not inside a group).
 function LuminaMyBooks:showsGroups()
     return self.tab ~= "books" and self.tab ~= "files" and not self.group
 end
@@ -846,15 +865,17 @@ end
 -- The filters of the Sort & Filter sheet that are on: { status, lang, kind, rating },
 -- each nil when not chosen. They narrow the books of every tab, Files too (there
 -- they narrow the books of the open folder; its folders always stay, see
--- arrangeFolder).
+-- arrangeFolder). The status is only for books: a list of groups has the state of
+-- each one in its place (group_state), so there it waits for a group to be opened
+-- (`inside`: as if one was).
 function LuminaMyBooks:filtersApply()
     return true
 end
 
-function LuminaMyBooks:filters()
+function LuminaMyBooks:filters(inside)
     if not self:filtersApply() then return {} end
     return {
-        status = (self.filter ~= "all") and self.filter or nil,
+        status = (inside or not self:showsGroups()) and self.filter ~= "all" and self.filter or nil,
         lang = self.lang,
         kind = self.kind,
         rating = self.rating,
@@ -867,7 +888,7 @@ end
 function LuminaMyBooks:findGroup(kind, key)
     for _i, g in ipairs(LuminaMyBooksData.getGroups(self.books, kind)) do
         if g.key == key then
-            return LuminaMyBooksData.filterGroups({ g }, self:filters(), key)[1]
+            return LuminaMyBooksData.filterGroups({ g }, self:filters(true), key)[1]
         end
     end
     return nil
@@ -1004,7 +1025,10 @@ function LuminaMyBooks:applyList()
     else
         local groups = LuminaMyBooksData.getGroups(self.books, self.tab)
         groups = LuminaMyBooksData.filterGroups(groups, self:filters())
-        self.list = Pins.first(LuminaMyBooksData.sortGroups(groups, self.group_sort), self.tab, function(group)
+        groups = GroupOrder.arrange(groups, self.group_order, self.group_state, function(group)
+            return { name = group.name, books = group.books, last = group.unknown or group.no_collection }
+        end)
+        self.list = Pins.first(groups, self.tab, function(group)
             local _kind, name = self:pinOf(group)
             return name
         end)
@@ -1299,27 +1323,22 @@ function LuminaMyBooks:statusText()
         else
             return nil
         end
-        -- these lists are always in A-Z order unless Z-A is chosen
-        order = (self.group_sort == "name_desc") and _("Z-A") or _("A-Z")
+        order = self.group_order == "az" and _("A-Z") or self.group_order == "za" and _("Z-A")
+            or ViewSheet.orderLabel(self.group_order)
     else
         -- (a case is as many books as it holds)
         local books = 0
         for _i, item in ipairs(self.list) do books = books + (item.case and #item.books or 1) end
         if self.tab == "files" then books = #self.index.all end      -- (with the index: else a button is there)
         count = countText(books)
-        local labels = {
-            recent = _("Read last"), oldest = _("Read longest ago"),
-            added_newest = _("Added last"), added_oldest = _("Added first"),
-            author = _("Author"), rating = _("Best rated"), shortest = _("Shortest"), longest = _("Longest"),
-        }
         local parts = {}
         local by_volume = self.case ~= nil   -- (always, whatever the order of the list it is in)
-        if self.sort and labels[self.sort] and not by_volume then parts[#parts + 1] = labels[self.sort] end
+        if self.sort and not by_volume then parts[#parts + 1] = ViewSheet.orderLabel(self.sort) end
         if self.alpha and not by_volume then parts[#parts + 1] = (self.alpha == "za") and _("Z-A") or _("A-Z") end
         if #parts > 0 then
             order = table.concat(parts, ", ")
         elseif self.tab == "books" and not self.case then
-            order = labels.added_newest      -- nothing chosen: newest added first
+            order = ViewSheet.orderLabel("added_newest")      -- nothing chosen: newest added first
         elseif self.tab == "files" then
             local n_folders = #self.index.folders
             order = n_folders == 1 and _("1 folder") or string.format(_("%d folders"), n_folders)
@@ -1371,7 +1390,14 @@ function LuminaMyBooks:filterPills()
             action = function() self:setChoice("kind", nil) end,
         }
     end
-    if self.filter ~= "all" then
+    if self:showsGroups() then
+        if self.group_state then
+            out[#out + 1] = {
+                label = ViewSheet.stateLabel(self.group_state),
+                action = function() self:setChoice("group_state", nil) end,
+            }
+        end
+    elseif self.filter ~= "all" then
         local labels = {
             reading = _("Reading"), unread = _("Unread"),
             finished = _("Finished"), onhold = _("On hold"),
@@ -1409,20 +1435,6 @@ function LuminaMyBooks:movedItems()
         end
     end
     return items
-end
-
--- Turns every filter of the open tab off at once (the round X button before the
--- black pills).
-function LuminaMyBooks:clearFilters()
-    self.filter, self.lang, self.kind, self.rating = "all", nil, nil, nil
-    self:saveTabChoices()
-    self.page = 1
-    self.pill_page = 1
-    if self.group then
-        self.group = self:findGroup(self.tab, self.group.key) or self.group
-    end
-    self:applyList()
-    self:refresh()
 end
 
 -- Goes to the next (1) or previous (-1) page of black pills. False when there
@@ -1492,7 +1504,11 @@ end
 -- Goes to the page with the first name that starts with `letter`. That needs the list
 -- in alphabetical order, so a list in another one (newest first...) is put in A-Z.
 function LuminaMyBooks:goToLetter(letter)
-    if not self:showsGroups() and (self.sort or not self.alpha) then
+    if self:showsGroups() and self.group_order ~= "az" and self.group_order ~= "za" then
+        self.group_order = "az"
+        self:saveTabChoices()
+        self:applyList()
+    elseif not self:showsGroups() and (self.sort or not self.alpha) then
         self.sort, self.alpha = nil, self.alpha or "az"
         self:saveTabChoices()
         self:applyList()
@@ -1509,8 +1525,9 @@ end
 -- The card of the "ABC" button (`rect`), with the letters of the page that is open marked: only when the list is in
 -- alphabetical order, as in another one they are all over the place.
 function LuminaMyBooks:showLetters(rect)
-    local here = {}
-    if self:showsGroups() or (self.alpha and not self.sort) then
+    local here, by_name = {}, self.alpha and not self.sort
+    if self:showsGroups() then by_name = self.group_order == "az" or self.group_order == "za" end
+    if by_name then
         local n = self:perPage()
         for i = (self.page - 1) * n + 1, math.min(self.page * n, #self.list) do
             local item = self.list[i]
@@ -2191,6 +2208,7 @@ function LuminaMyBooks:emptyText()
         return _("No books match this filter.")
     end
     if filtering then return _("No books match this filter.") end
+    if self:showsGroups() and self.group_state then return _("Nothing matches this filter.") end
     if self.group then return _("No books here.") end
     if self.tab == "authors" then return _("No authors found.") end
     if self.tab == "series" then return _("No series found.") end
@@ -2673,7 +2691,8 @@ function LuminaMyBooks:openGroup(group)
         self:refresh()
         return
     end
-    self.group = group
+    -- (its books with the status that was chosen inside the groups of this tab)
+    self.group = self.filter ~= "all" and self:findGroup(self.tab, group.key) or group
     self.group_page = self.page
     self.page = 1
     self:applyList()
@@ -2717,9 +2736,11 @@ function LuminaMyBooks:setChoice(field, id, key)
     self:refresh()
 end
 
--- "Clear" of the filters: no status, rating, type or language. One redraw for all of it.
+-- "Clear" of the filters (in the sheet, and the round X button before the black pills): no status, rating, type or language,
+-- and, in a list of groups, no state. One redraw for all of it.
 function LuminaMyBooks:clearFilters()
     self.filter, self.lang, self.kind, self.rating = "all", nil, nil, nil
+    if self:showsGroups() then self.group_state = nil end
     self:saveTabChoices()
     self.page = 1
     self.pill_page = 1
@@ -2730,8 +2751,8 @@ function LuminaMyBooks:clearFilters()
     self:refresh()
 end
 
--- The adjust button: the same sheet as Home (see view_sheet.lua). The Books tab has all of it; the lists of authors, series
--- and collections have their view and A to Z / Z to A; inside a group (a collection, series, author) the books have every
+-- The adjust button: the same sheet as Home (see view_sheet.lua). The Books tab has all of it; the lists of authors, series,
+-- collections and genres have their own orders, and filter by how much of each was read (see data/group_order.lua); inside a group (a collection, series, author) the books have every
 -- order too, as in Files. The view, the format of the list and the filters are the open tab's own; the filters that are on show
 -- as black pills under the tabs. "Use in all tabs" gives its view and its format to the others.
 function LuminaMyBooks:showViewDialog()
@@ -2782,11 +2803,15 @@ function LuminaMyBooks:showViewDialog()
     }
     local o = { title = title, layout = layout, on_clear = function() self:clearFilters() end }
     if self:filtersApply() then
-        -- no status chosen is the filter "all"
-        o.status = {
-            selected = (self.filter ~= "all") and self.filter or nil,
-            on_pick = function(id) self:setChoice("filter", id or "all") end,
-        }
+        if self:showsGroups() then
+            o.state = { selected = self.group_state, on_pick = function(id) self:setChoice("group_state", id) end }
+        else
+            -- no status chosen is the filter "all"
+            o.status = {
+                selected = (self.filter ~= "all") and self.filter or nil,
+                on_pick = function(id) self:setChoice("filter", id or "all") end,
+            }
+        end
         o.rating = { selected = self.rating, on_pick = function(id) self:setChoice("rating", id) end }
         o.kind = {
             list = BookType.available(self.books), selected = self.kind,
@@ -2804,11 +2829,10 @@ function LuminaMyBooks:showViewDialog()
             self:setChoice("sort", sort)
         end
     elseif self:showsGroups() then
-        -- the lists always have an order: A-Z unless Z-A is chosen
-        o.alpha = { selected = (self.group_sort == "name_desc") and "za" or "az", always = true }
-        o.on_order = function(_sort, alpha)
-            self:setChoice("group_sort", (alpha == "za") and "name_desc" or "name_asc", GROUP_SORT_KEY)
-        end
+        local by_name = self.group_order == "az" or self.group_order == "za"
+        o.sort = { selected = not by_name and self.group_order or nil, groups = true }
+        o.alpha = { selected = by_name and self.group_order or nil, always = true }
+        o.on_order = function(sort, alpha) self:setChoice("group_order", sort or alpha) end
     end
     ViewSheet.show(o)
 end

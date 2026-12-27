@@ -3763,3 +3763,24 @@ msgstr "libros en el año"
 
 msgid "%s a week"
 msgstr "%s a la semana"
+
+msgid "To read"
+msgstr "Por leer"
+
+msgid "Under way"
+msgstr "En curso"
+
+msgid "All read"
+msgstr "Todo leído"
+
+msgid "Most books"
+msgstr "Más libros"
+
+msgid "Closest to the end"
+msgstr "Más cerca de terminar"
+
+msgid "No filter"
+msgstr "Sin filtro"
+
+msgid "Nothing matches this filter."
+msgstr "Nada coincide con este filtro."

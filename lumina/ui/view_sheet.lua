@@ -21,17 +21,21 @@
 --                                 -- optional: the same view in every tab. state: "same" when they are like this one already;
 --                                 -- apply: does it, once, and says in how many tabs
 --       status = { selected = nil,    on_pick = function(id) end },  -- id or nil
+--       state  = { selected = nil,    on_pick = function(id) end },  -- a list of groups, in the place of the status: how much
+--                                    of each was read (GroupOrder.STATES)
 --       parts  = { selected = { reading = true }, on_pick = function(id, on) end },  -- Recent, in the place of the
 --                                    status: which parts it has ("reading", "onhold", "finished")
 --       kind   = { list = { "book", "document" }, selected = nil, on_pick = function(id) end },
 --       rating = { selected = nil,    on_pick = function(id) end },  -- "5", "4", "3" (or more), "none" or nil
---       sort   = { selected = nil, more = true },     -- id or nil; more: also by author, rating and length
+--       sort   = { selected = nil, more = true },     -- id or nil; more: also by author, rating and length;
+--                                                     -- groups: the ones of a list of groups (GroupOrder.IDS)
 --       alpha  = { selected = nil, always = true },   -- "az", "za" or nil; always: there is no other order (no "Usual order")
 --       on_order = function(sort, alpha) end,         -- one of them, or none
 --       lang   = { list = { "EN", "ES" }, selected = nil, on_pick = function(id) end },
 --       on_clear = function() end,   -- no filter at all, in one go
 --       arranges = function() end,   -- optional: false while there is nothing to sort or filter (those lines are not shown)
 --   }
+--   ViewSheet.orderLabel(id), stateLabel(id)      what an order and a state are called, here and on the row under the tabs
 
 local _ = require("lumina.i18n")
 local AdjustSheet = require("lumina.ui.adjust_sheet")
@@ -64,6 +68,19 @@ local function ratingOptions()
     return out
 end
 
+local STATES = {
+    todo  = function() return _("To read") end,
+    begun = function() return _("Under way") end,
+    done  = function() return _("All read") end,
+}
+function ViewSheet.stateLabel(id) return STATES[id]() end
+
+local function stateOptions()
+    local icons, out = { todo = BookState.ICONS.unread, begun = BookState.ICONS.reading, done = BookState.ICONS.finished }, {}
+    for i, id in ipairs({ "todo", "begun", "done" }) do out[i] = { id = id, icon = icons[id], label = ViewSheet.stateLabel(id) } end
+    return out
+end
+
 local function partOptions()
     local icons = BookState.ICONS
     return {
@@ -73,26 +90,33 @@ local function partOptions()
     }
 end
 
+local ORDERS = {
+    usual        = function() return _("Usual order") end,
+    recent       = function() return _("Read last") end,
+    oldest       = function() return _("Read longest ago") end,
+    added_newest = function() return _("Added last") end,
+    added_oldest = function() return _("Added first") end,
+    az           = function() return _("From A to Z") end,
+    za           = function() return _("From Z to A") end,
+    author       = function() return _("Author") end,
+    rating       = function() return _("Best rated") end,
+    shortest     = function() return _("Shortest") end,
+    longest      = function() return _("Longest") end,
+    most         = function() return _("Most books") end,
+    nearest      = function() return _("Closest to the end") end,
+}
+function ViewSheet.orderLabel(id) return ORDERS[id]() end
+
 local function orderOptions(o)
     local out = {}
-    local function add(id, label) out[#out + 1] = { id = id, label = label } end
-    if not (o.alpha and o.alpha.always) then add("usual", _("Usual order")) end
-    if o.sort then
-        add("recent",       _("Read last"))
-        add("oldest",       _("Read longest ago"))
-        add("added_newest", _("Added last"))
-        add("added_oldest", _("Added first"))
+    local function add(...)
+        for _i, id in ipairs({ ... }) do out[#out + 1] = { id = id, label = ViewSheet.orderLabel(id) } end
     end
-    if o.alpha then
-        add("az", _("From A to Z"))
-        add("za", _("From Z to A"))
-    end
-    if o.sort and o.sort.more then
-        add("author",   _("Author"))
-        add("rating",   _("Best rated"))
-        add("shortest", _("Shortest"))
-        add("longest",  _("Longest"))
-    end
+    if not (o.alpha and o.alpha.always) then add("usual") end
+    if o.sort then add("recent", "oldest", "added_newest", "added_oldest") end
+    if o.alpha then add("az", "za") end
+    if o.sort and o.sort.more then add("author", "rating", "shortest", "longest") end
+    if o.sort and o.sort.groups then add("most", "nearest") end
     return out
 end
 
@@ -116,6 +140,7 @@ local function filtersOf(o)
         if #options > 1 or from.selected then out[#out + 1] = { from = from, name = name, options = options } end
     end
     add(o.status, _("Status"), statusOptions())
+    add(o.state, _("Status"), stateOptions())
     add(o.rating, _("Rating"), ratingOptions())
     add(o.kind, _("Type"), plain(o.kind and o.kind.list or {}, BookType.label))
     add(o.lang, _("Language"), plain(o.lang and o.lang.list or {}))
@@ -178,7 +203,7 @@ function ViewSheet.show(o)
                 local names = {}
                 for _i, f in ipairs(filters) do names[#names + 1] = labelOf(f.options, f.from.selected) end
                 add{ id = "filter", icon = "adjust", name = _("Filter"), to = "filter",
-                    value = #names > 0 and table.concat(names, ", ") or _("All books") }
+                    value = #names > 0 and table.concat(names, ", ") or o.state and _("No filter") or _("All books") }
             end
         end
         if L and L.all then add(everywhere()) end

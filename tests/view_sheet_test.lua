@@ -103,6 +103,16 @@ check("grid list names sort filter", ids("main")) check("Shortest", row("main", 
 check("usual recent oldest added_newest added_oldest az za author rating shortest longest", ids("sort"):gsub("^ ", ""))
 ViewSheet.show{ layout = { selected = "grid", on_pick = note("view") }, alpha = { selected = "za", always = true }, on_order = note("order") }
 check("az za", ids("sort"):gsub("^ ", "")) check("From Z to A", row("main", "sort").value)      -- (always in an order)
+-- a list of authors: orders of its own, always one of them, and how much of each was read in the place of the status of the books
+local list = { layout = { selected = "grid", on_pick = note("view") }, sort = { selected = "nearest", groups = true }, alpha = { always = true }, on_order = note("order"),
+    state = { on_pick = note("state") }, kind = { list = { "book" }, on_pick = note("kind") }, lang = { list = { "EN", "PT" }, on_pick = note("lang") }, on_clear = note("clear") }
+ViewSheet.show(list)
+check("recent oldest added_newest added_oldest az za most nearest", ids("sort"):gsub("^ ", "")) check("Closest to the end", row("main", "sort").value)
+row("sort", "most").run() check("order most nil", last()) row("sort", "az").run() check("order nil az", last())
+check("todo begun done EN PT", ids("filter"):gsub("^clear ", "")) check("No filter", row("main", "filter").value)
+row("filter", "begun").run() check("state begun nil", last()) check("Under way", row("main", "filter").value)
+row("filter", "done").run() check("All read", row("main", "filter").value) pages.filter()[1].run() check("clear nil nil", last()) check("No filter", row("main", "filter").value)
+for _i, id in ipairs({ "recent", "oldest", "added_newest", "added_oldest", "az", "za", "most", "nearest" }) do assert(#ViewSheet.orderLabel(id) > 0) end
 ViewSheet.show{ title = "Sort & Filter", status = { on_pick = note("status") }, sort = {}, alpha = {}, on_order = note("order"), on_clear = note("clear") }
 check("sort filter", ids("main"):gsub("^ ", ""))
 print("ok")

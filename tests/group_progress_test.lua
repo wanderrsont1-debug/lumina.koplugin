@@ -6,7 +6,7 @@ local Any = {}
 Any.__index = function() return setmetatable({}, Any) end
 Any.__call = function() return setmetatable({}, Any) end
 table.insert(package.loaders, 2, function(name)
-    if name ~= "lumina.ui.group_progress" then return function() return setmetatable({}, Any) end end
+    if name ~= "lumina.ui.group_progress" and name ~= "lumina.data.group_order" then return function() return setmetatable({}, Any) end end
 end)
 -- 1 dp is 1 px here, and a letter is 6 px wide.
 package.preload["device"] = function() return { screen = { scaleBySize = function(_, n) return math.floor(n) end } } end
@@ -28,7 +28,7 @@ package.preload["lumina.data.mybooks"] = function()
     return { resolve = function(entries)
         for _i, e in ipairs(entries) do
             local s = state[e.file] or { "unread" }
-            e.status, e.percent = s[1], s[2]
+            e.status, e.percent, e.read = s[1], s[2], s[1] == "finished" or s[1] == "reading" and s[2] == 1 and not s.marked
         end
     end }
 end
@@ -46,8 +46,10 @@ assert(p.read == 1 and parts(p) == "1 0.5 0.2 0", "elsewhere what was read goes 
 shown = false
 assert(GP.of({ "a", "b", "c", "d" }, true) == nil, "turned off in Settings: only how many books")
 shown = true
-state.g = { "reading", 1 }
-assert(GP.of({ "g", "b" }, true).parts[1] < 1 and GP.of({ "g", "b" }, true).read == 0, "only a finished book is a whole piece")
+state.g = { "reading", 1, marked = true }
+assert(GP.of({ "g", "b" }, true).parts[1] < 1 and GP.of({ "g", "b" }, true).read == 0, "marked as being read at its last page: not a whole piece")
+state.g.marked = nil
+assert(GP.of({ "g", "b" }, true).read == 1, "read to the end, though nobody marked it: read, as in the lists")
 assert(GP.of({ "f" }, true) == nil, "opened, but not a page read")
 
 -- the bar: painted inside its room, one piece for each book, or one for all when they do not fit
@@ -97,6 +99,7 @@ shown = true
 
 -- a folder with no books says what it has
 local inside
+package.loaded["libs/libkoreader-lfs"] = nil
 package.preload["libs/libkoreader-lfs"] = function() return { dir = function(path)
     assert(path == "/x")
     if not inside then error("no such folder") end

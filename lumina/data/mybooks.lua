@@ -57,9 +57,6 @@ LuminaMyBooksData.VIEW_SORTS = {
 -- Rating filter: that many stars or more, or "none" (not rated).
 LuminaMyBooksData.RATINGS = { "5", "4", "3", "none" }
 
--- Sort ids for the Authors, Series and Collections lists.
-LuminaMyBooksData.GROUP_SORTS = { "name_asc", "name_desc" }
-
 -- KOReader keeps several authors in one string, one per line.
 local function splitAuthors(authors)
     local list = {}
@@ -534,20 +531,6 @@ function LuminaMyBooksData.getGroups(books, kind)
         end
         g.order = nil
     end
-    return groups
-end
-
--- `groups` sorted by name, A to Z or Z to A. "Unknown author" and "No collection
--- yet" are always last.
-function LuminaMyBooksData.sortGroups(groups, sort)
-    local function last(g) return (g.unknown or g.no_collection) and true or false end
-    table.sort(groups, function(a, b)
-        if last(a) ~= last(b) then return not last(a) end
-        local ka, kb = Alphabet.key(a.name), Alphabet.key(b.name)
-        if ka == kb then return a.key < b.key end
-        if sort == "name_desc" then return ka > kb end
-        return ka < kb
-    end)
     return groups
 end
 

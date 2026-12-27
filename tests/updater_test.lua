@@ -97,7 +97,7 @@ package.preload["rapidjson"] = function() return { decode = function(text) asser
 local Updater = require("lumina.data.updater")
 
 -- ── Which is newer ──
-for _i, v in ipairs({ { "1.1.0", "1.0.0" }, { "1.10.0", "1.9.9" }, { "2.0", "1.9.9" }, { "v1.1.1", "1.1.0" }, { "1.1.0.1", "1.1" } }) do
+for _i, v in ipairs({ { "1.1.0", "1.0.0" }, { "1.10.0", "1.9.9" }, { "1.1.10", "1.1.9" }, { "2.0", "1.9.9" }, { "v1.1.1", "1.1.0" }, { "1.1.0.1", "1.1" } }) do
     check(true, Updater.isNewer(v[1], v[2]))
     check(false, Updater.isNewer(v[2], v[1]))
 end

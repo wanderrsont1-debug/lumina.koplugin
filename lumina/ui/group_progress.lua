@@ -25,7 +25,7 @@ local HorizontalSpan  = require("ui/widget/horizontalspan")
 local TextWidget      = require("ui/widget/textwidget")
 local Widget          = require("ui/widget/widget")
 local _               = require("lumina.i18n")
-local MyBooksData     = require("lumina.data.mybooks")
+local GroupOrder      = require("lumina.data.group_order")
 local LuminaPrefs     = require("lumina.data.prefs")
 local LuminaWidgets   = require("lumina.ui.widgets")
 local Pictures        = require("lumina.ui.pictures")
@@ -38,22 +38,9 @@ local GroupProgress = {}
 
 function GroupProgress.of(books, in_order)
     if LuminaPrefs.get("group_show") == false then return nil end
-    local entries = {}
-    for i, b in ipairs(books) do entries[i] = { file = type(b) == "table" and b.file or b } end
-    MyBooksData.resolve(entries)
-    local p = { total = #entries, read = 0, parts = {} }
-    local any = false
-    for i, e in ipairs(entries) do
-        local part = 0
-        if e.status == "finished" then
-            part = 1
-            p.read = p.read + 1
-        elseif e.status ~= "unread" then
-            part = math.min(0.95, tonumber(e.percent) or 0)
-        end
-        if part > 0 then any = true end
-        p.parts[i] = part
-    end
+    local p, any = { total = #books }, false
+    p.parts, p.read = GroupOrder.parts(books)
+    for _i, part in ipairs(p.parts) do any = any or part > 0 end
     if not any then return nil end
     if not in_order then table.sort(p.parts, function(a, b) return a > b end) end
     return p
