@@ -1,6 +1,7 @@
 -- lumina/data/book_end.lua — Lumina
 -- The day a book ends, for the "End of the book" card at the top of Home (ui/home_finish.lua): what is left of it, at the
--- pace it was read in the last days. Builds no widgets.
+-- pace it was read in the last days. A book that was only opened, or read for a few minutes, has no pace of its own yet: it
+-- takes the one of the reader, all the books together. Builds no widgets.
 --
 --   BookEnd.plan(book)      book: CurrentBook.get(file). Returns { state, title, ... }:
 --     "going"     date (os.time, noon), days (from today; 0 is today), left and pace (seconds; pace is by day), points
@@ -15,6 +16,7 @@ local LuminaStats = require("lumina.data.stats")
 local BookEnd = {}
 
 local WEEK, MONTH = 7, 28      -- the days the pace comes from: the last ones, or more of them when nothing was read
+local ENOUGH = 30 * 60         -- the reading (seconds) that a pace needs: with less, 47 seconds were "the pace of a day"
 local SHOWN = 60               -- the drawing begins at most so many days ago
 local FAR = 3650
 
@@ -25,8 +27,8 @@ end
 
 local function daysBetween(a, b) return math.floor((noon(b) - noon(a)) / 86400 + 0.5) end
 
--- Seconds a day over the last `count` days, from the first day of the book on. Today counts when something was read: the
--- day may not be over.
+-- Seconds a day over the last `count` days, from the first day of the book on, and all that was read in them. Today counts
+-- when something was read: the day may not be over.
 local function pace(days, count, now)
     local seconds, today = 0, false
     for _i, d in ipairs(days) do
@@ -38,7 +40,18 @@ local function pace(days, count, now)
     end
     local over = math.min(count, daysBetween(days[1].ts, now) + 1)
     if not today and over > 1 then over = over - 1 end
-    return seconds / over
+    return seconds / over, seconds
+end
+
+-- The pace of the book in the last week, or in the last month, whichever has enough reading to tell; else the one of the
+-- reader. 0 when the book was not read in the month, or there is too little of everything.
+local function usualPace(days, now)
+    local a_day, read = pace(days, WEEK, now)
+    if read >= ENOUGH then return a_day end
+    a_day, read = pace(days, MONTH, now)
+    if read >= ENOUGH then return a_day end
+    local usual = read > 0 and LuminaStats.usualDay(MONTH)
+    return usual and usual.total >= ENOUGH and usual.seconds or 0
 end
 
 function BookEnd.plan(book, now)
@@ -56,8 +69,7 @@ function BookEnd.plan(book, now)
     end
     local left = tonumber(book.seconds_left)
     if not left or left <= 0 or #days == 0 then return out end
-    local a_day = pace(days, WEEK, now)
-    if a_day <= 0 then a_day = pace(days, MONTH, now) end
+    local a_day = usualPace(days, now)
     if a_day <= 0 then return out end
     local last = days[#days]
     local rest = daysBetween(last.ts, now) == 0 and math.max(0, a_day - last.seconds) or a_day      -- (still to be read today)

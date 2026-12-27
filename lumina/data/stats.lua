@@ -388,6 +388,21 @@ function LuminaStats.secondsSince(days)
     return r and r.value or nil
 end
 
+-- What is read on a usual day, all the books together: { seconds (a day, over the last `days` days, or since the first
+-- reading in them), total (in those days) }; nil when there are no statistics.
+function LuminaStats.usualDay(days)
+    local from = dayStart(days - 1)
+    local r = query("usual:" .. from, function(conn)
+        local rows = conn:exec(string.format("SELECT SUM(duration), MIN(start_time) FROM %s WHERE start_time >= %d;", timeTable(conn), from))
+        local total, first = tonumber(rows and rows[1] and rows[1][1]) or 0, tonumber(rows and rows[2] and rows[2][1])
+        if total <= 0 or not first then return { seconds = 0, total = 0 } end
+        local t = os.date("*t", first)
+        local since = os.difftime(dayStart(0), os.time{ year = t.year, month = t.month, day = t.day, hour = 0 })
+        return { seconds = total / math.max(1, math.min(days, math.floor(since / 86400 + 0.5) + 1)), total = total }
+    end)
+    return r and r.value or nil
+end
+
 -- query(), with the time it took in the log (only when it really ran).
 local function timedQuery(key, label, fn)
     return query(key, function(conn)

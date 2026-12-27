@@ -1,8 +1,8 @@
 -- Run from the plugin folder: luajit tests/book_end_test.lua
 -- The day a book ends, from what was read of it.
 package.path = "./?.lua;" .. package.path
-local days
-package.preload["lumina.data.stats"] = function() return { bookDays = function() return days end } end
+local days, usual
+package.preload["lumina.data.stats"] = function() return { bookDays = function() return days end, usualDay = function() return usual end } end
 local BookEnd = require("lumina.data.book_end")
 
 local now = os.time{ year = 2026, month = 12, day = 24, hour = 20 }
@@ -51,6 +51,20 @@ end)())
 -- begun today
 read({ 0, 30, 0.1 })
 p = plan(60) check(1800, p.pace) check(2, p.days) check(2, #p.points) check(1, p.points[2].day)
+-- only opened, or read for a few minutes: the pace of the reader, and not 47 seconds a day
+usual = { seconds = 1500, total = 28 * 1500 }
+read({ 0, 47 / 60, 0.01 })
+p = plan(140) check("going", p.state) check(1500, p.pace) check(5, p.days)
+read({ 1, 47 / 60, 0.01 }) check(5, plan(140).days)
+read({ 3, 5, 0.01 }, { 2, 5, 0.02 }, { 0, 1, 0.03 }) check(1500, plan(140).pace)
+-- a minute after two weeks without it: the month tells more than the week
+read({ 20, 60, 0.2 }, { 14, 60, 0.4 }, { 0, 1, 0.41 }) check(121 * 60 / 21, plan(140).pace)
+-- (from half an hour on it has a pace of its own)
+read({ 1, 20, 0.05 }, { 0, 10, 0.1 }) check(900, plan(140).pace)
+-- too little of everything, or no statistics
+read({ 0, 47 / 60, 0.01 })
+usual = { seconds = 47, total = 47 } check("unknown", plan(140).state)
+usual = nil check("unknown", plan(140).state)
 -- nothing to tell it from
 check("unknown", plan(nil).state) check("unknown", plan(0).state)
 read({ 90, 30, 0.1 }) check("unknown", plan(60).state)
