@@ -45,6 +45,7 @@ icons/         os ícones, em SVG preto, todos no estilo do Lucide
 kindle/        Lumina.sh, o cartão que abre o KOReader pela biblioteca do Kindle
 tests/         os testes, que rodam sem o KOReader
 tools/         release.sh, que publica uma versão, e icon.sh, que acrescenta ícones
+docs/telas/    as imagens do README. Não entram no pacote do aparelho (.gitattributes)
 ```
 
 Cada arquivo começa com um comentário que diz o que ele faz e como é usado. Leia-o antes de mexer.
@@ -193,6 +194,9 @@ aparelho.
    ou o lugar das coisas no código.
 
 `tools/release.sh --pack arquivo.zip` só monta o pacote.
+
+O `README.md` mostra o que o Lumina faz, com imagens. Quando uma tela que está nele muda, refaça a imagem: biblioteca de
+exemplo com capas desenhadas para o projeto, nunca a de alguém nem uma capa de editora, em 720 de largura.
 
 ### Como o aparelho se atualiza
 
