@@ -22,14 +22,22 @@ Em **Configurações › Sistema › Buscar atualizações**. O Lumina procura a
 GitHub, mostra o que mudou e, se você aceitar, baixa, instala e reinicia o KOReader. Suas
 configurações e seus livros não são tocados.
 
-A versão anterior fica guardada em `koreader/plugins/lumina.koplugin.old`. Para voltar a ela,
-apague a pasta `lumina.koplugin` e tire o `.old` do nome da outra.
+A versão anterior fica guardada em `koreader/plugins/lumina.koplugin.old`, até a atualização
+seguinte. Para voltar a ela, mude o nome da pasta `lumina.koplugin` para `lumina.koplugin.novo`,
+tire o `.old` do nome da outra e reinicie o KOReader.
+
+Um arquivo seu solto na pasta do plugin passa para a versão nova. Os que estiverem dentro das
+pastas do Lumina (`icons`, `lumina`…) ficam só na anterior; ícones seus vão em `koreader/icons`.
+
+## Mexer no código
+
+Leia antes o `CLAUDE.md`: onde fica cada coisa, como o código é escrito e as regras do projeto.
 
 ## Publicar uma versão
 
 Com tudo no Git, no ramo `main`, e o `gh` conectado à sua conta:
 
-1. Mude o `VERSION` em `_meta.lua` (por exemplo, `1.2.0`) e faça o commit.
+1. Some 1 ao último número de `VERSION`, em `_meta.lua` (de `1.1.1` para `1.1.2`), e faça o commit.
 2. Escreva num arquivo o que mudou. Esse texto aparece no aparelho antes de atualizar.
 3. Rode `tools/release.sh notas.md`. Ele roda os testes, envia o código e cria a versão com o pacote.
 

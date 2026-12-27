@@ -1,0 +1,175 @@
+# Lumina: guia do projeto
+
+Tudo o que é preciso saber para mexer no Lumina. O `README.md` é para quem usa; este arquivo é
+para quem muda o código, seja uma pessoa ou o Claude, que o lê sozinho ao trabalhar nesta pasta.
+
+## Regras que valem sempre
+
+1. **Versão.** A cada grande atualização do código, some 1 ao último número de `VERSION`, em
+   `_meta.lua`: 1.1.1, 1.1.2, 1.1.3… (depois de 1.1.9 vem 1.1.10). Uma correção pequena pode
+   esperar a próxima. O aparelho só enxerga uma mudança quando sai uma versão nova.
+2. **Publicar e enviar ao aparelho só com o OK do dono do projeto.** O repositório é público.
+3. **Todo texto novo da tela** entra em inglês no código, com `_("…")`, e traduzido em
+   `locales/pt_BR.po` **e** `locales/es.po`.
+4. **Os testes passam antes de cada commit**, e o que mudou na tela é visto na tela, não só no código.
+5. **Nada pessoal no repositório:** chaves, e-mails, endereços de rede ou caminhos do computador.
+
+## O que é
+
+Uma tela inicial para o [KOReader](https://github.com/koreader/koreader), em Lua, feita para leitores
+de tinta eletrônica: livro atual, biblioteca, estatísticas de leitura, anotações e tela de descanso.
+É uma versão modificada do KiKome 3.0.0, que se baseia no Kobold. A marca
+`kikome-3.0.0-original` do Git é o KiKome sem alterações.
+
+| | |
+|---|---|
+| Versão | a de `VERSION`, em `_meta.lua` |
+| Repositório | <https://github.com/wanderrsont1-debug/lumina.koplugin> |
+| Licença | GPL-3.0, com partes em AGPL-3.0, MIT e ISC |
+| Aparelho de referência | Kindle Paperwhite 12ª geração, tela de 1272×1696, KOReader v2026.07.2 |
+| Pasta no aparelho | `koreader/plugins/lumina.koplugin` (o nome da pasta não pode mudar) |
+
+## Onde fica cada coisa
+
+```
+_meta.lua      nome, versão, repositório e licença; o resto do código usa require("lumina.meta")
+main.lua       a entrada: liga o Lumina aos menus, ao "Iniciar com", ao sono e ao fim do livro
+lumina/data/   o que o Lumina sabe: livros, estatísticas, preferências, rede. Não desenha nada
+lumina/ui/     o que aparece na tela
+lumina/vendor/ código de terceiros (SLAXML)
+lumina/i18n.lua  as traduções
+locales/       pt_BR.po e es.po
+icons/         os ícones, em SVG preto
+kindle/        Lumina.sh, o cartão que abre o KOReader pela biblioteca do Kindle
+tests/         os testes, que rodam sem o KOReader
+tools/         release.sh, que publica uma versão
+```
+
+Cada arquivo começa com um comentário que diz o que ele faz e como é usado. Leia-o antes de mexer.
+
+### Para mudar…
+
+| O quê | Arquivos em `lumina/ui/` | Dados em `lumina/data/` |
+|---|---|---|
+| Início e suas abas | `home`, `library_shelf` (a estante), `home_pages`, `home_books`, `home_folders`, `recent_parts` | `home`, `home_picks`, `queue`, `folders` |
+| Cartões do topo, estilo Novo | `home_fresh`, `home_finish`, `home_next`, `home_year`, `home_quote`; peças comuns em `home_card`, `home_kit`, `charts`, `smooth`, `canvas` | `current_book`, `book_end`, `reading_time`, `daily_highlight` |
+| Cartões do topo, estilo Clássico | `home_current`, `home_book`, `home_goal`, `home_week`, `home_calendar`, `home_clock`, `home_strip` | `stats`, `literary` |
+| Biblioteca | `mybooks`, `mybooks_collections`, `mybooks_files`, `folder_index`, `group_page`, `group_card` | `mybooks`, `library`, `tabs`, `genres`, `alphabet` |
+| Capas, selos e progresso | `rounded`, `cover_badge`, `cover_progress`, `progress_tag`, `drawn_cover`, `spine`, `case_card` | `covers`, `cover_disk`, `cover_color`, `series_case` |
+| Detalhes do livro e edição | `book_details`, `book_menu`, `file_actions` | `metadata`, `epub_writer`, `review`, `annotations`, `online_meta`, `cover_online` |
+| Estatísticas | `general_stats`, `year_review`, `charts` | `stats`, `finished` |
+| Configurações | `settings`, `editors`, `grid_picker`, `home_thumb`, `koreader_pages`, `about` | `prefs` |
+| Barras, avisos e folhas | `widgets`, `nav`, `metrics`, `popup`, `toast`, `confirm_sheet`, `option_sheet`, `adjust_sheet`, `view_sheet`, `more_menu`, `refresh` | `clock`, `fonts` |
+| Central de ações | `menu_tab`, `controls`, `actions`, `action_flow` | `center_items`, `custom_actions`, `koreader_menu`, `plugins` |
+| Abrir e fechar livros | `reader`, `park`, `session`, `transition`, `end_of_book` | `stable_pages`, `memory` |
+| Tela de descanso | `sleep_screen`, `koreader_hooks` | |
+| Atualização pelo GitHub | `update` | `updater` |
+
+Os quatro maiores arquivos (`book_details`, `library_shelf`, `mybooks` e `general_stats`) passam de 3 mil
+linhas: procure neles pela função, sem ler de ponta a ponta.
+
+### O que fica salvo no aparelho
+
+- As configurações ficam em `settings.reader.lua`, do KOReader, na chave `lumina_settings`. Quem lê e
+  grava é `lumina/data/prefs.lua`, que também tem todos os valores de fábrica (`DEFAULTS`).
+- Os arquivos `settings/lumina_*.lua` e `cache/lumina_*` são cópias para abrir mais rápido e se refazem
+  sozinhos.
+  A exceção é `lumina_finished_books.lua`, a lista dos livros terminados: não apague.
+- Quando muda o que uma dessas cópias guarda, some 1 à versão dela (`CACHE_VERSION`, `DISK_VERSION`).
+- O tempo de leitura vem do `statistics.sqlite3`, do KOReader. O Lumina só o lê.
+
+## Como o código é escrito
+
+- Comentários e textos do código em inglês simples; mensagens de commit em português, uma frase que
+  diz o que mudou para quem usa.
+- Lua do LuaJIT (5.1). Nada de variável global: `local` sempre, e `_i` para o que não se usa.
+- `lumina/data/` não cria nada na tela. Onde dá, os módulos do KOReader são pedidos dentro da função,
+  para o arquivo rodar nos testes.
+- Medidas em `Screen:scaleBySize(n)` (os arquivos têm um atalho `U(n)`), nunca em pixels. A função
+  arredonda para cima, então somar muitas medidas pequenas passa do total.
+- `pcall` em volta do que vem de fora: rede, arquivo de livro, partes internas do KOReader.
+- Quem cria um `TextWidget` ou `TextBoxWidget` só para medir chama `free()` depois.
+- Uma lista de tamanhos de letra precisa ter sempre ao menos um: um `for` que vai de um número menor
+  para 9, descendo, não roda nenhuma vez. Foi um defeito da 1.1.0.
+
+### Tinta eletrônica
+
+- Só atualize a área que mudou. O que custa é o tamanho do pedaço que muda.
+- `"fast"` é preto e branco, rápido e sem piscar: menus pequenos. `"ui"` é o normal. `"flashui"` pisca
+  de propósito e limpa a tela, ao trocar de tela.
+- Em Kindle, um segundo `"ui"` sobre um menu pequeno faz ele piscar. Por isso `Refresh.settle` aceita
+  o modo, e o menu dos três pontos usa `"fast"` nas duas vezes.
+- São 16 tons de cinza. Preto é para o que importa: hoje, a meta alcançada, o botão principal.
+
+### Rede
+
+- Use `NetworkMgr:runWhenConnected`. O `runWhenOnline` descarta a função, sem avisar, quando há Wi-Fi
+  mas não há internet.
+- O HTTPS do KOReader do Kindle **não confere o certificado** sozinho. O atualizador confere, porque o
+  que baixa vira código; veja `connector` em `lumina/data/updater.lua`.
+- A tela não responde durante um pedido: tempos de espera curtos, e um aviso antes (`Toast.working`).
+- O `User-Agent` é `KOReader-Lumina`, sem nada de quem usa.
+
+## Escolhas de desenho a manter
+
+- **Sua semana:** as barras ficam no formato e no padrão que têm. Só o topo do cartão mudou.
+- **Calendário:** os números dos dias aparecem sempre, não só os círculos.
+- **Fim do livro:** o mini gráfico fica, de uma borda à outra do cartão.
+- O estilo Clássico continua existindo ao lado do Novo.
+- Mudança grande no visual: mostrar antes e depois e esperar a aprovação antes de programar.
+
+## Testes
+
+Na pasta do plugin, com o `luajit` instalado:
+
+```sh
+for t in tests/*.lua; do luajit "$t" || echo "FALHOU: $t"; done
+```
+
+Cada teste troca o KOReader por peças falsas, pequenas, no próprio arquivo. Um defeito corrigido ganha
+um teste que falha sem a correção.
+
+Eles não veem a tela. Para uma mudança visual, abra o plugin no KOReader de computador e confira em
+pé, deitado, numa tela pequena, à noite e nos três idiomas. Cinzas e piscadas só dá para julgar no
+aparelho.
+
+## Versões e publicação
+
+1. Mude `VERSION` em `_meta.lua`, pela regra do começo, e faça o commit no `main`.
+2. Escreva as novidades num arquivo `.md`, em até 8 linhas curtas: é o que cabe na folha que aparece
+   no aparelho antes de atualizar. Fale do que muda para quem usa.
+3. Rode `tools/release.sh novidades.md`. Ele confere que não há nada por guardar, roda os testes, envia
+   o `main` e cria a versão `vX.Y.Z` com o `lumina.koplugin.zip`. Precisa do `gh` conectado.
+
+`tools/release.sh --pack arquivo.zip` só monta o pacote.
+
+### Como o aparelho se atualiza
+
+Em **Configurações › Sistema › Buscar atualizações**:
+
+1. Pergunta ao GitHub qual é a última versão do repositório que está em `REPO`, em `_meta.lua`.
+2. Se for mais nova, mostra as novidades e pede confirmação.
+3. Baixa o pacote para o lado da pasta do plugin e confere tudo: certificado, tamanho, SHA-256, nomes
+   dos arquivos, a versão de dentro e se cada `.lua` carrega.
+4. Só então troca as pastas e reinicia o KOReader. A anterior fica em `lumina.koplugin.old`. Se algo
+   falhar, nada muda.
+
+Não mude o nome do pacote (`lumina.koplugin.zip`), o da pasta dentro dele nem o formato `vX.Y.Z`: as
+versões já instaladas procuram exatamente por eles.
+
+## Histórico das versões
+
+| Versão | Data | O que trouxe |
+|---|---|---|
+| 1.1.1 | 27/12/2026 | correções da 1.1.0: cartão da meta em telas baixas, busca com Wi-Fi sem internet, mensagens da atualização |
+| 1.1.0 | 27/12/2026 | cartões do topo com desenho novo, menu dos três pontos sem piscar, atualização pelo GitHub |
+| 1.0.0 | 23/12/2026 | o Lumina com nome e logo próprios, a partir do KiKome 3.0.0 (não foi publicada no GitHub) |
+
+Acrescente uma linha a cada versão.
+
+## Pendências
+
+- Cerca de 20 ícones vieram do KiKome sem autor indicado, e a licença deles não foi confirmada. A lista
+  está em `NOTICE.md`. O melhor é trocá-los por ícones do Lucide.
+- As frases do relógio literário são CC BY-NC-SA 2.5: enquanto estiverem no pacote, ele não pode ter
+  uso comercial.
