@@ -32,6 +32,11 @@ assert(names(different) == "title", names(different))
 assert(names(missing) == "language description publisher year isbn", names(missing))
 missing, different = OnlineMeta.compare({}, {}, KEYS)
 assert(#missing == 0 and #different == 0)
+-- The country of a language is nothing else to say, and the pages that are the same are not either
+missing, different = OnlineMeta.compare({ fields = { language = items("pt"), pages = items("488") } }, { language = "pt-BR", pages = 488 }, KEYS)
+assert(#missing == 0 and #different == 0, names(different))
+missing, different = OnlineMeta.compare({ fields = { language = items("es") } }, { language = "pt-BR" }, KEYS)
+assert(names(different) == "language" and not different[1].on)
 
 -- Two languages, or two ISBN: which edition is this one? Nothing is chosen for the reader
 data.fields.language, data.fields.isbn, data.fields.publisher = items("es", "pt"), items("9781547151578", "9788500000000"), items("A House", "Another")

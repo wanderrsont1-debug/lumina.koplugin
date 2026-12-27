@@ -443,10 +443,11 @@ function Fields:doWriteMeta(keep_backup)
         return
     end
     -- The book says it itself now. Until the cover browser reads it again, the
-    -- screen shows these values (as it does for a field restored a moment ago).
+    -- screen shows these values (as it does for a field restored a moment ago);
+    -- "" is one of them: a field that was emptied on purpose.
     for _i, f in ipairs(LIST) do
         local v = custom[f.key]
-        if v ~= nil and v ~= "" then self.meta_restored[f.key] = v end
+        if v ~= nil then self.meta_restored[f.key] = v end
     end
     Metadata.invalidate(file)
     -- the cover browser reads the book again (its cover too)

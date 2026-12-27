@@ -128,10 +128,10 @@ end
 function LuminaBookDetails:onLuminaCoversUpdated()
     if self.closed then return end
     self:forgetFacts()
+    local said = self.view == "edit" and self:allValues()
+    if self.meta then self:loadMeta() end      -- (while a field is written too: Edit is drawn from it after)
     local drawn = self.page and self.page.cover_drawn
     if not drawn or drawn.version == require("lumina.data.covers").version(self.file) then return end
-    local said = self.view == "edit" and self:allValues()
-    if said then self:loadMeta() end
     local same = self.view == "cover" or said and said == self:allValues()
     self:refresh(same and drawn.rect or nil)
 end
@@ -649,8 +649,7 @@ function LuminaBookDetails:openBook(annotation)
         require("lumina.ui.reader").open(self.screen, self.file, {
             annotation = annotation,
             on_ready = function()
-                self.closed = true
-                self:notifyChange()
+                self:leave()
                 UIManager:close(self)
             end,
             on_fail = function() self.opening = false end,
@@ -788,8 +787,8 @@ function LuminaBookDetails:onSetDimensions()
 end
 LuminaBookDetails.onScreenResize = LuminaBookDetails.onSetDimensions
 
-function LuminaBookDetails:dismiss()
-    if self.closed then return true end
+-- What is done once, before the window goes: the covers that were downloaded are deleted, and what changed is told.
+function LuminaBookDetails:leave()
     if self.kb then
         self.kb:free()
         self.kb = nil
@@ -800,6 +799,11 @@ function LuminaBookDetails:dismiss()
         pcall(function() require("lumina.data.cover_online").cleanup() end)
     end
     self:notifyChange()
+end
+
+function LuminaBookDetails:dismiss()
+    if self.closed then return true end
+    self:leave()
     UIManager:close(self, "ui")
     return true
 end

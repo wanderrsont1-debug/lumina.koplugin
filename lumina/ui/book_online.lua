@@ -238,17 +238,10 @@ function Online:openOnline(back)
         local current = {}
         for _i, key in ipairs(KEYS) do current[key] = self:metaValue(key) end
         current.description = BookFacts.plain(current.description)
+        -- (the pages that were never written down are the ones KOReader counted: they are not missing)
+        local counted = self:getFacts().pages
+        current.pages = current.pages or counted and tostring(counted)
         local missing, different = OnlineMeta.compare(data, current, KEYS)
-        -- The pages that were never written down are the ones KOReader counted: they are not missing.
-        for i = #missing, 1, -1 do
-            local e = missing[i]
-            local counted = e.key == "pages" and self:getFacts().pages
-            if counted then
-                table.remove(missing, i)
-                e.on, e.now = false, tostring(counted)
-                different[#different + 1] = e
-            end
-        end
         if #missing + #different == 0 then
             Toast.show(_("Nothing new was found: the book has it all already."), { timeout = 5 })
             return saidFailed(data)

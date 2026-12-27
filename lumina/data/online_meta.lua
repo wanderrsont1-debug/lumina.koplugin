@@ -140,7 +140,7 @@ local LANG3 = {
 
 local function lang2(code)
     if not present(code) then return nil end
-    code = tostring(code):lower():gsub("^/languages/", "")
+    code = tostring(code):lower():gsub("^/languages/", ""):match("^%a+") or ""      -- ("pt-BR" is "pt")
     if #code == 2 then return code end
     return LANG3[code]
 end
@@ -421,8 +421,9 @@ local SEVERAL = { authors = true, keywords = true }      -- a book has more than
 local MOST = { keywords = 3 }                            -- how many of them are proposed
 local EDITION = { language = true, isbn = true }         -- with more than one answer, the reader says which
 
--- What to compare: capitals, accents that are written in two ways, spaces and marks do not count.
+-- What to compare: capitals, accents that are written in two ways, spaces, marks and the country of a language do not count.
 local function plain(key, value)
+    if key == "language" then value = lang2(value) or value end
     value = (Names.lower(value):gsub("[%s%p]", ""))
     return key == "description" and value:sub(1, 120) or value
 end
