@@ -3049,8 +3049,8 @@ msgstr "Imagem do grupo"
 msgid "The picture of authors, series, genres, collections and folders, the same on Home and in the Library."
 msgstr "A imagem de autores, séries, gêneros, coleções e pastas, a mesma no Início e na Biblioteca."
 
-msgid "A card on Home, a mosaic in the Library"
-msgstr "Cartão no Início, mosaico na Biblioteca"
+msgid "A card; in the grid of the Library, a mosaic"
+msgstr "Cartão; na grade da Biblioteca, mosaico"
 
 msgid "The first three covers, open as a fan"
 msgstr "As três primeiras capas, abertas em leque"

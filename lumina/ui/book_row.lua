@@ -39,6 +39,7 @@ local LuminaPrefs     = require("lumina.data.prefs")
 local LuminaWidgets   = require("lumina.ui.widgets")
 local Pictures        = require("lumina.ui.pictures")
 local Synopsis        = require("lumina.data.synopsis")
+local VolumeTitle     = require("lumina.ui.volume_title")
 
 local Screen = Device.screen
 local floor, ceil, max, min = math.floor, math.ceil, math.max, math.min
@@ -103,7 +104,8 @@ local function dense(o)
     local text = VerticalGroup:new{
         align = "left",
         GroupCard.named(o.mark, 17, room, function(w)
-            return TextWidget:new{ text = o.title, face = LuminaWidgets.titleFace(16), bold = true, max_width = w }
+            local face = LuminaWidgets.titleFace(16)
+            return TextWidget:new{ text = VolumeTitle.line(o.title, face, w, true), face = face, bold = true, max_width = w }
         end),
     }
     local author = o.author(room)
@@ -120,10 +122,10 @@ local function dense(o)
 end
 
 -- `lines` is the most it can take; it is as tall as the ones it has.
-local function box(text, face, bold, w, lines)
-    local spread = bold and 0.1 or 0.25
+local function box(text, face, w, lines)
+    local spread = 0.25
     return TextBoxWidget:new{
-        text = text, face = face, bold = bold, width = w, alignment = "left", line_height = spread,
+        text = text, face = face, width = w, alignment = "left", line_height = spread,
         bgcolor = Blitbuffer.Color8(Pictures.paper()),
         height = lines * ceil((1 + spread) * face.size) + 1, height_adjust = true, height_overflow_show_ellipsis = true,
     }
@@ -138,7 +140,7 @@ local function roomy(o)
     -- a title of two lines, unless they would leave no room for what is under it
     local title_face = LuminaWidgets.titleFace(19)
     local function name(lines)
-        return GroupCard.named(o.mark, 20, o.w, function(w) return box(o.title, title_face, true, w, lines) end,
+        return GroupCard.named(o.mark, 20, o.w, function(w) return VolumeTitle.box(o.title, title_face, w, lines) end,
             1.1 * title_face.size)
     end
     local title = name(2)
@@ -155,10 +157,10 @@ local function roomy(o)
     local lines = floor(room / one)
     local synopsis = lines > 0 and (o.words or Synopsis.of(o.file))
     if synopsis then
-        local words = box(synopsis, face, nil, o.w, lines)
+        local words = box(synopsis, face, o.w, lines)
         if words:getSize().h > room then      -- (the last line of a box takes a little more, for the tails of its letters)
             words:free()
-            words = lines > 1 and box(synopsis, face, nil, o.w, lines - 1)
+            words = lines > 1 and box(synopsis, face, o.w, lines - 1)
         end
         if words then
             text[#text + 1] = VerticalSpan:new{ width = gap }

@@ -201,7 +201,7 @@ local LOOKS = {
     group_look = {
         title = _("Picture of the group"), icon = "book-image.svg", card = true,
         desc = _("The picture of authors, series, genres, collections and folders, the same on Home and in the Library."),
-        { "auto", _("Automatic"), _("A card on Home, a mosaic in the Library") },
+        { "auto", _("Automatic"), _("A card; in the grid of the Library, a mosaic") },
         { "sheets", _("Card"), _("The first cover, with the name in a white band") },
         { "mosaic", _("Mosaic"), _("The first cover, with two more beside it") },
         { "pile", _("Pile of covers"), _("The first cover whole, the next two behind it") },

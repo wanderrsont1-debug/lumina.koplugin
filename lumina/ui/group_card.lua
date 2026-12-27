@@ -298,11 +298,11 @@ function GroupCard.build(name, count, files, w, h, opts)
     }
 end
 
--- How wide the picture of a group may be in a row of a list, where a cover is `cover_w` and there is room for `room`:
--- the fan and the box use all of it.
-function GroupCard.thumbWidth(cover_w, room)
+-- How wide the picture of a group is in a list that has only groups, where a cover is `cover_w` x `h`: the fan and the box
+-- are as wide as they are tall. (Beside books it is as wide as their covers, for the texts to start at the same place.)
+function GroupCard.thumbWidth(cover_w, h)
     local look = LuminaPrefs.groupLook()
-    return (look == "fan" or look == "box") and room or cover_w
+    return (look == "fan" or look == "box") and h or cover_w
 end
 
 return GroupCard

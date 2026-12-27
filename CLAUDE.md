@@ -57,6 +57,7 @@ Cada arquivo começa com um comentário que diz o que ele faz e como é usado. L
 | Cartões do topo, estilo Novo | `home_fresh`, `home_finish`, `home_next`, `home_year`, `home_quote`; peças comuns em `home_card`, `home_kit`, `charts`, `smooth`, `canvas` | `current_book`, `book_end`, `reading_time`, `daily_highlight` |
 | Cartões do topo, estilo Clássico | `home_current`, `home_book`, `home_goal`, `home_week`, `home_calendar`, `home_clock`, `home_strip` | `stats`, `literary` |
 | Biblioteca | `mybooks`, `mybooks_collections`, `mybooks_files`, `folder_index`, `group_page`, `group_card` | `mybooks`, `library`, `library_views` (a visão de cada aba), `tabs`, `genres`, `genre_icons`, `alphabet` |
+| As linhas das listas, as mesmas no Início e na Biblioteca | `usual_row` (formato Normal), `book_row` (densa e espaçosa), `volume_title` (o título cortado antes do número) | `reading_time` |
 | Menu de segurar: o cartão de livro, pasta e seleção | `book_menu` | |
 | O que o menu de uma pasta tem, no Início e na Biblioteca | `group_menu`, `pin_mark` | `pins` (as fixadas), `genre_icons` |
 | Capas, selos e progresso | `rounded`, `cover_badge`, `cover_progress`, `progress_tag`, `drawn_cover`, `spine`, `case_card` | `covers`, `cover_disk`, `cover_color`, `series_case` |
@@ -156,6 +157,9 @@ que der.
 - **Pastas** (autor, série, coleção, gênero, pasta de arquivos): tocar abre, segurar mostra o menu, igual no Início e na
   Biblioteca. Cada aba da Biblioteca guarda a sua visão; mudar uma não muda as outras. O que se diz de uma pasta ("1 de 3
   lidos", "3 livros", "Vazia") sai só de `GroupProgress.words` e `things`, em `lumina/ui/group_progress.lua`: nunca escrito à parte.
+- **Listas:** a linha de um livro e a de uma pasta são as mesmas no Início e na Biblioteca: linha cinza embaixo, capa na borda,
+  nome em negrito com serifa, e nada de botão “…” (segurar abre o menu). O que muda numa muda na outra, então o desenho fica
+  em `usual_row` e `book_row`, nunca na tela. Um título comprido é cortado antes do número do volume (`VolumeTitle`).
 - **Menu de segurar:** um cartão pequeno ao lado do que foi segurado, sem escurecer a tela. Em cima o nome, que abre; depois
   o que ler; os ícones lado a lado, com uma palavra curta cada (Fixar é sempre o primeiro numa pasta); as outras linhas; e o
   que apaga por último, separado.

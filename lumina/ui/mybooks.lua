@@ -20,8 +20,8 @@
 -- Filters that are on show as black pills after a round X button that turns
 -- them all off: beside the grey pill on Files, in its place elsewhere (it goes
 -- to More). They page with a chevron or a swipe when they do not fit.
--- A book row opens the book; its "…" opens KOReader's own book menu (status,
--- delete, and so on), the same menu as a long-press in the file browser.
+-- A tap on a book opens it; holding it opens its menu (book_menu.lua: status,
+-- delete, and so on), as on Home.
 -- A long-press on a collection or a folder opens Lumina's own row of options
 -- (book_menu.lua): rename, add books, remove / set as home, delete; renaming
 -- uses rename_prompt.lua and every confirmation uses confirm_sheet.lua.
@@ -48,6 +48,7 @@ local BookLen         = require("lumina.data.booklen")
 local OptionSheet     = require("lumina.ui.option_sheet")
 local ViewSheet       = require("lumina.ui.view_sheet")
 local UsualRow        = require("lumina.ui.usual_row")
+local VolumeTitle     = require("lumina.ui.volume_title")
 local RightContainer  = require("ui/widget/container/rightcontainer")
 local TextBoxWidget   = require("ui/widget/textboxwidget")
 local TextWidget      = require("ui/widget/textwidget")
@@ -58,7 +59,6 @@ local Widget          = require("ui/widget/widget")
 local _               = require("lumina.i18n")
 local Clipboard       = require("lumina.data.clipboard")
 local LuminaCovers    = require("lumina.data.covers")
-local LuminaFonts     = require("lumina.data.fonts")
 local LuminaStats     = require("lumina.data.stats")
 local LuminaDates     = require("lumina.data.dates")
 local LuminaPrefs     = require("lumina.data.prefs")
@@ -462,11 +462,8 @@ function LuminaMyBooks:layoutRows()
     L.grid_gap_y  = L.grid_books.gap
     L.y_grid_end  = L.y_list + L.grid_top + L.grid_h
 
-    -- Right column: only the "…" (or the box of selection mode).
-    L.right_w  = Screen:scaleBySize(26)
     L.thumb_h = L.row_h - 2 * (L.row_look == "rows" and L.row_pad or BookRow.pad(L.row_look))
     L.thumb_w = math.floor(L.thumb_h / COVER_RATIO)
-    L.text_w  = L.list_w - L.thumb_w - 2 * L.col_gap - L.right_w
 end
 
 function LuminaMyBooks:init()
@@ -529,8 +526,6 @@ local function bands()
         icons_shift = Screen:scaleBySize(10),  -- how far the buttons over the list go into the right margin
         row_pad    = Screen:scaleBySize(3),
         col_gap    = Screen:scaleBySize(16),
-        dots_w     = Screen:scaleBySize(64),  -- tap width of a row's "…"
-        chevron    = Screen:scaleBySize(24),
     }
     L.y_tabs   = L.top + L.status_h + L.tabs_gap
     L.y_pills  = L.y_tabs + L.tabs_h + L.pills_gap
@@ -1130,7 +1125,7 @@ function LuminaMyBooks:ensureCovers()
     local files = {}
     for _i, item in ipairs(self.page_items) do
         if item.books then
-            for k = 1, item.case and #item.books or GroupCard.covers(self.tab ~= "collections") do
+            for k = 1, item.case and #item.books or GroupCard.covers(self:isGrid() and self.tab ~= "collections") do
                 local file = item.books[k] and item.books[k].file
                 if file then files[#files + 1] = file end
             end
@@ -1832,8 +1827,8 @@ function LuminaMyBooks:onListHold(pos)
     elseif item.books then
         self:holdGroup(item, self:rowRect(pos), pos.x)
     elseif item.file then
-        -- every book: the same menu as its "..." (inside a collection or in Uncollected it also has
-        -- Select / Remove from collection; the other tabs have the four rows every book menu has)
+        -- every book: its menu (inside a collection or in Uncollected it also has Select / Remove from
+        -- collection; the other tabs have the four rows every book menu has)
         self:openBookMenu(item.file, self:rowRect(pos), pos.x, item)
     end
 end
@@ -1918,11 +1913,9 @@ function LuminaMyBooks:openMoreMenu(rect)
     require("lumina.ui.more_menu").show{ anchor = rect, items = items, refresh = refresh }
 end
 
--- One book row: the cover, then a column with the title (bold, serif), the
--- author (with the series in italics after it, only for books in a series) and
--- the reading state (a tag for Read / On hold, or a bar with its percentage)
--- with the time left at its right end. At the right of the row, the "…" menu
--- button. The file type and the size are in the book details. Exactly row_h tall.
+-- One book row: the cover and its text beside it, the same as on Home: usual_row.lua for the usual rows and book_row.lua for
+-- the others. In selection mode there is a box at the right. The file type and the size are in the book details. Exactly
+-- row_h tall.
 local TRACK, C_FILL, TAG = 0xC4, Blitbuffer.COLOR_BLACK, 0xDD
 
 -- Rounded progress bar (same as Home's list).
@@ -1935,45 +1928,6 @@ function ListBar:paintTo(bb, x, y)
     if fill > 0 then
         bb:paintRoundedRect(x, y, math.max(fill, self.height), self.height, C_FILL, radius)
     end
-end
-
--- Face of the series line: the italic of the secondary font the user chose,
--- or that font as it is when it has no italic.
-local function seriesFace(size)
-    return LuminaFonts.italicFace("secondary", size) or LuminaWidgets.secondaryFace(size)
-end
-
--- "Series name · 3". When it is wider than the room, only the name is cut (with
--- "..." at the end), as late as the room allows, and the number stays.
-local function seriesLine(item, face, max_w)
-    local util = require("util")
-    local suffix = ""
-    if item.series_index then
-        local n = item.series_index
-        if n == math.floor(n) then n = math.floor(n) end
-        suffix = " · " .. tostring(n)
-    end
-    local function width(text)
-        local t = TextWidget:new{ text = text, face = face }
-        local w = t:getSize().w
-        t:free()
-        return w
-    end
-    local name = item.series
-    if width(name .. suffix) <= max_w then return name .. suffix end
-    local chars = util.splitToChars and util.splitToChars(name) or nil
-    if not chars then
-        chars = {}
-        for ch in name:gmatch("[%z\1-\127\194-\244][\128-\191]*") do chars[#chars + 1] = ch end
-    end
-    -- the most characters of the name that fit with the "..." and the number
-    local lo, hi = 1, #chars
-    while lo < hi do
-        local mid = math.ceil((lo + hi) / 2)
-        local cut = table.concat(chars, "", 1, mid):gsub("%s+$", "")
-        if width(cut .. "..." .. suffix) <= max_w then lo = mid else hi = mid - 1 end
-    end
-    return (table.concat(chars, "", 1, lo):gsub("%s+$", "")) .. "..." .. suffix
 end
 
 -- The reading state, as in Home's list: a tag (On hold with its percentage,
@@ -2061,49 +2015,12 @@ function LuminaMyBooks:listStatus(item, w)
     }
 end
 
--- The author and, after it, the series in italics ("Author  ·  Series · 3"). An
--- author's name longer than a little over half the line is cut when there is a
--- series too. nil when the book has neither.
+-- The author and the series of a dense or a roomy row, on one line; nil when the book has neither. Beside the index there is
+-- seldom room for both: the author in "All books", the series in a folder.
 function LuminaMyBooks:authorLine(item, w)
-    local author, used
-    if self.L.index_w and item.authors and item.series then
-        -- Beside the index there is seldom room for both: the author in "All books", the series in a folder.
-        local function width(text, face)
-            local t = TextWidget:new{ text = text, face = face }
-            local tw = t:getSize().w
-            t:free()
-            return tw
-        end
-        if width(item.authors .. "  \u{00B7}  ", LuminaWidgets.secondaryFace(14))
-                + width(seriesLine(item, seriesFace(14), math.huge), seriesFace(14)) > w then
-            local all = self:currentFolder() == self:filesRoot()
-            item = all and { authors = item.authors } or { series = item.series, series_index = item.series_index }
-        end
-    end
-    if item.authors then
-        author = TextWidget:new{
-            text = item.authors, face = LuminaWidgets.secondaryFace(14),
-            fgcolor = LuminaWidgets.subtitleColor(),
-            max_width = item.series and math.floor(w * 0.55) or w,
-        }
-        if not item.series then return author end
-        used = author:getSize().w
-    elseif not item.series then
-        return nil
-    end
-    local face = seriesFace(14)
-    local row = HorizontalGroup:new{ align = "center" }
-    if author then
-        local dot = TextWidget:new{ text = "  \u{00B7}  ", face = LuminaWidgets.secondaryFace(14),
-            fgcolor = LuminaWidgets.subtitleColor() }
-        row[1], row[2] = author, dot
-        used = used + dot:getSize().w
-    end
-    local room = w - (used or 0)
-    row[#row + 1] = TextWidget:new{
-        text = seriesLine(item, face, room), face = face, fgcolor = Blitbuffer.COLOR_BLACK, max_width = room,
-    }
-    return row
+    if not (item.authors or item.series) then return nil end
+    local first = self.L.index_w and (self:currentFolder() == self:filesRoot() and "author" or "series") or nil
+    return UsualRow.authorLine({ author = item.authors, series = item.series, series_index = item.series_index, soft = true }, w, first)
 end
 
 -- The height of the text of a dense or a roomy row: the lines of a dense one may go beside the edges of its cover.
@@ -2112,10 +2029,10 @@ function LuminaMyBooks:rowTextHeight()
 end
 
 -- The text beside the cover of a book, in a dense or a roomy row (see book_row.lua).
-function LuminaMyBooks:styledText(item)
+function LuminaMyBooks:styledText(item, w)
     local L = self.L
-    local o = { w = L.text_w, h = self:rowTextHeight(), title = item.title, file = item.file }
-    function o.author(w) return self:authorLine(item, w) end
+    local o = { w = w, h = self:rowTextHeight(), title = item.title, file = item.file }
+    function o.author(room) return self:authorLine(item, room) end
     if L.row_look == "dense" then
         -- (on hold, only the tag: there is no room for its percentage too)
         o.state = self:listState(item.status == "onhold" and { status = "onhold" } or item, Screen:scaleBySize(BookRow.STATE_W))
@@ -2124,14 +2041,14 @@ function LuminaMyBooks:styledText(item)
             o.note = TextWidget:new{ text = note, face = LuminaWidgets.secondaryFace(12), fgcolor = LuminaWidgets.subtitleColor() }
         end
     else
-        o.state = self:listStatus(item, L.text_w)
+        o.state = self:listStatus(item, w)
     end
     return BookRow.text(L.row_look, o)
 end
 
 -- The same in a usual row (see usual_row.lua). Beside the index there is seldom room for the author and the series: the
 -- author in "All books", the series in a folder.
-function LuminaMyBooks:usualText(item)
+function LuminaMyBooks:usualText(item, w)
     local L = self.L
     local author, series = item.authors, item.series
     if L.index_w and author and series then
@@ -2140,51 +2057,38 @@ function LuminaMyBooks:usualText(item)
     local pct = tonumber(item.percent)
     local note = self.sort == "rating" and self:sortNote(item) or nil
     return UsualRow.build{
-        w = L.text_w, h = L.thumb_h, title = item.title, author = author, series = series, series_index = item.series_index,
+        w = w, h = L.thumb_h, title = item.title, author = author, series = series, series_index = item.series_index,
         facts = UsualRow.facts(item, item.status ~= "unread"),
         state = { pct = pct, done = item.status == "finished" or (pct and pct >= 1), onhold = item.status == "onhold" },
-        left = item.seconds_left, time = item.status == "unread" and item.seconds or nil, note = note,
+        left = item.seconds_left, time = item.status == "unread" and item.seconds or nil, note = note, beside = L.index_w ~= nil,
     }
 end
 
+-- Selection mode: the box at the right of a row, ticked when the book is selected, and the room it takes from the text.
+function LuminaMyBooks:selectBox(file)
+    return OptionSheet.iconWidget(Clipboard.isSelected(file) and "square-dot" or "square", Screen:scaleBySize(26), Blitbuffer.COLOR_BLACK)
+end
+function LuminaMyBooks:boxRoom() return Screen:scaleBySize(26) + self.L.col_gap end
+
 function LuminaMyBooks:buildBookRow(item)
     local L = self.L
-    local middle = L.row_look == "rows" and self:usualText(item) or self:styledText(item)
-
-    -- Right column: the "…", centred in the row.
-    local dots
-    if self:selecting() then
-        -- Selection mode: a box that is ticked when the book is selected.
-        dots = OptionSheet.iconWidget(Clipboard.isSelected(item.file) and "square-dot" or "square",
-            Screen:scaleBySize(26), Blitbuffer.COLOR_BLACK)
-    else
-        dots = TextWidget:new{ text = "…", face = LuminaWidgets.face(18), bold = true }
-        -- (the dots are at the foot of their line: in a dense row they go up, to be level with the state beside them)
-        if L.row_look == "dense" then
-            dots = VerticalGroup:new{ dots, VerticalSpan:new{ width = Screen:scaleBySize(12) } }
-        end
-    end
-    -- Where the "..." sits in the row (its middle, from the row's top), for
-    -- the book menu's arrow.
-    item.dots_y = math.floor(L.row_h / 2)
-
-    local thumb = CenterContainer:new{
-        dimen = Geom:new{ w = L.thumb_w, h = L.row_h },
-        Rounded.cover(item.file, L.thumb_w, L.thumb_h, { fill = true }),
-    }
-    return HorizontalGroup:new{
-        thumb,
+    local box_w = self:selecting() and self:boxRoom() or 0
+    local text_w = L.list_w - L.thumb_w - L.col_gap - box_w
+    local row = HorizontalGroup:new{
+        CenterContainer:new{
+            dimen = Geom:new{ w = L.thumb_w, h = L.row_h },
+            Rounded.cover(item.file, L.thumb_w, L.thumb_h, { fill = true }),
+        },
         HorizontalSpan:new{ width = L.col_gap },
         LeftContainer:new{
-            dimen = Geom:new{ w = L.text_w, h = L.row_h },
-            middle,
-        },
-        HorizontalSpan:new{ width = L.col_gap },
-        RightContainer:new{
-            dimen = Geom:new{ w = L.right_w, h = L.row_h },
-            dots,
+            dimen = Geom:new{ w = text_w, h = L.row_h },
+            L.row_look == "rows" and self:usualText(item, text_w) or self:styledText(item, text_w),
         },
     }
+    if box_w > 0 then
+        row[#row + 1] = RightContainer:new{ dimen = Geom:new{ w = box_w, h = L.row_h }, self:selectBox(item.file) }
+    end
+    return row
 end
 
 -- How much of an author, a series, a collection or a genre was read, or nil to tell only how many books
@@ -2195,79 +2099,56 @@ function LuminaMyBooks:progressOf(group)
     return GroupProgress.of(group.books, self.tab == "series")
 end
 
--- One author / series / collection row, the same for all three, as on the
--- e-reader's series list: the first book's cover (with a small stack of edges
--- above it when there is more than one book), the name and, right under it,
--- the book count (as in a folder's row). A series row also shows its author under the name. Exactly as
--- tall as rowSize() says.
-function LuminaMyBooks:buildSeriesRow(group)
+-- The row of an author, a series, a collection, a genre or a folder, as on Home: its picture, its name, the author of a
+-- series, how much of it was read, and an arrow at the right. item: what was pinned (or not). o: name; icon, what it has when
+-- there is no cover; mark, the icon of a genre; author; files, its books, and total, how many there are; progress. Exactly
+-- as tall as rowSize() says, and as wide as the list (rows sized by their text made the list narrower on a page with one of
+-- them).
+function LuminaMyBooks:buildCardRow(item, o)
     local L = self.L
     local _n, _slot, row_h = self:rowSize()
-    local first = group.books[1]
-
-    -- The picture, no wider than a cover (see group_card.lua).
-    local box_w = math.floor(L.thumb_h / COVER_RATIO)
-    local thumb = GroupCard.build(group.name, #group.books, firstFiles(group.books), box_w, L.thumb_h,
-        { icon = GroupCard.icon(self.tab, group.name), mosaic = self.tab ~= "collections", compact = true, above = true })
-
-    -- Authors of a series: the first book's, which the others share in
-    -- almost every series. (An author's or a collection's row has no such line.)
-    local authors = self.tab == "series" and first and first.authors or nil
-    -- The arrow at the end of the row takes its own room.
-    local pinned = self:isPinned(group)
+    local pinned = self:isPinned(item)
     local arrow_w = Screen:scaleBySize(36) + PinMark.room(pinned)
-    local text_w = L.list_w - L.thumb_w - L.col_gap - arrow_w
-    local function authorLine(w)
-        return TextWidget:new{ text = authors, face = LuminaWidgets.secondaryFace(14), max_width = w }
-    end
-    local progress, top, mark = self:progressOf(group), nil, GroupCard.mark(self.tab, group.name)
+    -- (over the picture there are its sheets. In a list it is the one of Home, never the mosaic of "auto", which is too small
+    -- there: see LuminaPrefs.groupLook)
+    local pic_h = L.thumb_h - (L.row_look == "rows" and 2 * Screen:scaleBySize(4) or 0)
+    local pic_w, thumb_w = math.floor(pic_h / COVER_RATIO), L.thumb_w
+    if self:showsGroups() then pic_w, thumb_w = GroupCard.thumbWidth(pic_w, pic_h), GroupCard.thumbWidth(thumb_w, pic_h) end
+    local pic = GroupCard.build(o.name, o.total, o.files, pic_w, pic_h, { icon = o.icon, compact = true, above = true })
+    o.w, o.h = L.list_w - thumb_w - L.col_gap - arrow_w, self:rowTextHeight()
+    local text
     if L.row_look == "rows" then
-        top = VerticalGroup:new{
-            align = "left",
-            GroupCard.named(mark, 18, text_w, function(w)
-                return TextWidget:new{ text = group.name, face = LuminaWidgets.face(17), max_width = w }
-            end),
-        }
-        if authors then
-            top[#top + 1] = VerticalSpan:new{ width = Screen:scaleBySize(4) }
-            top[#top + 1] = authorLine(text_w)
-        end
-        -- how much of it was read (or how many books it has) goes right under the
-        -- name (and the author), the whole block centred in the row, exactly as in
-        -- a folder's row
-        top[#top + 1] = VerticalSpan:new{ width = Screen:scaleBySize(4) }
-        top[#top + 1] = GroupProgress.line(progress, #group.books, text_w)
+        text = UsualRow.group(o)
     else
-        local files = {}
-        for i, b in ipairs(group.books) do files[i] = b.file end
-        top = BookRow.group(L.row_look, { w = text_w, h = self:rowTextHeight(), name = group.name, mark = mark, files = files,
-            progress = progress, author = authors and authorLine or nil })
+        local author = o.author
+        o.author = author and function(w)
+            return TextWidget:new{ text = author, face = LuminaWidgets.secondaryFace(14), fgcolor = Blitbuffer.Color8(0x55), max_width = w }
+        end or nil
+        text = BookRow.group(L.row_look, o)
     end
-
-    -- Exactly the list's width: rows sized by their text made the list
-    -- narrower on a page with a single series (no separator lines to set
-    -- the width).
     return LuminaWidgets.fixed(L.list_w, row_h, HorizontalGroup:new{
-        CenterContainer:new{ dimen = Geom:new{ w = L.thumb_w, h = row_h }, thumb },
+        LeftContainer:new{ dimen = Geom:new{ w = thumb_w, h = row_h }, pic },
         HorizontalSpan:new{ width = L.col_gap },
-        LeftContainer:new{
-            dimen = Geom:new{ w = text_w, h = row_h },
-            top,
-        },
+        LeftContainer:new{ dimen = Geom:new{ w = o.w, h = row_h }, text },
         RightContainer:new{
             dimen = Geom:new{ w = arrow_w, h = row_h },
-            PinMark.beside(OptionSheet.iconWidget("chevron-right", Screen:scaleBySize(18), Blitbuffer.Color8(0x55)), pinned),
+            PinMark.beside(OptionSheet.iconWidget("chevron-right", Screen:scaleBySize(16), Blitbuffer.Color8(0x55)), pinned),
         },
     })
 end
 
 function LuminaMyBooks:buildGroupRow(group)
-    -- Authors, Series and Collections share one look.
-    return self:buildSeriesRow(group)
+    local files, first = {}, group.books[1]
+    for i, b in ipairs(group.books) do files[i] = b.file end
+    return self:buildCardRow(group, {
+        name = group.name, icon = GroupCard.icon(self.tab, group.name), mark = GroupCard.mark(self.tab, group.name),
+        files = files, total = #files,
+        progress = self:progressOf(group), author = self.tab == "series" and first and first.authors or nil,
+    })
 end
 
 -- A row of the Names view: the name of the book, author, series, collection, genre
--- or folder, cut with "..." when it is too long. A folder's is in bold, to tell it
+-- or folder, cut with "..." when it is too long (the title of a book, before its number). A folder's is in bold, to tell it
 -- from the books beside it. In selection mode a book also has its box.
 function LuminaMyBooks:buildNameRow(item)
     local L = self.L
@@ -2275,11 +2156,10 @@ function LuminaMyBooks:buildNameRow(item)
     local text_w = L.list_w
     local row = OverlapGroup:new{ dimen = Geom:new{ w = L.list_w, h = L.nrow_h } }
     if is_book and self:selecting() then
-        text_w = text_w - L.right_w - L.col_gap
+        text_w = text_w - self:boxRoom()
         row[1] = RightContainer:new{
             dimen = Geom:new{ w = L.list_w, h = L.nrow_h },
-            OptionSheet.iconWidget(Clipboard.isSelected(item.file) and "square-dot" or "square",
-                Screen:scaleBySize(26), Blitbuffer.COLOR_BLACK),
+            self:selectBox(item.file),
         }
     elseif self:isPinned(item) then
         text_w = text_w - PinMark.room(true)
@@ -2288,11 +2168,9 @@ function LuminaMyBooks:buildNameRow(item)
     row[#row + 1] = LeftContainer:new{
         dimen = Geom:new{ w = L.list_w, h = L.nrow_h },
         GroupCard.named(item.books and GroupCard.mark(self.tab, item.name), 19, text_w, function(w)
-            return TextWidget:new{
-                text = item.name or item.title or "",
-                face = is_book and LuminaWidgets.titleFace(17) or LuminaWidgets.face(17),
-                bold = item.is_dir or nil, max_width = w,
-            }
+            local face, text = is_book and LuminaWidgets.titleFace(17) or LuminaWidgets.face(17), item.name or item.title or ""
+            if is_book then text = VolumeTitle.line(text, face, w) end
+            return TextWidget:new{ text = text, face = face, bold = item.is_dir or nil, max_width = w }
         end),
     }
     return row
@@ -2369,8 +2247,7 @@ function LuminaMyBooks:buildList()
         used = used + slot_h - L.line_h
         -- Nothing under the last row of the page.
         if i < count then
-            -- A light grey rule under every row (books too: with the "…" and
-            -- the file type at the right, the rows need telling apart).
+            -- A light grey rule under every row.
             list[#list + 1] = LineWidget:new{
                 dimen = Geom:new{ w = L.list_w, h = L.line_h },
                 background = self.striped and Blitbuffer.COLOR_WHITE or Blitbuffer.COLOR_LIGHT_GRAY,
@@ -2718,16 +2595,6 @@ function LuminaMyBooks:onListTap(pos)
     elseif self:selecting() and item.file then
         -- Selection mode: a tap on a book ticks it (a folder still opens).
         self:toggleSelect(item.file)
-    elseif not self:isNames() and pos.x >= L.list_x + L.list_w - L.dots_w then
-        -- (Names has no "...": there a hold opens the menu)
-        -- The book menu, pointing right at the "..." (see buildBookRow). Inside a
-        -- collection it also has "Remove from collection".
-        local dots_h = Screen:scaleBySize(20)
-        local dy = item.dots_y or math.floor(slot_h / 2)
-        self:openBookMenu(item.file, Geom:new{
-            x = L.list_x + L.list_w - L.dots_w, y = L.y_list + (i - 1) * slot_h + dy - math.floor(dots_h / 2),
-            w = L.dots_w, h = dots_h,
-        }, nil, item)
     else
         LuminaReader.tapOpen(self, item.file)
     end
@@ -2752,46 +2619,10 @@ end
 
 -- Files tab ------------------------------------------------------------
 
--- A folder row: its picture, its name and how much of it was read, as in the row of a series.
+-- A folder row, as the one of a series.
 function LuminaMyBooks:buildFolderRow(item)
-    local L = self.L
-    local _n, _slot, row_h = self:rowSize()
-    -- the folders' card with the folder icon in its header in the name's
-    -- place (the text beside has the name and the count)
     local info = self:folderInfo(item.path)
-    local thumb = GroupCard.build(item.name, info.count, info.files, L.thumb_w, L.thumb_h,
-        { compact = true, above = true })
-    local pinned = self:isPinned(item)
-    local arrow_w = L.chevron + PinMark.room(pinned)
-    local text_w = L.list_w - L.thumb_w - 3 * L.col_gap - arrow_w
-    local text
-    if L.row_look == "rows" then
-        text = VerticalGroup:new{
-            align = "left",
-            TextWidget:new{ text = item.name, face = LuminaWidgets.face(17), max_width = text_w },
-            VerticalSpan:new{ width = Screen:scaleBySize(4) },
-            GroupProgress.line(info.progress, info.count, text_w),
-        }
-    else
-        text = BookRow.group(L.row_look, { w = text_w, h = self:rowTextHeight(), name = item.name,
-            files = info.files, total = info.count, progress = info.progress })
-    end
-    return HorizontalGroup:new{
-        CenterContainer:new{
-            dimen = Geom:new{ w = L.thumb_w, h = row_h },
-            thumb,
-        },
-        HorizontalSpan:new{ width = L.col_gap },
-        LeftContainer:new{
-            dimen = Geom:new{ w = text_w, h = row_h },
-            text,
-        },
-        HorizontalSpan:new{ width = L.col_gap },
-        CenterContainer:new{
-            dimen = Geom:new{ w = arrow_w, h = row_h },
-            PinMark.beside(LuminaWidgets.icon("chevron.right", L.chevron), pinned),
-        },
-    }
+    return self:buildCardRow(item, { name = item.name, files = info.files, total = info.count, progress = info.progress })
 end
 
 function LuminaMyBooks:showTab(id)

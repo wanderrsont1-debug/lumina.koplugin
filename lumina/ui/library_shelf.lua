@@ -2398,8 +2398,8 @@ function LibraryShelf:aboutBooks(placed)
 end
 
 -- List: the cover on the left and its text beside it (see usual_row.lua for the usual rows, book_row.lua for the others).
--- Cards (folders, series, authors, collections) put their card (folder_card.lua) where the cover goes and show the name and
--- how many books they hold. Grey lines separate the folder rows only.
+-- Cards (folders, series, authors, collections) put their picture where the cover goes and show the name and how much of them
+-- was read. A grey line goes under every row, as in the Library: the rows of the two are the same.
 -- look: "rows", or the dense and the roomy ones (see book_row.lua), which are for the lists that have books.
 -- piece: only some rows, that go somewhere on a page (see recent_parts.lua), all of them: { width, row_h }.
 -- fill: few rows share the height of the page. "all": also when they have to be a little lower than usual to be on one page;
@@ -2448,11 +2448,13 @@ function LibraryShelf:buildList(entries, avail, look, piece, fill)
     local row_h    = thumb_h + 2 * margin
     local text_gap = math.floor(thumb_h * 0.15)
     local compact  = thumb_h < min_thumb   -- the title does not get a second line
-    local only_books = true
-    for _i, e in ipairs(entries) do if e.kind ~= "book" then only_books = false break end end
-    if look == "rows" and only_books then
-        -- (with no cards to be level with, the covers are larger and start at the edge)
-        margin   = math.max(U(2), math.floor(row_h * 0.026))
+    local has_cards, has_tiles, has_books = false, false, false
+    for _i, e in ipairs(entries) do
+        if e.kind == "card" then has_cards = true elseif e.kind == "tile" then has_tiles = true else has_books = true end
+    end
+    if look == "rows" and not has_tiles then
+        -- (the covers are larger than the tiles of the actions, and start at the edge. Over a card there are its sheets)
+        margin   = math.max(U(2), math.floor(row_h * 0.026)) + (has_cards and U(4) or 0)
         thumb_h  = row_h - 2 * margin
         book_w   = math.floor(thumb_h / COVER_RATIO)
         col_w    = book_w
@@ -2463,11 +2465,12 @@ function LibraryShelf:buildList(entries, avail, look, piece, fill)
         row_h = piece and piece.row_h or few or math.floor((avail + line_h) / rows) - line_h
         margin = BookRow.pad(look)
         thumb_h = row_h - 2 * margin
-        book_w = math.floor(thumb_h * 0.72)
+        book_w = math.floor(thumb_h / COVER_RATIO)
         col_w = book_w
         text_gap = U(16)
         compact = look == "dense"
     end
+    if has_cards and not has_books then col_w = GroupCard.thumbWidth(col_w, thumb_h) end
     local text_w   = body_w - col_w - text_gap
     local arrow_w  = U(36)                       -- room for the arrow on folder rows
     local card_text_w = text_w - arrow_w
@@ -2540,21 +2543,14 @@ function LibraryShelf:buildList(entries, avail, look, piece, fill)
         local thumb, texts, thumb_box
         if e.kind == "card" then
             local count = #e.data.files
-            thumb = GroupCard.build(e.data.name, count, e.data.files,
-                GroupCard.thumbWidth(math.floor(thumb_h / COVER_RATIO), col_w), thumb_h,
+            thumb = GroupCard.build(e.data.name, count, e.data.files, col_w, thumb_h,
                 { icon = cardIcon(e.data, self.tab), compact = true, above = true })
             local name, progress = shownName(e.data.name, self.tab), cardProgress(e.data, self.tab)
             local mark = GroupCard.mark(self.tab, e.data.name)
+            local author = self.tab == "series" and e.data.files[1] and readMeta(e.data.files[1]).authors[1] or nil
             if look == "rows" then
-                texts = VerticalGroup:new{
-                    align = "left",
-                    GroupCard.named(mark, 18, card_text_w, function(w) return titleWidget(name, w) end,
-                        0.85 * tline_h),
-                    VerticalSpan:new{ width = gap },
-                    GroupProgress.line(progress, count, card_text_w),
-                }
+                texts = UsualRow.group{ w = card_text_w, h = thumb_h, name = name, mark = mark, author = author, progress = progress, total = count }
             else
-                local author = self.tab == "series" and readMeta(e.data.files[1]).authors[1]
                 texts = BookRow.group(look, {
                     w = card_text_w, h = thumb_h, name = name, mark = mark, files = e.data.files, progress = progress,
                     author = author and function(w) return grey(author, 14, w, true) end or nil,
@@ -2652,7 +2648,11 @@ function LibraryShelf:buildList(entries, avail, look, piece, fill)
             else
                 texts = BookRow.text(look, {
                     w = tw_text, h = thumb_h, title = m.title, file = file, state = status,
-                    author = function(w) return author and grey(author, 14, w, true) end,
+                    author = function(w)
+                        if not (author or m.series) then return nil end
+                        return UsualRow.authorLine({ author = author, series = m.series and shownName(m.series, "series"),
+                            series_index = m.series_index, soft = true }, w)
+                    end,
                 })
             end
             -- A single book is narrower than the column: centre it in the
@@ -2691,18 +2691,19 @@ function LibraryShelf:buildList(entries, avail, look, piece, fill)
                 line = HorizontalGroup:new{ align = "top", waiting, HorizontalSpan:new{ width = col_gap }, row }
                 waiting = nil
             end
+            -- A grey line under every row, but not between the tiles of the actions, nor under the last row of a piece: what
+            -- comes next there is a name. (The last row of a page makes room for its line, and so does every row of a piece,
+            -- so their height stays the same.)
+            local last = pl.slot_i == count_on_page
+            local lined = e.kind ~= "tile" and not (piece and last)
+            local inside = lined and (piece or last)
             out[#out + 1] = VerticalSpan:new{ width = margin }
             out[#out + 1] = line
-            -- (the last row makes room for the line under it, so the page keeps its height)
-            local last_card = e.kind == "card" and pl.slot_i == count_on_page
-            out[#out + 1] = VerticalSpan:new{ width = last_card and math.max(0, margin - line_h) or margin }
+            out[#out + 1] = VerticalSpan:new{ width = inside and math.max(0, margin - line_h) or margin }
             y_acc = y_acc + row_h
-            -- A grey line under every folder row (to set folders apart from each
-            -- other and from the books that follow), the last of the page included;
-            -- never between two books.
-            if e.kind == "card" then
+            if lined then
                 out[#out + 1] = Rule:new{ width = body_w, height = line_h }
-                y_acc = y_acc + line_h
+                if not inside then y_acc = y_acc + line_h end
             end
         end
     end

@@ -1,15 +1,21 @@
 -- lumina/ui/usual_row.lua — Lumina
 -- The text of a book in the usual lists ("Normal"), on Home and in the Library: the title, the author, the series and how long
 -- the book is with when it was opened, one under the other; and at the right, on its own, how the book is: a large percentage
--- with its bar and the time left, or about how long it takes when it was not begun. (The dense and the roomy rows are in
--- book_row.lua.)
+-- with its bar and the time left, or about how long it takes when it was not begun. Beside the index of the folders, where the
+-- row is narrow, that goes in one line under the text, so the title has the whole width. (The dense and the roomy rows are
+-- in book_row.lua.)
 --
 --   UsualRow.fill(entries, books)   works out what the text of these list entries needs (see data/mybooks.lua). books: a
 --                                   function that gives the whole library, for the pace of the reader
 --   UsualRow.facts(entry, begun)    { "300 pages", "opened today" }, the ones that are known
 --   UsualRow.build(o)               the widget, o.w x o.h. o: title; author, series, series_index (or nil); facts; state
 --                                   { pct, done, onhold, next } (or nil: not begun); left, the seconds to its end; time, the
---                                   seconds it takes; note, a few words in the place of the time
+--                                   seconds it takes; note, a few words in the place of the time; beside: is it beside the
+--                                   index?
+--   UsualRow.authorLine(o, w, first)   the author and the series on one line. o: author, series, series_index, soft (grey).
+--                                   first: "author" or "series", the only one to tell when there is no room for both
+--   UsualRow.group(o)               the text of an author, a series, a folder..., o.w x o.h. o: name; mark, the icon of a
+--                                   genre; author, of a series; progress and total (see GroupProgress.line)
 --
 -- What does not fit in a low row goes, the least important first: the series shares the line of the author, the title has one
 -- line, and then the pages.
@@ -17,16 +23,23 @@
 local Blitbuffer      = require("ffi/blitbuffer")
 local Device          = require("device")
 local FrameContainer  = require("ui/widget/container/framecontainer")
+local Geom            = require("ui/geometry")
 local HorizontalGroup = require("ui/widget/horizontalgroup")
-local TextBoxWidget   = require("ui/widget/textboxwidget")
+local HorizontalSpan  = require("ui/widget/horizontalspan")
+local LeftContainer   = require("ui/widget/container/leftcontainer")
 local TextWidget      = require("ui/widget/textwidget")
+local VerticalGroup   = require("ui/widget/verticalgroup")
+local VerticalSpan    = require("ui/widget/verticalspan")
 local _               = require("lumina.i18n")
 local BookState       = require("lumina.ui.book_state")
 local Canvas          = require("lumina.ui.canvas")
+local GroupCard       = require("lumina.ui.group_card")
+local GroupProgress   = require("lumina.ui.group_progress")
 local LuminaDates     = require("lumina.data.dates")
 local LuminaWidgets   = require("lumina.ui.widgets")
 local Pictures        = require("lumina.ui.pictures")
 local ReadingTime     = require("lumina.data.reading_time")
+local VolumeTitle     = require("lumina.ui.volume_title")
 
 local Screen = Device.screen
 local floor, ceil, max, min = math.floor, math.ceil, math.max, math.min
@@ -144,15 +157,54 @@ local function column(o, w, most)
     return out
 end
 
+-- The same in one line, at most `w` wide: it goes under the text, beside the index. What does not fit is left out, the last
+-- first. nil: nothing to tell.
+local function stateLine(o, w)
+    local row, used = HorizontalGroup:new{ align = "center" }, 0
+    local function add(widget, gap)
+        if not widget then return end
+        gap = #row > 0 and gap or 0
+        local wide = widget:getSize().w
+        if #row > 0 and used + gap + wide > w then widget:free() return end
+        if gap > 0 then row[#row + 1] = HorizontalSpan:new{ width = gap } end
+        row[#row + 1] = widget
+        used = used + gap + wide
+    end
+    local function figure(str) return text(str, LuminaWidgets.face(13), { bold = true }) end
+    local function small(str) return str and text(str, LuminaWidgets.secondaryFace(13), { soft = true }) end
+    local st = o.state
+    local pct = st and st.pct and st.pct > 0 and st.pct or nil
+    local reading = pct and not (st.done or st.onhold)
+    local under = o.note or reading and o.left and string.format(_("%s left"), ReadingTime.text(o.left)) or nil
+    local time = ReadingTime.text(o.time)
+    if not (st and (pct or st.done or st.onhold or st.next)) then
+        add(time and figure(time))
+        add(small(o.note or time and _("to read") or nil), U(5))
+    elseif not BookState.usual() then
+        add(BookState.widget({ pct = pct or 0, done = st.done, onhold = st.onhold, next = st.next }, w))
+        add(small(under), U(8))
+    else
+        if st.done then add(tag(_("Read"))) elseif st.onhold then add(tag(_("On hold"))) elseif st.next then add(tag(_("Up next"))) end
+        if reading and not st.next then add(Bar:new{ w = U(54), h = max(3, U(5)), pct = pct }) end
+        if st.next then add(time and figure(time), U(8)) elseif pct and not st.done then add(figure(floor(pct * 100 + 0.5) .. "%"), U(8)) end
+        add(small(under), U(8))
+    end
+    return #row > 0 and row or nil
+end
+
 -- The author and the series on one line: when there is no room for both, their names are cut and the number stays. With very
--- little room, only the author.
-local function both(o, face, w)
+-- little room, only the author. first: see UsualRow.authorLine.
+local function both(o, face, w, first)
     local function piece(str, room) return text(str, face, { w = room, soft = o.soft }) end
     if not o.series then return piece(o.author, w) end
-    local number = o.number or ""
+    local number = o.series_index and " \u{00B7} " .. ("%g"):format(o.series_index) or ""
     local whole = piece((o.author and o.author .. DOT or "") .. o.series .. number)
     if whole:getSize().w <= w then return whole end
     whole:free()
+    if first and o.author then
+        if first == "author" then return piece(o.author, w) end
+        return both({ series = o.series, series_index = o.series_index, soft = o.soft }, face, w)
+    end
     local last = number ~= "" and piece(number) or nil
     local rest = w - (last and last:getSize().w or 0)
     local author, dot
@@ -171,6 +223,8 @@ local function both(o, face, w)
     return piece(o.author or o.series, w)
 end
 
+function UsualRow.authorLine(o, w, first) return both(o, LuminaWidgets.secondaryFace(14), w, first) end
+
 -- The ones that fit, the last one first: it is what changes.
 local function factsLine(facts, face, w)
     local tries = { table.concat(facts, DOT), facts[#facts] }
@@ -181,6 +235,7 @@ local function factsLine(facts, face, w)
     end
 end
 
+local UNDER = 260       -- dp: with less than this beside the index, how the book is goes under the text
 local NARROW = 170      -- dp: with less than this for the text (beside the index of the folders), a long title gets up to three lines
 local LONG = { { 3, "both" }, { 2, "both" } }
 local PLANS = {      -- how many lines the title may have, and what goes under it: the first one that fits
@@ -188,10 +243,29 @@ local PLANS = {      -- how many lines the title may have, and what goes under i
     { 1, "both" }, { 1, "author" }, { 1 },
 }
 
+-- The letters of a title, `w` wide: smaller when a word would be broken in two.
+local function titleFace(title, w)
+    local face
+    for _i, size in ipairs({ 18, 16, 14 }) do
+        face = LuminaWidgets.titleFace(size)
+        local wide = 0
+        for word in title:gmatch("%S+") do
+            if #word > 7 then      -- (a shorter one always fits)
+                local t = text(word, face, { bold = true })
+                wide = max(wide, t:getSize().w)
+                t:free()
+            end
+        end
+        if wide <= w then break end
+    end
+    return face
+end
+
 function UsualRow.build(o)
     local page = Canvas.of(o.w, o.h)
+    local narrow = o.beside and o.w < U(UNDER)
     -- the right
-    local parts = column(o, min(U(COLUMN), floor(o.w * 0.3)), min(U(COLUMN), floor(o.w * 0.36)))
+    local parts = narrow and {} or column(o, min(U(COLUMN), floor(o.w * 0.3)), min(U(COLUMN), floor(o.w * 0.36)))
     local right, tall = 0, 0
     for _i, p in ipairs(parts) do
         local s = p[1]:getSize()
@@ -210,19 +284,21 @@ function UsualRow.build(o)
     end
     -- the text
     local w = right > 0 and o.w - right - U(16) or o.w
-    local n = o.series_index
-    o.number = n and (" \u{00B7} " .. ("%g"):format(n)) or nil
-    local title_face, main, second = LuminaWidgets.titleFace(18), LuminaWidgets.secondaryFace(14), LuminaWidgets.secondaryFace(13)
+    local title_face, main, second = titleFace(o.title, w), LuminaWidgets.secondaryFace(14), LuminaWidgets.secondaryFace(13)
     local titles = {}
     local function title(lines)
-        titles[lines] = titles[lines] or TextBoxWidget:new{
-            text = o.title, face = title_face, bold = true, width = w, alignment = "left", line_height = 0.1,
-            bgcolor = Blitbuffer.Color8(Pictures.paper()),
-            height = lines * ceil(1.1 * title_face.size) + 1, height_adjust = true, height_overflow_show_ellipsis = true,
-        }
+        titles[lines] = titles[lines] or VolumeTitle.box(o.title, title_face, w, lines)
         return titles[lines]
     end
-    local has = { author = o.author, series = o.series, both = o.author or o.series, facts = o.facts and o.facts[1] }
+    local foot, room = narrow and stateLine(o, w) or nil, o.h
+    if foot then
+        room = o.h - foot:getSize().h - U(5)
+        if title(1):getSize().h > room then      -- (a very low row: only the title)
+            foot:free()
+            foot, room = nil, o.h
+        end
+    end
+    local has = { author = o.author, series = o.series, both = o.author or o.series, facts = not narrow and o.facts and o.facts[1] }
     local line = { author = Canvas.lineHeight(main), series = Canvas.lineHeight(second) }
     line.both, line.facts = line.author, line.series
     local function heightOf(plan)
@@ -231,21 +307,21 @@ function UsualRow.build(o)
         return h
     end
     local chosen, used
-    if w < U(NARROW) then
+    if narrow or w < U(NARROW) then
         for _i, plan in ipairs(LONG) do
-            if not chosen and title(plan[1]):getSize().h > title(plan[1] - 1):getSize().h and heightOf(plan) <= o.h then chosen = plan end
+            if not chosen and title(plan[1]):getSize().h > title(plan[1] - 1):getSize().h and heightOf(plan) <= room then chosen = plan end
         end
         -- (with room for the pages too, the first plan that fits has all of it)
-        if chosen == LONG[2] and heightOf(PLANS[2]) <= o.h then chosen = PLANS[2] end
+        if chosen == LONG[2] and heightOf(PLANS[2]) <= room then chosen = PLANS[2] end
         used = chosen and heightOf(chosen)
     end
     for i, plan in ipairs(PLANS) do
         if chosen then break end
         used = heightOf(plan)
-        if used <= o.h or i == #PLANS then chosen = plan end
+        if used <= room or i == #PLANS then chosen = plan end
     end
     for lines, t in pairs(titles) do if lines ~= chosen[1] then t:free() end end
-    y = max(0, floor((o.h - used) / 2))
+    y = max(0, floor((room - used) / 2))
     local _w, h = page:put(title(chosen[1]), 0, y - U(1))
     y = y + h
     for k = 2, #chosen do
@@ -254,13 +330,36 @@ function UsualRow.build(o)
             local widget
             if what == "both" then widget = both(o, main, w)
             elseif what == "author" then widget = text(o.author, main, { w = w })
-            elseif what == "series" then widget = both({ series = o.series, number = o.number, soft = true }, second, w)
+            elseif what == "series" then widget = both({ series = o.series, series_index = o.series_index, soft = true }, second, w)
             else widget = factsLine(o.facts, second, w) end
             page:put(widget, 0, y + U(1))
             y = y + line[what] + U(1)
         end
     end
+    if foot then page:put(foot, 0, y + U(5)) end
     return page
+end
+
+-- What a low row does without, one after the other: the second line of the name, the air between the lines, the author.
+local GROUPS = { { lines = 2, gap = 4, author = true }, { lines = 1, gap = 4, author = true }, { lines = 1, gap = 0, author = true }, { lines = 1, gap = 2 } }
+
+function UsualRow.group(o)
+    local face = LuminaWidgets.titleFace(17)
+    local block
+    for i, plan in ipairs(GROUPS) do
+        block = VerticalGroup:new{ align = "left", GroupCard.named(o.mark, 18, o.w, function(w)
+            return VolumeTitle.box(o.name, face, w, plan.lines)
+        end, 1.1 * face.size) }
+        local function add(widget)
+            block[#block + 1] = VerticalSpan:new{ width = U(plan.gap) }
+            block[#block + 1] = widget
+        end
+        if o.author and plan.author then add(text(o.author, LuminaWidgets.secondaryFace(14), { w = o.w, soft = true })) end
+        add(GroupProgress.line(o.progress, o.total, o.w))
+        if i == #GROUPS or block:getSize().h <= o.h then break end
+        block:free()
+    end
+    return LeftContainer:new{ dimen = Geom:new{ w = o.w, h = o.h }, block }
 end
 
 return UsualRow

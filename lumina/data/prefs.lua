@@ -368,7 +368,7 @@ function LuminaPrefs.coversSignature()
 end
 
 -- The picture of the groups, one of CHOICES.group_look but never "auto", which is a card everywhere except where the
--- Library has always had its mosaic (`mosaic`: its authors, series and genres).
+-- Library has always had its mosaic (`mosaic`: its authors, series and genres, in the grid; in a list it is too small).
 function LuminaPrefs.groupLook(mosaic)
     local look = LuminaPrefs.choice("group_look")
     if look == "auto" then return mosaic and "mosaic" or "sheets" end
