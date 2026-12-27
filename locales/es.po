@@ -2188,12 +2188,6 @@ msgstr "%d día"
 msgid "%d days"
 msgstr "%d días"
 
-msgid "Last 30 days"
-msgstr "Últimos 30 días"
-
-msgid "Last 12 months"
-msgstr "Últimos 12 meses"
-
 msgid "vs the previous 7 days"
 msgstr "frente a los 7 días anteriores"
 
@@ -2211,9 +2205,6 @@ msgstr "Días de lectura"
 
 msgid "Reading time"
 msgstr "Tiempo de lectura"
-
-msgid "%s / month"
-msgstr "%s / mes"
 
 msgid "%s / day"
 msgstr "%s / día"
@@ -2269,38 +2260,8 @@ msgstr "%d página"
 msgid "%d pages"
 msgstr "%d páginas"
 
-msgid "At %s"
-msgstr "A las %s"
-
-msgid "Early bird"
-msgstr "Madrugador"
-
 msgid "Morning reader"
 msgstr "Lector matutino"
-
-msgid "Afternoon reader"
-msgstr "Lector de tarde"
-
-msgid "Evening reader"
-msgstr "Lector del atardecer"
-
-msgid "Night owl"
-msgstr "Lector nocturno"
-
-msgid "Favorite day"
-msgstr "Día favorito"
-
-msgid "Top authors"
-msgstr "Autores favoritos"
-
-msgid "No authors yet"
-msgstr "Todavía no hay autores"
-
-msgid "Most reading at %s"
-msgstr "Más lectura a las %s"
-
-msgid "%d%% of your reading"
-msgstr "%d%% de tu lectura"
 
 msgid "Lumina: Statistics"
 msgstr "Lumina: Estadísticas"
@@ -2390,43 +2351,14 @@ msgstr "Meta"
 msgid "Streak"
 msgstr "Racha"
 
-msgid "Days"
-msgstr "Días"
-
 msgid "Best day"
 msgstr "Mejor día"
-
-#, c-format
-msgid "Best · %s"
-msgstr "Mejor · %s"
-
-msgid "Best streak"
-msgstr "Mejor racha"
-
-msgid "Books read"
-msgstr "Libros leídos"
-
-msgid "Future month."
-msgstr "Mes futuro."
 
 msgid "No reading in this month."
 msgstr "Sin lecturas en este mes."
 
-msgid "No reading in this year yet."
-msgstr "Aún no hay lecturas en este año."
-
 msgid "No reading on this day."
 msgstr "Sin lecturas en este día."
-
-#, c-format
-msgid "%s · Most read"
-msgstr "%s · Más leídos"
-
-msgid "Tap again for month total"
-msgstr "Toca de nuevo para el total del mes"
-
-msgid "Total time"
-msgstr "Tiempo total"
 
 msgid "vs last year"
 msgstr "respecto al año pasado"
@@ -3720,3 +3652,78 @@ msgstr "Eliminar el libro"
 
 msgid "Delete the %d books"
 msgstr "Eliminar los %d libros"
+
+msgid "Per day"
+msgstr "Por día"
+
+msgid "Days with reading"
+msgstr "Días con lectura"
+
+msgid "Best: %s, %s"
+msgstr "Mejor: %s, %s"
+
+msgid "%d of %d days"
+msgstr "%d de %d días"
+
+msgid "Pace"
+msgstr "Ritmo"
+
+msgid "%d pages / h"
+msgstr "%d páginas / h"
+
+msgid "day %d"
+msgstr "día %d"
+
+msgid "Read a little"
+msgstr "Leíste un poco"
+
+msgid "Hours per month"
+msgstr "Horas por mes"
+
+msgid "%d finished"
+msgstr "%d leídos"
+
+msgid "All your reading"
+msgstr "Toda tu lectura"
+
+msgid "%B %Y"
+msgstr "%B de %Y"
+
+msgid "Your library"
+msgstr "Tu biblioteca"
+
+msgid "In the week"
+msgstr "En la semana"
+
+msgid "In the month"
+msgstr "En el mes"
+
+msgid "one book every %d days"
+msgstr "un libro cada %d días"
+
+msgid "one book a day"
+msgstr "un libro al día"
+
+msgid "At this pace"
+msgstr "A este ritmo"
+
+msgid "%s by the end of the year"
+msgstr "%s hasta fin de año"
+
+msgid ","
+msgstr "."
+
+msgid "Record"
+msgstr "Récord"
+
+msgid "1 finished"
+msgstr "1 leído"
+
+msgid "Your records"
+msgstr "Tus récords"
+
+msgid "Best month"
+msgstr "Mejor mes"
+
+msgid "Most books in a month"
+msgstr "Más libros en un mes"

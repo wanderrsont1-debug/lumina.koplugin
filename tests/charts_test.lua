@@ -58,6 +58,12 @@ Charts.bars(500, 200, { items = week(5, 5, 5, 5, 5, 5, 5), numbers = false })
 for _, t in ipairs(put) do assert(not (t.text and t.text:match("%d")), "no minutes when they are not wanted") end
 Charts.bars(500, 200, { items = week(0, 0, 0, 0, 0, 0, 0), goal = 1800 })
 assert(#ink.rects == 0 and #ink.discs == 7, "a week without reading")
+Charts.bars(900, 300, { items = week(20, 60, 0, 90, 600, 5, 119), unit = 3600 })
+do
+    local numbers = {}
+    for _, t in ipairs(put) do if t.text and t.text:match("%d") then numbers[#numbers + 1] = t.text end end
+    assert(table.concat(numbers, " ") == "<1 1 2 10 <1 2", "the hours of a month; under half an hour is not one")
+end
 
 -- ── The month ──
 local function month(count, read, future_from)
@@ -126,15 +132,6 @@ Charts.goalRing(200, 900, 1800)
 assert(ink.frac == 0.5, "half of it")
 Charts.goalRing(100, 0, 0)
 assert(ink.frac == 0, "no goal")
-local hours = {}
-for i = 1, 24 do hours[i] = (i * 37) % 60 end
-for _, size in ipairs({ { 900, 200 }, { 500, 112 } }) do
-    Charts.hours(size[1], size[2], { values = hours, most = 59, focus = 24 })
-    assert(#ink.lines == 23 and #ink.discs == 2)
-end
-for i = 1, 24 do hours[i] = 0 end
-Charts.hours(900, 200, { values = hours, most = 0, focus = 1 })
-assert(#ink.discs == 0, "nothing to mark")
 Charts.bar(400, 16, 0)
 assert(#ink.rects == 1, "only the track")
 Charts.bar(400, 16, 0.001)

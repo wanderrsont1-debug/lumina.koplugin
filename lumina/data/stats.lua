@@ -261,8 +261,8 @@ end
 -- touches far more rows than the reading really has. The screen needs only
 -- times for most of what it shows, and those are in `page_stat_data`, the real
 -- table underneath. So:
---   * ONE pass over that table (seconds per day and per hour of the day) gives
---     the bars, the days read, the heat grid, the streaks, the hours and the
+--   * ONE pass over that table (seconds per day) gives
+--     the bars, the days read, the heat grid, the streaks, the records and the
 --     totals of every range. Nothing else scans the whole reading.
 --   * The view is used only for the distinct pages of a range (week, month,
 --     year), never for the whole history; for "all time" the pages come from
@@ -414,13 +414,13 @@ local function timedQuery(key, label, fn)
 end
 
 -- ── The pass, kept on disk ───────────────────────────────────────────────────
--- The pass reads every row of the database (each start_time is turned into a local date and hour),
+-- The pass reads every row of the database (each start_time is turned into a local date),
 -- so it is the slowest thing the screen does, and it used to run again after every reading session
 -- (the database changes then, and what `memo` kept is dropped). The days that are over do not change,
 -- so their part is kept in a file and only the last days are read again:
 --
 --   closed  the rows with start_time < `cutoff` (midnight, KEEP_OPEN_DAYS days ago): kept in
---           lumina_stats_cache.lua as { d = days, s = the seconds of each, h = seconds in each hour }
+--           lumina_stats_cache.lua as { d = days, s = the seconds of each }
 --   open    the rows from `cutoff` on: read again on every pass (a few days, so it is cheap)
 --
 -- The file is used only while it proves to be right. It also holds `sig`: the count of the closed
@@ -439,48 +439,38 @@ end
 -- LuminaStats.refresh() (the refresh button of the screen) drops the file and writes it again.
 
 local CACHE_NAME     = "lumina_stats_cache.lua"
-local CACHE_VERSION  = 1     -- goes up when the pass changes what it keeps, so old files are ignored
+local CACHE_VERSION  = 2     -- goes up when the pass changes what it keeps, so old files are ignored
 local KEEP_OPEN_DAYS = 7     -- the days before today that are read again on every pass
 
-local function zeroHours()
-    local hours = {}
-    for h = 1, 24 do hours[h] = 0 end
-    return hours
-end
-
--- Adds the rows of the query of a pass ("d", "h", seconds) to acc = { days, secs, hours }.
+-- Adds the rows of the query of a pass ("d", seconds) to acc = { days, secs }.
 local function addRows(acc, rows)
     if not (rows and rows[1]) then return end
     for i, d in ipairs(rows[1]) do
-        local s = tonumber(rows[3] and rows[3][i]) or 0
-        local h = tonumber(rows[2] and rows[2][i])
+        local s = tonumber(rows[2] and rows[2][i]) or 0
         if acc.secs[d] == nil then
             acc.secs[d] = 0
             acc.days[#acc.days + 1] = d
         end
         acc.secs[d] = acc.secs[d] + s
-        if h and h >= 0 and h <= 23 then acc.hours[h + 1] = acc.hours[h + 1] + s end
     end
 end
 
--- The rows read for [lo, hi) (lo 0: from the very first, hi nil: up to the last), grouped by day and
--- hour. Nothing is left out between two ranges that meet, whatever start_time a row has.
+-- The rows read for [lo, hi) (lo 0: from the very first, hi nil: up to the last), grouped by day.
+-- Nothing is left out between two ranges that meet, whatever start_time a row has.
 local function groupRows(conn, tbl, lo, hi)
     local conds = {}
     if lo > 0 then conds[#conds + 1] = string.format("start_time >= %d", lo) end
     if hi then conds[#conds + 1] = string.format("start_time < %d", hi) end
     local where = #conds > 0 and (" WHERE " .. table.concat(conds, " AND ")) or ""
     return conn:exec("SELECT date(start_time, 'unixepoch', 'localtime') AS d,"
-        .. " CAST(strftime('%H', start_time, 'unixepoch', 'localtime') AS INTEGER) AS h,"
-        .. " SUM(duration) FROM " .. tbl .. where .. " GROUP BY d, h ORDER BY d;")
+        .. " SUM(duration) FROM " .. tbl .. where .. " GROUP BY d ORDER BY d;")
 end
 
 -- The pass as it was: every row of the database in one query.
 local function scanAll(conn, tbl)
-    local acc = { days = {}, secs = {}, hours = zeroHours() }
+    local acc = { days = {}, secs = {} }
     local rows = conn:exec("SELECT date(start_time, 'unixepoch', 'localtime') AS d,"
-        .. " CAST(strftime('%H', start_time, 'unixepoch', 'localtime') AS INTEGER) AS h,"
-        .. " SUM(duration) FROM " .. tbl .. " GROUP BY d, h ORDER BY d;")
+        .. " SUM(duration) FROM " .. tbl .. " GROUP BY d ORDER BY d;")
     addRows(acc, rows)
     return acc
 end
@@ -509,7 +499,7 @@ local function cachePath()
     return DataStorage:getSettingsDir() .. "/" .. CACHE_NAME
 end
 
--- The state kept in the file: { tbl, tz, cutoff, sig, days, secs, hours }, or nil when there is no
+-- The state kept in the file: { tbl, tz, cutoff, sig, days, secs }, or nil when there is no
 -- file, it cannot be read or it does not look the way it is written (nothing of it is trusted).
 local function cacheLoad()
     local t = LuminaPerf.start()
@@ -524,7 +514,7 @@ local function cacheLoad()
     local sig = saved.sig
     if type(saved.tbl) ~= "string" or type(saved.tz) ~= "string" or type(saved.cutoff) ~= "number"
         or type(sig) ~= "table" or type(saved.d) ~= "table" or type(saved.s) ~= "table"
-        or type(saved.h) ~= "table" or #saved.h ~= 24 or #saved.d ~= #saved.s then
+        or #saved.d ~= #saved.s then
         return nil
     end
     for _i, key in ipairs({ "n", "sum", "min", "max" }) do
@@ -533,7 +523,7 @@ local function cacheLoad()
     local state = {
         tbl = saved.tbl, tz = saved.tz, cutoff = saved.cutoff,
         sig = { n = sig.n, sum = sig.sum, min = sig.min, max = sig.max },
-        days = {}, secs = {}, hours = {},
+        days = {}, secs = {},
     }
     for i, d in ipairs(saved.d) do
         local s = saved.s[i]
@@ -542,10 +532,6 @@ local function cacheLoad()
         state.secs[d] = s
     end
     if #state.days ~= #saved.d then return nil end
-    for h = 1, 24 do
-        if type(saved.h[h]) ~= "number" then return nil end
-        state.hours[h] = saved.h[h]
-    end
     LuminaPerf.log("stats cache load", t, "days=%d", #state.days)
     return state
 end
@@ -556,25 +542,24 @@ local function cacheSave(state)
     local ok = pcall(function()
         local path = cachePath()
         if not path then error("no settings directory") end
-        local d, s, h = {}, {}, {}
+        local d, s = {}, {}
         for i, day in ipairs(state.days) do
             d[i] = day
             s[i] = state.secs[day]
         end
-        for i = 1, 24 do h[i] = state.hours[i] end
         local store = require("luasettings"):open(path)
         store:saveSetting("version", CACHE_VERSION)
         store:saveSetting("state", {
             tbl = state.tbl, tz = state.tz, cutoff = state.cutoff,
             sig = { n = state.sig.n, sum = state.sig.sum, min = state.sig.min, max = state.sig.max },
-            d = d, s = s, h = h,
+            d = d, s = s,
         })
         store:flush()
     end)
     LuminaPerf.log("stats cache save", t, "days=%d ok=%s", #state.days, tostring(ok))
 end
 
--- The pass with the closed days taken from the file (see above). Returns { days, secs, hours }.
+-- The pass with the closed days taken from the file (see above). Returns { days, secs }.
 local function cachedPass(conn, tbl)
     local t = LuminaPerf.start()
     local cutoff = dayStart(KEEP_OPEN_DAYS)
@@ -598,7 +583,7 @@ local function cachedPass(conn, tbl)
     kept = state
     if not state then
         state = { tbl = tbl, tz = tz, cutoff = 0, sig = { n = 0, sum = 0, min = 0, max = 0 },
-                  days = {}, secs = {}, hours = zeroHours() }
+                  days = {}, secs = {} }
     end
 
     -- the days that have just closed go into the file (once a day at most)
@@ -611,12 +596,11 @@ local function cachedPass(conn, tbl)
     end
 
     -- the answer is the closed days plus the open ones, which are not kept
-    local res = { days = {}, secs = {}, hours = {} }
+    local res = { days = {}, secs = {} }
     for i, d in ipairs(state.days) do
         res.days[i] = d
         res.secs[d] = state.secs[d]
     end
-    for h = 1, 24 do res.hours[h] = state.hours[h] end
     addRows(res, groupRows(conn, tbl, state.cutoff, nil))
 
     kept = state
@@ -629,7 +613,6 @@ end
 -- The one pass over the reading (see above):
 --   days  = the days with reading, oldest first ("2026-12-07")
 --   secs  = { [day] = seconds read that day }
---   hours = seconds read in each hour of the day, a list of 24 (index 1 is 00:00 to 00:59)
 -- nil when the database is unavailable.
 local function pass()
     local res = timedQuery("pass", "pass", function(conn)
@@ -680,12 +663,11 @@ local function finishedMd5s()
     return ok and set or nil
 end
 
--- Books finished in [from, to): the finished books whose last reading session in the statistics falls
--- in the range (KOReader keeps no date of its own for the end of a book). A book finished without any
--- session in the statistics is not counted. nil when it cannot be told.
--- Second value: those books, the one finished last first: { { md5, file, last } } (for the covers of the
--- Goals screen).
-local function finishedBooks(from, to)
+-- Every finished book with a reading session in the statistics, the one finished last first:
+-- { { md5, file, last } }. KOReader keeps no date of its own for the end of a book, so `last`, its last session, is
+-- when it was finished; a book without any session is not here. nil when it cannot be told.
+-- It goes over the whole library, so it is not for something that is drawn often.
+function LuminaStats.finished()
     local set = finishedMd5s()
     if not set then return nil end
     local res = timedQuery("lastreads:" .. dayKey(os.time()), "lastreads", function(conn)
@@ -701,16 +683,22 @@ local function finishedBooks(from, to)
         return last
     end)
     if not res then return nil end
-    local n, list = 0, {}
+    local list = {}
     for md5, file in pairs(set) do
-        local t = res.value[md5]
-        if t and t >= from and t < to then
-            n = n + 1
-            list[#list + 1] = { md5 = md5, file = file, last = t }
-        end
+        if res.value[md5] then list[#list + 1] = { md5 = md5, file = file, last = res.value[md5] } end
     end
     table.sort(list, function(a, b) return a.last > b.last end)
-    return n, list
+    return list
+end
+
+-- The ones of `list` (see LuminaStats.finished) finished in [from, to): how many, and the list of them.
+function LuminaStats.finishedIn(list, from, to)
+    if not list then return nil end
+    local out = {}
+    for _i, it in ipairs(list) do
+        if it.last >= from and it.last < to then out[#out + 1] = it end
+    end
+    return #out, out
 end
 
 -- One range of the general screen:
@@ -723,6 +711,8 @@ end
 --             days (month) or per month (year); the last one holds today. In the week each
 --             bucket also has `pages`: the pages read that day (distinct), nil until the slow
 --             query has run (the same moment as `pages` and `books` above)
+--   from, to = the first second of the range and the first one after it
+-- A year has no `pages` and no `books` here (Home asks for the year too, and does not show them): LuminaStats.yearTotals.
 function LuminaStats.general(range, wait, offset)
     local r = RANGES[range]
     if not r then return nil end
@@ -924,8 +914,9 @@ function LuminaStats.general(range, wait, offset)
         for _i, bk in ipairs(buckets) do bk.pages = day_pages[bk.key] or 0 end
     end
     local finished_n, finished_list
-    if r.kind == "cal_year" then finished_n, finished_list = finishedBooks(from, to) end
+    if r.kind == "cal_year" then finished_n, finished_list = LuminaStats.finishedIn(LuminaStats.finished(), from, to) end
     return {
+        from = from, to = to,
         seconds = seconds, prev_seconds = prev_seconds, days = ndays, buckets = buckets,
         books = books_val, pages = extra and extra.value.pages or nil,
         pending = pending or nil, first_wday = first_wday, month_ts = month_ts, elapsed_days = elapsed_days,
@@ -936,6 +927,19 @@ function LuminaStats.general(range, wait, offset)
         finished = finished_n,
         finished_books = finished_list,
     }
+end
+
+-- The distinct pages and the books read in a calendar year (`back` years ago): { pages, books }, or nil.
+function LuminaStats.yearTotals(back)
+    back = math.max(0, math.floor(back or 0))
+    local from = yearStart(back)
+    local to = (back > 0) and yearStart(back - 1) or (os.time() + 86400)
+    local res = timedQuery("year_totals:" .. back .. ":" .. dayKey(os.time()), "year totals " .. back, function(conn)
+        local rows = conn:exec("SELECT COUNT(*), COUNT(DISTINCT id_book) FROM (SELECT DISTINCT id_book, page FROM "
+            .. pagesSince(conn, from, to) .. ");")
+        return { pages = tonumber(rows and rows[1] and rows[1][1]) or 0, books = tonumber(rows and rows[2] and rows[2][1]) or 0 }
+    end)
+    return res and res.value or nil
 end
 
 -- Seconds read on each day of the last `weeks` weeks (and the days of this week so far):
@@ -949,8 +953,8 @@ function LuminaStats.heatmap(weeks)
     return { by_day = p.secs, first = dayStart(since_start + (weeks - 1) * 7) }
 end
 
--- Days in a row with reading: { current, longest } (days). The streak that is
--- running is not lost before today's first page.
+-- Days in a row with reading: { current, longest } (days), and the noon of the first and of the last day of the longest
+-- one, `from` and `to` (nil with no reading). The streak that is running is not lost before today's first page.
 function LuminaStats.streaks()
     local p = pass()
     if not p then return nil end
@@ -960,26 +964,66 @@ function LuminaStats.streaks()
         return math.floor(os.time{ year = tonumber(y), month = tonumber(m), day = tonumber(dd), hour = 12 } / 86400 + 0.5)
     end
     local longest, run, prev, last_run = 0, 0, nil, 0
-    local last_day
+    local last_day, last_of_longest
     for _i, d in ipairs(p.days) do
         local n = dayNumber(d)
         if n then
             if prev and n == prev + 1 then run = run + 1 else run = 1 end
-            if run > longest then longest = run end
+            if run > longest then longest, last_of_longest = run, d end
             prev, last_day, last_run = n, n, run
         end
     end
     local today = dayNumber(os.date("%Y-%m-%d"))
     local current = 0
     if last_day and today and (last_day == today or last_day == today - 1) then current = last_run end
-    return { current = current, longest = longest }
+    local from, to
+    if last_of_longest then
+        local y, m, d = last_of_longest:match("^(%d+)-(%d+)-(%d+)$")
+        from = os.time{ year = tonumber(y), month = tonumber(m), day = tonumber(d) - longest + 1, hour = 12 }
+        to = os.time{ year = tonumber(y), month = tonumber(m), day = tonumber(d), hour = 12 }
+    end
+    return { current = current, longest = longest, from = from, to = to }
 end
 
--- Seconds read in each hour of the day over all the reading: a list of 24
--- (index 1 is 00:00 to 00:59). nil when unavailable.
-function LuminaStats.hours()
+-- The best of all the reading:
+--   day     { ts, seconds }          the day with the most reading
+--   month   { ts, seconds }          the month with the most reading (ts: the 15th)
+--   streak  { days, from, to }       the most days in a row
+--   books   { ts, n }                the month with the most books finished; nil with none (finished: LuminaStats.finished)
+-- When two are the same the last one counts. nil with no reading.
+function LuminaStats.records(finished)
     local p = pass()
-    return p and p.hours or nil
+    if not p or #p.days == 0 then return nil end
+    local function noon(day)      -- "2026-12-07", or "2026-12" for the 15th
+        local y, m, d = day:match("^(%d+)-(%d+)-?(%d*)$")
+        return y and os.time{ year = tonumber(y), month = tonumber(m), day = tonumber(d) or 15, hour = 12 }
+    end
+    local function most(values)
+        local key
+        for k, v in pairs(values) do
+            if v > 0 and (not key or v > values[key] or v == values[key] and k > key) then key = k end
+        end
+        return key, key and values[key]
+    end
+    local months, ends = {}, {}
+    for _i, d in ipairs(p.days) do
+        local ym = d:sub(1, 7)
+        months[ym] = (months[ym] or 0) + (p.secs[d] or 0)
+    end
+    for _i, it in ipairs(finished or {}) do
+        local ym = os.date("%Y-%m", it.last)
+        ends[ym] = (ends[ym] or 0) + 1
+    end
+    local day, day_s = most(p.secs)
+    local month, month_s = most(months)
+    local with_books, n = most(ends)
+    local run = LuminaStats.streaks()
+    if not day then return nil end
+    return {
+        day = { ts = noon(day), seconds = day_s }, month = { ts = noon(month), seconds = month_s },
+        streak = { days = run.longest, from = run.from, to = run.to },
+        books = with_books and { ts = noon(with_books), n = n } or nil,
+    }
 end
 
 -- The books read the most in a range (week, month, year or all): a list of
@@ -1092,7 +1136,7 @@ function LuminaStats.weekBookPages()
 end
 
 -- Books read in each month of the selected calendar year (`year_offset` years back), keyed by "YYYY-MM":
--- { ["2026-07"] = { { title, authors, seconds }, ... } }, longest first, up to `n` per month.
+-- { ["2026-07"] = { { title, authors, md5, seconds }, ... } }, longest first, up to `n` per month.
 function LuminaStats.yearBooksByMonth(n, year_offset)
     n = math.max(1, math.floor(n or 5))
     local back = math.max(0, math.floor(year_offset or 0))
@@ -1102,7 +1146,7 @@ function LuminaStats.yearBooksByMonth(n, year_offset)
     local res = timedQuery("year_months:" .. target_year, "year months " .. target_year, function(conn)
         local rows = conn:exec(string.format(
             "SELECT strftime('%%Y-%%m', p.start_time, 'unixepoch', 'localtime') AS ym,"
-            .. " b.title, b.authors, SUM(p.duration) AS s"
+            .. " b.title, b.authors, SUM(p.duration) AS s, b.md5"
             .. " FROM %s p JOIN book b ON b.id = p.id_book"
             .. " WHERE p.start_time >= %d AND p.start_time < %d GROUP BY ym, b.title ORDER BY ym ASC, s DESC;",
             timeTable(conn), from, to))
@@ -1117,6 +1161,7 @@ function LuminaStats.yearBooksByMonth(n, year_offset)
                         by_month[ym][#by_month[ym] + 1] = {
                             title = tostring(rows[2] and rows[2][i] or ""),
                             authors = (type(authors) == "string" and authors ~= "") and authors or nil,
+                            md5 = type(rows[5] and rows[5][i]) == "string" and rows[5][i] or nil,
                             seconds = secs,
                         }
                     end
@@ -1132,28 +1177,6 @@ function LuminaStats.yearBooksByMonth(n, year_offset)
         for i = 1, math.min(n, #list) do out[ym][i] = list[i] end
     end
     return out
-end
-
--- The reading of all time by day of the week: { secs, days, total }, where secs[i] is the seconds read
--- on that day of the week and days[i] how many days with reading it had (i = 1 is Monday ... 7 is
--- Sunday). Taken from the pass, so it costs no query. nil when unavailable.
-function LuminaStats.weekdays()
-    local p = pass()
-    if not p then return nil end
-    local secs, days, total = {}, {}, 0
-    for i = 1, 7 do secs[i], days[i] = 0, 0 end
-    for _i, d in ipairs(p.days) do
-        local y, m, dd = tostring(d):match("^(%d+)-(%d+)-(%d+)$")
-        if y then
-            local t = os.date("*t", os.time{ year = tonumber(y), month = tonumber(m), day = tonumber(dd), hour = 12 })
-            local idx = (t.wday + 5) % 7 + 1   -- os.date has 1 = Sunday
-            local s = p.secs[d] or 0
-            secs[idx] = secs[idx] + s
-            days[idx] = days[idx] + 1
-            total = total + s
-        end
-    end
-    return { secs = secs, days = days, total = total }
 end
 
 -- The authors read the most, ever: a list of { name, seconds, books }, longest first, at most `n`.

@@ -305,10 +305,11 @@ local function plateText(file)
 end
 
 -- The cover of a book without a picture: one of the designs of drawn_cover.lua with its title and its
--- author, with the outline of every cover. Exactly w x h.
+-- author, with the outline of every cover. Exactly w x h. opts.title and opts.author: for a book whose file is not there.
 function LuminaWidgets.titleCover(file, w, h, opts)
     local line = LuminaWidgets.outlineWidth(opts, w)
-    local title, author = plateText(file)
+    local title, author = opts and opts.title, opts and opts.author
+    if not title then title, author = plateText(file) end
     local bb = require("lumina.ui.drawn_cover").picture(title, author, w - 2 * line, h - 2 * line)
     return FrameContainer:new{
         bordersize = line, padding = 0, margin = 0, color = LuminaWidgets.outlineColor(),

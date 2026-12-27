@@ -1,0 +1,155 @@
+-- Run from the plugin folder: luajit tests/stats_cards_test.lua
+-- The pages of Statistics (ui/stats_cards.lua): what can be tapped is on the page, nothing is drawn out of it, and a tap
+-- on a day or a month changes only a few small parts (what makes an e-ink panel not flash as a whole).
+package.path = "./?.lua;" .. package.path
+local function U(n) return math.floor(n * 2 + 0.5) end
+package.preload["ffi/blitbuffer"] = function() return { Color8 = function(n) return n end, COLOR_WHITE = 255, COLOR_BLACK = 0 } end
+package.preload["ui/geometry"] = function()
+    local G = {}
+    G.__index = G
+    G.__eq = function(a, b) return a.x == b.x and a.y == b.y and a.w == b.w and a.h == b.h end
+    function G:new(o) return setmetatable(o, self) end
+    return G
+end
+package.preload["lumina.i18n"] = function() return function(s) return s end end
+local function text(str, size, o)
+    local w, h = math.ceil(#tostring(str) * size * 1.05), math.ceil(size * 2.7)
+    if o and o.max_width then w = math.min(w, math.floor(o.max_width)) end
+    return { text = str, getSize = function() return { w = w, h = h } end, getBaseline = function() return math.floor(h * 0.8) end, free = function() end }
+end
+local function box(w, h) return { getSize = function() return { w = math.floor(w), h = math.floor(h) } end, free = function() end } end
+package.preload["lumina.ui.home_kit"] = function() return { U = U, text = text, icon = function(_, size) return box(size, size) end,
+    days = function(n) return n .. " days" end,
+    fit = function(str, sizes, w, o) for _, s in ipairs(sizes) do local t = text(str, s, o) if t:getSize().w <= w then return t end end return text(str, sizes[#sizes], { max_width = w }) end } end
+package.preload["lumina.ui.home_card"] = function() return { SOFT = 0xBE,
+    quiet = function(str, size, w) return text(str, size, { max_width = w }) end, strong = function(str, size, w) return text(str, size, { max_width = w }) end,
+    serif = function(str, size, w) return text(str, size, { max_width = w }) end } end
+package.preload["lumina.ui.widgets"] = function() local icon = function(size) return box(size, size) end
+    return { chevronLeft = icon, chevronRight = icon, faded = function(w) return w end, inverted = function(w) return w end, secondaryFace = function(n) return n end, face = function(n) return n end } end
+local texts
+package.preload["lumina.ui.canvas"] = function() return { lineHeight = function(size) return math.ceil(size * 2.7) end, of = function(w, h)
+    local c = box(w, h)
+    function c:put(item, x, y)
+        local s = item:getSize()
+        assert(x >= -1 and y >= -U(8) and x + s.w <= w + 1 and y + s.h <= h + U(8), ("out of its block: %s at %d,%d (%dx%d) in %dx%d"):format(tostring(item.text), x, y, s.w, s.h, w, h))
+        if item.text then texts[#texts + 1] = item.text end
+        return s.w, s.h
+    end
+    function c:box(x, y, bw, bh) assert(x >= 0 and y >= 0 and x + bw <= w + 1 and y + bh <= h + 1, "a box out of its block") end
+    return c
+end } end
+package.preload["lumina.ui.smooth"] = function() return { picture = function(w, h) return box(w, h) end } end
+package.preload["lumina.ui.charts"] = function() return {
+    bars = function(w, h, o) return box(w, h), w / #o.items, o.goal and h / 2 or nil end,
+    month = function(w, h) return box(w, h) end, goalRing = function(size) return box(size, size) end, bar = function(w, h) return box(w, h) end } end
+local prefs = { goal_daily_min = 30, goal_year_books = 12 }
+package.preload["lumina.data.prefs"] = function() return { get = function(k) return prefs[k] end } end
+package.preload["lumina.data.stats"] = function() return { streaks = function() return { current = 3, longest = 21 } end } end
+package.preload["lumina.data.library"] = function() return { getDocInfoCached = function() return { percent = 0.4, authors = "Jane Austen\nAnother" } end } end
+G_reader_settings = { readSetting = function() return "pt_BR" end }
+local Cards = require("lumina.ui.stats_cards")
+
+local function noon(y, m, d) return os.time{ year = y, month = m, day = d, hour = 12 } end
+local function books(n) local out = {} for i = 1, n do out[i] = { title = "A book with a long name " .. i, seconds = 9000 - i, file = i ~= 2 and "/b.epub" or nil, pages = 20 } end return out end
+local empty = false
+local function screen(tab)
+    local s = { tab = tab, month_back = 0, year_back = 0 }
+    function s:cover(_, w, h) return box(w, h), w, h end
+    function s:rangeData(range)
+        local n = range == "week" and 7 or range == "month" and 31 or 12
+        local d = { seconds = empty and 0 or 43500, prev_seconds = 40000, days = empty and 0 or 22, pages = 651, books = 3, finished = 1, elapsed_days = 27, best_streak = 7,
+            best_day_ts = noon(2026, 12, 26), best_day_secs = 3480, year = 2026, min_year = 2025, current_year = 2026, month_year = 2026, month_ts = noon(2026, 12, 15),
+            month_ym = "2026-12", min_month_ym = "2025-08", first_wday = 3, finished_books = {}, buckets = {} }
+        for i = 1, n do
+            local ts = range == "year" and noon(2026, i, 15) or noon(2026, 12, range == "week" and 20 + i or i)
+            d.buckets[i] = { key = os.date(range == "year" and "%Y-%m" or "%Y-%m-%d", ts), label = "S", ts = ts, seconds = empty and 0 or (i % 4) * 900, current = i == 7, future = range == "month" and i > 27, day = i, pages = 12 }
+        end
+        return d
+    end
+    function s:books(range) return { list = empty and {} or books(6), by = { [range == "year" and "2026-05" or "2026-12-22"] = books(1) } } end
+    function s:life() return { seconds = 702000, pages = 10645, days = 372, first = noon(2025, 8, 9) } end
+    function s:records() return { day = { ts = noon(2026, 10, 1), seconds = 7500 }, month = { ts = noon(2025, 9, 15), seconds = 65000 },
+        streak = { days = 21, from = noon(2025, 9, 28), to = noon(2025, 10, 18) }, books = not empty and { ts = noon(2025, 10, 15), n = 3 } or nil } end
+    function s:library() return { total = 28, finished = 23, reading = 2, onhold = 0, unread = 3 } end
+    function s:authors() return empty and {} or { { name = "Patrick Rothfuss", seconds = 144000, books = 2 }, { name = "Jane Austen", seconds = 14400, books = 1 } } end
+    function s:goalData() return { week = self:rangeData("week"), year = self:rangeData("year") } end
+    return s
+end
+local W, H, X, Y = U(580), U(642), 40, 300
+local function build(s, w, h) texts = {} return Cards.build(s, w or W, h or H, X, Y) end
+local function said(what) for _i, t in ipairs(texts) do if t == what then return true end end return false end
+
+-- Every tab, in the sizes of a phone, of an e-reader, of one held sideways and of a big one, with reading and without
+for _i, size in ipairs({ { 330, 560 }, { 520, 620 }, { 580, 642 }, { 640, 720 }, { 740, 440 }, { 860, 720 } }) do
+    for _j, tab in ipairs({ "week", "month", "year", "all", "goals" }) do
+        for _k, none in ipairs({ false, true }) do
+            empty = none
+            local s, w, h = screen(tab), U(size[1]), U(size[2])
+            build(s, w, h)
+            local function on(r) return r.x >= X - 1 and r.y >= Y - U(8) and r.x + r.w <= X + w + U(10) and r.y + r.h <= Y + h + U(8) end
+            for i, r in pairs(s.marks) do assert(on(r), tab .. ": the mark " .. i .. " is out of the page") end
+            for name, z in pairs(s.zones) do assert(on(z.rect), tab .. ": the part " .. name .. " is out of the page") end
+        end
+    end
+end
+empty = false
+
+-- A tap: which parts are not the same any more, and how much of the page they are
+local function after(tab, change)
+    local s = screen(tab)
+    build(s)
+    local before = s.zones
+    assert(#Cards.changed(before, before) == 0)
+    change(s)
+    build(s)
+    local rects, area = Cards.changed(before, s.zones), 0
+    assert(rects, "a tap does not draw the whole page again")
+    for _i, r in ipairs(rects) do area = area + r.w * r.h end
+    return s, #rects, area / (W * H)
+end
+local s, n, area = after("month", function(m) m.sel = 9 end)
+assert(n == 2 and area < 0.06, "a day of the month: the first line and that day")
+assert(said("Wednesday, december 9"), "which day it is, with a capital only at the start")
+s, n, area = after("week", function(m) m.sel = 2 end)
+assert(area < 0.35 and said("1 book"), "a day of the week: two bars, the first line and its books")
+s, n, area = after("year", function(m) m.sel = 5 end)
+assert(area < 0.35, "a month of the year")
+assert(#s.marks == 12)
+
+-- Only the days that were can be tapped, and the arrows are there only when there is where to go
+s = screen("month")
+build(s)
+assert(s.marks[27] and not s.marks[28], "tomorrow is not to be tapped")
+assert(s.prev_rect and not s.next_rect, "nothing after this month")
+s.month_back = 1
+build(s)
+assert(s.next_rect)
+
+-- Without a daily goal nothing is said about it
+prefs.goal_daily_min = 0
+build(screen("month"))
+assert(not said("Goal reached") and not said("Read a little"))
+prefs.goal_daily_min = 30
+build(screen("month"))
+assert(said("Goal reached") and said("Read a little"))
+
+-- All time: the records, and nothing to tap
+s = screen("all")
+build(s)
+assert(said("Your records") and said("Best day") and said("Most books in a month") and said("3 books"))
+assert(next(s.marks) == nil)
+
+-- Goals: the shelf has a place for each book up to the goal; when they are too many, pages
+s = screen("goals")
+build(s)
+assert(s.goal_day_rect and s.goal_books_rect and s.shelf.pages == 1)
+prefs.goal_year_books, s.shelf_page = 52, 99
+build(s)
+assert(s.shelf.pages > 1 and s.shelf.page == s.shelf.pages and s.shelf_page == s.shelf.pages, "never past the last page")
+
+-- When a part appears or goes away, all of it is drawn
+assert(Cards.changed(nil, {}) == nil and Cards.changed({}, nil) == nil)
+assert(Cards.changed({ a = { key = "1", rect = 1 } }, {}) == nil and Cards.changed({}, { a = { key = "1", rect = 1 } }) == nil)
+Cards.forget(s)
+assert(s.zones == nil and s.shelf == nil and s.goal_day_rect == nil and next(s.marks) == nil)
+print("ok")

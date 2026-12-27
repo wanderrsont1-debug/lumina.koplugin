@@ -61,7 +61,7 @@ Cada arquivo começa com um comentário que diz o que ele faz e como é usado. L
 | O que o menu de uma pasta tem, no Início e na Biblioteca | `group_menu`, `pin_mark` | `pins` (as fixadas), `genre_icons` |
 | Capas, selos e progresso | `rounded`, `cover_badge`, `cover_progress`, `progress_tag`, `drawn_cover`, `spine`, `case_card` | `covers`, `cover_disk`, `cover_color`, `series_case` |
 | Detalhes do livro e edição | `book_details`, `book_menu`, `file_actions` | `metadata`, `epub_writer`, `review`, `annotations`, `online_meta`, `cover_online` |
-| Estatísticas | `general_stats`, `year_review`, `charts` | `stats`, `finished` |
+| Estatísticas | `general_stats` (a tela, as abas, os toques), `stats_cards` (o que cada aba mostra), `year_review`, `charts` | `stats`, `finished` |
 | Configurações | `settings`, `editors`, `grid_picker`, `home_thumb`, `koreader_pages`, `about` | `prefs` |
 | Barras, avisos e folhas | `widgets`, `nav`, `metrics`, `popup`, `toast`, `confirm_sheet`, `option_sheet`, `adjust_sheet`, `view_sheet`, `more_menu`, `refresh` | `clock`, `fonts` |
 | Central de ações | `menu_tab`, `controls`, `actions`, `action_flow` | `center_items`, `custom_actions`, `koreader_menu`, `plugins` |
@@ -72,7 +72,7 @@ Cada arquivo começa com um comentário que diz o que ele faz e como é usado. L
 | Tela de descanso | `sleep_screen`, `koreader_hooks` | |
 | Atualização pelo GitHub | `update` | `updater` |
 
-Os quatro maiores arquivos (`book_details`, `library_shelf`, `mybooks` e `general_stats`) passam de 3 mil
+Os três maiores arquivos (`book_details`, `library_shelf` e `mybooks`) passam de 3 mil
 linhas: procure neles pela função, sem ler de ponta a ponta.
 
 ### O que fica salvo no aparelho
@@ -84,6 +84,7 @@ linhas: procure neles pela função, sem ler de ponta a ponta.
   A exceção é `lumina_finished_books.lua`, a lista dos livros terminados: não apague.
 - Quando muda o que uma dessas cópias guarda, some 1 à versão dela (`CACHE_VERSION`, `DISK_VERSION`).
 - O tempo de leitura vem do `statistics.sqlite3`, do KOReader. O Lumina só o lê.
+- Contar os livros lidos (`LuminaStats.finished`) percorre a biblioteca inteira: nunca no que o Início pede a cada visita.
 
 ## Como o código é escrito
 
@@ -103,7 +104,9 @@ linhas: procure neles pela função, sem ler de ponta a ponta.
 
 ### Tinta eletrônica
 
-- Só atualize a área que mudou. O que custa é o tamanho do pedaço que muda.
+- Só atualize a área que mudou. O que custa é o tamanho do pedaço que muda. Nas Estatísticas, cada parte da página tem uma
+  chave (`zones`, em `stats_cards`), e um toque só pede ao painel as partes cuja chave mudou: o que muda com um toque tem de
+  entrar na chave.
 - `"fast"` é preto e branco, rápido e sem piscar: menus pequenos. `"ui"` é o normal. `"flashui"` pisca
   de propósito e limpa a tela, ao trocar de tela.
 - Em Kindle, um segundo `"ui"` sobre um menu pequeno faz ele piscar. Por isso `Refresh.settle` aceita
@@ -148,6 +151,8 @@ que der.
 - **Calendário:** os números dos dias aparecem sempre, não só os círculos.
 - **Fim do livro:** o mini gráfico fica, de uma borda à outra do cartão.
 - O estilo Clássico continua existindo ao lado do Novo.
+- **Estatísticas:** toda aba segue a mesma ordem (resumo, desenho, livros), com os mesmos quatro números no resumo e sem caixa
+  dentro de caixa. O Total não tem gráfico de horas nem de dias da semana: tem os recordes.
 - **Pastas** (autor, série, coleção, gênero, pasta de arquivos): tocar abre, segurar mostra o menu, igual no Início e na
   Biblioteca. Cada aba da Biblioteca guarda a sua visão; mudar uma não muda as outras.
 - **Menu de segurar:** um cartão pequeno ao lado do que foi segurado, sem escurecer a tela. Em cima o nome, que abre; depois

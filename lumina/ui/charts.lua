@@ -3,8 +3,8 @@
 -- Black is what matters (today, a day that reached the goal), grey is the rest.
 --
 --   Charts.bars(w, h, o)               a bar for each of o.items = { { seconds, label, strong } }, its minutes over it and
---                                      `label` under it. o.goal: seconds, a dotted line; o.numbers = false: no minutes.
---                                      Returns the widget, the width of a column and the height of the line (or nil)
+--                                      `label` under it. o.goal: seconds, a dotted line; o.numbers = false: no minutes;
+--                                      o.unit = 3600: hours in their place. Returns the widget, the width of a column and the height of the line (or nil)
 --   Charts.goalRing(size, seconds, goal)   how much of the goal of the day was read, with the minutes inside
 --   Charts.dial(size, seconds, goal)   the same with a mark for each minute of the goal (more minutes in each when it is over an
 --                                      hour), black when it was read: the card of Home
@@ -13,7 +13,6 @@
 --                                      of each day in place of its number
 --   Charts.days(w, h, o)               the same days, each one in a circle of its own, darker the more was read: under half of the
 --                                      goal, over it, and black when it was reached. o: days, shift, goal; the card of Home
---   Charts.hours(w, h, o)              a line over the 24 values of o.values, o.most the highest; o.focus: the hour marked
 --   Charts.bar(w, h, part)             how far something is
 -- They stand on the grey of the cards (see smooth.lua).
 
@@ -74,7 +73,8 @@ function Charts.bars(w, h, o)
     for i, d in ipairs(items) do
         local cx = (i - 0.5) * col
         if d.seconds > 0 and number_h > 0 then
-            local text = tostring(max(1, floor(d.seconds / 60 + 0.5)))
+            local n = floor(d.seconds / (o.unit or 60) + 0.5)
+            local text = n > 0 and tostring(n) or o.unit and "<1" or "1"
             middle(page, d.strong and Card.strong(text, 12) or Card.quiet(text, 12), cx, base - height(d) - U(8))
         end
         middle(page, d.strong and Card.strong(d.label, 13) or Card.quiet(d.label, 13), cx, base + U(3) + letters / 2)
@@ -101,9 +101,20 @@ function Charts.goalRing(size, seconds, goal)
         return page
     end
     local number = Kit.fit(text, sizes, room, { bold = true })
-    local of = Kit.fit(string.format(_("of %s"), Kit.duration(goal)), { 14, 13, 12, 11 }, room * 0.94, { secondary = true, color = Blitbuffer.Color8(0x44) })
+    -- the goal stands lower, where the ring is narrower: without the "of" when it does not fit there
+    local y = U(4) + number:getSize().h * 0.34
+    local wide = 2 * math.sqrt(max(0, (mid - thick - U(2)) ^ 2 - (y + U(7)) ^ 2))
+    local dim, of = { secondary = true, color = Blitbuffer.Color8(0x44) }, nil
+    for _i, str in ipairs({ string.format(_("of %s"), Kit.duration(goal)), Kit.duration(goal) }) do
+        for font = 14, 11, -1 do
+            if of then of:free() end
+            of = Kit.text(str, font, dim)
+            if of:getSize().w <= wide then break end
+        end
+        if of:getSize().w <= wide then break end
+    end
     middle(page, number, mid, mid - U(7))
-    middle(page, of, mid, mid - U(7) + number:getSize().h * 0.34 + U(11))
+    if of:getSize().w <= room then middle(page, of, mid, mid + y) else of:free() end
     return page
 end
 
@@ -235,30 +246,6 @@ function Charts.days(w, h, o)
         middle(page, Kit.text(tostring(d), font, { bold = bold, secondary = not bold, color = color }), cx, cy)
     end
     return page
-end
-
-function Charts.hours(w, h, o)
-    local values, most, r = o.values, o.most or 0, U(5)
-    return Smooth.picture(w, h, function(ink)
-        local W, H, n = ink.w - 2 * r, ink.h - 2 * r, #values
-        local bottom = r + H
-        local function px(i) return r + W * (i - 1) / (n - 1) end
-        local function py(i) return r + H * (1 - (most > 0 and values[i] / most or 0)) end
-        for _i, y in ipairs({ r, r + H / 2 }) do
-            for x = r, r + W - U(3), U(6) do ink:rect(x, y, U(3), max(1, U(1)), Card.TRACK) end
-        end
-        for i = 1, n - 1 do
-            local xa, xb, ya, yb = px(i), px(i + 1), py(i), py(i + 1)
-            ink:columns(xa, xb - floor(xa), bottom, Card.SOFT, function(cx) return ya + (yb - ya) * max(0, min(1, (cx - xa) / (xb - xa))) end)
-        end
-        ink:rect(r, bottom, W, max(2, U(1)), 0x9C)
-        for i = 1, n - 1 do ink:line(px(i), py(i), px(i + 1), py(i + 1), max(1, U(1.2)), Card.BLACK) end
-        local f = o.focus
-        if not f or most <= 0 then return end
-        for y = py(f) + r + U(3), bottom - U(3), U(6) do ink:rect(px(f), y, max(1, U(1)), U(3), 0x55) end
-        ink:disc(px(f), py(f), r, Card.BLACK)
-        ink:disc(px(f), py(f), r - max(2, U(1.8)), PANEL)
-    end)
 end
 
 function Charts.bar(w, h, part)
