@@ -113,26 +113,29 @@ function Frame:text(text, size, o)
     }
 end
 
--- The size at which no word of a title is wider than `w` (it would be cut anywhere), or a few points less than `size`.
+-- The size at which no word of a title is wider than `w` (it would be cut anywhere), or o.cut, a few points less than
+-- `size`, when a word is wider even at o.least.
 local function wholeWords(f, text, size, w, o)
     local longest = 0
     for word in text:gmatch("%S+") do longest = max(longest, #word) end
     for word in text:gmatch("%S+") do
-        while #word >= longest - 3 and size > o.least do
+        while #word >= longest - 3 do
             local t = f:text(word, size, { title = true, bold = o.bold })
             local fits = t:getSize().w <= w
             t:free()
             if fits then break end
+            if size <= o.least then return o.cut end
             size = size - 1
         end
     end
     return size
 end
 
--- (o.least: how small the letters of a title may get so that no word is cut in two)
+-- (o.least: how small the letters of a title may get so that no word is cut in two. A word that is cut even so, as a name
+-- without spaces, does not need them that small)
 function Frame:lines(text, size, w, most, o)
     o = o or {}
-    if o.title then size = wholeWords(self, text, size, floor(w), { bold = o.bold, least = o.least or size - 5 }) end
+    if o.title then size = wholeWords(self, text, size, floor(w), { bold = o.bold, least = o.least or size - 5, cut = size - 5 }) end
     local face = o.title and LuminaWidgets.titleFace(size) or LuminaWidgets.face(size)
     local spread = o.title and 0.1 or 0.3
     local box = TextBoxWidget:new{

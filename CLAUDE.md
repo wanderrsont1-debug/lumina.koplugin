@@ -56,14 +56,17 @@ Cada arquivo começa com um comentário que diz o que ele faz e como é usado. L
 | Início e suas abas | `home`, `library_shelf` (a estante), `home_pages`, `home_books`, `home_folders`, `recent_parts` | `home`, `home_picks`, `queue`, `folders` |
 | Cartões do topo, estilo Novo | `home_fresh`, `home_finish`, `home_next`, `home_year`, `home_quote`; peças comuns em `home_card`, `home_kit`, `charts`, `smooth`, `canvas` | `current_book`, `book_end`, `reading_time`, `daily_highlight` |
 | Cartões do topo, estilo Clássico | `home_current`, `home_book`, `home_goal`, `home_week`, `home_calendar`, `home_clock`, `home_strip` | `stats`, `literary` |
-| Biblioteca | `mybooks`, `mybooks_collections`, `mybooks_files`, `folder_index`, `group_page`, `group_card` | `mybooks`, `library`, `tabs`, `genres`, `genre_icons`, `alphabet` |
+| Biblioteca | `mybooks`, `mybooks_collections`, `mybooks_files`, `folder_index`, `group_page`, `group_card` | `mybooks`, `library`, `library_views` (a visão de cada aba), `tabs`, `genres`, `genre_icons`, `alphabet` |
+| Menu de uma pasta (segurar), no Início e na Biblioteca | `group_menu`, `pin_mark`, `book_menu` | `pins` (as fixadas), `genre_icons` |
 | Capas, selos e progresso | `rounded`, `cover_badge`, `cover_progress`, `progress_tag`, `drawn_cover`, `spine`, `case_card` | `covers`, `cover_disk`, `cover_color`, `series_case` |
 | Detalhes do livro e edição | `book_details`, `book_menu`, `file_actions` | `metadata`, `epub_writer`, `review`, `annotations`, `online_meta`, `cover_online` |
 | Estatísticas | `general_stats`, `year_review`, `charts` | `stats`, `finished` |
 | Configurações | `settings`, `editors`, `grid_picker`, `home_thumb`, `koreader_pages`, `about` | `prefs` |
 | Barras, avisos e folhas | `widgets`, `nav`, `metrics`, `popup`, `toast`, `confirm_sheet`, `option_sheet`, `adjust_sheet`, `view_sheet`, `more_menu`, `refresh` | `clock`, `fonts` |
 | Central de ações | `menu_tab`, `controls`, `actions`, `action_flow` | `center_items`, `custom_actions`, `koreader_menu`, `plugins` |
-| Escolher um ícone | `icon_picker`, `action_icon` | `icon_themes` (os ícones por assunto) |
+| Escolher um ícone | `icon_picker`, `action_icon` | `icon_themes` (os ícones por assunto), `icon_words` (as palavras da busca) |
+| Escolher numa lista (coleção, pasta, ação, imagem) | `list_picker` | |
+| O campo de busca das duas janelas acima | `search_field`, `keyboard` | |
 | Abrir e fechar livros | `reader`, `park`, `session`, `transition`, `end_of_book` | `stable_pages`, `memory` |
 | Tela de descanso | `sleep_screen`, `koreader_hooks` | |
 | Atualização pelo GitHub | `update` | `updater` |
@@ -88,6 +91,8 @@ linhas: procure neles pela função, sem ler de ponta a ponta.
 - Lua do LuaJIT (5.1). Nada de variável global: `local` sempre, e `_i` para o que não se usa.
 - `lumina/data/` não cria nada na tela. Onde dá, os módulos do KOReader são pedidos dentro da função,
   para o arquivo rodar nos testes.
+- Nomes (gênero, autor, série, busca) se comparam com `Names.lower`, de `lumina/data/names.lua`. O `lower()` do Lua não
+  conhece acentos: com ele, "FICÇÃO" e "Ficção" eram dois gêneros. Quem faz a chave e quem a compara mudam juntos.
 - Medidas em `Screen:scaleBySize(n)` (os arquivos têm um atalho `U(n)`), nunca em pixels. A função
   arredonda para cima, então somar muitas medidas pequenas passa do total.
 - `pcall` em volta do que vem de fora: rede, arquivo de livro, partes internas do KOReader.
@@ -112,13 +117,16 @@ fugir dele, e também um nome que o código pede e que não está em `icons/`.
 1. Ache o desenho em <https://lucide.dev/icons> e rode `tools/icon.sh nome`. Para guardar com outro nome,
    `tools/icon.sh sun=brightness`.
 2. Ponha o nome num assunto de `lumina/data/icon_themes.lua`, que é a ordem do seletor de ícones.
-3. Para mudar o nome de um ícone ou tirá-lo, acrescente o antigo a `RENAMED`, em
+3. Dê a ele uma linha em `lumina/data/icon_words.lua`, com o que ele mostra em português e espanhol, sem acento: é
+   assim que a busca do seletor o encontra. `tests/icon_words_test.lua` recusa um ícone sem palavras.
+4. Para mudar o nome de um ícone ou tirá-lo, acrescente o antigo a `RENAMED`, em
    `lumina/ui/action_icon.lua`: alguém pode ter escolhido esse ícone para uma ação.
 
 O ícone de um gênero sai do nome dele: `lumina/data/genre_icons.lua` tem uma linha por ícone, com as palavras que
 o indicam em português, inglês e espanhol, sem acento. Vale a primeira linha que servir, então o mais específico
 ("ficcao cientifica") fica acima do mais geral ("ciencia"). Um gênero que não está lá ganha uma etiqueta. Ao mexer,
-acrescente o caso a `tests/genre_icons_test.lua`.
+acrescente o caso a `tests/genre_icons_test.lua`. Quem usa pode trocar o ícone de um gênero (segurar a pasta dele): a
+escolha fica em `genre_icons`, dentro de `lumina_settings`, pelo nome do gênero, e vale mais que a regra.
 
 Só `lumina` e `koreader` fogem do padrão, porque são marcas. O preenchido (`-filled`) é o mesmo desenho com o
 interior em preto, e mostra o que está escolhido. Numa mesma tela, cada linha tem um ícone diferente sempre
@@ -139,6 +147,9 @@ que der.
 - **Calendário:** os números dos dias aparecem sempre, não só os círculos.
 - **Fim do livro:** o mini gráfico fica, de uma borda à outra do cartão.
 - O estilo Clássico continua existindo ao lado do Novo.
+- **Pastas** (autor, série, coleção, gênero, pasta de arquivos): tocar abre, segurar mostra o menu, igual no Início e na
+  Biblioteca. Cada aba da Biblioteca guarda a sua visão; mudar uma não muda as outras.
+- **Janela de escolher** com muitos itens tem campo de busca.
 - Mudança grande no visual: mostrar antes e depois e esperar a aprovação antes de programar.
 
 ## Testes
@@ -164,6 +175,9 @@ aparelho.
 3. Rode `tools/release.sh novidades.md`. Ele confere que não há nada por guardar, roda os testes, envia
    o `main` e cria a versão `vX.Y.Z` com o `lumina.koplugin.zip`. Precisa do `gh` conectado.
 
+4. Registre a versão nas notas do Obsidian (veja "Histórico das versões"). Aqui só entra o que muda uma regra, um cuidado
+   ou o lugar das coisas no código.
+
 `tools/release.sh --pack arquivo.zip` só monta o pacote.
 
 ### Como o aparelho se atualiza
@@ -182,15 +196,11 @@ versões já instaladas procuram exatamente por eles.
 
 ## Histórico das versões
 
-| Versão | Data | O que trouxe |
-|---|---|---|
-| 1.1.3 | 27/12/2026 | correções da 1.1.2: mais gêneros com o ícone certo, nomes compridos sem corte nos cartões, seletor aberto na página do ícone em uso |
-| 1.1.2 | 27/12/2026 | de 98 para 491 ícones, todos em um só estilo (Lucide); cada gênero com o seu ícone; ícones na situação do livro e no Topo do Início; seletor de ícones por assunto |
-| 1.1.1 | 27/12/2026 | correções da 1.1.0: cartão da meta em telas baixas, busca com Wi-Fi sem internet, mensagens da atualização |
-| 1.1.0 | 27/12/2026 | cartões do topo com desenho novo, menu dos três pontos sem piscar, atualização pelo GitHub |
-| 1.0.0 | 23/12/2026 | o Lumina com nome e logo próprios, a partir do KiKome 3.0.0 (não foi publicada no GitHub) |
+Não fica aqui, para este guia não crescer a cada versão:
 
-Acrescente uma linha a cada versão.
+- **O que mudou para quem usa:** o texto de cada [versão publicada](https://github.com/wanderrsont1-debug/lumina.koplugin/releases).
+- **O registro completo** (o que foi pedido, as escolhas, os testes, o que falta conferir no aparelho): as notas do dono
+  do projeto, no Obsidian, fora do repositório.
 
 ## Pendências
 

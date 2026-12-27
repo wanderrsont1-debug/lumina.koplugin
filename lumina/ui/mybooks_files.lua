@@ -10,10 +10,12 @@
 local Alphabet        = require("lumina.data.alphabet")
 local ConfirmSheet = require("lumina.ui.confirm_sheet")
 local FileActions  = require("lumina.ui.file_actions")
+local GroupMenu    = require("lumina.ui.group_menu")
 local RenamePrompt = require("lumina.ui.rename_prompt")
 local Toast        = require("lumina.ui.toast")
 local Clipboard    = require("lumina.data.clipboard")
 local FileOps      = require("lumina.data.fileops")
+local Pins         = require("lumina.data.pins")
 local LuminaMyBooksData = require("lumina.data.mybooks")
 local lfs          = require("libs/libkoreader-lfs")
 local _            = require("lumina.i18n")
@@ -302,8 +304,18 @@ function Methods:openFolder(dir)
     self:refresh()
 end
 
+-- Every book in a folder, in the ones inside it too.
+local function filesIn(books, dir)
+    local out, prefix = {}, dir .. "/"
+    for _i, b in ipairs(books) do
+        if b.file:gsub("//+", "/"):sub(1, #prefix) == prefix then out[#out + 1] = b.file end
+    end
+    return out
+end
+
 -- Long-press on a folder: Lumina's own row of options (book_menu.lua): its
--- name (a title that also opens it), Rename, Set as home and Delete Folder.
+-- name (a title that also opens it), what to read in it and Pin (group_menu.lua),
+-- Rename, Set as home and Delete Folder.
 -- `anchor` and `align` say where the menu points, as for a book. `files` (Home)
 -- are the folder's books: the first one's cover is the header's picture (in
 -- the Library, the first book found inside the folder).
@@ -319,20 +331,26 @@ function Methods:showFolderMenu(dir, anchor, align, files)
     local items = {
         { text = name, icon = "folder", bold = true,
           action = function() self:openFolder(dir) end },
+    }
+    files = files or filesIn(self.books, dir)
+    local reading, summary = GroupMenu.reading(self, files)
+    items[#items + 1] = reading
+    for _i, row in ipairs({
+        GroupMenu.pin(self, "files", dir),
         { text = _("Rename"), icon = "square-pen",
           action = function() self:renameFolder(dir) end },
         { text = _("Set as home"), icon = "home",
           action = function() self:setHomeFolder(dir) end },
         { text = _("Delete Folder"), icon = "trash-2",
           action = function() self:confirmDeleteFolder(dir) end },
-    }
+    }) do items[#items + 1] = row end
     require("lumina.ui.book_menu").show{
         items = items, screen = self, anchor = anchor,
         align = align ~= "side" and align or nil, side = align == "side",
         -- the header of the sheet: the folder's tile (or, where the folder is a
         -- stack of covers, as on Home, its first cover), its name and how many
-        -- items it holds
-        header = { kind = "folder", path = dir, file = cover },
+        -- books it holds (the items, when it has no book)
+        header = { kind = "folder", path = dir, file = cover, subtitle = #files > 0 and summary or nil },
     }
 end
 
@@ -368,6 +386,7 @@ function Methods:renameFolder(dir)
                     or _("The folder could not be renamed."))
                 return
             end
+            Pins.renamed("files", dir, result)
             -- The home folder follows the rename when it was this folder or inside it.
             local home = G_reader_settings and G_reader_settings:readSetting("home_dir")
             if isInside(home, dir) then
@@ -404,6 +423,7 @@ function Methods:confirmDeleteFolder(dir)
             local ok, why = FileOps.deleteFolder(dir)
             Toast.dismiss(working)
             if ok then
+                Pins.renamed("files", dir, nil)
                 toast(_("Folder deleted."))
             elseif why == "in_use" then
                 Toast.error(_("A book of this folder is open. Close it first."))

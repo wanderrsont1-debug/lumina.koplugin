@@ -13,6 +13,7 @@ local Chips             = require("lumina.data.chips")
 local BookLang          = require("lumina.data.booklang")
 local BookType          = require("lumina.data.booktype")
 local Genres            = require("lumina.data.genres")
+local Names             = require("lumina.data.names")
 local _               = require("lumina.i18n")
 
 local LuminaMyBooksData = {}
@@ -31,7 +32,7 @@ LuminaMyBooksData.FILTERS = { "all", "reading", "unread", "finished", "onhold" }
 LuminaMyBooksData.SORTS = { "opened_desc", "added_desc", "added_asc", "title_asc", "title_desc" }
 
 -- { [file] = time } of every book in KOReader's history.
-local function openedTimes()
+function LuminaMyBooksData.openedTimes()
     local times = {}
     local ok, RH = pcall(require, "readhistory")
     if ok and RH and type(RH.hist) == "table" then
@@ -225,10 +226,10 @@ function LuminaMyBooksData.nextInSeries(file)
     me = me or buildEntry({ file = file }, LuminaBookInfo.get(file))
     LuminaMyBooksData.resolve({ me })
     if not (me.series and me.series_index) then return nil end
-    local key = me.series:lower()
+    local key = Names.lower(me.series)
     local after = {}
     for _i, b in ipairs(books) do
-        if b.series and b.series_index and b.series_index > me.series_index and b.series:lower() == key then
+        if b.series and b.series_index and b.series_index > me.series_index and Names.lower(b.series) == key then
             after[#after + 1] = b
         end
     end
@@ -326,7 +327,7 @@ function LuminaMyBooksData.sort(books, sort)
             return byTitle(a, b)
         end
     elseif sort == "opened_desc" then
-        local times = openedTimes()
+        local times = LuminaMyBooksData.openedTimes()
         cmp = function(a, b)
             local ta, tb = times[a.file] or 0, times[b.file] or 0
             if ta ~= tb then return ta > tb end
@@ -362,7 +363,7 @@ function LuminaMyBooksData.arrange(books, sort, alpha)
     if not sort and alpha then
         cmp = tie
     elseif sort == "recent" or sort == "oldest" then
-        local times = openedTimes()
+        local times = LuminaMyBooksData.openedTimes()
         local newest = (sort == "recent")
         cmp = function(a, b)
             local ta, tb = times[a.file] or 0, times[b.file] or 0
@@ -451,7 +452,7 @@ function LuminaMyBooksData.getGroups(books, kind)
                 g.books[#g.books + 1] = b
             else
                 for _j, name in ipairs(b.author_list) do
-                    local g = group(name:lower(), name)
+                    local g = group(Names.lower(name), name)
                     g.books[#g.books + 1] = b
                 end
             end
@@ -459,14 +460,14 @@ function LuminaMyBooksData.getGroups(books, kind)
     elseif kind == "series" then
         for _i, b in ipairs(books) do
             if b.series then
-                local g = group(b.series:lower(), b.series)
+                local g = group(Names.lower(b.series), b.series)
                 g.books[#g.books + 1] = b
             end
         end
     elseif kind == "genres" then
         for _i, b in ipairs(books) do
             for _j, name in ipairs(Genres.of(b.file)) do
-                local g = group(name:lower(), name)
+                local g = group(Names.lower(name), name)
                 g.books[#g.books + 1] = b
             end
         end

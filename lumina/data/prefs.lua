@@ -164,10 +164,11 @@ local function ownLooks()
     return type(own) == "table" and own or {}
 end
 
--- The format of one list: a tab of Home (its id) or the Library ("my_books"). The one chosen there with the adjust button, or
--- else the one of Settings.
-function LuminaPrefs.listLook(where)
-    local look = where and ownLooks()[where]
+-- The format of one list: a tab of Home (its id) or one of the Library (see library_views.lua). The one chosen there with the
+-- adjust button, or else the one of `older` (another list, that it follows), or else the one of Settings.
+function LuminaPrefs.listLook(where, older)
+    local own = ownLooks()
+    local look = where and own[where] or older and own[older]
     return look and CHOICES.list_look[look] and look or LuminaPrefs.choice("list_look")
 end
 
@@ -384,6 +385,7 @@ function LuminaPrefs.shelfSignature()
         LuminaPrefs.choice("list_look"), LuminaPrefs.choice("state_look"), tostring(LuminaPrefs.get("group_show")),
         tostring(LuminaPrefs.get("series_case")),
         LuminaPrefs.choice("home_folders"), table.concat(looks, ","),
+        require("lumina.data.pins").signature(), require("lumina.data.genre_icons").signature(),
     }, "|")
 end
 

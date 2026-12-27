@@ -743,7 +743,9 @@ function LuminaSettings:getPageDefinition(page_id)
         }
         local function add(item) page.items[#page.items + 1] = item end
         -- (the other formats of the list hold as many rows as fit)
-        if LuminaPrefs.listLook("my_books") == "rows" then
+        local tabs = {}
+        for i, tab in ipairs(require("lumina.data.tabs").enabledList()) do tabs[i] = tab.id end
+        if require("lumina.data.library_views").anyRows(tabs) then
             add{ section = _("View: list") }
             add{
                 text = _("Books per page"), icon = { "list.svg", "grid.svg" }, kind = "submenu",

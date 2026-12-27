@@ -10,7 +10,9 @@
 local ConfirmSheet      = require("lumina.ui.confirm_sheet")
 local RenamePrompt      = require("lumina.ui.rename_prompt")
 local Toast             = require("lumina.ui.toast")
+local GroupMenu         = require("lumina.ui.group_menu")
 local Clipboard         = require("lumina.data.clipboard")
+local Pins              = require("lumina.data.pins")
 local LuminaMyBooksData = require("lumina.data.mybooks")
 local _                 = require("lumina.i18n")
 
@@ -76,8 +78,17 @@ local function collectionBooks(group)
     return nil, 0
 end
 
+-- All its books (files), in the order it shows them: by title.
+local function collectionFiles(group)
+    if not group.books then return group.files or {} end
+    local files = {}
+    for i, b in ipairs(LuminaMyBooksData.sort(group.books, "title_asc")) do files[i] = b.file end
+    return files
+end
+
 -- Options for one collection, as a row of Lumina's own menu (book_menu.lua):
--- its name (a title that also opens it), Rename, Add to it and Remove.
+-- its name (a title that also opens it), what to read in it and Pin (group_menu.lua),
+-- Rename, Add to it and Remove.
 -- `anchor` (a Geom) and `align` ("side", "left" or "right") say where the
 -- menu points, as for a book. KOReader's built-in Favorites cannot be
 -- renamed or removed, as in KOReader.
@@ -88,14 +99,16 @@ function Methods:showCollectionOptions(group, anchor, align)
         local items = {
             { text = group.name, icon = "book-marked", bold = true,
               action = function() self:openGroup(group) end },
-            { text = _("Disable collection"), icon = { "square-minus", "trash-2" },
-              action = function() self:confirmDisableUncollected() end },
         }
-        local first, count = collectionBooks(group)
+        local row, summary = GroupMenu.reading(self, collectionFiles(group))
+        items[#items + 1] = row
+        items[#items + 1] = { text = _("Disable collection"), icon = { "square-minus", "trash-2" },
+            action = function() self:confirmDisableUncollected() end }
+        local first = collectionBooks(group)
         require("lumina.ui.book_menu").show{
             items = items, screen = self, anchor = anchor,
             align = align ~= "side" and align or nil, side = align == "side",
-            header = { kind = "collection", file = first, count = count },
+            header = { kind = "collection", file = first, subtitle = summary },
         }
         return
     end
@@ -110,6 +123,9 @@ function Methods:showCollectionOptions(group, anchor, align)
     -- Favorites and To be read are not removed: they are switched off (they
     -- leave Collections, and Settings brings them back).
     local special = require("lumina.data.chips").collectionKind(RC, name)
+    local row, summary = GroupMenu.reading(self, collectionFiles(group), true)
+    items[#items + 1] = row
+    items[#items + 1] = GroupMenu.pin(self, "collections", name)
     if editable then
         items[#items + 1] = { text = _("Rename collection"), icon = "square-pen",
             action = function() self:renameCollection(group) end }
@@ -124,12 +140,12 @@ function Methods:showCollectionOptions(group, anchor, align)
             action = function() self:confirmRemoveCollection(group) end }
     end
     -- the header of the sheet: the collection's first cover (or its grey tile
-    -- when it is empty), its name and how many books it holds
-    local first, count = collectionBooks(group)
+    -- when it is empty), its name, how many books it holds and how many were read
+    local first = collectionBooks(group)
     require("lumina.ui.book_menu").show{
         items = items, screen = self, anchor = anchor,
         align = align ~= "side" and align or nil, side = align == "side",
-        header = { kind = "collection", file = first, count = count },
+        header = { kind = "collection", file = first, subtitle = summary },
     }
 end
 
@@ -175,6 +191,7 @@ function Methods:renameCollection(group)
         on_save = function(new)
             if new == "" or new == old then return end
             RC:renameCollection(old, new)
+            Pins.renamed("collections", old, new)
             saveCollections(RC, nil)  -- also drops the old name from the file
             self:scheduleReload()
         end,
@@ -192,6 +209,7 @@ function Methods:confirmRemoveCollection(group)
             local RC = readCollection()
             if not RC then return end
             RC:removeCollection(group.key)
+            Pins.renamed("collections", group.key, nil)
             saveCollections(RC, nil)
             self:scheduleReload()
         end,

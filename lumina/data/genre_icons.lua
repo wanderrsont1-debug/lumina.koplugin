@@ -3,6 +3,12 @@
 -- language and spelling, so they are told by the words in them: Portuguese, English and Spanish.
 --
 --   GenreIcons.of("Ficção científica")    "rocket" (always a name: a genre that is not known gets "tag")
+--   GenreIcons.chosen(name)               the icon the user gave to that genre, as the picker gives it (see
+--                                         ui/action_icon.lua), or nil
+--   GenreIcons.choose(name, spec)         gives it one; nil: back to the one of `of`
+--   GenreIcons.signature()                a text that changes with the chosen ones
+--   GenreIcons.words()                    { { icon, words }, ... }, for the search of the icon picker (data/icon_words.lua);
+--                                         "poet*" is the start of a word
 
 local GenreIcons = {}
 
@@ -39,7 +45,7 @@ local WORDS = [[
     search-alert        misterio*, mystery, mysteries, enigma*
 
     amphora             mitolog*, mytholog*, mito, mitos, myth, myths, grecia, greece, roma antiga, ancient rome
-    sword               espada e feiticaria, sword and sorcery, sword sorcery, alta fantasia, high fantasy, epic fantasy, fantasia epica, fantasia heroica, epico*, epica*, epopeia*, epopeya*, epic, epics
+    sword               espada e feiticaria, sword and sorcery, sword sorcery, alta fantasia, high fantasy, epic fantasy, fantasia epica, fantasia heroica, epico*, epica*, epopeia*, epopeya*
     castle              conto de fadas, contos de fadas, fairy tale*, fairytale*, cuento de hadas, cuentos de hadas, medieval*, idade media, middle ages, edad media, cavalaria, caballeria
     flame-kindling      folclor*, folklor*, lenda, lendas, legend, legends, leyenda*, fabula*, fable*
     wand-sparkles       fantas*, magia, magic, realismo magico, magical realism, bruxa*, bruxaria, bruja*, witch*, feitic*, hechic*, dragao, dragoes, dragon*, fada, fadas, hadas, fairies, wizard*
@@ -84,7 +90,7 @@ local WORDS = [[
     shield              militar*, military, exercito, ejercito, army
     crown               realeza, royal*, monarqu*, monarch*, rainha*, reina, reinas, queens, kings
 
-    hands-folded        espirit*, spiritual*, spirit, mind spirit, body, corpo, meditac*, meditat*, mindfulness, yoga, ioga, oracao, oracoes, oracion*, prayer*, devocion*, devotion*, budis*, buddh*, zen, hindu*, tao, taoism*, judai*, jewish
+    hands-folded        espirit*, spiritual*, spirit, mind spirit, body, corpo, meditac*, meditat*, mindfulness, yoga, ioga, oracao, oracoes, oracion*, prayer*, devocion*, devotion*, budis*, buddh*, zen, hindu*, tao, taoism*
     sun-moon            astrolog*, horoscop*, tarot, taro, esoter*, ocult*, occult*, wicca, mistic*, mystic*
     mosque              islam*, muculman*, musulman*, muslim*, alcorao, coran, quran
     cross               biblia*, bible*, biblic*, cristian*, christian*, crista, cristao, cristaos, evangel*, jesus, catolic*, catholic*, teolog*, theolog*, gospel
@@ -171,6 +177,7 @@ local WORDS = [[
     users-round         sociolog*, socia*, antropolog*, anthropolog*, sociedad*, society, cultur*, etnogra*, ciencias humanas, humanidades, humanities
     flask-conical       cienc*, cientific*, science*, scientific
 
+    hands-folded        judai*, jewish
     bone                dinossauro*, dinosaur*
     train-front         trem, trens, trenes, trains, ferrovia*, ferrocarril*, railroad*, railway*
     ship                barco*, navio*, ships, boats
@@ -178,10 +185,12 @@ local WORDS = [[
     tree-pine           natal, christmas, navidad*
     compass             aventura*, adventur*, explorac*, exploration, acao, accion, action
     landmark            histor*, nazis*, holocaust*, escravidao, esclavitud, slavery, ditadura*, dictadura*, imperio
+    sword               epic, epics
     earth               estrangeir*, extranjer*, foreign, mundo, world
     flag                brasil*, brazil*, nacional
     book-text           nao ficcao, no ficcion, nonfiction, non fiction
     book-open-text      literatur*, literari*, literary, ficcao, ficcion, fiction, novel*, narrativ*, contemporane*, contemporary, classic*, clasic*
+    languages           english
 ]]
 
 -- "Ficção Científica" → "ficcao cientifica". Only the letters of the three languages lose their accents. (Some books
@@ -232,6 +241,44 @@ function GenreIcons.of(name)
     end
     known[name] = icon
     return icon
+end
+
+-- ── The ones that were chosen: { [name in lower case] = spec } ──
+local PREF = "genre_icons"
+
+local function chosen()
+    if not G_reader_settings then return {} end
+    local t = require("lumina.data.prefs").get(PREF)
+    return type(t) == "table" and t or {}
+end
+
+function GenreIcons.chosen(name)
+    if type(name) ~= "string" then return nil end
+    local spec = chosen()[require("lumina.data.names").lower(name)]
+    return type(spec) == "string" and spec or nil
+end
+
+function GenreIcons.choose(name, spec)
+    local out = {}
+    for k, v in pairs(chosen()) do out[k] = v end
+    out[require("lumina.data.names").lower(name)] = spec
+    require("lumina.data.prefs").set(PREF, next(out) and out or nil)
+end
+
+function GenreIcons.signature()
+    local out = {}
+    for name, spec in pairs(chosen()) do out[#out + 1] = tostring(name) .. "=" .. tostring(spec) end
+    table.sort(out)
+    return table.concat(out, ",")
+end
+
+function GenreIcons.words()
+    local out = {}
+    for line in WORDS:gmatch("[^\n]+") do
+        local icon, words = line:match("^%s*(%S+)%s+(.+)$")
+        if icon then out[#out + 1] = { icon = icon, words = (words:gsub(",", " ")) } end
+    end
+    return out
 end
 
 -- Every icon that can come out of it, for the tests.

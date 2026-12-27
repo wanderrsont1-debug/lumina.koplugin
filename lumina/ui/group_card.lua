@@ -18,7 +18,8 @@
 --                                                     mark: the icon that goes with its name (see below)
 --   GroupCard.covers(mosaic)                          how many covers the picture that was chosen shows
 --   GroupCard.icon(tab, name)                         what a group of that tab has when there is no cover
---   GroupCard.mark(tab, name)                         the icon of a genre, which goes with its name; nil for the others
+--   GroupCard.mark(tab, name)                         the icon of a genre, which goes with its name (the one the user
+--                                                     chose, or the one of its name); nil for the others
 --   GroupCard.named(mark, size, w, make, line)        the name that make(w) builds, `mark` before it, `size` dp wide; line: how
 --                                                     tall a line of the name is, when it may have more than one
 
@@ -33,6 +34,7 @@ local TextBoxWidget   = require("ui/widget/textboxwidget")
 local TextWidget      = require("ui/widget/textwidget")
 local Widget          = require("ui/widget/widget")
 local GenreIcons      = require("lumina.data.genre_icons")
+local ActionIcon      = require("lumina.ui.action_icon")
 local LuminaPrefs     = require("lumina.data.prefs")
 local LuminaWidgets   = require("lumina.ui.widgets")
 local FolderCard      = require("lumina.ui.folder_card")
@@ -55,7 +57,11 @@ local COVERS = { sheets = 1, plain = 1, fan = 3, mosaic = 3, pile = 3, four = 4,
 function GroupCard.covers(mosaic) return COVERS[LuminaPrefs.groupLook(mosaic)] end
 
 local ICONS = { series = "gallery-horizontal-end", authors = "users", genres = "tags", files = "folder" }
-function GroupCard.mark(tab, name) return tab == "genres" and name and GenreIcons.of(name) or nil end
+function GroupCard.mark(tab, name)
+    if tab ~= "genres" or not name then return nil end
+    -- (a picture that is not there any more counts as none)
+    return ActionIcon.path(GenreIcons.chosen(name)) or GenreIcons.of(name)
+end
 function GroupCard.icon(tab, name) return GroupCard.mark(tab, name) or ICONS[tab] or "book-marked" end
 
 function GroupCard.named(mark, size, w, make, line)

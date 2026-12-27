@@ -72,6 +72,8 @@ local OptionSheet = {}
 
 -- ── Icons ──────────────────────────────────────────────────────────────────
 local function iconPath(name)
+    -- (a picture the user chose, from any folder: see action_icon.lua)
+    if name:find("/", 1, true) then return lfs.attributes(name, "mode") == "file" and name or nil, { name } end
     local ok, meta = pcall(require, "lumina.meta")
     local dir = ok and meta and meta.DIR
     if not dir then return nil, {} end

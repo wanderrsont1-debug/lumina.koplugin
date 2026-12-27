@@ -45,6 +45,7 @@ local VerticalSpan    = require("ui/widget/verticalspan")
 local _               = require("lumina.i18n")
 local BookLang        = require("lumina.data.booklang")
 local BookType        = require("lumina.data.booktype")
+local Names           = require("lumina.data.names")
 local LuminaCovers    = require("lumina.data.covers")
 local Keyboard        = require("lumina.ui.keyboard")
 local LuminaMyBooksData = require("lumina.data.mybooks")
@@ -190,11 +191,11 @@ end
 function Editor:applyView()
     local list = self.all_books
     if self.query then
-        local q = self.query:lower()
+        local q = Names.lower(self.query)
         local found = {}
         for _i, b in ipairs(list) do
-            local hay = table.concat({ b.title or "", b.authors or "", b.series or "",
-                b.file:match("([^/]+)$") or "", self.show_path and self:pathOf(b.file) or "" }, "\n"):lower()
+            local hay = Names.lower(table.concat({ b.title or "", b.authors or "", b.series or "",
+                b.file:match("([^/]+)$") or "", self.show_path and self:pathOf(b.file) or "" }, "\n"))
             if hay:find(q, 1, true) then found[#found + 1] = b end
         end
         list = found

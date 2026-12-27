@@ -10,12 +10,13 @@
 --   Genres.forget()     forget what was read (the book info may have changed)
 --
 -- A genre is always returned in one canonical spelling, so that "fantasy",
--- "FANTASY" and "Fantasy" end up in one group: group them by name:lower().
+-- "FANTASY" and "Fantasy" end up in one group: group them by Names.lower(name).
 
 local Genres = {}
 
 local LuminaBookInfo = require("lumina.data.bookinfo")
 local LuminaLibrary  = require("lumina.data.library")
+local Names          = require("lumina.data.names")
 
 -- Keywords of one book are cut at these. EPUB subjects come as one per line
 -- (or joined with a comma or semicolon); BISAC / Library of Congress subjects
@@ -34,11 +35,10 @@ end
 -- "fantasy" and "FANTASY" -> "Fantasy". Anything with mixed case ("Epic
 -- fantasy", "LitRPG") was written on purpose and stays as it is.
 local function canonical(s)
-    local has_lower, has_upper = s:find("%l") ~= nil, s:find("%u") ~= nil
-    if has_lower and has_upper then return s end
-    return (s:lower():gsub("(%S+)", function(w)
-        return (w:gsub("^%l", string.upper))
-    end))
+    s = Names.compose(s)
+    local lower = Names.lower(s)
+    if Names.hasLower(s) and lower ~= s then return s end
+    return Names.title(lower)
 end
 
 -- The genres in a keywords string, without repeats, in the order written.
@@ -56,7 +56,7 @@ function Genres.split(raw)
         -- Too short or too long to be a genre, or only digits (a year, an id).
         if #name >= MIN_LEN and #name <= MAX_LEN and not name:match("^[%d%p%s]+$") then
             name = canonical(name)
-            local key = name:lower()
+            local key = Names.lower(name)
             if not seen[key] then
                 seen[key] = true
                 out[#out + 1] = name

@@ -31,6 +31,11 @@
 --                   load=true, so a page never waits for its pictures.
 --       row_scale = 1.3, tile = 72      -- taller rows and a bigger tile
 --       on_close  = function(picker) end  -- the screen was left (done or cancelled)
+-- A list of more than one page has a search field: it finds the rows with every word in their text, and then the ones
+-- with it in their small line. (The way back, a row with `up` or with the id "__up", is not looked at.) `search = false`:
+-- no field. For a list of sections, which always has the field:
+--       search_rows = function(picker) return rows end   -- the rows to look in, instead of the ones on show
+-- picker:searching() tells a `subtitle` that they are the ones on show now.
 -- `picker.state` is a table for the caller's own use (the open folder, the
 -- ticked rows).
 
@@ -52,8 +57,10 @@ local VerticalGroup   = require("ui/widget/verticalgroup")
 local VerticalSpan    = require("ui/widget/verticalspan")
 local OverlapGroup    = require("ui/widget/overlapgroup")
 local _               = require("lumina.i18n")
+local Alphabet        = require("lumina.data.alphabet")
 local OptionSheet     = require("lumina.ui.option_sheet")
 local LuminaWidgets   = require("lumina.ui.widgets")
+local SearchField     = require("lumina.ui.search_field")
 
 local Screen = Device.screen
 local BLACK, WHITE = Blitbuffer.COLOR_BLACK, Blitbuffer.COLOR_WHITE
@@ -110,6 +117,7 @@ local Picker = InputContainer:extend{
     on_finish = nil,
     empty_text = nil,
     row_sub = nil, row_thumb = nil, row_scale = nil, tile = nil, on_close = nil,
+    search = nil, search_rows = nil,
 }
 
 function Picker:init()
@@ -117,7 +125,19 @@ function Picker:init()
     self.dimen = Geom:new{ x = 0, y = 0, w = W, h = H }
     self.state = self.state or {}
     self.page = 1
-    self.items = self.rows(self)
+    if self.search ~= false then
+        self.field = SearchField.new{
+            screen = self, placeholder = _("Search"),
+            on_change = function()
+                self.page = 1
+                self:readRows()
+            end,
+            build = function() self:build() end,
+            results_end = function() return self.list_end end,
+            results_top = function() return self.y_top end,
+        }
+    end
+    self:readRows()
     self:build()
     if Device:hasKeys() then
         self.key_events = { Close = { { Device.input.group.Back } } }
@@ -127,6 +147,7 @@ function Picker:init()
             TapPicker = { GestureRange:new{ ges = "tap", range = self.dimen } },
             SwipePicker = { GestureRange:new{ ges = "swipe", range = self.dimen } },
         }
+        if self.field then self.field:listen() end
         LuminaWidgets.registerBarDrag(self, {
             rect = function() return self.bar_rect end,
             bar  = function() return self.bar end,
@@ -136,10 +157,70 @@ function Picker:init()
     end
 end
 
--- Reads the rows again and redraws. The page stays unless `to_first`.
+-- Is there something typed in the search?
+function Picker:searching()
+    local query = self.field and self.field.query
+    return query ~= nil and not Alphabet.key(query):match("^[%s%p]*$")
+end
+
+-- The rows, or the ones that have every word that was typed.
+function Picker:readRows()
+    if not self:searching() then
+        self.found_in = nil
+        self.items = self.rows(self)
+        return
+    end
+    local words = {}
+    for word in Alphabet.key(self.field.query):gmatch("%S+") do words[#words + 1] = word end
+    -- 1: every word that was typed is a whole word of the text; 2: they all begin one; 3: they are somewhere in it.
+    -- nil: one of them is not there.
+    local function fit(key)
+        local worst = 1
+        for _i, word in ipairs(words) do
+            local how
+            local from, to = key:find(word, 1, true)
+            while from do
+                local begins = from == 1 or key:sub(from - 1, from - 1):find("^[%s%p]") ~= nil
+                local ends = to == #key or key:sub(to + 1, to + 1):find("^[%s%p]") ~= nil
+                how = math.min(how or 3, begins and ends and 1 or begins and 2 or 3)
+                if how == 1 then break end
+                from, to = key:find(word, from + 1, true)
+            end
+            if not how then return nil end
+            worst = math.max(worst, how)
+        end
+        return worst
+    end
+    -- (kept from one letter to the next: a menu of KOReader has thousands of rows)
+    if not self.found_in then
+        self.found_in = {}
+        for _i, row in ipairs(self.search_rows and self.search_rows(self) or self.rows(self)) do
+            if not (row.up or row.id == "__up") then       -- (not one of the things to find)
+                self.found_in[#self.found_in + 1] = {
+                    row = row, text = Alphabet.key(row.text or ""), sub = type(row.sub) == "string" and Alphabet.key(row.sub) or nil,
+                }
+            end
+        end
+    end
+    local by_fit = { {}, {}, {}, {} }
+    for _i, e in ipairs(self.found_in) do
+        local how = fit(e.text) or (e.sub and fit(e.text .. " " .. e.sub) and 4)
+        if how then table.insert(by_fit[how], e.row) end
+    end
+    local out = {}
+    for _i, rows in ipairs(by_fit) do for _j, row in ipairs(rows) do out[#out + 1] = row end end
+    self.items = out
+end
+
+-- Reads the rows again and redraws. The page stays unless `to_first`: then it is another list (a folder, a section), and
+-- what was typed was for the one before.
 function Picker:reload(to_first)
-    self.items = self.rows(self)
-    if to_first then self.page = 1 end
+    if to_first then
+        self.page = 1
+        if self.field then self.field:reset() end
+    end
+    self.found_in = nil
+    self:readRows()
     self:build()
     UIManager:setDirty(self, "ui")
 end
@@ -255,6 +336,9 @@ function Picker:build()
     -- The line under the header (the folder that is open).
     local sub = self.subtitle
     if type(sub) == "function" then sub = sub(self) end
+    -- (what a letter typed changes: the line too when it is another one, see search_field.lua)
+    self.y_top = sub ~= self.sub_shown and y or nil
+    self.sub_shown = sub
     if sub and sub ~= "" then
         local sub_h = U(28)
         local face = LuminaWidgets.secondaryFace(14)
@@ -267,20 +351,35 @@ function Picker:build()
         })
         y = y + sub_h
     end
+    local base_h = math.floor(W * 0.14 * (self.row_scale or 1))
+    -- The search, when the rows do not fit in a page without it (and while it is being used).
+    if self.field and (self.search_rows or self.field.query or self.field.open or #self.items > math.floor((H - U(20) - y - gap) / base_h)) then
+        local search_h = U(44)
+        body[#body + 1] = VerticalSpan:new{ width = U(6) }
+        body[#body + 1] = self.field:box(margin, y + U(6), content_w, search_h)
+        y = y + U(6) + search_h
+        self.has_field = true
+    elseif self.field then
+        self.has_field = false
+    end
     body[#body + 1] = VerticalSpan:new{ width = gap }
     y = y + gap
 
     -- The rows, as many whole ones as fit; the room left over is shared out.
-    local list_h = H - U(20) - y
+    local list_h = H - math.max(U(20), self.has_field and self.field:room() or 0) - y
     local bar_w, bar_gap, arrow = U(28), U(10), U(24)
     local row_w = content_w - bar_w - bar_gap
-    local base_h = math.floor(W * 0.14 * (self.row_scale or 1))
     local per_page = math.max(1, math.floor(list_h / base_h))
     local row_h = math.floor(list_h / per_page)
     if row_h > math.floor(base_h * 1.4) then row_h = base_h end
+    if self.per_page and self.per_page ~= per_page and self.page == self.built_page then
+        -- the keyboard came or went: still the page of the row that was the first one on the screen
+        self.page = math.floor((self.page - 1) * self.per_page / per_page) + 1
+    end
     self.per_page = per_page
     self.pages = math.max(1, math.ceil(#self.items / per_page))
     self.page = math.max(1, math.min(self.page, self.pages))
+    self.built_page = self.page
     local first = (self.page - 1) * per_page
     self.y_list, self.list_end = y, y + list_h
     self.row_hits = {}
@@ -291,7 +390,7 @@ function Picker:build()
         rows[#rows + 1] = CenterContainer:new{
             dimen = Geom:new{ w = row_w, h = list_h },
             TextWidget:new{
-                text = self.empty_text or _("Nothing here."), face = LuminaWidgets.secondaryFace(15),
+                text = self.field and self.field.query and _("Nothing found.") or self.empty_text or _("Nothing here."), face = LuminaWidgets.secondaryFace(15),
                 fgcolor = LuminaWidgets.subtitleColor(), max_width = row_w,
             },
         }
@@ -322,6 +421,7 @@ function Picker:build()
         dimen = Geom:new{ w = W, h = H },
         FrameContainer:new{ bordersize = 0, padding = 0, padding_left = margin, body },
     }
+    if self.has_field then layers[#layers + 1] = self.field:layer(W, H) end
     self[1] = FrameContainer:new{
         width = W, height = H, bordersize = 0, padding = 0,
         background = WHITE,
@@ -400,6 +500,7 @@ function Picker:onTapPicker(_ev, ges)
         self:finish()
         return true
     end
+    if self.has_field and self.field:tap(pos) then return true end
     if inside(self.bar_rect, pos) then
         LuminaWidgets.pageBarTap(pos.y - self.y_list, self.bar, function(p) self:goToPage(p) end)
         return true
@@ -415,6 +516,7 @@ end
 
 -- Swipe up for the next page, down for the previous one, like Library.
 function Picker:onSwipePicker(_ev, ges)
+    if self.has_field and self.field:swipe(ges) then return true end
     if ges.pos.y < (self.y_list or 0) then return true end
     if ges.direction == "north" then
         self:goToPage(self.page + 1)
@@ -424,8 +526,14 @@ function Picker:onSwipePicker(_ev, ges)
     return true
 end
 
+-- Back: first the keyboard goes down, then the screen closes.
 function Picker:onClose()
+    if self.field and self.field:back() then return true end
     return self:dismiss()
+end
+
+function Picker:onCloseWidget()
+    if self.field then self.field:free() end
 end
 
 local ListPicker = {}

@@ -3690,3 +3690,42 @@ msgstr "Lugares y viajes"
 
 msgid "People and leisure"
 msgstr "Personas y ocio"
+
+msgid "Continue"
+msgstr "Continuar"
+
+msgid "Read the next one"
+msgstr "Leer el siguiente"
+
+msgid "Pick a book at random"
+msgstr "Sortear un libro"
+
+msgid "%d to read"
+msgstr "%d por leer"
+
+msgid "Back to the automatic icon"
+msgstr "Volver al ícono automático"
+
+msgid "Pin to the start"
+msgstr "Fijar al principio"
+
+msgid "Unpin"
+msgstr "Quitar del principio"
+
+msgid "Add to a collection"
+msgstr "Añadir a una colección"
+
+msgid "%d read"
+msgstr "%d leídos"
+
+msgid "1 read"
+msgstr "1 leído"
+
+msgid "Search icons"
+msgstr "Buscar íconos"
+
+msgid "No icons found."
+msgstr "No se encontraron íconos."
+
+msgid "Nothing found."
+msgstr "No se encontró nada."

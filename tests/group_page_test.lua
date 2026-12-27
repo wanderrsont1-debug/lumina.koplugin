@@ -18,6 +18,7 @@ package.preload["lumina.ui.group_progress"] = function() return { bar = function
 local function face(n) return { size = math.floor(n * scale + 0.5) } end
 package.preload["ffi/blitbuffer"] = function() return {} end
 package.preload["lumina.ui.option_sheet"] = function() return { iconWidget = function(_name, size) return widget(size, size) end } end
+package.preload["lumina.ui.pin_mark"] = function() return { icon = function(size) return widget(size, size) end } end
 package.preload["lumina.ui.widgets"] = function() return { face = face, titleFace = face } end
 -- The frame of home_pages.lua: letters half as wide as they are high.
 local words, put

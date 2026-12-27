@@ -44,6 +44,7 @@
 -- The writers return true when they saved.
 
 local _ = require("lumina.i18n")
+local Names = require("lumina.data.names")
 local Metadata = {}
 
 Metadata.FIELDS = {
@@ -257,7 +258,7 @@ function Metadata.knownAuthors()
             for part in (raw .. "\n"):gmatch("(.-)\n") do
                 local name = part:gsub("%s+", " "):match("^%s*(.-)%s*$")
                 if name ~= "" then
-                    local key = name:lower()
+                    local key = Names.lower(name)
                     counts[key] = (counts[key] or 0) + 1
                     if not names[key] then names[key] = name end
                 end
@@ -313,7 +314,7 @@ function Metadata.knownKeywords()
             for part in (raw .. ","):gmatch("([^,;\n]*)[,;\n]") do
                 local word = part:gsub("%s+", " "):match("^%s*(.-)%s*$")
                 if word ~= "" and #word <= 40 then
-                    local key = word:lower()
+                    local key = Names.lower(word)
                     counts[key] = (counts[key] or 0) + 1
                     if not names[key] then names[key] = word end
                 end
@@ -377,11 +378,11 @@ end
 -- The ones of `known` that contain what was typed (any case, in the name or
 -- the label); everything when nothing was typed.
 function Metadata.matchList(known, query)
-    query = (query or ""):match("^%s*(.-)%s*$"):lower()
+    query = Names.lower((query or ""):match("^%s*(.-)%s*$"))
     if query == "" then return known end
     local out = {}
     for _i, entry in ipairs(known) do
-        if (entry.label or entry.name):lower():find(query, 1, true) then out[#out + 1] = entry end
+        if Names.lower(entry.label or entry.name):find(query, 1, true) then out[#out + 1] = entry end
     end
     return out
 end
@@ -448,8 +449,8 @@ function Metadata.bookChanges(file)
         local list, seen = {}, {}
         for part in (tostring(custom.keywords) .. ","):gmatch("([^,;\n]*)[,;\n]") do
             local word = trimmed((part:gsub("%s+", " ")))
-            if word ~= "" and not seen[word:lower()] then
-                seen[word:lower()] = true
+            if word ~= "" and not seen[Names.lower(word)] then
+                seen[Names.lower(word)] = true
                 list[#list + 1] = word
             end
         end

@@ -1886,7 +1886,7 @@ msgid "It is taken out of Actions. What it runs is not changed."
 msgstr "Ela sai de Ações. O que ela executa não é alterado."
 
 msgid "Change icon"
-msgstr "Alterar ícone"
+msgstr "Trocar ícone"
 
 msgid "Change what it runs"
 msgstr "Alterar o que ela executa"
@@ -3695,3 +3695,42 @@ msgstr "Lugares e viagens"
 
 msgid "People and leisure"
 msgstr "Pessoas e lazer"
+
+msgid "Continue"
+msgstr "Continuar"
+
+msgid "Read the next one"
+msgstr "Ler o próximo"
+
+msgid "Pick a book at random"
+msgstr "Sortear um livro"
+
+msgid "%d to read"
+msgstr "%d para ler"
+
+msgid "Back to the automatic icon"
+msgstr "Voltar ao ícone automático"
+
+msgid "Pin to the start"
+msgstr "Fixar no começo"
+
+msgid "Unpin"
+msgstr "Tirar do começo"
+
+msgid "Add to a collection"
+msgstr "Adicionar a uma coleção"
+
+msgid "%d read"
+msgstr "%d lidos"
+
+msgid "1 read"
+msgstr "1 lido"
+
+msgid "Search icons"
+msgstr "Buscar ícones"
+
+msgid "No icons found."
+msgstr "Nenhum ícone encontrado."
+
+msgid "Nothing found."
+msgstr "Nada encontrado."

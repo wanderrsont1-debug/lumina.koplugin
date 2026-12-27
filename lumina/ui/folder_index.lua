@@ -32,6 +32,7 @@ local Canvas            = require("lumina.ui.canvas")
 local Folders           = require("lumina.data.folders")
 local LuminaMyBooksData = require("lumina.data.mybooks")
 local LuminaPrefs       = require("lumina.data.prefs")
+local Pins              = require("lumina.data.pins")
 local LuminaWidgets     = require("lumina.ui.widgets")
 local OptionSheet       = require("lumina.ui.option_sheet")
 
@@ -75,6 +76,7 @@ function FolderIndex.read(books, root, dirs)
         if x ~= y then return x < y end
         return a.name < b.name
     end)
+    folders = Pins.first(folders, "files", function(f) return f.path end)
     table.sort(loose, function(a, b) return Alphabet.key(a:match("[^/]+$")) < Alphabet.key(b:match("[^/]+$")) end)
     for _i, f in ipairs(folders) do for _j, file in ipairs(f.files) do all[#all + 1] = file end end
     for _i, file in ipairs(loose) do all[#all + 1] = file end
@@ -145,6 +147,12 @@ local function drawIndex(screen, page, w, h)
         local size = n:getSize()
         page:put(n, w - U(12) - size.w, y + (row_h - size.h) / 2)
         local room = w - U(12) - U(12) - size.w - U(10)
+        if line.folder and Pins.has("files", line.folder.path) then
+            local side = U(14)
+            local pin = OptionSheet.iconWidget("pin", side, BLACK)
+            page:put(line.on and LuminaWidgets.inverted(pin) or pin, w - U(12) - size.w - U(6) - side, y + (row_h - side) / 2)
+            room = room - side - U(6)
+        end
         local name = LuminaWidgets.fitText(line.name, { 15, 14, 13 }, room, { bold = true, fgcolor = ink, bgcolor = bg })
         local inner = line.inner and TextWidget:new{ text = line.inner, face = small, fgcolor = soft, bgcolor = bg, max_width = room }
         local nh, ih = name:getSize().h, inner and inner:getSize().h or 0

@@ -66,6 +66,9 @@ local CoverRow        = require("lumina.ui.cover_row")
 local Spine           = require("lumina.ui.spine")
 local CaseCard        = require("lumina.ui.case_card")
 local SeriesCase      = require("lumina.data.series_case")
+local Pins            = require("lumina.data.pins")
+local PinMark         = require("lumina.ui.pin_mark")
+local GroupMenu       = require("lumina.ui.group_menu")
 local ProgressTag     = require("lumina.ui.progress_tag")
 local Queue           = require("lumina.data.queue")
 local RecentParts     = require("lumina.ui.recent_parts")
@@ -79,6 +82,7 @@ local ActionIcon      = require("lumina.ui.action_icon")
 local BookLang        = require("lumina.data.booklang")
 local BookType        = require("lumina.data.booktype")
 local Genres          = require("lumina.data.genres")
+local Names           = require("lumina.data.names")
 local LuminaBookInfo  = require("lumina.data.bookinfo")
 local LuminaPerf      = require("lumina.data.perf")
 local MyBooksData     = require("lumina.data.mybooks")
@@ -516,7 +520,8 @@ function LibraryShelf:init()
     if open and open.case then open = open.parent end
     if open and open.name then
         for _i, g in ipairs(self:computeGroups(open.kind)) do
-            if g.name == open.name then
+            -- (a collection may be called like another one in capitals; the others are one group, see computeGroups)
+            if g.name == open.name or open.kind ~= "collections" and Names.lower(g.name) == Names.lower(open.name) then
                 self.drill = { kind = open.kind, name = g.name, files = g.files, no_collection = g.no_collection }
                 break
             end
@@ -607,6 +612,13 @@ function LibraryShelf:computeGroups(kind)
         local a = lfs.attributes(file, "modification") or 0
         if a > g.added then g.added = a end
     end
+    -- Names that differ only in capitals are one group, called as the first of them.
+    local by_key = {}
+    local function addAny(name, file)
+        local key = Names.lower(name)
+        by_key[key] = by_key[key] or name
+        add(by_key[key], file)
+    end
     if kind == "collections" then
         local ok, rc = pcall(require, "readcollection")
         if ok and rc then
@@ -635,23 +647,17 @@ function LibraryShelf:computeGroups(kind)
             end
         end
     elseif kind == "genres" then
-        -- A book with several keywords stands in each of its genres. Genres
-        -- that differ only in case are one (Genres.of gives one spelling).
-        local by_key = {}
+        -- A book with several keywords stands in each of its genres.
         for _i, file in ipairs(self.files or {}) do
-            for _j, name in ipairs(Genres.of(file)) do
-                local key = name:lower()
-                by_key[key] = by_key[key] or name
-                add(by_key[key], file)
-            end
+            for _j, name in ipairs(Genres.of(file)) do addAny(name, file) end
         end
     else
         for _i, file in ipairs(self.files or {}) do
             local m = readMeta(file)
             if kind == "series" then
-                if m.series then add(m.series, file) end
+                if m.series then addAny(m.series, file) end
             else
-                add(m.authors[1] or UNKNOWN_AUTHOR, file)
+                addAny(m.authors[1] or UNKNOWN_AUTHOR, file)
             end
         end
     end
@@ -732,6 +738,7 @@ function LibraryShelf:computeFolder()
         folders = Folders.split(path, self.files or {}, function(file) return readMeta(file).series_index end)
     end
     table.sort(folders, function(a, b) return Alphabet.key(a.name) < Alphabet.key(b.name) end)
+    folders = Pins.first(folders, "files", function(folder) return folder.path end)
     table.sort(books, function(a, b)
         local fa, fb = Alphabet.key(baseName(a)), Alphabet.key(baseName(b))
         if fa ~= fb then return fa < fb end
@@ -1061,6 +1068,26 @@ function LibraryShelf:drillCase(case, name, from)
     self.drill = { kind = "series", case = case, name = name, files = {}, from = from, parent = self.drill }
 end
 
+-- What a card is pinned as (see data/pins.lua): its kind and its name; nil for what cannot be (the books with no author, in no
+-- collection or in no folder).
+function LibraryShelf:pinOf(item)
+    if item.path then return "files", item.path end
+    if item.case then return "series", item.name end
+    if item.loose or item.no_collection or (self.tab == "authors" and item.name == UNKNOWN_AUTHOR) then return nil end
+    return self.tab, tostring(item.name)
+end
+
+function LibraryShelf:isPinned(item)
+    local kind, name = self:pinOf(item)
+    return kind ~= nil and Pins.has(kind, name)
+end
+
+-- The books of a list with the ones of a series in its case, when that is chosen (see data/series_case.lua).
+function LibraryShelf:withCases(kind, items)
+    if kind ~= "books" or not SeriesCase.on() or not self:hasCases() or layoutFor(self:layoutKey()) == "list" then return items end
+    return Pins.first(SeriesCase.gather(items, seriesOf), "series", function(item) return type(item) == "table" and item.name or nil end)
+end
+
 function LibraryShelf:computeItems()
     if self.drill and self.drill.case then
         local drill = self.drill
@@ -1081,7 +1108,10 @@ function LibraryShelf:computeItems()
     end
     if self.drill then return "books", self:ordered(self.drill.files) end
     if self.tab == "series" or self.tab == "authors" or self.tab == "collections" or self.tab == "genres" then
-        return "groups", self:viewGroups(self:computeGroups(self.tab))
+        return "groups", Pins.first(self:viewGroups(self:computeGroups(self.tab)), self.tab, function(group)
+            local _kind, name = self:pinOf(group)
+            return name
+        end)
     end
     if self.tab == "recents" then
         local files = self:recentsList()
@@ -2076,6 +2106,7 @@ function LibraryShelf:buildGroupPage(entries, avail)
         groups[i] = {
             name = shownName(e.data.name, self.tab), count = #files, files = files, titles = titles,
             icon = cardIcon(e.data, self.tab), mark = GroupCard.mark(self.tab, e.data.name), progress = cardProgress(e.data, self.tab),
+            pinned = self:isPinned(e.data),
             author = self.tab == "series" and files[1] and readMeta(files[1]).authors[1] or nil,
         }
     end
@@ -2236,13 +2267,15 @@ function LibraryShelf:buildShelves(entries, avail)
                 slot = slot + 1
                 self.page_items[slot], self.page_kinds[slot] = e.data, "cards"
                 self.item_rects[slot] = { x = x, y = y + top_gap, w = w, h = r.cell_h }
+                local card
                 if e.case then
-                    cells[#cells + 1] = CaseCard.build({ name = shownName(e.data.name, "series"), members = caseMembers(files) }, w, r.cell_h)
+                    card = CaseCard.build({ name = shownName(e.data.name, "series"), members = caseMembers(files) }, w, r.cell_h)
                 else
-                    cells[#cells + 1] = GroupCard.build(shownName(e.data.name, self.tab), #files, files, w, r.cell_h,
+                    card = GroupCard.build(shownName(e.data.name, self.tab), #files, files, w, r.cell_h,
                         { icon = cardIcon(e.data, self.tab), mark = GroupCard.mark(self.tab, e.data.name), above = true,
                             progress = cardProgress(e.data, self.tab) })
                 end
+                cells[#cells + 1] = self:isPinned(e.data) and PinMark.over(card, card.pic_w or w) or card
             elseif e.kind == "book" then
                 local sw, sh = w, m.book.h      -- all the covers are as tall
                 local pct, done, onhold = entryState(e)
@@ -2495,7 +2528,9 @@ function LibraryShelf:buildList(entries, avail, look, piece, fill)
         -- the width this entry has: half the page for a book in two columns
         local cw = (two_cols and (e.kind == "book" or e.kind == "tile")) and cell_w or body_w
         local text_w = cw - col_w - text_gap
-        local card_text_w = text_w - arrow_w
+        local pinned = e.kind == "card" and self:isPinned(e.data)
+        local end_w = arrow_w + PinMark.room(pinned)
+        local card_text_w = text_w - end_w
         local thumb, texts, thumb_box
         if e.kind == "card" then
             local count = #e.data.files
@@ -2631,8 +2666,8 @@ function LibraryShelf:buildList(entries, avail, look, piece, fill)
         }
         if e.kind == "card" then
             row[#row + 1] = RightContainer:new{
-                dimen = Geom:new{ w = arrow_w, h = thumb_h },
-                iconWidget("chevron-right", U(16), C_SECONDARY),
+                dimen = Geom:new{ w = end_w, h = thumb_h },
+                PinMark.beside(iconWidget("chevron-right", U(16), C_SECONDARY), pinned),
             }
         elseif e.kind == "book" and selecting then
             -- selection mode: a box, ticked when the book is selected
@@ -2683,9 +2718,7 @@ function LibraryShelf:rebuild()
     local avail    = self.height - chips_h
     self.grid_y    = chips_h
 
-    if kind == "books" and SeriesCase.on() and self:hasCases() and layoutFor(self:layoutKey()) ~= "list" then
-        items = SeriesCase.gather(items, seriesOf)
-    end
+    items = self:withCases(kind, items)
     local entries = toEntries(kind, items)
     -- (the pages of Home with books have theirs, whatever the home folder has)
     local own = kind == "mixed" and self:onHomePage() and self:homePage() ~= "folders" and #(self.files or {}) > 0
@@ -2886,13 +2919,9 @@ local function parkHold(home, name)
     LuminaTaps.hold(home, name, -1000, -1000, 1, 1, function() end)
 end
 
--- Long-press on a card: a folder (Home chip) or a collection (Collections
--- chip) shows the very same menu as holding it in the Library (Files tab and
--- Collections tab). Series, authors and genres have none.
+-- Long-press on a card: the very same menu as holding it in the Library. Only the books that are in no folder have none.
 function LibraryShelf:cardHasMenu(item)
-    if type(item) ~= "table" then return false end
-    if item.path then return self.tab == "folders" and not self.drill end
-    return self.tab == "collections" and not self.drill and item.name ~= nil
+    return type(item) == "table" and item.name ~= nil and not item.loose
 end
 
 -- The shelf that is on Home now: Home makes a new one whenever it reloads.
@@ -2909,7 +2938,7 @@ function LibraryShelf:libraryHost(item)
     local shelf, home = self, self.home
     -- the methods read the "N books" text that mybooks.lua gives them when it loads
     require("lumina.ui.mybooks")
-    local host = { is_home_host = true }   -- Disable collection turns off Home's switch
+    local host = { is_home_host = true, home_screen = home }   -- (the first: Disable collection turns off Home's switch)
     function host:reload()
         LuminaLibrary.invalidate()
         BookLang.forget()
@@ -2921,6 +2950,13 @@ function LibraryShelf:libraryHost(item)
     end
     function host:refresh() shelf:live():rebuild() end
     function host:refreshList() shelf:live():rebuild() end
+    -- Something was pinned, or a genre has another icon (only the shelf shows it: Home is not built again).
+    function host:groupsChanged(to_start)
+        local s = shelf:live()
+        if to_start then s.page = 1 end
+        s:rebuild()
+        if home then home.shelf_sig = LuminaPrefs.shelfSignature() end
+    end
     function host:inCollection() return shelf:live():inCollection() end
     function host:inUncollected() return shelf:live():inUncollected() end
     function host:openFolder(dir)
@@ -2973,6 +3009,15 @@ function LibraryShelf:holdCard(item, anchor)
     local align = anchor.x < W / 2 and "left" or "right"
     if item.path then
         host:showFolderMenu(item.path, anchor, align, item.files)
+    elseif item.case or self.tab ~= "collections" then
+        local kind = item.case and "series" or self.tab
+        GroupMenu.show(host, {
+            kind = kind, name = item.name, title = shownName(item.name, kind),
+            -- (a series by volume, and only the books that pass the filters, as when it is open)
+            files = item.case and item.files or self:filtered(item.files),
+            unknown = kind == "authors" and item.name == UNKNOWN_AUTHOR,
+            open = function() host:openGroup(item) end,
+        })
     elseif item.no_collection then
         -- "Uncollected" is a list, not a collection: its menu opens it or
         -- disables it (Settings brings it back)

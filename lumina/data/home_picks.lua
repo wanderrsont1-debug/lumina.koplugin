@@ -27,6 +27,7 @@
 -- read) or "unread".
 
 local MyBooksData = require("lumina.data.mybooks")
+local Names       = require("lumina.data.names")
 local Queue       = require("lumina.data.queue")
 local ReadingTime = require("lumina.data.reading_time")
 
@@ -41,8 +42,8 @@ local function label(n) return n and ("%g"):format(n) or nil end
 
 -- What two files of the same book have in common.
 local function sameBook(b)
-    if b.series and b.series_index then return b.series:lower() .. " #" .. b.series_index end
-    return b.sort_key .. " / " .. (b.authors or ""):lower()
+    if b.series and b.series_index then return Names.lower(b.series) .. " #" .. b.series_index end
+    return b.sort_key .. " / " .. Names.lower(b.authors or "")
 end
 
 local function byPath(a, b) return a.file < b.file end
@@ -65,7 +66,7 @@ function HomePicks.open()
         -- (read to its last page: finished, also when nobody marked it)
         if (b.percent or 0) >= 1 and b.status ~= "onhold" then b.status = "finished" end
         if b.series and b.series_index then
-            local key = b.series:lower()
+            local key = Names.lower(b.series)
             local s = by_key[key]
             if not s then
                 s = { key = key, name = b.series, volumes = {}, opened = 0, begun = false }
@@ -198,7 +199,7 @@ function HomePicks.queue(lib, room, timed)
     local out, books, seen, total = {}, {}, {}, 0
     local function add(b, place, reason)
         seen[b.file], seen[sameBook(b)] = true, true
-        if b.series then seen[b.series:lower()] = true end
+        if b.series then seen[Names.lower(b.series)] = true end
         if #out >= room then return end
         out[#out + 1] = { file = b.file, place = place, why = reason, volume = label(b.series_index) }
         books[#books + 1] = b
@@ -209,7 +210,7 @@ function HomePicks.queue(lib, room, timed)
     end
     local function suggest(list, reason)
         for _i, b in ipairs(list) do
-            if not (seen[b.file] or seen[sameBook(b)] or b.series and seen[b.series:lower()]) then
+            if not (seen[b.file] or seen[sameBook(b)] or b.series and seen[Names.lower(b.series)]) then
                 add(b, nil, reason or (lib.now - b.mtime < NEW and "new" or "unread"))
             end
         end

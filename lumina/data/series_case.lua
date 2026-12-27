@@ -13,6 +13,7 @@
 -- series_of(book) gives the series of a book and its volume (nil when it has none).
 
 local LuminaPrefs = require("lumina.data.prefs")
+local Names       = require("lumina.data.names")
 
 local SeriesCase = {}
 
@@ -33,7 +34,7 @@ function SeriesCase.members(list, key, series_of)
     local found = {}
     for i, book in ipairs(list) do
         local name, volume = series_of(book)
-        if name and name:lower() == key then
+        if name and Names.lower(name) == key then
             found[#found + 1] = { book = book, volume = tonumber(volume) or math.huge, at = i }
         end
     end
@@ -45,7 +46,7 @@ function SeriesCase.gather(list, series_of)
     for i, book in ipairs(list) do
         local name, volume = series_of(book)
         if name then
-            local key = name:lower()
+            local key = Names.lower(name)
             if not found[key] then found[key], names[key] = {}, name end
             table.insert(found[key], { book = book, volume = tonumber(volume) or math.huge, at = i, key = key })
         end

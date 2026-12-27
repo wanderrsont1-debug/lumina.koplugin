@@ -26,6 +26,7 @@
 
 local _     = require("lumina.i18n")
 local Menus = require("lumina.data.koreader_menu")
+local Names = require("lumina.data.names")
 local Toast = require("lumina.ui.toast")
 
 local KoreaderPages = {}
@@ -168,7 +169,7 @@ local MAX_SEARCH_ROWS = 4000   -- a safety stop: plugins can build very long men
 -- Every row whose name has `query` in it, in every menu of the scope, as
 -- { title, trail ("Settings › Screen"), page_id (the page that holds the row) }.
 local function findRows(screen, scope, query)
-    local needle = query:lower()
+    local needle = Names.lower(query)
     local results, visited, count = {}, {}, 0
     local function walk(list, page_id, trail, depth)
         if depth > 8 or visited[list] or list.ignored_by_menu_search then return end
@@ -179,7 +180,7 @@ local function findRows(screen, scope, query)
                 count = count + 1
                 local title = Menus.title(row)
                 if title and title ~= "" then
-                    if title:lower():find(needle, 1, true) then
+                    if Names.lower(title):find(needle, 1, true) then
                         results[#results + 1] = { title = title, trail = table.concat(trail, " \u{203A} "), page_id = page_id }
                     end
                     if Menus.hasChildren(row) then
@@ -231,7 +232,7 @@ local function showResults(screen, scope, query, results)
     require("lumina.ui.list_picker").show{
         title = _("Menu search"),
         action_label = _("Search"),
-        subtitle = query,
+        subtitle = query, search = false,       -- (these are the results of one)
         empty_text = string.format(_("No results for “%s”."), query),
         rows = function()
             local rows = {}

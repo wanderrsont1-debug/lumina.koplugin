@@ -11,6 +11,7 @@ local _             = require("lumina.i18n")
 local GroupProgress = require("lumina.ui.group_progress")
 local LuminaPrefs   = require("lumina.data.prefs")
 local LuminaWidgets = require("lumina.ui.widgets")
+local PinMark       = require("lumina.ui.pin_mark")
 
 local Screen = Device.screen
 local floor, ceil, max, min = math.floor, math.ceil, math.max, math.min
@@ -54,6 +55,10 @@ local function large(f, folder, x, y, w, h)
         local size = 1 - (k - 1) * 0.09
         f:cover(folder.files[k], x + pad + cw * (1 - size) + (k - 1) * step, y + pad + ch * (1 - size) / 2, cw * size, ch * size)
     end
+    if f.shelf:isPinned(folder) then
+        local disc = PinMark.disc()
+        f.page:put(disc, x + w - disc.size - U(6), y + U(6))
+    end
     f.page:put(name, x + pad, y + pad + ch + U(5))
     f.page:put(f:text(count(folder), 12, { soft = true, tile = true, max_width = inner }), x + pad, y + pad + ch + U(5) + name_h)
 end
@@ -67,6 +72,10 @@ local function low(f, folder, x, y, w, h)
     f:cover(folder.files[1], x + pad, y + pad, cw, ch)
     local tx = x + pad + floor(cw * 1.3) + U(10)
     local tw = x + w - U(6) - tx
+    if f.shelf:isPinned(folder) then
+        f.page:put(PinMark.icon(15), x + w - U(8) - U(15), y + U(8))
+        tw = tw - U(19)
+    end
     local line = f:lineHeight(12)
     local most = max(1, min(3, floor((ch - line) / ceil(1.1 * LuminaWidgets.titleFace(14).size))))
     local name, name_h = f:lines(folder.name, 14, tw, most, { title = true, bold = true, tile = true })

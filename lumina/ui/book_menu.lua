@@ -23,12 +23,15 @@
 --
 -- opts = { file, screen, on_change, koreader, on_remove, on_select,
 --          on_add_to_collection, items, header }
---   items   a list of { text, icon, action = function, bold? } that replaces the
+--   items   a list of { text, icon, action = function, bold?, note? } that replaces the
 --           book rows. A first item with `bold` is the title of a folder / a
---           collection: it becomes the header (its text, icon and action).
+--           collection: it becomes the header (its text, icon and action). A `note`
+--           goes in grey at the end of the row ("Dune, 42%").
 --   header  optional, how that header looks: { kind = "folder", path = dir } or
 --           { kind = "collection", file = <first book>, count = <n books> }.
 --           A folder's `file` (optional) is the cover to show instead of its tile.
+--           A collection's `subtitle` (optional) goes in the place of "12 books", and its
+--           `icon` is for when it has no cover.
 --   anchor / align / side are still accepted (the callers pass them) but a sheet
 --   has no anchor: it always sits at the bottom.
 
@@ -230,7 +233,7 @@ function LuminaBookMenu:headerThumb(header, w, h)
             header.file, w, h, { compact = true })
     elseif header.kind == "collection" then
         return FolderCard.build(header.title or "", header.count or 0, header.file, w, h,
-            { icon = "book-marked", compact = true })
+            { icon = header.icon or "book-marked", compact = true })
     end
     return tile(Rounded.enabled() and U(10) or 0,
         OptionSheet.iconWidget(pickIcon(header.icon or "book-marked"), icon_size, BLACK))
@@ -271,10 +274,10 @@ function LuminaBookMenu:build()
             subtitle = author and (author .. " · " .. ext) or ext
         elseif header.kind == "folder" then
             title = header.title
-            subtitle = header.path and itemsText(folderCount(header.path)) or nil
+            subtitle = header.subtitle or header.path and itemsText(folderCount(header.path)) or nil
         elseif header.kind == "collection" then
             title = header.title
-            subtitle = header.count and booksText(header.count) or nil
+            subtitle = header.subtitle or header.count and booksText(header.count) or nil
         else
             title = header.title
         end
@@ -312,6 +315,12 @@ function LuminaBookMenu:build()
                 max_width = W - text_x - side,
             }),
         }
+        local room = W - text_x - side - list[i].text:getSize().w - U(24)
+        if item.note and room >= U(40) then
+            list[i].note = keep(TextWidget:new{
+                text = item.note, face = LuminaWidgets.secondaryFace(14), fgcolor = C_SECONDARY, max_width = room,
+            })
+        end
     end
 
     -- Vertical layout, from the top of the sheet.
@@ -411,6 +420,10 @@ function LuminaBookMenu:paintTo(bb, x, y)
         r.icon:paintTo(bb, x + self.side + math.floor((self.icon_size - isz.w) / 2),
             ry + math.floor((self.row_h - isz.h) / 2))
         r.text:paintTo(bb, x + self.text_x, ry + math.floor((self.row_h - r.text:getSize().h) / 2))
+        if r.note then
+            local ns = r.note:getSize()
+            r.note:paintTo(bb, x + W - self.side - ns.w, ry + math.floor((self.row_h - ns.h) / 2))
+        end
     end
 end
 

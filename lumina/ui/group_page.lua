@@ -8,7 +8,7 @@
 --                                       when they are too many for that (then the grid shows them better)
 --   GroupPage.draw(w, h, groups, m)     the page (a widget) and where each card is in it ({ x, y, w, h })
 --                                       groups: { name, count, files (the first ones), titles (of its books, in order), icon, mark,
---                                       mosaic, author, progress (GroupProgress.of, or nil) }
+--                                       mosaic, author, progress (GroupProgress.of, or nil), pinned }
 
 local Blitbuffer    = require("ffi/blitbuffer")
 local Device        = require("device")
@@ -19,6 +19,7 @@ local LuminaMetrics = require("lumina.ui.metrics")
 local LuminaWidgets = require("lumina.ui.widgets")
 local OptionSheet   = require("lumina.ui.option_sheet")
 local Pictures      = require("lumina.ui.pictures")
+local PinMark       = require("lumina.ui.pin_mark")
 
 local Screen = Device.screen
 local floor, ceil, max, min = math.floor, math.ceil, math.max, math.min
@@ -114,7 +115,8 @@ local function drawCard(f, group, x, y, m)
             name_x = side + U(7)
         end
     end
-    local name, name_h = f:lines(group.name, size, tw - name_x, max(1, min(wide and 2 or 4, floor((foot - ty - author_h) / one))),
+    if group.pinned then f.page:put(PinMark.icon(15), x + w - U(10) - U(15), y + pad) end
+    local name, name_h = f:lines(group.name, size, tw - name_x - (group.pinned and U(19) or 0), max(1, min(wide and 2 or 4, floor((foot - ty - author_h) / one))),
         { title = true, bold = true, tile = true, least = 9 })
     f.page:put(name, tx + name_x, ty)
     ty = ty + name_h

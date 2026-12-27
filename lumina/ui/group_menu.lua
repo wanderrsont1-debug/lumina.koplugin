@@ -1,0 +1,146 @@
+-- lumina/ui/group_menu.lua — Lumina
+-- The menu of an author, a series, a genre or the case of a series (hold it), on Home and in the Library, and the rows
+-- that a collection and a folder have too (their menus are in mybooks_collections.lua and mybooks_files.lua):
+--
+--   Continue / Read the next one / Pick a book at random   one of the three, or none, see GroupMenu.reading
+--   Change icon, Back to the automatic icon                genres only (data/genre_icons.lua)
+--   Pin to the start / Unpin                               data/pins.lua
+--   Add to a collection                                    all its books at once
+--
+--   GroupMenu.show(host, group)
+--       group: { kind = "authors" | "series" | "genres", name, title (as it is shown; the name when nil),
+--                files (its books: a series by volume), unknown (the books with no author), open = function }
+--   GroupMenu.reading(host, files, in_order)   -> a row for book_menu.lua, or nil when everything was read;
+--                                                 and "12 books · 3 read", for the header
+--   GroupMenu.pin(host, kind, name)            -> a row for book_menu.lua
+--
+-- host is the screen it opens over, or what stands in for it (LibraryShelf:libraryHost). It gives
+--   host:addSelectedToCollections(files)
+--   host:groupsChanged(to_start)     the pins or the icons are others: draw the lists again, on their first page if to_start
+--   host:scheduleReload()            a book changed
+--   host.home_screen                 the screen, when host only stands in for it
+
+local _           = require("lumina.i18n")
+local GenreIcons  = require("lumina.data.genre_icons")
+local MyBooksData = require("lumina.data.mybooks")
+local Pins        = require("lumina.data.pins")
+local ActionIcon  = require("lumina.ui.action_icon")
+local GroupCard   = require("lumina.ui.group_card")
+
+local GroupMenu = {}
+
+local function booksText(n) return n == 1 and _("1 book") or string.format(_("%d books"), n) end
+
+-- "12 books · 3 read", for the header of the menu
+local function summary(files, what)
+    local text = booksText(#files)
+    if what.read == 0 then return text end
+    return text .. " \u{00B7} " .. (what.read == 1 and _("1 read") or string.format(_("%d read"), what.read))
+end
+
+local function titleOf(file) return require("lumina.ui.library_shelf").bookMeta(file).title end
+
+-- What there is to read in it: { reading = the book that is being read (the last one that was opened), next = with
+-- in_order, the first one to read after the last that was read, unread = the ones that were not read }, all of them files.
+function GroupMenu.toRead(files, in_order)
+    local entries = {}
+    for i, file in ipairs(files) do entries[i] = { file = file } end
+    MyBooksData.resolve(entries)
+    local times, out = MyBooksData.openedTimes(), { unread = {}, read = 0 }
+    local latest, last_read = -1, 0
+    for i, e in ipairs(entries) do
+        if e.status == "finished" then
+            out.read, last_read = out.read + 1, i
+        elseif e.status == "reading" then
+            local when = times[e.file] or 0
+            if when > latest then latest, out.reading, out.percent = when, e.file, e.percent end
+        elseif e.status == "unread" then
+            out.unread[#out.unread + 1] = e.file
+            if in_order and i > last_read and (not out.next or out.at < last_read) then out.next, out.at = e.file, i end
+        end
+    end
+    -- (the last volume was read, but not one of those before it)
+    if in_order and out.next and out.at < last_read then out.next = nil end
+    if in_order then out.next = out.next or out.unread[1] end
+    return out
+end
+
+local function rowFor(host, what)
+    local screen = host.home_screen or host
+    local function open(file) require("lumina.ui.reader").open(screen, file) end
+    if what.reading then
+        local note = titleOf(what.reading)
+        local pct = tonumber(what.percent)
+        if pct and pct > 0 then note = string.format("%s, %d%%", note, math.floor(pct * 100 + 0.5)) end
+        return { text = _("Continue"), icon = "book-open", note = note, action = function() open(what.reading) end }
+    elseif what.next then
+        return { text = _("Read the next one"), icon = "book-open", note = titleOf(what.next), action = function() open(what.next) end }
+    elseif #what.unread > 0 then
+        -- The page of the book, and not the book: it is there to be looked at first.
+        return { text = _("Pick a book at random"), icon = "dices", note = string.format(_("%d to read"), #what.unread),
+            action = function()
+                require("lumina.ui.book_details").show(what.unread[math.random(#what.unread)], screen,
+                    function() host:scheduleReload() end)
+            end }
+    end
+end
+
+function GroupMenu.reading(host, files, in_order)
+    local what = GroupMenu.toRead(files, in_order)
+    return rowFor(host, what), summary(files, what)
+end
+
+function GroupMenu.pin(host, kind, name)
+    local on = Pins.has(kind, name)
+    return { text = on and _("Unpin") or _("Pin to the start"), icon = "pin", action = function()
+        Pins.set(kind, name, not on)
+        host:groupsChanged(not on)
+    end }
+end
+
+-- The icon of a genre: the picker opens on the page of the genres, or on the one of the icon that was chosen before.
+local function iconRows(host, name, title)
+    local chosen = GenreIcons.chosen(name)
+    -- (a picture that was erased counts as none)
+    local current = ActionIcon.path(chosen) and chosen or "lumina:" .. GenreIcons.of(name)
+    local rows = { { text = _("Change icon"), icon = GroupCard.mark("genres", name), action = function()
+        require("lumina.ui.icon_picker").show{
+            title = title, action_label = _("Use icon"),
+            current = current,
+            subject = not chosen and _("Book genres") or nil,
+            on_finish = function(spec)
+                if not spec or spec == current then return end
+                GenreIcons.choose(name, spec)
+                host:groupsChanged()
+            end,
+        }
+    end } }
+    if chosen then
+        rows[2] = { text = _("Back to the automatic icon"), icon = "undo", action = function()
+            GenreIcons.choose(name, nil)
+            host:groupsChanged()
+        end }
+    end
+    return rows
+end
+
+function GroupMenu.show(host, group)
+    local kind, files, title = group.kind, group.files, group.title or group.name
+    local what = GroupMenu.toRead(files, kind == "series")
+    local items = { { text = title, bold = true, action = group.open } }
+    items[#items + 1] = rowFor(host, what)
+    if kind == "genres" then
+        for _i, row in ipairs(iconRows(host, group.name, title)) do items[#items + 1] = row end
+    end
+    if not group.unknown then items[#items + 1] = GroupMenu.pin(host, kind, group.name) end
+    if #files > 0 then
+        items[#items + 1] = { text = _("Add to a collection"), icon = "bookmark-plus", note = booksText(#files),
+            action = function() host:addSelectedToCollections(files) end }
+    end
+    require("lumina.ui.book_menu").show{
+        items = items, screen = host,
+        header = { kind = "collection", file = files[1], count = #files, subtitle = summary(files, what), icon = GroupCard.icon(kind, group.name) },
+    }
+end
+
+return GroupMenu

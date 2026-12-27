@@ -19,6 +19,7 @@
 
 local lfs     = require("libs/libkoreader-lfs")
 local logger  = require("logger")
+local Names   = require("lumina.data.names")
 
 local Publishers = {}
 
@@ -88,7 +89,7 @@ function Publishers.known()
     for _path, entry in pairs(load().files) do
         local name = entry.name
         if name then
-            local key = name:lower()
+            local key = Names.lower(name)
             counts[key] = (counts[key] or 0) + 1
             if not names[key] then names[key] = name end
         end

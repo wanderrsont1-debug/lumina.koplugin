@@ -50,6 +50,7 @@ local Rounded         = require("lumina.ui.rounded")
 local ShareImage      = require("lumina.ui.share_image")
 local Review          = require("lumina.data.review")
 local Metadata        = require("lumina.data.metadata")
+local Names           = require("lumina.data.names")
 local Toast           = require("lumina.ui.toast")
 local Keyboard        = require("lumina.ui.keyboard")
 local FileActions     = require("lumina.ui.file_actions")
@@ -1848,8 +1849,8 @@ local function splitKeywordList(raw)
     local out, seen = {}, {}
     for part in ((raw or "") .. ","):gmatch("([^,;\n]*)[,;\n]") do
         local word = trim((part:gsub("%s+", " ")))
-        if word ~= "" and not seen[word:lower()] then
-            seen[word:lower()] = true
+        if word ~= "" and not seen[Names.lower(word)] then
+            seen[Names.lower(word)] = true
             out[#out + 1] = word
         end
     end
@@ -1875,10 +1876,10 @@ local function editorText(st)
     local seen = {}
     for _i, c in ipairs(st.chips) do
         list[#list + 1] = c
-        seen[c:lower()] = true
+        seen[Names.lower(c)] = true
     end
     local pending = trim((st.value:gsub("%s+", " ")))
-    if pending ~= "" and not seen[pending:lower()] then list[#list + 1] = pending end
+    if pending ~= "" and not seen[Names.lower(pending)] then list[#list + 1] = pending end
     return table.concat(list, ", ")
 end
 
@@ -1887,9 +1888,9 @@ local function commitChip(st)
     local word = trim((st.value:gsub("%s+", " ")))
     st.value, st.pos = "", 0
     if word == "" then return end
-    local lower = word:lower()
+    local lower = Names.lower(word)
     for _i, c in ipairs(st.chips) do
-        if c:lower() == lower then return end
+        if Names.lower(c) == lower then return end
     end
     if ulen(table.concat(st.chips, ", ")) + ulen(word) + 2 > st.max then return end
     st.chips[#st.chips + 1] = word
@@ -4074,14 +4075,14 @@ function LuminaBookDetails:applyOnline(st, f, picked)
     if f.key == "authors" then
         -- after the ones already written, none twice
         local have = {}
-        for l in (st.value .. "\n"):gmatch("(.-)\n") do have[trim(l):lower()] = true end
+        for l in (st.value .. "\n"):gmatch("(.-)\n") do have[Names.lower(trim(l))] = true end
         local value = (st.value:gsub("%s+$", ""))
         for _i, name in ipairs(picked) do
-            if not have[name:lower()] then
+            if not have[Names.lower(name)] then
                 local joined = value .. ((value == "") and "" or "\n") .. name
                 if ulen(joined) <= st.max then
                     value = joined
-                    have[name:lower()] = true
+                    have[Names.lower(name)] = true
                 end
             end
         end
@@ -4249,8 +4250,8 @@ function LuminaBookDetails:editField(f)
         -- picked author, and with the others untouched it is added after them
         pick = (f.key == "authors") and function(st, name)
             local line, ls, le = lineAtCaret(st)
-            local typed = trim(line):lower()
-            if typed == "" or name:lower():find(typed, 1, true) then
+            local typed = Names.lower(trim(line))
+            if typed == "" or Names.lower(name):find(typed, 1, true) then
                 st.value = st.value:sub(1, ls - 1) .. name .. st.value:sub(le + 1)
                 st.pos = ls - 1 + #name
             else
@@ -4266,9 +4267,9 @@ function LuminaBookDetails:editField(f)
                 query = lineAtCaret(st)
                 if trim(st.value) == trim(current or "") then query = "" end
                 local have, out = {}, {}
-                for l in (st.value .. "\n"):gmatch("(.-)\n") do have[trim(l):lower()] = true end
+                for l in (st.value .. "\n"):gmatch("(.-)\n") do have[Names.lower(trim(l))] = true end
                 for _i, e in ipairs(Metadata.matchList(known, query)) do
-                    if not have[e.name:lower()] then out[#out + 1] = e end
+                    if not have[Names.lower(e.name)] then out[#out + 1] = e end
                 end
                 return out
             end
@@ -4281,9 +4282,9 @@ function LuminaBookDetails:editField(f)
             if st and st.chips then
                 -- the keywords already added are not offered again
                 local have, out = {}, {}
-                for _i, c in ipairs(st.chips) do have[c:lower()] = true end
+                for _i, c in ipairs(st.chips) do have[Names.lower(c)] = true end
                 for _i, e in ipairs(list) do
-                    if not have[e.name:lower()] then out[#out + 1] = e end
+                    if not have[Names.lower(e.name)] then out[#out + 1] = e end
                 end
                 list = out
             end

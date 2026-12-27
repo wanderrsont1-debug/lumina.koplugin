@@ -4,6 +4,7 @@
 local lfs             = require("libs/libkoreader-lfs")
 local _               = require("lumina.i18n")
 local LuminaDates     = require("lumina.data.dates")
+local Names           = require("lumina.data.names")
 
 local LuminaStats = {}
 
@@ -1158,7 +1159,7 @@ function LuminaStats.authors(n)
             if secs > 0 and type(authors) == "string" then
                 for name in (authors .. "\n"):gmatch("(.-)\n") do
                     name = name:match("^%s*(.-)%s*$")
-                    local key = name:lower()
+                    local key = Names.lower(name)
                     if name ~= "" and key ~= "n/a" and key ~= "unknown" then
                         local a = by_key[key]
                         if not a then

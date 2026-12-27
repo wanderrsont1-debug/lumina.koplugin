@@ -11,6 +11,8 @@
 -- one); the "Parent folder" tile goes up from there to any folder of KOReader.
 -- The plugin's own icons are by subject (data/icon_themes.lua), in smaller
 -- tiles without names: each subject starts a page, and is named under the header.
+-- The field over the grid finds the plugin's icons by what they show, in Portuguese, Spanish or English
+-- (data/icon_words.lua), and the files and folders of any other folder by their name.
 --
 --   require("lumina.ui.icon_picker").show{
 --       title        = "Choose an icon",
@@ -18,6 +20,8 @@
 --       none_label   = "Skip",            -- optional: with it the pill also works with
 --                                         -- nothing picked, and on_finish gets nil
 --       current      = "/a/icon.svg",     -- optional: an icon spec (see action_icon.lua)
+--       subject      = "Book genres",     -- optional: the subject to open on, when the icon in use is not
+--                                         -- one of it (its title, as in data/icon_themes.lua)
 --       on_finish    = function(spec) end,   -- the screen is already closed; spec is a
 --                                            -- file path, "lumina:<name>" for one of the
 --                                            -- plugin's own icons, or nil
@@ -44,10 +48,12 @@ local VerticalGroup   = require("ui/widget/verticalgroup")
 local VerticalSpan    = require("ui/widget/verticalspan")
 local lfs             = require("libs/libkoreader-lfs")
 local _               = require("lumina.i18n")
+local Alphabet        = require("lumina.data.alphabet")
 local IconThemes      = require("lumina.data.icon_themes")
 local ActionIcon      = require("lumina.ui.action_icon")
 local LuminaWidgets   = require("lumina.ui.widgets")
 local OptionSheet     = require("lumina.ui.option_sheet")
+local SearchField     = require("lumina.ui.search_field")
 
 local Screen = Device.screen
 local BLACK, WHITE = Blitbuffer.COLOR_BLACK, Blitbuffer.COLOR_WHITE
@@ -130,7 +136,7 @@ local Picker = InputContainer:extend{
     name = "lumina_icon_picker",
     covers_fullscreen = true,
     dithered = true,
-    title = nil, action_label = nil, none_label = nil, current = nil, on_finish = nil,
+    title = nil, action_label = nil, none_label = nil, current = nil, subject = nil, on_finish = nil,
 }
 
 function Picker:init()
@@ -149,6 +155,12 @@ function Picker:init()
     if not isDir(start) then start = "/" end
     self.dir = (start:gsub("(.)/+$", "%1"))
     self.picked = current
+    self.search = SearchField.new{
+        screen = self, placeholder = _("Search icons"),
+        on_change = function() self:find() end,
+        build = function() self:build() end,
+        results_end = function() return self.grid_end end,
+    }
 
     self:readDir()
     self:build()
@@ -160,6 +172,7 @@ function Picker:init()
             TapPicker = { GestureRange:new{ ges = "tap", range = self.dimen } },
             SwipePicker = { GestureRange:new{ ges = "swipe", range = self.dimen } },
         }
+        self.search:listen()
         LuminaWidgets.registerBarDrag(self, {
             rect = function() return self.bar_rect end,
             bar  = function() return self.bar end,
@@ -223,14 +236,50 @@ function Picker:themesOf(dir, icons, up)
     end
     local rest = {}
     for _i, item in ipairs(icons) do if by_name[item.name] then rest[#rest + 1] = item end end
-    if #rest > 0 then out[#out + 1] = { title = _("Other"), items = rest } end
+    if #rest > 0 then out[#out + 1] = { title = _("Other"), items = rest, other = true } end
     return out
+end
+
+-- What was typed: self.found has the icons for it, nil when there is nothing typed. (Then the page is chosen again.)
+function Picker:find()
+    self.found, self.page = nil, nil
+    local query = self.search.query
+    if not query or Alphabet.key(query):match("^[%s%p]*$") then return end
+    local out = {}
+    if self.themes then
+        local by_name = {}
+        for _i, item in ipairs(self.items) do if item.kind == "icon" then by_name[item.name] = item end end
+        for _i, name in ipairs(require("lumina.data.icon_words").find(query)) do out[#out + 1] = by_name[name .. ".svg"] end
+        -- (the ones that were put there by hand have only their name)
+        local other = self.themes[#self.themes]
+        if other.other then out = self:named(other.items, query, out) end
+    else
+        self:named(self.items, query, out)
+    end
+    self.found, self.page = out, 1
+end
+
+-- Adds to `out` the items with every word of `query` in their names.
+function Picker:named(items, query, out)
+    for _i, item in ipairs(items) do
+        local name, all = Alphabet.key(item.name), item.kind ~= "up"
+        for word in Alphabet.key(query):gmatch("[^%s%p]+") do all = all and name:find(word, 1, true) ~= nil end
+        if all then out[#out + 1] = item end
+    end
+    return out
+end
+
+-- The groups on show: what was found, or the subjects, or all there is in the folder.
+function Picker:groups()
+    if not self.found then return self.themes or { { items = self.items } } end
+    local n = #self.found
+    return { { title = self.themes and n > 0 and (n == 1 and _("1 icon") or string.format(_("%d icons"), n)) or nil, items = self.found } }
 end
 
 -- The pages of the open folder, { { title, items }, ... }, with `per_page` tiles in each.
 function Picker:pagesOf(per_page)
     local out = {}
-    for _i, group in ipairs(self.themes or { { items = self.items } }) do
+    for _i, group in ipairs(self:groups()) do
         for first = 1, math.max(1, #group.items), per_page do
             local items = {}
             for i = first, math.min(#group.items, first + per_page - 1) do items[#items + 1] = group.items[i] end
@@ -240,12 +289,24 @@ function Picker:pagesOf(per_page)
     return out
 end
 
--- The page an icon is on, or the first one.
-function Picker:pageOf(path, pages)
+-- The page a tile is on, or nil.
+function Picker:pageWith(item, pages)
     for i, page in ipairs(pages) do
-        for _j, item in ipairs(page.items) do if path and item.path == path then return i end end
+        for _j, other in ipairs(page.items) do if other == item then return i end end
     end
-    return 1
+end
+
+-- The page an icon is on, or the first one. With a subject, the page of the icon in that subject, or the first one of the
+-- subject.
+function Picker:pageOf(path, pages)
+    local start
+    for i, page in ipairs(pages) do
+        if not self.subject or page.title == self.subject then
+            start = start or i
+            for _j, item in ipairs(page.items) do if path and item.path == path then return i end end
+        end
+    end
+    return start or 1
 end
 
 -- "3 icons" under a folder's name, counted by name alone (nothing is opened or
@@ -394,7 +455,12 @@ function Picker:build()
     body[#body + 1] = VerticalSpan:new{ width = U(6) }
     y = y + U(6)
 
-    -- The line under the header: the folder that is open, or the subject of the page. It is written further
+    local search_h = U(44)
+    body[#body + 1] = self.search:box(margin, y, content_w, search_h)
+    body[#body + 1] = VerticalSpan:new{ width = U(10) }
+    y = y + search_h + U(10)
+
+    -- The line under it: the folder that is open, or the subject of the page. It is written further
     -- down, when the page is known.
     local sub_h = U(28)
     local sub_at = #body + 1
@@ -404,8 +470,8 @@ function Picker:build()
     body[#body + 1] = VerticalSpan:new{ width = gap }
     y = y + gap
 
-    -- The grid: as many whole rows as fit.
-    local grid_h = H - U(20) - y
+    -- The grid: as many whole rows as fit, over the keyboard when it is up.
+    local grid_h = H - math.max(U(20), self.search:room()) - y
     local bar_w, bar_gap, arrow = U(28), U(10), U(24)
     local grid_w = content_w - bar_w - bar_gap
     local cols = self.themes and math.max(5, math.min(12, math.floor(grid_w / U(74))))
@@ -417,14 +483,20 @@ function Picker:build()
     local per_page = cols * rows_per_page
     local pages = self:pagesOf(per_page)
     self.pages = #pages
+    if self.page and self.first and self.per_page ~= per_page then
+        -- the keyboard came or went: still the page of the icon that was the first one on the screen
+        self.page = self:pageWith(self.first, pages) or self.page
+    end
     if not self.page then self.page = self:pageOf(self.picked, pages) end
     self.page = math.max(1, math.min(self.page, self.pages))
     local shown = pages[self.page]
+    self.per_page, self.first = per_page, shown.items[1]
+    local nothing = self.found and #shown.items == 0
     local face = shown.title and LuminaWidgets.face(16) or LuminaWidgets.secondaryFace(14)
     body[sub_at] = LuminaWidgets.fixed(content_w, sub_h, LeftContainer:new{
         dimen = Geom:new{ w = content_w, h = sub_h },
         TextWidget:new{
-            text = shown.title or tail(self.dir, face, content_w - U(8)), face = face, bold = shown.title ~= nil,
+            text = shown.title or nothing and "" or tail(self.dir, face, content_w - U(8)), face = face, bold = shown.title ~= nil,
             fgcolor = shown.title and BLACK or LuminaWidgets.subtitleColor(), max_width = content_w - U(8),
         },
     })
@@ -436,7 +508,7 @@ function Picker:build()
         grid[#grid + 1] = CenterContainer:new{
             dimen = Geom:new{ w = grid_w, h = grid_h },
             TextWidget:new{
-                text = _("No folders or icons here."), face = LuminaWidgets.secondaryFace(15),
+                text = self.found and _("No icons found.") or _("No folders or icons here."), face = LuminaWidgets.secondaryFace(15),
                 fgcolor = LuminaWidgets.subtitleColor(), max_width = grid_w,
             },
         }
@@ -481,6 +553,7 @@ function Picker:build()
         dimen = Geom:new{ w = W, h = H },
         FrameContainer:new{ bordersize = 0, padding = 0, padding_left = margin, body },
     }
+    layers[#layers + 1] = self.search:layer(W, H)
     self[1] = FrameContainer:new{
         width = W, height = H, bordersize = 0, padding = 0,
         background = WHITE,
@@ -524,7 +597,8 @@ end
 -- Opens a folder: its icons are read, the page goes back to the first.
 function Picker:openDir(path)
     self.dir = path
-    self.page = 1
+    self.page, self.found = 1, nil
+    self.search:reset()
     self.cache = {}
     self:readDir()
     self:build()
@@ -538,6 +612,7 @@ function Picker:onTapPicker(_ev, ges)
         self:finish()
         return true
     end
+    if self.search:tap(pos) then return true end
     if inside(self.bar_rect, pos) then
         LuminaWidgets.pageBarTap(pos.y - self.y_grid, self.bar, function(p) self:goToPage(p) end)
         return true
@@ -561,6 +636,7 @@ end
 
 -- Swipe up for the next page, down for the previous one, like the Library.
 function Picker:onSwipePicker(_ev, ges)
+    if self.search:swipe(ges) then return true end
     if ges.pos.y < (self.y_grid or 0) then return true end
     if ges.direction == "north" then
         self:goToPage(self.page + 1)
@@ -570,9 +646,12 @@ function Picker:onSwipePicker(_ev, ges)
     return true
 end
 
+-- Back: first the keyboard goes down, then the screen closes.
 function Picker:onClose()
-    return self:dismiss()
+    return self.search:back() or self:dismiss()
 end
+
+function Picker:onCloseWidget() self.search:free() end
 
 local IconPicker = {}
 

@@ -69,6 +69,8 @@ local BookLang        = require("lumina.data.booklang")
 local BookType        = require("lumina.data.booktype")
 local Genres          = require("lumina.data.genres")
 local LuminaTabs      = require("lumina.data.tabs")
+local LibraryViews    = require("lumina.data.library_views")
+local Pins            = require("lumina.data.pins")
 local LuminaNav       = require("lumina.ui.nav")
 local LuminaMetrics   = require("lumina.ui.metrics")
 local CoverBadge      = require("lumina.ui.cover_badge")
@@ -91,6 +93,8 @@ local CaseCard        = require("lumina.ui.case_card")
 local SeriesCase      = require("lumina.data.series_case")
 local Spine           = require("lumina.ui.spine")
 local GroupProgress   = require("lumina.ui.group_progress")
+local GroupMenu       = require("lumina.ui.group_menu")
+local PinMark         = require("lumina.ui.pin_mark")
 local Toast           = require("lumina.ui.toast")
 
 local Screen = Device.screen
@@ -113,8 +117,6 @@ local ALPHA_KEY      = "lumina_mybooks_alpha"       -- az / za
 local LANG_KEY       = "lumina_mybooks_lang"        -- a language code, e.g. "ES"
 local TYPE_KEY       = "lumina_mybooks_type"        -- book / comic / document
 local GROUP_SORT_KEY = "lumina_mybooks_group_sort"
-local VIEW_KEY       = "lumina_mybooks_view"  -- every tab: "list", "grid" or "names"
-local LOOK_ID        = "my_books"             -- the format of its lists, see LuminaPrefs.listLook
 
 -- Older versions saved one sort that also held the title order; its new homes.
 local OLD_SORTS = {
@@ -299,7 +301,7 @@ function LuminaMyBooks:layoutRows()
         local row_h = math.floor((L.list_h - (n - 1) * L.line_h) / n)
         return n, row_h + L.line_h, row_h
     end
-    L.row_look = BookRow.look(LOOK_ID)
+    L.row_look = LibraryViews.look(self.tab or "books")     -- (none: only the grid is being measured, see measureGrid)
     L.per_page, L.slot_h, L.row_h = rowsOf(L.row_look == "rows" and self:listRowsCount(L)
         or BookRow.count(L.row_look, L.list_h, L.line_h))
     L.gper_page, L.gslot_h, L.grow_h = rowsOf(math.max(1,
@@ -486,7 +488,6 @@ function LuminaMyBooks:init()
     self:setTab(LuminaTabs.first())
     self.group      = nil  -- the author / series / collection / genre being shown
     self.group_sort = readChoice(GROUP_SORT_KEY, LuminaMyBooksData.GROUP_SORTS, "name_asc")
-    self.view       = readChoice(VIEW_KEY, { "list", "grid", "names" }, "list")
     self.page       = 1
     self.books      = LuminaMyBooksData.getBooks()
 
@@ -683,6 +684,8 @@ function LuminaMyBooks:pickLayout()
     else
         self.L = self.full
     end
+    -- (each tab has its own format of the list, and the rows depend on it)
+    if self.L.row_look ~= LibraryViews.look(self.tab) then self:layoutRows() end
 end
 
 -- The screen was rotated or resized: lay it out again at the new size and
@@ -727,10 +730,11 @@ function LuminaMyBooks:restoreState(state)
     self.group_page = tonumber(state.group_page)
 end
 
--- Makes `id` the open tab, with the filters and the order chosen on it. Every change
+-- Makes `id` the open tab, with its view, and the filters and the order chosen on it. Every change
 -- of tab goes through here.
 function LuminaMyBooks:setTab(id)
     self.tab = id
+    self.view = LibraryViews.of(id)
     local c = self.by_tab[id] or {}
     self.filter = oneOf(c.filter, LuminaMyBooksData.FILTERS) or "all"
     self.kind   = oneOf(c.kind, BookType.TYPES)
@@ -892,11 +896,26 @@ function LuminaMyBooks:arrangeFolder(entries)
     if self.alpha == "za" then
         table.sort(dirs, function(a, b) return a.name:lower() > b.name:lower() end)
     end
+    dirs = Pins.first(dirs, "files", function(dir) return dir.path end)
     for _i, b in ipairs(books) do dirs[#dirs + 1] = b end
     return dirs
 end
 
 local function seriesOf(entry) return entry.series, entry.series_index end
+
+-- What an item of a list is pinned as (see data/pins.lua): its kind and its name; nil for a book, and for what always goes last
+-- (the books with no author, or in no collection).
+function LuminaMyBooks:pinOf(item)
+    if item.is_dir then return "files", item.path end
+    if item.case then return "series", item.name end
+    if not item.books or item.unknown or item.no_collection then return nil end
+    return self.tab, self.tab == "collections" and item.key or item.name
+end
+
+function LuminaMyBooks:isPinned(item)
+    local kind, name = self:pinOf(item)
+    return kind ~= nil and Pins.has(kind, name)
+end
 
 -- Can the books on show be in the cases of their series?
 function LuminaMyBooks:hasCases()
@@ -991,7 +1010,10 @@ function LuminaMyBooks:applyList()
     else
         local groups = LuminaMyBooksData.getGroups(self.books, self.tab)
         groups = LuminaMyBooksData.filterGroups(groups, self:filters())
-        self.list = LuminaMyBooksData.sortGroups(groups, self.group_sort)
+        self.list = Pins.first(LuminaMyBooksData.sortGroups(groups, self.group_sort), self.tab, function(group)
+            local _kind, name = self:pinOf(group)
+            return name
+        end)
     end
     if working then Toast.dismiss(working) end
     -- The volumes of a series in its case (see data/series_case.lua): only the ones of the case that is open, or, in a
@@ -1004,6 +1026,7 @@ function LuminaMyBooks:applyList()
         for _i, item in ipairs(self.list) do
             if item.case then item.books = item.members end
         end
+        self.list = Pins.first(self.list, "series", function(item) return item.case and item.name end)
     end
     self.pages = math.max(1, math.ceil(#self.list / self:perPage()))
     self.page = math.max(1, math.min(self.page, self.pages))
@@ -1030,7 +1053,7 @@ function LuminaMyBooks:build()
         if self.view == "list" then
             local left = LuminaStats.secondsLeft(books)
             for _i, item in ipairs(books) do item.seconds_left = item.md5 and left[item.md5] or nil end
-            if BookRow.look(LOOK_ID) == "rows" then
+            if self.L.row_look == "rows" then
                 UsualRow.fill(books, function() return LuminaMyBooksData.resolve(LuminaMyBooksData.getBooks()) end)
             end
         end
@@ -1771,7 +1794,26 @@ function LuminaMyBooks:itemAt(pos)
     return self.page_items and self.page_items[i]
 end
 
--- Long-press on the Collections list: that collection's options.
+-- A hold on an author, a series, a collection, a genre or the case of a series: its menu.
+function LuminaMyBooks:holdGroup(item, anchor, align)
+    if self.tab == "collections" then return self:showCollectionOptions(item, anchor, align) end
+    local files = {}
+    for i, b in ipairs(item.books) do files[i] = b.file end
+    GroupMenu.show(self, {
+        kind = item.case and "series" or self.tab, name = item.name, files = files, unknown = item.unknown,
+        open = function() self:openGroup(item) end,
+    })
+end
+
+-- Something was pinned, or a genre has another icon (see group_menu.lua).
+function LuminaMyBooks:groupsChanged(to_start)
+    self.prefs_rev = LuminaPrefs.revision()        -- (it is drawn again here)
+    if to_start then self.page = 1 end
+    self:applyList()
+    self:refresh()
+end
+
+-- Long-press on a row: the menu of what is there.
 function LuminaMyBooks:onListHold(pos)
     if self:isGrid() then return self:onGridHold(pos) end
     local item = self:itemAt(pos)
@@ -1787,9 +1829,9 @@ function LuminaMyBooks:onListHold(pos)
         else
             self:openBookMenu(item.file, self:rowRect(pos), "side", item)
         end
-    elseif self.tab == "collections" and not self.group then
-        self:showCollectionOptions(item, self:rowRect(pos), "side")
-    elseif not self:showsGroups() and item.file then
+    elseif item.books then
+        self:holdGroup(item, self:rowRect(pos), "side")
+    elseif item.file then
         -- every book: the same menu as its "..." (inside a collection or in Uncollected it also has
         -- Select / Remove from collection; the other tabs have the four rows every book menu has)
         self:openBookMenu(item.file, self:rowRect(pos), "side", item)
@@ -2172,7 +2214,8 @@ function LuminaMyBooks:buildSeriesRow(group)
     -- almost every series. (An author's or a collection's row has no such line.)
     local authors = self.tab == "series" and first and first.authors or nil
     -- The arrow at the end of the row takes its own room.
-    local arrow_w = Screen:scaleBySize(36)
+    local pinned = self:isPinned(group)
+    local arrow_w = Screen:scaleBySize(36) + PinMark.room(pinned)
     local text_w = L.list_w - L.thumb_w - L.col_gap - arrow_w
     local function authorLine(w)
         return TextWidget:new{ text = authors, face = LuminaWidgets.secondaryFace(14), max_width = w }
@@ -2213,7 +2256,7 @@ function LuminaMyBooks:buildSeriesRow(group)
         },
         RightContainer:new{
             dimen = Geom:new{ w = arrow_w, h = row_h },
-            OptionSheet.iconWidget("chevron-right", Screen:scaleBySize(18), Blitbuffer.Color8(0x55)),
+            PinMark.beside(OptionSheet.iconWidget("chevron-right", Screen:scaleBySize(18), Blitbuffer.Color8(0x55)), pinned),
         },
     })
 end
@@ -2238,6 +2281,9 @@ function LuminaMyBooks:buildNameRow(item)
             OptionSheet.iconWidget(Clipboard.isSelected(item.file) and "square-dot" or "square",
                 Screen:scaleBySize(26), Blitbuffer.COLOR_BLACK),
         }
+    elseif self:isPinned(item) then
+        text_w = text_w - PinMark.room(true)
+        row[1] = RightContainer:new{ dimen = Geom:new{ w = L.list_w, h = L.nrow_h }, PinMark.icon(16) }
     end
     row[#row + 1] = LeftContainer:new{
         dimen = Geom:new{ w = L.list_w, h = L.nrow_h },
@@ -2480,7 +2526,7 @@ function LuminaMyBooks:buildGroupPage(m)
         groups[i] = {
             name = item.name, count = #item.books, files = firstFiles(item.books), titles = titles,
             icon = GroupCard.icon(self.tab, item.name), mark = GroupCard.mark(self.tab, item.name),
-            mosaic = self.tab ~= "collections", progress = self:progressOf(item),
+            mosaic = self.tab ~= "collections", progress = self:progressOf(item), pinned = self:isPinned(item),
             author = self.tab == "series" and first and first.authors or nil,
         }
     end
@@ -2531,11 +2577,13 @@ function LuminaMyBooks:buildGrid()
                 if is_group then cw = math.min(cw, math.floor(L.grid_cover_h / GROUP_RATIO)) end
                 local file = item.file
                 local cover, seal
+                local pinned = self:isPinned(item)
+                local function marked(card) return pinned and PinMark.over(card, card.pic_w or card:getSize().w) or card end
                 if item.is_dir or item.case or (is_group and group_cards) then
                     cover = nil   -- a folder tile and a card are built whole below
                 elseif is_group then
-                    cover = GroupCard.build(item.name, #item.books, firstFiles(item.books), cw, L.grid_cover_h,
-                        { icon = GroupCard.icon(self.tab, item.name), mosaic = self.tab ~= "collections", compact = true, fill = true })
+                    cover = marked(GroupCard.build(item.name, #item.books, firstFiles(item.books), cw, L.grid_cover_h,
+                        { icon = GroupCard.icon(self.tab, item.name), mosaic = self.tab ~= "collections", compact = true, fill = true }))
                 else
                     -- (in selection mode the corner of the cover is for the square)
                     local state = (progress == "foot" or progress == "seal") and not self:selecting() and CoverProgress.state(
@@ -2544,11 +2592,11 @@ function LuminaMyBooks:buildGrid()
                     cover = LuminaWidgets.fixed(cell_w, L.grid_cover_h, cover)
                 end
                 if item.is_dir then
-                    row[#row + 1] = self:buildFolderTile(item)
+                    row[#row + 1] = marked(self:buildFolderTile(item))
                 elseif item.case then
-                    row[#row + 1] = self:buildCaseTile(item, cell_w)
+                    row[#row + 1] = marked(self:buildCaseTile(item, cell_w))
                 elseif is_group and group_cards then
-                    row[#row + 1] = self:buildGroupTile(item)
+                    row[#row + 1] = marked(self:buildGroupTile(item))
                 elseif is_group then
                     row[#row + 1] = VerticalGroup:new{
                         align = "left",
@@ -2691,11 +2739,7 @@ function LuminaMyBooks:onGridHold(pos)
         return
     end
     if item.books then
-        -- a collection: its options, as in the list
-        if self.tab == "collections" and not self.group then
-            local anchor, align = self:cellAnchor(col, cell_x, cell_y, cell_w, cell_h)
-            self:showCollectionOptions(item, anchor, align)
-        end
+        self:holdGroup(item, self:cellAnchor(col, cell_x, cell_y, cell_w, cell_h))
         return
     end
     -- a book, wherever it is: its menu (inside a collection it also has "Remove from collection")
@@ -2761,7 +2805,9 @@ function LuminaMyBooks:buildFolderRow(item)
     local info = self:folderInfo(item.path)
     local thumb = GroupCard.build(item.name, info.count, info.files, L.thumb_w, L.thumb_h,
         { compact = true, above = true })
-    local text_w = L.list_w - L.thumb_w - 3 * L.col_gap - L.chevron
+    local pinned = self:isPinned(item)
+    local arrow_w = L.chevron + PinMark.room(pinned)
+    local text_w = L.list_w - L.thumb_w - 3 * L.col_gap - arrow_w
     local text
     if L.row_look == "rows" then
         text = VerticalGroup:new{
@@ -2791,8 +2837,8 @@ function LuminaMyBooks:buildFolderRow(item)
         },
         HorizontalSpan:new{ width = L.col_gap },
         CenterContainer:new{
-            dimen = Geom:new{ w = L.chevron, h = row_h },
-            LuminaWidgets.icon("chevron.right", L.chevron),
+            dimen = Geom:new{ w = arrow_w, h = row_h },
+            PinMark.beside(LuminaWidgets.icon("chevron.right", L.chevron), pinned),
         },
     }
 end
@@ -2858,7 +2904,16 @@ function LuminaMyBooks:closeGroup()
     self:refresh()
 end
 
--- Saves a new filter, sort or view choice (nil: nothing chosen) and redraws
+-- Another view for the open tab (see data/library_views.lua).
+function LuminaMyBooks:setView(id)
+    LibraryViews.set(self.tab, id)
+    self.view = id
+    self.page, self.pill_page = 1, 1
+    self:applyList()
+    self:refresh()
+end
+
+-- Saves a new filter or sort choice (nil: nothing chosen) and redraws
 -- the list from page 1. The sheet stays open, so several can be changed. The
 -- filters and the order are the open tab's own; the others go under `key`.
 function LuminaMyBooks:setChoice(field, id, key)
@@ -2889,8 +2944,8 @@ end
 
 -- The adjust button: the same sheet as Home (see view_sheet.lua). The Books tab has all of it; the lists of authors, series
 -- and collections have their view and A to Z / Z to A; inside a group (a collection, series, author) the books have every
--- order too, as in Files. The filters narrow the books of the open tab only (each tab has its own); what is chosen shows as
--- black pills under the tabs. The view and the format of the list are one for all the tabs.
+-- order too, as in Files. The view, the format of the list and the filters are the open tab's own; the filters that are on show
+-- as black pills under the tabs. "Use in all tabs" gives its view and its format to the others.
 function LuminaMyBooks:showViewDialog()
     -- (the rows are measured again when the page is drawn, as after any change in Settings: see paintTo)
     local function measureAgain()
@@ -2898,17 +2953,29 @@ function LuminaMyBooks:showViewDialog()
         UIManager:setDirty(self, "ui")
     end
     local title
-    for _i, tab in ipairs(visibleTabs()) do if tab.id == self.tab then title = tab.text end end
+    local tabs, before = {}, nil          -- before: how every tab was, for Undo
+    for i, tab in ipairs(visibleTabs()) do
+        tabs[i] = tab.id
+        if tab.id == self.tab then title = tab.text end
+    end
     local layout = {
         selected = self.view, names = true,
-        on_pick = function(id) self:setChoice("view", id, VIEW_KEY) end,
+        on_pick = function(id) self:setView(id) end,
         format = {
-            selected = BookRow.look(LOOK_ID),
+            selected = LibraryViews.look(self.tab),
             on_pick = function(id)
-                LuminaPrefs.setListLooks({ [LOOK_ID] = id })
+                LibraryViews.setLook(self.tab, id)
                 measureAgain()
             end,
         },
+        all = #tabs > 1 and {
+            state = function() return LibraryViews.allLike(self.tab, tabs) and "same" or "other" end,
+            apply = function()
+                before = LibraryViews.putInAll(self.tab, tabs)
+                return #tabs
+            end,
+            undo = function() LibraryViews.putBack(before) end,
+        } or nil,
         case = self:hasCases() and {
             on = LuminaPrefs.get("series_case") == true,
             on_pick = function(on)

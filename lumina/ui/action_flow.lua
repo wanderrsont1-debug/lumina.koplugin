@@ -220,6 +220,27 @@ local function pickAction(c, on_pick)
         if n == 1 then return _("1 action") end
         return string.format(_("%d actions"), n)
     end
+    -- `section`: its name goes in the small line too (when the ones of all the sections are together)
+    local function actionRow(a, picker, section)
+        local list = picker.state.picked
+        local at = indexOf(list, a.id)
+        -- an action that asks for a value shows the one chosen (or that it
+        -- needs one); tapping it asks for the value
+        local small = section and section .. " \u{00B7} " .. a.id or a.id
+        if a.value_kind then
+            local v = picker.state.values[a.id]
+            local shown = (at and v ~= nil) and Actions.valueText(a.id, v) or _("Needs a value")
+            small = shown .. " \u{00B7} " .. small
+        end
+        return {
+            id = a.id, text = a.title,
+            icon = a.value_kind and "settings-2" or "play",
+            -- with several ticked, each shows its place: the order they run in
+            sub = (at and #list > 1) and ("#" .. at .. " \u{00B7} " .. small) or small,
+            marker = (a.value_kind and not at) and "chevron" or "tick",
+            selected = (at ~= nil),
+        }
+    end
     ListPicker.show{
         title = _("KOReader action"),
         action_label = _("Next"),
@@ -227,7 +248,18 @@ local function pickAction(c, on_pick)
         state = { picked = picked, values = values, section = open_key },
         subtitle = function(picker)
             local s = by_key[picker.state.section]
-            return s and s.title or nil
+            return s and (picker:searching() and _("All categories") or s.title) or nil
+        end,
+        -- the search looks in every section
+        search_rows = function(picker)
+            local rows, seen = {}, {}
+            for _i, sec in ipairs(sections) do
+                for _j, a in ipairs(sec.items) do
+                    if not seen[a.id] then rows[#rows + 1] = actionRow(a, picker, sec.title) end
+                    seen[a.id] = true
+                end
+            end
+            return rows
         end,
         count = function(picker) return #picker.state.picked end,
         rows = function(picker)
@@ -250,25 +282,7 @@ local function pickAction(c, on_pick)
                 return rows
             end
             rows[#rows + 1] = { id = "__up", icon = "arrow-left", text = _("All categories"), up = true }
-            for _i, a in ipairs(s.items) do
-                local at = indexOf(list, a.id)
-                -- an action that asks for a value shows the one chosen (or that it
-                -- needs one); tapping it asks for the value
-                local small = a.id
-                if a.value_kind then
-                    local v = picker.state.values[a.id]
-                    local shown = (at and v ~= nil) and Actions.valueText(a.id, v) or _("Needs a value")
-                    small = shown .. " \u{00B7} " .. a.id
-                end
-                rows[#rows + 1] = {
-                    id = a.id, text = a.title,
-                    icon = a.value_kind and "settings-2" or "play",
-                    -- with several ticked, each shows its place: the order they run in
-                    sub = (at and #list > 1) and ("#" .. at .. " \u{00B7} " .. small) or small,
-                    marker = (a.value_kind and not at) and "chevron" or "tick",
-                    selected = (at ~= nil),
-                }
-            end
+            for _i, a in ipairs(s.items) do rows[#rows + 1] = actionRow(a, picker) end
             return rows
         end,
         can_finish = function(picker) return #picker.state.picked > 0 end,
@@ -431,6 +445,44 @@ local function pickMenu(c, on_pick, scope)
         }
     end
 
+    -- Everything inside the menu that is open (inside all of them, from the first level), for the search: { node or leaf,
+    -- base = the path of the menu it is in, stack = the menus down to that one, trail = "Settings › Screen" }. Read once for
+    -- each menu: it takes a moment.
+    local MOST, DEEPEST = 2500, 8        -- a safety stop, as in the search of koreader_pages.lua
+    local everything = {}
+    local function allInside()
+        local frame = st.stack[#st.stack]
+        local start = frame and pathKey(frame.path) or ""
+        if everything[start] then return everything[start] end
+        local out, seen = {}, {}
+        -- one menu after the other, the ones on the outside first: they are the ones to find when it stops at MOST
+        local queue, at = {}, 1
+        queue[1] = frame and { item = frame.item, stack = slice(st.stack, #st.stack), trail = frame.title }
+            or { stack = {}, trail = "" }
+        while queue[at] and #out < MOST do
+            local menu = queue[at]
+            queue[at], at = false, at + 1
+            local stack, trail = menu.stack, menu.trail
+            local base = stack[#stack] and stack[#stack].path or {}
+            for _i, node in ipairs(menu.item and Menus.submenus(menu.item) or roots) do
+                if not seen[node.item] then
+                    seen[node.item] = true
+                    out[#out + 1] = { node = node, base = base, stack = stack, trail = trail }
+                    if #stack < DEEPEST then
+                        local path, deeper = slice(base, #base), slice(stack, #stack)
+                        path[#path + 1] = node.id
+                        deeper[#deeper + 1] = { path = path, title = node.title, item = node.item }
+                        queue[#queue + 1] = { item = node.item, stack = deeper,
+                            trail = trail ~= "" and trail .. " \u{203A} " .. node.title or node.title }
+                    end
+                end
+            end
+            for _i, leaf in ipairs(menu.item and Menus.leaves(menu.item) or {}) do out[#out + 1] = { leaf = leaf, base = base, trail = trail } end
+        end
+        everything[start] = out
+        return out
+    end
+
     ListPicker.show{
         title = _("KOReader menu"),
         action_label = _("Next"),
@@ -441,6 +493,16 @@ local function pickMenu(c, on_pick, scope)
             return frame and frame.title or nil
         end,
         count = function() return #st.picked end,
+        search_rows = function()
+            local rows = {}
+            for _i, e in ipairs(allInside()) do
+                local row = e.leaf and settingRow(e.leaf, e.base) or rowFor(e.node, e.base)
+                if e.trail ~= "" then row.sub = row.sub and row.sub .. " \u{00B7} " .. e.trail or e.trail end
+                row.stack = e.stack
+                rows[#rows + 1] = row
+            end
+            return rows
+        end,
         rows = function()
             local rows = {}
             local frame = st.stack[#st.stack]
@@ -474,6 +536,8 @@ local function pickMenu(c, on_pick, scope)
                 table.remove(st.stack)
                 picker:reload(true)
             elseif row.go then
+                -- (one that was found may be some menus further inside)
+                if row.stack then st.stack = slice(row.stack, #row.stack) end
                 st.stack[#st.stack + 1] = row.go
                 picker:reload(true)
             elseif row.key then
