@@ -151,6 +151,7 @@ function Prompt:init()
             self:rebuild()
             self:refreshRects(rects)
         end,
+        on_late = function(...) self:afterKey(...) end,
     }
     self.kb:reset(self.value == "")
     self:validateName()
@@ -412,6 +413,15 @@ function Prompt:refreshRects(rects)
     end
 end
 
+-- After a key: the name is checked and drawn again, or only the keys that changed.
+function Prompt:afterKey(text_changed, kb_changed, rects)
+    if not self.kb_open or not (text_changed or kb_changed) then return end
+    local prev_can, prev_error = self.shown_can, self.shown_error
+    if text_changed then self:validateName() end
+    self:rebuild()
+    self:refreshTyping(text_changed, kb_changed, rects, prev_can, prev_error)
+end
+
 -- After typing: refreshes only what the keystroke changed, never the whole
 -- panel. A letter changes the name pill (and the Save pill or the hint under it
 -- only when they switch); a key changes only its own pad, unless the keys look
@@ -490,14 +500,7 @@ function Prompt:onTapPrompt(_ev, ges)
     end
     if self.kb_open and self.kb_y and pos.y >= self.kb_y then
         local handled, text_changed, kb_changed, rects = self.kb:tap(pos, self.kb_y)
-        if handled and self.kb_open and (text_changed or kb_changed) then
-            local prev_can, prev_error = self.shown_can, self.shown_error
-            if text_changed then self:validateName() end
-            self:rebuild()
-            -- only the name pill and the key that was tapped; a shift or a
-            -- layout switch also changes the keys
-            self:refreshTyping(text_changed, kb_changed, rects, prev_can, prev_error)
-        end
+        if handled then self:afterKey(text_changed, kb_changed, rects) end
         return true
     end
     if inside(self.field_rect, pos) then
@@ -518,12 +521,7 @@ end
 function Prompt:onHoldPrompt(_ev, ges)
     if self.kb_open and self.kb_y and ges.pos.y >= self.kb_y then
         local _handled, text_changed, kb_changed, rects = self.kb:hold(ges.pos, self.kb_y)
-        if self.kb_open and (text_changed or kb_changed) then
-            local prev_can, prev_error = self.shown_can, self.shown_error
-            if text_changed then self:validateName() end
-            self:rebuild()
-            self:refreshTyping(text_changed, kb_changed, rects, prev_can, prev_error)
-        end
+        self:afterKey(text_changed, kb_changed, rects)
     end
     return true
 end

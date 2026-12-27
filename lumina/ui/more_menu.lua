@@ -6,10 +6,11 @@
 -- "fast", which does not flash. The second update (Refresh.settle, in case the first is lost) has to be "fast" too: on a
 -- Kindle "ui" lets the panel choose, and for the grey edges of the letters it chooses a mode that makes the box blink.
 --
---   MoreMenu.show{ anchor = rect, items = { { text, icon, action }, ... }, refresh = function() end }
+--   MoreMenu.show{ anchor = rect, items = { { text, icon, action, selected }, ... }, refresh = function() end, only = true }
 --
 -- items    what can be done on this page (none on most of them)
 -- refresh  runs from "Refresh library" (nil: no such row)
+-- only     just the items, to choose one of them: the one that is `selected` has a check (the status of a book)
 -- Under a line come the rows that are the same everywhere: Refresh library, Statistics, Settings.
 -- A tap anywhere else, a swipe or the Back key closes it.
 --
@@ -36,7 +37,7 @@ local BLACK, WHITE = Blitbuffer.COLOR_BLACK, Blitbuffer.COLOR_WHITE
 
 local MoreMenu = InputContainer:extend{
     modal = true, name = "lumina_more_menu",
-    anchor = nil, items = nil, refresh = nil,
+    anchor = nil, items = nil, refresh = nil, only = nil,
 }
 
 local function usualRows(refresh)
@@ -56,26 +57,28 @@ function MoreMenu:init()
     }
     if Device:hasKeys() then self.key_events = { Close = { { Device.input.group.Back } } } end
 
-    local own, usual = self.items or {}, usualRows(self.refresh)
+    local own, usual = self.items or {}, self.only and {} or usualRows(self.refresh)
     local n = #own + #usual
     local edge, side, gap = U(8), U(18), U(16)
     self.border, self.pad, self.icon_size = U(2), U(6), U(22)
-    self.line = #own > 0 and U(9) or 0      -- the line between the two kinds of rows, with its air
+    self.line = #own > 0 and #usual > 0 and U(9) or 0      -- the line between the two kinds of rows, with its air
     local frame = 2 * (self.border + self.pad)
     local row_h = min(U(50), floor((H - 2 * edge - frame - self.line) / n))
     local text_x = side + self.icon_size + gap
-    local room = W - 2 * edge - text_x - side
+    local check_w = self.only and U(18) + gap or 0
+    local room = W - 2 * edge - text_x - side - check_w
 
     self.rows = {}
     local widest = 0
     for i = 1, n do
         local item = own[i] or usual[i - #own]
-        local text = TextWidget:new{ text = item.text, face = LuminaWidgets.face(18), max_width = room }
+        local text = TextWidget:new{ text = item.text, face = LuminaWidgets.face(18), bold = item.selected, max_width = room }
         widest = max(widest, text:getSize().w)
         self.rows[i] = { text = item.text, action = item.action, label = text,
-            icon = OptionSheet.iconWidget(item.icon, self.icon_size, BLACK) }
+            icon = item.icon and OptionSheet.iconWidget(item.icon, self.icon_size, BLACK),
+            check = item.selected and OptionSheet.iconWidget("check", U(18), BLACK) or nil }
     end
-    local w, h = max(U(200), text_x + widest + side), n * row_h + frame + self.line
+    local w, h = max(U(200), text_x + widest + side + check_w), n * row_h + frame + self.line
 
     -- Under the button, its right edge on the button's; over it when there is no room below.
     local a = self.anchor
@@ -104,7 +107,8 @@ function MoreMenu:paintTo(bb)
     if self.line_y then bb:paintRect(self.line_x, self.line_y, self.line_w, max(1, U(1)), BLACK) end
     for _i, row in ipairs(self.rows) do
         local ry, rh = row.rect.y, row.rect.h
-        row.icon:paintTo(bb, row.icon_x, ry + floor((rh - self.icon_size) / 2))
+        if row.icon then row.icon:paintTo(bb, row.icon_x, ry + floor((rh - self.icon_size) / 2)) end
+        if row.check then row.check:paintTo(bb, b.x + b.w - U(18) - U(18), ry + floor((rh - U(18)) / 2)) end
         row.label:paintTo(bb, row.label_x, ry + floor((rh - row.label:getSize().h) / 2))
     end
 end
@@ -131,12 +135,13 @@ end
 function MoreMenu:onCloseWidget()
     for _i, row in ipairs(self.rows) do
         row.label:free()
-        row.icon:free()
+        if row.icon then row.icon:free() end
+        if row.check then row.check:free() end
     end
 end
 
 function MoreMenu.show(o)
-    local menu = MoreMenu:new{ anchor = o.anchor, items = o.items, refresh = o.refresh }
+    local menu = MoreMenu:new{ anchor = o.anchor, items = o.items, refresh = o.refresh, only = o.only }
     UIManager:show(menu, "fast", menu.box)
     Refresh.settle(menu, menu.box, "fast")
     return menu

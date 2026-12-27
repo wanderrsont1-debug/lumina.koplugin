@@ -1,14 +1,15 @@
 -- lumina/ui/keyboard.lua — Lumina
 -- A small on-screen keyboard drawn by the plugin, to type text inside any
--- Lumina screen without KOReader's own dialogs. Letters (with ñ and an accent
--- key: tap ´ and then a vowel), numbers and punctuation, shift, a delete key
--- (hold it to delete everything to the left of the caret) and a key that hides the keyboard.
+-- Lumina screen without KOReader's own dialogs. Letters (with ç when KOReader is in
+-- Portuguese and ñ in any other language), an accent key (tap ´ and then a vowel), numbers and
+-- punctuation, shift, a delete key (hold it to delete everything to the left of the caret) and a
+-- key that hides the keyboard. Holding a letter that has accents shows them over it (key_accents.lua).
 --
 -- The screen that owns it only places it and passes it the taps:
 --
 --   local Keyboard = require("lumina.ui.keyboard")
 --   local kb = Keyboard.new{
---       on_insert = function(text) end,   -- a character was typed
+--       on_insert = function(text) end,   -- a character was typed (false: it was not taken)
 --       on_delete = function() end,       -- delete: the last character
 --       on_clear  = function() end,       -- delete held down: everything left of the caret
 --       on_hide   = function() end,       -- the hide key
@@ -22,6 +23,9 @@
 --                                         -- key lets go): rebuild, then refresh
 --                                         -- only `rects` (screen Geoms: the keys
 --                                         -- that changed), never the whole keyboard
+--       on_late   = function(text_changed, kb_changed, rects) end,  -- optional: an accent was
+--                                         -- picked, after the hold was over: do what is done
+--                                         -- after a tap. Without it holding a letter only types it
 --   }
 --   kb:reset(true)            -- a field got the keyboard (true: start with a capital)
 --   local widget = kb:build(Screen:getWidth())   -- put it at the bottom: kb:height() tall
@@ -51,6 +55,7 @@ local TextWidget = require("ui/widget/textwidget")
 local UIManager  = require("ui/uimanager")
 local Widget     = require("ui/widget/widget")
 local _          = require("lumina.i18n")
+local KeyAccents    = require("lumina.ui.key_accents")
 local OptionSheet   = require("lumina.ui.option_sheet")
 local LuminaWidgets = require("lumina.ui.widgets")
 
@@ -71,9 +76,12 @@ local KEY_H, KEY_GAP_X, KEY_GAP_Y, KEY_SIDE, KEY_TOP, KEY_BOTTOM = 48, 6, 8, 6, 
 -- travel (dp), as on Android.
 local MOVE_STEP = 14
 
-local UPPER = { ["ñ"] = "Ñ" }
-local ACCENT = { a = "á", e = "é", i = "í", o = "ó", u = "ú" }
-local ACCENT_UPPER = { a = "Á", e = "É", i = "Í", o = "Ó", u = "Ú" }
+-- The key at the end of the second row: ç is written all the time in Portuguese, and ñ never.
+local LAST = _.language():lower():match("^pt") and "ç" or "ñ"
+
+local UPPER = { ["ñ"] = "Ñ", ["ç"] = "Ç" }
+local ACCENT = { a = "á", e = "é", i = "í", o = "ó", u = "ú", c = "ç", n = "ñ" }
+local ACCENT_UPPER = { a = "Á", e = "É", i = "Í", o = "Ó", u = "Ú", c = "Ç", n = "Ñ" }
 
 local function ch(c, w) return { kind = "char", ch = c, w = w } end
 
@@ -94,7 +102,7 @@ end
 
 local ROWS_ABC = {
     letters("q w e r t y u i o p"),
-    letters("a s d f g h j k l ñ"),
+    letters("a s d f g h j k l " .. LAST),
     withKeys({ kind = "shift", w = 1.5 }, letters("z x c v b n m"), { kind = "back", w = 1.5 }),
     withKeys({ kind = "layer", w = 1.5 }, { kind = "accent" }, { kind = "space", w = 5.5 },
         ch("."), { kind = "hide", w = 1 }),
@@ -183,6 +191,7 @@ function Keyboard.new(opts)
     self.on_move = opts.on_move
     self.is_empty = opts.is_empty
     self.on_redraw = opts.on_redraw
+    self.on_late = opts.on_late
     self.multiline = opts.multiline and true or false
     self.pressed = nil  -- index of the key that was just tapped
     self.pressed_rects = {}  -- screen areas of keys whose pressed look is on screen
@@ -302,7 +311,7 @@ function Keyboard:keyAt(pos, y0)
     return nil
 end
 
-local function call(fn, ...) if fn then fn(...) end end
+local function call(fn, ...) if fn then return fn(...) end end
 
 -- The screen area of a key (a hair larger, for its rounded corners), `y0`
 -- being the screen y of the keyboard's top.
@@ -352,7 +361,7 @@ function Keyboard:tapKey(key, y0)
     self.pressed_rects = {}
     self.pressed = nil
     if k == "char" then
-        call(self.on_insert, self:display(key.ch))
+        self.refused = call(self.on_insert, self:display(key.ch)) == false
         text_changed = true
         self:pressKeyDown(key, y0)
         if self.accent then self.accent, kb_changed = false, true end
@@ -440,7 +449,8 @@ end
 -- A long press: on the delete key it clears everything left of the caret. On the space bar it
 -- does nothing here (that is where the caret slide starts, see pan). On any
 -- other key it is a tap that took a little too long, so it types anyway
--- instead of being lost. Returns the same as tap.
+-- instead of being lost; and the accents of a letter come up, to put one of
+-- them in its place. Returns the same as tap.
 function Keyboard:hold(pos, y0)
     if pos.y < y0 then return false, false, false end
     local key = self:keyAt(pos, y0)
@@ -449,7 +459,19 @@ function Keyboard:hold(pos, y0)
         return true, true, self:capitalAgain()
     end
     if key and key.kind ~= "space" then
+        local accents = self.on_late and key.kind == "char" and self.layer == "abc" and not self.accent
+            and KeyAccents.of(key.ch, self.shift ~= "off")
         local text_changed, kb_changed, rects = self:tapKey(key, y0)
+        if accents and not self.refused then
+            KeyAccents.show{
+                key = self:keyRegion(key, y0), letters = accents,
+                pick = function(letter)
+                    call(self.on_delete)
+                    call(self.on_insert, letter)
+                    self.on_late(true, false, {})
+                end,
+            }
+        end
         return true, text_changed, kb_changed, rects
     end
     return true, false, false

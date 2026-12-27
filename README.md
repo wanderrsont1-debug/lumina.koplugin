@@ -61,10 +61,11 @@ também conta.
 |:---:|:---:|:---:|
 | <img src="docs/telas/detalhes.png" width="240" alt="Detalhes de um livro: progresso, tempo lido e tempo restante"> | <img src="docs/telas/descanso-trecho.png" width="240" alt="Tela de descanso com um trecho destacado"> | <img src="docs/telas/descanso-mes.png" width="240" alt="Tela de descanso com o calendário de leitura do mês"> |
 
-- **Tudo sobre o livro num lugar:** sinopse, tempo lido, tempo que falta, destaques e notas. As anotações podem ser
-  exportadas em Markdown.
-- **Corrija os dados:** título, autor, série, gênero e capa, com busca na internet (Open Library, Google Books e
-  Apple Books). Em livros EPUB, dá para gravar a correção no próprio arquivo.
+- **Tudo sobre o livro numa página só:** progresso, tempo lido, tempo que falta, a sua semana de leitura e a sinopse.
+  Num livro que você ainda não abriu, quantos dias ele leva no seu ritmo. As anotações podem ser exportadas em Markdown.
+- **Complete e corrija os dados:** uma busca só traz o que falta (editora, ano, gêneros, sinopse…), e você escolhe o que
+  usar. A capa também sai da internet (Open Library, Google Books e Apple Books). Em livros EPUB, dá para gravar a
+  correção no próprio arquivo.
 - **Dê estrelas e escreva o que achou.** Ao terminar um livro, uma página mostra quanto tempo ele levou e o próximo volume da série.
 - **Tela de descanso** com a capa do livro, um trecho que você destacou, o seu mês de leitura ou as três, uma de cada vez.
 

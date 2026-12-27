@@ -680,7 +680,7 @@ function LuminaSettings:getPageDefinition(page_id)
             {
                 text = _("Stable pages"), icon = "file-text.svg", kind = "submenu", target = "stable_pages",
                 value = STABLE_LABELS[require("lumina.data.stable_pages").globalMode()] or STABLE_LABELS.off,
-                desc = _("Off: stable pages off in every book. KOReader numbering: every book shows stable pages, with KOReader's own count. Metadata page count: books with Pages in Metadata > More details use that number, the others use KOReader's. With no choice made, Lumina follows KOReader's own setting. A book can have its own choice."),
+                desc = _("Off: stable pages off in every book. KOReader numbering: every book shows stable pages, with KOReader's own count. Metadata page count: books with their pages written in Edit use that number, the others use KOReader's. With no choice made, Lumina follows KOReader's own setting. A book can have its own choice."),
             },
             {
                 text = _("End of book page"), icon = "book-check.svg", kind = "toggle",
@@ -1428,7 +1428,7 @@ function LuminaSettings:getPageDefinition(page_id)
             end
             require("lumina.ui.confirm_sheet").show{
                 title = _("Stable pages in all books"),
-                message = _("Every book you open will show stable pages: the page numbers and the total no longer change with the font size. Books you are already reading may show a different page number and total. Nothing is deleted. To change one book, use Edit > Book settings > Stable pages."),
+                message = _("Every book you open will show stable pages: the page numbers and the total no longer change with the font size. Books you are already reading may show a different page number and total. Nothing is deleted. To change one book, use Edit > More options."),
                 confirm_text = _("Turn on"),
                 on_confirm = function() finish(function() SP.setGlobalMode(id) end) end,
             }

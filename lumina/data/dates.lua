@@ -6,6 +6,7 @@
 -- own translations. A name that is not in English already is left as it is.
 
 local _ = require("lumina.i18n")
+local Names = require("lumina.data.names")
 
 local LuminaDates = {}
 
@@ -35,6 +36,17 @@ function LuminaDates.format(fmt, ts)
         return (NAMES[c](ts):gsub("%%", "%%%%"))
     end)
     return os.date(fmt, ts)
+end
+
+-- The name of a day or a month inside a sentence: with small letters, but in English.
+function LuminaDates.inline(str)
+    local lang = G_reader_settings and G_reader_settings:readSetting("language") or "en"
+    return (lang == "C" or lang:match("^en")) and str or Names.lower(str)
+end
+
+-- "7 oct", or "7 oct 2026"
+function LuminaDates.short(ts, year)
+    return LuminaDates.inline((LuminaDates.format(year and "%d %b %Y" or "%d %b", ts):gsub("^0", "")))
 end
 
 -- The day a calendar starts on, as os.date("*t").wday has it: Sunday (1) where calendars are printed

@@ -30,7 +30,6 @@ local LuminaDates   = require("lumina.data.dates")
 local LuminaPrefs   = require("lumina.data.prefs")
 local LuminaStats   = require("lumina.data.stats")
 local LuminaWidgets = require("lumina.ui.widgets")
-local Names         = require("lumina.data.names")
 local Smooth        = require("lumina.ui.smooth")
 
 local U = Kit.U
@@ -60,14 +59,7 @@ local function count(n)
     return (s:reverse():gsub("(%d%d%d)", "%1" .. _(",")):reverse():gsub("^%D", ""))
 end
 
--- The name of a day or a month inside a sentence: with small letters, but in English.
-local function inline(str)
-    local lang = G_reader_settings:readSetting("language") or "en"
-    return (lang == "C" or lang:match("^en")) and str or Names.lower(str)
-end
-
--- "7 oct"
-local function shortDay(ts) return inline((LuminaDates.format("%d %b", ts):gsub("^0", ""))) end
+local inline, shortDay = LuminaDates.inline, LuminaDates.short
 
 -- "Tuesday, October 7"
 local function longDay(ts) return capital(inline((LuminaDates.format(_("%A, %B %e"), ts):gsub("%s+", " ")))) end

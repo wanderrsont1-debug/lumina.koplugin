@@ -1,7 +1,7 @@
 -- lumina/data/online_meta.lua — Lumina
 -- What the online sources say about a book, field by field, so that the
 -- metadata editor can offer it as a list to pick from ("Search online", the
--- last row under a field in Edit > Metadata).
+-- last row under a field in Edit).
 --
 --   OnlineMeta.collect(book, progress) -> data
 --       book     = { file, title, author, isbn, language }
@@ -12,6 +12,10 @@
 --       where an item is { value = "text", sources = { "Open Library", ... }, note = "small line" | nil }.
 --
 --   OnlineMeta.values(data, key) -> the items of one field, best first
+--   OnlineMeta.compare(data, current, keys) -> missing, different
+--       What the sources have that the book does not, in the order of `keys`. current: { [key] = text or nil }. A field the
+--       book has already as one of them says it is in neither list. An entry: { key, items, picked = { value... }, now (what
+--       the book says), on (whether to use it: only what is missing starts on) }
 --   OnlineMeta.cached(book) / OnlineMeta.store(book, data) / OnlineMeta.forget(book)
 --       The answer is kept in memory for each book (same title, author and ISBN),
 --       so that going from one field to the next does not ask again.
@@ -21,6 +25,7 @@
 -- writes anything: it only gathers values.
 
 local _ = require("lumina.i18n")
+local Names = require("lumina.data.names")
 
 local OnlineMeta = {}
 
@@ -408,6 +413,43 @@ end
 -- The items of one field, best first (an empty list when there are none).
 function OnlineMeta.values(data, key)
     return (data and data.fields and data.fields[key]) or {}
+end
+
+-- ── Against what the book says ─────────────────────────────────────────────
+local SEVERAL = { authors = true, keywords = true }      -- a book has more than one of them
+local MOST = { keywords = 3 }                            -- how many of them are proposed
+
+-- What to compare: capitals, accents that are written in two ways, spaces and marks do not count.
+local function plain(key, value)
+    value = (Names.lower(value):gsub("[%s%p]", ""))
+    return key == "description" and value:sub(1, 120) or value
+end
+
+local function parts(key, text)
+    if not SEVERAL[key] then return { text } end
+    local out = {}
+    for part in text:gmatch(key == "authors" and "[^\n]+" or "[^\n,;]+") do out[#out + 1] = part end
+    return out
+end
+
+function OnlineMeta.compare(data, current, keys)
+    local missing, different = {}, {}
+    for _i, key in ipairs(keys) do
+        local items, now = OnlineMeta.values(data, key), current[key]
+        if now ~= nil and not tostring(now):match("%S") then now = nil end
+        if #items > 0 then
+            local have, same = {}, false
+            for _j, part in ipairs(now and parts(key, tostring(now)) or {}) do have[plain(key, part)] = true end
+            for _j, item in ipairs(items) do same = same or have[plain(key, item.value)] == true end
+            if not same then
+                local picked = {}
+                for n = 1, math.min(#items, MOST[key] or 1) do picked[n] = items[n].value end
+                local list = now and different or missing
+                list[#list + 1] = { key = key, items = items, picked = picked, now = now, on = now == nil }
+            end
+        end
+    end
+    return missing, different
 end
 
 -- "Open Library · Apple Books": the line under a value.

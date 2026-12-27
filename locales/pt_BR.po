@@ -289,26 +289,11 @@ msgstr "%d%% lido"
 msgid "Unread"
 msgstr "Não lido"
 
-msgid "Book Details"
-msgstr "Detalhes do livro"
-
-msgid "%d of %d pages"
-msgstr "%d de %d páginas"
-
 msgid "Continue reading"
 msgstr "Continuar lendo"
 
 msgid "Read now"
 msgstr "Ler agora"
-
-msgid "Metadata pages"
-msgstr "Páginas dos Metadados"
-
-msgid "M.Data Pages"
-msgstr "Págs. M.Data"
-
-msgid "Stable pgs"
-msgstr "Págs. estáveis"
 
 msgid "Pages"
 msgstr "Páginas"
@@ -322,17 +307,8 @@ msgstr "Formato"
 msgid "Size"
 msgstr "Tamanho"
 
-msgid "Keywords"
-msgstr "Palavras-chave"
-
-msgid "Added"
-msgstr "Adicionado"
-
 msgid "File name"
 msgstr "Nome do arquivo"
-
-msgid "Path"
-msgstr "Caminho"
 
 msgid "Synopsis"
 msgstr "Sinopse"
@@ -340,23 +316,11 @@ msgstr "Sinopse"
 msgid "Details"
 msgstr "Detalhes"
 
-msgid "No synopsis."
-msgstr "Sem sinopse."
-
 msgid "Reading"
 msgstr "Lendo"
 
 msgid "Metadata"
 msgstr "Metadados"
-
-msgid "Book settings"
-msgstr "Configurações do livro"
-
-msgid "Reset this document"
-msgstr "Redefinir este documento"
-
-msgid "Export notes of the document (.md)"
-msgstr "Exportar notas do documento (.md)"
 
 msgid "Refresh metadata"
 msgstr "Atualizar metadados"
@@ -366,9 +330,6 @@ msgstr "Renomear"
 
 msgid "Copy"
 msgstr "Copiar"
-
-msgid "Cut"
-msgstr "Recortar"
 
 msgid "Select"
 msgstr "Selecionar"
@@ -381,9 +342,6 @@ msgstr "Status"
 
 msgid "Edit"
 msgstr "Editar"
-
-msgid "Add review…"
-msgstr "Adicionar avaliação…"
 
 msgid "Save"
 msgstr "Salvar"
@@ -409,32 +367,11 @@ msgstr "Título"
 msgid "One author per line"
 msgstr "Um autor por linha"
 
-msgid "Series number"
-msgstr "Número da série"
-
-msgid "Type a keyword and press Enter"
-msgstr "Digite uma palavra-chave e pressione Enter"
-
-msgid "Description"
-msgstr "Descrição"
-
 msgid "Cover"
 msgstr "Capa"
 
 msgid "Write to book"
 msgstr "Gravar no livro"
-
-msgid "Custom cover"
-msgstr "Capa personalizada"
-
-msgid "From the book"
-msgstr "Do livro"
-
-msgid "Not set"
-msgstr "Não definido"
-
-msgid "Restore original metadata"
-msgstr "Restaurar metadados originais"
 
 msgid "Coming soon."
 msgstr "Em breve."
@@ -444,9 +381,6 @@ msgstr "Séries na sua biblioteca"
 
 msgid "Languages"
 msgstr "Idiomas"
-
-msgid "Keywords in your library"
-msgstr "Palavras-chave na sua biblioteca"
 
 msgid "Authors in your library"
 msgstr "Autores na sua biblioteca"
@@ -493,9 +427,6 @@ msgstr "O que você corrigiu aqui é apagado do Lumina, já que o livro agora o 
 msgid "The cover is not written."
 msgstr "A capa não é gravada."
 
-msgid "Write to the book file"
-msgstr "Gravar no arquivo do livro"
-
 msgid "Keep a backup copy"
 msgstr "Manter uma cópia de backup"
 
@@ -510,9 +441,6 @@ msgstr "O livro não pôde ser gravado: "
 
 msgid "Metadata written to the book."
 msgstr "Metadados gravados no livro."
-
-msgid "The title, authors, series (and its number), language, keywords, description, publisher, year, ISBN and pages go back to what the book itself says."
-msgstr "O título, autores, série (e seu número), idioma, palavras-chave, descrição, editora, ano, ISBN e páginas voltam ao que o próprio livro diz."
 
 msgid "Restore"
 msgstr "Restaurar"
@@ -553,20 +481,11 @@ msgstr "Todos"
 msgid "Show"
 msgstr "Mostrar"
 
-msgid "Highlight style"
-msgstr "Estilo de destaque"
-
 msgid "Filter"
 msgstr "Filtrar"
 
 msgid "Annotations"
 msgstr "Anotações"
-
-msgid "No annotations yet."
-msgstr "Nenhuma anotação ainda."
-
-msgid "Nothing matches this filter."
-msgstr "Nada corresponde a este filtro."
 
 msgid "Show in book"
 msgstr "Mostrar no livro"
@@ -579,9 +498,6 @@ msgstr "A classificação não pôde ser salva."
 
 msgid "The status could not be saved."
 msgstr "O status não pôde ser salvo."
-
-msgid "Plugins"
-msgstr "Plugins"
 
 msgid "That plugin action failed."
 msgstr "Essa ação do plugin falhou."
@@ -822,9 +738,6 @@ msgstr "Salvo em:"
 
 msgid "The metadata could not be refreshed."
 msgstr "Os metadados não puderam ser atualizados."
-
-msgid "Metadata refresh queued."
-msgstr "Atualização de metadados na fila."
 
 msgid "%s selected"
 msgstr "%s selecionado"
@@ -1411,23 +1324,8 @@ msgstr "Ano"
 msgid "New line (two lines at most)"
 msgstr "Quebra de linha (no máximo duas linhas)"
 
-msgid "Choose cover"
-msgstr "Escolher capa"
-
 msgid "Search online"
 msgstr "Buscar na internet"
-
-msgid "Apple Books, Open Library, Amazon and Google Books"
-msgstr "Apple Books, Open Library, Amazon e Google Books"
-
-msgid "Use the book's own cover"
-msgstr "Usar a capa do livro"
-
-msgid "Removes the custom cover"
-msgstr "Remove a capa personalizada"
-
-msgid "The cover you pick is saved for this book only. The book file is not changed."
-msgstr "A capa escolhida é salva apenas para este livro. O arquivo do livro não é alterado."
 
 msgid "Searching Apple Books…"
 msgstr "Buscando na Apple Books…"
@@ -1492,9 +1390,6 @@ msgstr "Falharam: %s"
 msgid "Some sources failed: %s"
 msgstr "Algumas fontes falharam: %s"
 
-msgid "Something went wrong with the covers."
-msgstr "Algo deu errado com as capas."
-
 msgid "The custom cover replaces the picture of the book's own cover, and is not kept apart any more."
 msgstr "A capa personalizada substitui a imagem da capa do próprio livro e não é mais guardada à parte."
 
@@ -1516,23 +1411,11 @@ msgstr "Toque para cancelar"
 msgid "Search with other words"
 msgstr "Buscar com outras palavras"
 
-msgid "A title in another language, another author…"
-msgstr "Um título em outro idioma, outro autor…"
-
-msgid "Search covers"
-msgstr "Buscar capas"
-
 msgid "Title, author, another language…"
 msgstr "Título, autor, outro idioma…"
 
 msgid "Apple Books looks in the stores of several countries."
 msgstr "A Apple Books busca nas lojas de vários países."
-
-msgid "Choose from this device"
-msgstr "Escolher deste dispositivo"
-
-msgid "A JPG or PNG picture you already have"
-msgstr "Uma imagem JPG ou PNG que você já tenha"
 
 msgid "Choose an image"
 msgstr "Escolher uma imagem"
@@ -1561,17 +1444,11 @@ msgstr "%d+ imagens"
 msgid "%d × %d · %d KB"
 msgstr "%d × %d · %d KB"
 
-msgid "The title, authors, series (and its number), language, keywords, description, publisher, year, ISBN, pages and cover go back to what the book itself says."
-msgstr "O título, autores, série (e seu número), idioma, palavras-chave, descrição, editora, ano, ISBN, páginas e capa voltam ao que o próprio livro diz."
-
 msgid "More details"
 msgstr "Mais detalhes"
 
 msgid "Publisher"
 msgstr "Editora"
-
-msgid "Publication year"
-msgstr "Ano de publicação"
 
 msgid "ISBN"
 msgstr "ISBN"
@@ -1581,9 +1458,6 @@ msgstr "Quatro dígitos, como 2019"
 
 msgid "10 or 13 digits"
 msgstr "10 ou 13 dígitos"
-
-msgid "Publisher, year and ISBN"
-msgstr "Editora, ano e ISBN"
 
 msgid "The year must have four digits."
 msgstr "O ano deve ter quatro dígitos."
@@ -1599,9 +1473,6 @@ msgstr "Consultando %s…"
 
 msgid "Pages of the edition, like 496"
 msgstr "Páginas da edição, como 496"
-
-msgid "%s pages"
-msgstr "%s páginas"
 
 msgid "The pages must be a whole number between 1 and 99999."
 msgstr "As páginas devem ser um número inteiro entre 1 e 99999."
@@ -1639,9 +1510,6 @@ msgstr "mediana das suas edições"
 msgid "Stable pages"
 msgstr "Páginas estáveis"
 
-msgid "Stable pages (%d pages)"
-msgstr "Páginas estáveis (%d páginas)"
-
 msgid "The setting could not be saved."
 msgstr "Não foi possível salvar o ajuste."
 
@@ -1656,21 +1524,6 @@ msgstr "O KOReader não quis substituir a numeração da editora."
 
 msgid "No page count in Metadata."
 msgstr "Não há número de páginas nos Metadados."
-
-msgid "Use metadata page count"
-msgstr "Usar o número de páginas dos Metadados"
-
-msgid "Use KOReader's numbering"
-msgstr "Usar a numeração do KOReader"
-
-msgid "Use metadata page count: %d"
-msgstr "Usar o número de páginas dos Metadados: %d"
-
-msgid "Replaces the publisher's page numbers, if the book has them."
-msgstr "Substitui a numeração da editora, se o livro a trouxer."
-
-msgid "Its own count, or the publisher's if the book has them"
-msgstr "A contagem própria dele, ou a da editora se o livro a trouxer"
 
 msgid "Stable pages are off for this book."
 msgstr "As páginas estáveis estão desativadas neste livro."
@@ -1693,8 +1546,8 @@ msgstr "Números de página que não mudam com o tamanho da fonte, como em um li
 msgid "Stable pages in all books"
 msgstr "Páginas estáveis em todos os livros"
 
-msgid "Every book you open will show stable pages: the page numbers and the total no longer change with the font size. Books you are already reading may show a different page number and total. Nothing is deleted. To change one book, use Edit > Book settings > Stable pages."
-msgstr "Todos os livros que você abrir mostrarão páginas estáveis: os números de página e o total deixam de mudar com o tamanho da fonte. Os livros que você já está lendo podem mostrar outro número de página e outro total. Nada é apagado. Para mudar um só livro, use Editar > Configurações do livro > Páginas estáveis."
+msgid "Every book you open will show stable pages: the page numbers and the total no longer change with the font size. Books you are already reading may show a different page number and total. Nothing is deleted. To change one book, use Edit > More options."
+msgstr "Todos os livros que você abrir mostrarão páginas estáveis: os números de página e o total deixam de mudar com o tamanho da fonte. Os livros que você já está lendo podem mostrar outro número de página e outro total. Nada é apagado. Para mudar um só livro, use Editar > Mais opções."
 
 msgid "Turn on"
 msgstr "Ativar"
@@ -1708,14 +1561,8 @@ msgstr "Numeração do KOReader"
 msgid "Metadata page count (or KOReader's)"
 msgstr "Número de páginas dos Metadados (ou o do KOReader)"
 
-msgid "Pages change with the font size"
-msgstr "As páginas mudam com o tamanho da fonte"
-
-msgid "No Pages in Metadata: KOReader's numbering is used"
-msgstr "Sem páginas nos Metadados: usa-se a numeração do KOReader"
-
-msgid "Off: stable pages off in every book. KOReader numbering: every book shows stable pages, with KOReader's own count. Metadata page count: books with Pages in Metadata > More details use that number, the others use KOReader's. With no choice made, Lumina follows KOReader's own setting. A book can have its own choice."
-msgstr "Desativado: sem páginas estáveis em todos os livros. Numeração do KOReader: todos os livros mostram páginas estáveis, com a contagem própria do KOReader. Número de páginas dos Metadados: os livros com Páginas em Metadados > Mais detalhes usam esse número, os demais usam o do KOReader. Se você não escolheu nada, o Lumina segue o ajuste próprio do KOReader. Um livro pode ter a sua própria escolha."
+msgid "Off: stable pages off in every book. KOReader numbering: every book shows stable pages, with KOReader's own count. Metadata page count: books with their pages written in Edit use that number, the others use KOReader's. With no choice made, Lumina follows KOReader's own setting. A book can have its own choice."
+msgstr "Desativado: sem páginas estáveis em todos os livros. Numeração do KOReader: todos os livros mostram páginas estáveis, com a contagem própria do KOReader. Número de páginas dos Metadados: os livros com as páginas escritas em Editar usam esse número, os demais usam o do KOReader. Se você não escolheu nada, o Lumina segue o ajuste próprio do KOReader. Um livro pode ter a sua própria escolha."
 
 msgid "Bold: in use now. Dot: your choice, for all books; tap it again to follow KOReader's setting."
 msgstr "Negrito: o que está em uso agora. Ponto: a sua escolha, para todos os livros; toque de novo para seguir o ajuste do KOReader."
@@ -1942,38 +1789,17 @@ msgstr "Estatísticas"
 msgid "Time read"
 msgstr "Tempo lido"
 
-msgid "Pages read"
-msgstr "Páginas lidas"
-
 msgid "Reading days"
 msgstr "Dias de leitura"
 
 msgid "Last 7 days"
 msgstr "Últimos 7 dias"
 
-msgid "Time left"
-msgstr "Tempo restante"
-
 msgid "Last read"
 msgstr "Última leitura"
 
-msgid "First read"
-msgstr "Primeira leitura"
-
-msgid "Daily average"
-msgstr "Média diária"
-
-msgid "Per page"
-msgstr "Por página"
-
 msgid "About %s"
 msgstr "Cerca de %s"
-
-msgid "No reading statistics yet"
-msgstr "Ainda não há estatísticas de leitura"
-
-msgid "Read a few pages and they will show up here."
-msgstr "Leia algumas páginas e elas aparecerão aqui."
 
 msgid "< 1 min"
 msgstr "< 1 min"
@@ -1986,9 +1812,6 @@ msgstr "%d h"
 
 msgid "%d h %d min"
 msgstr "%d h %d min"
-
-msgid "%d s"
-msgstr "%d s"
 
 msgid "Your actions"
 msgstr "Suas ações"
@@ -3726,3 +3549,213 @@ msgstr "Melhor mês"
 
 msgid "Most books in a month"
 msgstr "Mais livros num mês"
+
+msgid "Something went wrong."
+msgstr "Algo deu errado."
+
+msgid "Back to the cover of the book"
+msgstr "Voltar à capa do livro"
+
+msgid "Only this book gets the new cover. Its file is not changed."
+msgstr "Só este livro recebe a capa nova. O arquivo dele não muda."
+
+msgid "Pick one from this device"
+msgstr "Escolher deste aparelho"
+
+msgid "Complete from the internet"
+msgstr "Completar com a internet"
+
+msgid "Erase the progress and the annotations"
+msgstr "Apagar o progresso e as anotações"
+
+msgid "The book is as new again. It asks first"
+msgstr "O livro volta a ser novo. Pergunta antes"
+
+msgid "File"
+msgstr "Arquivo"
+
+msgid "Read the data of the file again"
+msgstr "Reler os dados do arquivo"
+
+msgid "For when you changed the book on the computer"
+msgstr "Para quando você mudou o livro no computador"
+
+msgid "The data of the file will be read again."
+msgstr "Os dados do arquivo serão lidos de novo."
+
+msgid "More options"
+msgstr "Mais opções"
+
+msgid "Other plugins"
+msgstr "Outros plug-ins"
+
+msgid "Stable pages and more options"
+msgstr "Páginas estáveis e mais opções"
+
+msgid "Tap the black one to follow Settings again."
+msgstr "Toque no que está em preto para voltar a seguir as Configurações."
+
+msgid "The %d pages written in the data of the book."
+msgstr "As %d páginas escritas nos dados do livro."
+
+msgid "The count of KOReader, or the one of the publisher when the book has it."
+msgstr "A contagem do KOReader, ou a da editora quando o livro tem."
+
+msgid "The number of the page changes with the size of the letters."
+msgstr "O número da página muda com o tamanho da letra."
+
+msgid "There are no pages in the data of the book: the count of KOReader is used."
+msgstr "Não há páginas nos dados do livro: vale a contagem do KOReader."
+
+msgid "This book"
+msgstr "Este livro"
+
+msgid "Where the file is"
+msgstr "Onde está o arquivo"
+
+msgid "as in Settings"
+msgstr "como nas Configurações"
+
+msgid "only in this book"
+msgstr "só neste livro"
+
+msgid "tap to add"
+msgstr "toque para adicionar"
+
+msgid "tap to use"
+msgstr "toque para usar"
+
+msgid "All the data of this page go back to what the book itself says."
+msgstr "Todos os dados desta página voltam ao que o próprio livro diz."
+
+msgid "All the data of this page, and the cover, go back to what the book itself says."
+msgstr "Todos os dados desta página, e a capa, voltam ao que o próprio livro diz."
+
+msgid "Book series"
+msgstr "Série"
+
+msgid "Name of the series"
+msgstr "Nome da série"
+
+msgid "Volume"
+msgstr "Volume"
+
+msgid "In your library"
+msgstr "Na sua biblioteca"
+
+msgid "Type a genre"
+msgstr "Digite um gênero"
+
+msgid "%d to %d of %d"
+msgstr "%d a %d de %d"
+
+msgid "Everything"
+msgstr "Todas"
+
+msgid "Export the annotations"
+msgstr "Exportar as anotações"
+
+msgid "No annotations like that."
+msgstr "Nenhuma anotação assim."
+
+msgid "No annotations yet"
+msgstr "Nenhuma anotação ainda"
+
+msgid "What you highlight in the book, and the pages you mark, will be here."
+msgstr "O que você destacar no livro, e as páginas que marcar, ficam aqui."
+
+msgid "Open at page %s"
+msgstr "Abrir na página %s"
+
+msgid "Open there"
+msgstr "Abrir nesse ponto"
+
+msgid "Your note"
+msgstr "Sua nota"
+
+msgid "page %s"
+msgstr "página %s"
+
+msgid "part %d of %d"
+msgstr "parte %d de %d"
+
+msgid "%d fields filled in."
+msgstr "%d campos preenchidos."
+
+msgid "1 field filled in."
+msgstr "1 campo preenchido."
+
+msgid "%d options"
+msgstr "%d opções"
+
+msgid "Found data"
+msgstr "Dados encontrados"
+
+msgid "Missing in this book"
+msgstr "Faltam neste livro"
+
+msgid "Not what the book says"
+msgstr "Diferentes do que o livro diz"
+
+msgid "Nothing new was found: the book has it all already."
+msgstr "Nada de novo foi encontrado: o livro já tem tudo."
+
+msgid "Use %d"
+msgstr "Usar %d"
+
+msgid "What is right already is not here. Nothing changes until you tap Use."
+msgstr "O que já está certo não aparece. Nada muda até você tocar em Usar."
+
+msgid "now: %s"
+msgstr "hoje: %s"
+
+msgid "%s to %s"
+msgstr "%s a %s"
+
+msgid "At your pace"
+msgstr "No seu ritmo"
+
+msgid "If you start today"
+msgstr "Se começar hoje"
+
+msgid "Reading %d min a day"
+msgstr "Lendo %d min por dia"
+
+msgid "To read it all"
+msgstr "Para ler inteiro"
+
+msgid "Look for it online"
+msgstr "Buscar na internet"
+
+msgid "Pages an hour"
+msgstr "Páginas por hora"
+
+msgid "Per reading day"
+msgstr "Por dia de leitura"
+
+msgid "Read again"
+msgstr "Ler de novo"
+
+msgid "Read it all"
+msgstr "Ler tudo"
+
+msgid "This book has no synopsis."
+msgstr "Este livro não tem sinopse."
+
+msgid "What you thought"
+msgstr "O que você achou"
+
+msgid "Your reading"
+msgstr "Sua leitura"
+
+msgid "added on %s"
+msgstr "adicionado em %s"
+
+msgid "ended on %s"
+msgstr "terminado em %s"
+
+msgid "pages from the metadata"
+msgstr "páginas dos metadados"
+
+msgid "stable pages"
+msgstr "páginas estáveis"

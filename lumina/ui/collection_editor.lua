@@ -140,6 +140,7 @@ function Editor:init()
                 UIManager:setDirty(self, function() return "ui", r end)
             end
         end,
+        on_late = function(...) if self.focus then self:redraw(...) end end,
         -- sliding over the space bar moves the caret
         on_move = function(delta)
             self.pos = Keyboard.moveCaret(self:fieldText(), self:caretPos(), delta)

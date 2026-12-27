@@ -1,6 +1,6 @@
 -- lumina/data/image_thumbs.lua — Lumina
 -- Small pictures of image files (JPG / PNG) for a list, made without making the
--- screen wait. Used by the image picker of the cover screen (book_details.lua).
+-- screen wait. Used by the image picker of the cover screen (book_cover.lua).
 --
 --   Thumbs.info(path)               -> { width, height, size, ... } read from the
 --                                      file's header only (cheap), or nil

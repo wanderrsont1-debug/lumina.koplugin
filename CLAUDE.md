@@ -62,19 +62,25 @@ Cada arquivo começa com um comentário que diz o que ele faz e como é usado. L
 | Menu de segurar: o cartão de livro, pasta e seleção | `book_menu` | |
 | O que o menu de uma pasta tem, no Início e na Biblioteca | `group_menu`, `pin_mark` | `pins` (as fixadas), `genre_icons` |
 | Capas, selos e progresso | `rounded`, `cover_badge`, `cover_progress`, `progress_tag`, `drawn_cover`, `spine`, `case_card` | `covers`, `cover_disk`, `cover_color`, `series_case` |
-| Detalhes do livro e edição | `book_details`, `book_menu`, `file_actions` | `metadata`, `epub_writer`, `review`, `annotations`, `online_meta`, `cover_online` |
+| Janela do livro: abrir, fechar, toques, o que redesenha | `book_details`; peças comuns em `book_kit` | `book_facts` (tudo o que se sabe do livro) |
+| Detalhes, sinopse inteira | `book_page` | `review`, `stats` |
+| Editar, Mais opções | `book_edit`, `book_fields` (os dados e como se gravam), `file_actions` | `metadata`, `epub_writer`, `stable_pages`, `file_dialog_buttons` |
+| Escrever um campo ou a avaliação | `book_editor`, `editor_text` | |
+| Dados e capa da internet | `book_online`, `book_cover` | `online_meta`, `cover_online` |
+| Anotações do livro | `book_notes` | `annotations` |
 | Estatísticas | `general_stats` (a tela, as abas, os toques), `stats_cards` (o que cada aba mostra), `year_review`, `charts` | `stats`, `finished` |
 | Configurações | `settings`, `editors`, `grid_picker`, `home_thumb`, `koreader_pages`, `about` | `prefs` |
 | Barras, avisos e folhas | `widgets`, `nav`, `metrics`, `popup`, `toast`, `confirm_sheet`, `option_sheet`, `adjust_sheet`, `view_sheet`, `more_menu`, `refresh` | `clock`, `fonts` |
 | Central de ações | `menu_tab`, `controls`, `actions`, `action_flow` | `center_items`, `custom_actions`, `koreader_menu`, `plugins` |
 | Escolher um ícone | `icon_picker`, `action_icon` | `icon_themes` (os ícones por assunto), `icon_words` (as palavras da busca) |
 | Escolher numa lista (coleção, pasta, ação, imagem) | `list_picker` | |
-| O campo de busca das duas janelas acima | `search_field`, `keyboard` | |
+| O campo de busca das duas janelas acima | `search_field` | |
+| O teclado e os acentos ao segurar uma letra | `keyboard`, `key_accents` | |
 | Abrir e fechar livros | `reader`, `park`, `session`, `transition`, `end_of_book` | `stable_pages`, `memory` |
 | Tela de descanso | `sleep_screen`, `koreader_hooks` | |
 | Atualização pelo GitHub | `update` | `updater` |
 
-Os três maiores arquivos (`book_details`, `library_shelf` e `mybooks`) passam de 3 mil
+Os dois maiores arquivos (`library_shelf` e `mybooks`) têm 3 mil
 linhas: procure neles pela função, sem ler de ponta a ponta.
 
 ### O que fica salvo no aparelho
@@ -164,6 +170,11 @@ que der.
 - **Menu de segurar:** um cartão pequeno ao lado do que foi segurado, sem escurecer a tela. Em cima o nome, que abre; depois
   o que ler; os ícones lado a lado, com uma palavra curta cada (Fixar é sempre o primeiro numa pasta); as outras linhas; e o
   que apaga por último, separado.
+- **Janela do livro:** tela inteira, sem abas e sem escurecer nada atrás. Detalhes é uma página só: topo (capa, estrelas, progresso,
+  ler, situação), os quatro botões, a leitura, o que você achou, a sinopse. Editar também: tudo o que se corrige à vista, com
+  "Adicionar" no que falta. Cada pedaço da página diz qual é a sua parte (`zone`, com uma chave) e o que o toque faz (`spot`): o que
+  muda com um toque tem de entrar na chave, senão não é redesenhado.
+- **Teclado:** ç no lugar do ñ quando o KOReader está em português. Segurar uma letra já a escreve e mostra os acentos dela.
 - **Janela de escolher** com muitos itens tem campo de busca.
 - Mudança grande no visual: mostrar antes e depois e esperar a aprovação antes de programar.
 

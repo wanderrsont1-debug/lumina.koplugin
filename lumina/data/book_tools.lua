@@ -11,7 +11,7 @@
 -- notes, status, rating, review and the settings of the book (the sidecar's
 -- metadata.<ext>.lua). It keeps the book file, a custom cover and the
 -- corrected metadata (custom_metadata.lua), which have their own "Restore" in
--- Edit > Metadata. A KOReader whose DocSettings:purge cannot be told what to
+-- Edit. A KOReader whose DocSettings:purge cannot be told what to
 -- erase is left to its own dialog (see FileActions.resetDocument).
 
 local logger = require("logger")

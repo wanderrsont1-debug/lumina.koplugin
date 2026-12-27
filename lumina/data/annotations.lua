@@ -275,7 +275,7 @@ local color_cache = {}
 
 -- The colour KOReader paints highlight `name` with. On a black and white
 -- screen it still returns a colour: the caller paints it with the screen's own
--- blend (see paintRect in book_details.lua), which turns it into a grey.
+-- blend (see Mark in book_notes.lua), which turns it into a grey.
 function Annotations.resolveColor(name)
     name = name or "yellow"
     if color_cache[name] then return color_cache[name] end

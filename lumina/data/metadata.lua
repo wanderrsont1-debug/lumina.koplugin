@@ -29,7 +29,9 @@
 --   Metadata.seriesBooks(name, file)     how many books the series has in the library
 --   Metadata.customCover(file)           the custom cover's path, or nil
 --   Metadata.knownKeywords()             -> { { name, count } } the keywords already used
---   Metadata.knownLanguages()            -> { { name, label, count } } the languages to pick from
+--   Metadata.knownLanguages()            -> { { name, text, label, count } } the languages to pick from ("pt",
+--                                        "Portuguese", "pt · Portuguese")
+--   Metadata.languageName("pt")          "Portuguese"; languageCode("Portuguese") -> "pt"
 --   Metadata.matchList(known, text)      the ones that contain `text`
 --   Metadata.isEpub(file)                true when the book can be written (an EPUB)
 --   Metadata.bookChanges(file)           -> changes, keys: what the corrections would write into
@@ -336,13 +338,28 @@ local LANGUAGE_NAMES = {
     ar = _("Arabic"), la = _("Latin"), ca = _("Catalan"), nl = _("Dutch"), pl = _("Polish"),
     sv = _("Swedish"), tr = _("Turkish"), el = _("Greek"), he = _("Hebrew"), hi = _("Hindi"),
 }
+
+-- "pt", "pt-BR", "por" -> "Portuguese"; a language that has no name here stays as it is written.
+local LONG = { eng = "en", spa = "es", fre = "fr", fra = "fr", ger = "de", deu = "de", ita = "it", por = "pt", jpn = "ja", rus = "ru" }
+function Metadata.languageName(code)
+    local short = type(code) == "string" and code:lower():match("^%a+") or ""
+    return LANGUAGE_NAMES[LONG[short] or short] or code
+end
+
+-- The other way round, for a name that was typed or picked: "portuguese" -> "pt"; a code, or a name that is not here, as it is.
+function Metadata.languageCode(text)
+    local typed = Names.lower(text)
+    for code, name in pairs(LANGUAGE_NAMES) do if Names.lower(name) == typed then return code end end
+    return text
+end
+
 local COMMON_LANGUAGES = {
     "en", "es", "fr", "de", "it", "pt", "ru", "ja", "zh", "ko", "ar", "la", "ca", "nl", "pl", "sv",
 }
 
 -- The languages to pick from: the ones the library already has (the most used
 -- first, with their count), then the usual ones it does not have yet.
--- { { name = "es", label = "es · Spanish", count } }.
+-- { { name = "es", text = "Spanish", label = "es · Spanish", count } }.
 function Metadata.knownLanguages()
     local counts = {}
     local ok_l, Library = pcall(require, "lumina.data.library")
@@ -361,7 +378,7 @@ function Metadata.knownLanguages()
     end
     local function entry(code, count)
         local name = LANGUAGE_NAMES[code]
-        return { name = code, label = name and (code .. " · " .. name) or code, count = count }
+        return { name = code, text = name or code, label = name and (code .. " · " .. name) or code, count = count }
     end
     local list, have = {}, {}
     for code, count in pairs(counts) do list[#list + 1] = entry(code, count); have[code] = true end

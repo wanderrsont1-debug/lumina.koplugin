@@ -267,14 +267,14 @@ end
 -- Refresh metadata: the book is read again (title, authors, series, pages and
 -- cover as the cover browser keeps them), for when they are out of date: the
 -- file was replaced or edited (Calibre), or the cover is wrong. Corrections
--- made in Edit > Metadata and a custom cover are not touched.
+-- made in Edit and a custom cover are not touched.
 function FileActions.refreshMetadata(file, on_done)
     local ok = pcall(function() require("lumina.data.covers").refreshBook(file) end)
     if not ok then
         Toast.error(_("The metadata could not be refreshed."))
         return
     end
-    Toast.show(_("Metadata refresh queued."))
+    Toast.show(_("The data of the file will be read again."))
     if on_done then on_done() end
 end
 

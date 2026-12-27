@@ -126,5 +126,6 @@ local M = setmetatable({}, {
 })
 
 M.translate = translate
+M.language = currentLang      -- "pt_BR", "es", "en"
 
 return M

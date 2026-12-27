@@ -1,6 +1,6 @@
 -- lumina/data/stable_pages.lua — Lumina
 -- Makes KOReader's stable page numbers follow the page count the user put in
--- Metadata > More details ("Pages"), for a book that is open.
+-- Edit ("Pages"), for a book that is open.
 --
 -- There are three choices, the same for every book and for Settings > Reading a book > Stable pages:
 --   "off"       stable pages off
@@ -9,7 +9,7 @@
 --               publisher's own page numbers, if the book has them). A book with no page count
 --               in Metadata uses KOReader's numbering instead.
 -- The choice of Settings is the one every book follows; a book can have its own
--- (Edit > Book settings > Stable pages). In both places a dot marks a choice that was made
+-- (Edit > More options). In both places a dot marks a choice that was made
 -- and bold marks what is in use. While no choice has been made in Settings, Lumina leaves
 -- the books alone and they follow KOReader's own switch by themselves. "off" is a choice:
 -- stable pages off in every book without a choice of its own. When a choice is taken away,

@@ -84,6 +84,7 @@ function SearchField.new(o)
             if not rects or #rects == 0 then rects = { self:keyboardRegion() } end
             for _i, r in ipairs(rects) do self:refresh("ui", r) end
         end,
+        on_late = function(...) if not self.freed then self:typed(...) end end,
     }
     return self
 end
