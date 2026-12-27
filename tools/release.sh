@@ -26,6 +26,9 @@ tag="v$version"
 [ $# -ge 1 ] || fail "Use: tools/release.sh notes.md"
 # (the notes may be in this folder without being part of the plugin)
 [ -z "$(git status --porcelain | grep -vxF "?? ${notes#"$PWD"/}")" ] || fail "There are changes not committed yet."
+# KOReader leaves a folder like this beside each file it opens, with the path of this computer inside.
+sdr=$(git ls-files | grep -E '\.sdr/' || true)
+[ -z "$sdr" ] || fail "Files of KOReader in the repository. Take them out with git rm -r: $sdr"
 if [ "$1" = "--pack" ]; then
     pack "${2:?Use: tools/release.sh --pack out.zip}"
     exit

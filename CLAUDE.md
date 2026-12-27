@@ -12,7 +12,8 @@ para quem muda o código, seja uma pessoa ou o Claude, que o lê sozinho ao trab
 3. **Todo texto novo da tela** entra em inglês no código, com `_("…")`, e traduzido em
    `locales/pt_BR.po` **e** `locales/es.po`.
 4. **Os testes passam antes de cada commit**, e o que mudou na tela é visto na tela, não só no código.
-5. **Nada pessoal no repositório:** chaves, e-mails, endereços de rede ou caminhos do computador.
+5. **Nada pessoal no repositório:** chaves, e-mails, endereços de rede ou caminhos do computador. O KOReader
+   cria uma pasta `.sdr` ao lado do arquivo que abre, com o caminho dentro: o `.gitignore` a deixa de fora.
 6. **Um só estilo de ícone**, o do Lucide. Um ícone novo entra com `tools/icon.sh`, nunca copiado de
    outro lugar. Veja "Ícones".
 
@@ -198,7 +199,7 @@ aparelho.
 1. Mude `VERSION` em `_meta.lua`, pela regra do começo, e faça o commit no `main`.
 2. Escreva as novidades num arquivo `.md`, em até 8 linhas curtas: é o que cabe na folha que aparece
    no aparelho antes de atualizar. Fale do que muda para quem usa.
-3. Rode `tools/release.sh novidades.md`. Ele confere que não há nada por guardar, roda os testes, envia
+3. Rode `tools/release.sh novidades.md`. Ele confere que não há nada por guardar nem pasta `.sdr`, roda os testes, envia
    o `main` e cria a versão `vX.Y.Z` com o `lumina.koplugin.zip`. Precisa do `gh` conectado.
 
 4. Registre a versão nas notas do Obsidian (veja "Histórico das versões"). Aqui só entra o que muda uma regra, um cuidado

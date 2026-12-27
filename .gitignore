@@ -1,0 +1,2 @@
+# What KOReader writes beside a file it opens (settings, the place in the text, the path in the computer): never part of the plugin.
+*.sdr/
