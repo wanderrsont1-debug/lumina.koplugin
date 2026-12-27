@@ -3434,8 +3434,9 @@ function LuminaBookDetails:searchCovers(opts)
     end
 
     local ok_nm, NetworkMgr = pcall(require, "ui/network/manager")
-    if ok_nm and NetworkMgr and NetworkMgr.runWhenOnline then
-        NetworkMgr:runWhenOnline(run)
+    -- (runWhenOnline drops `run`, and says nothing, when there is Wi-Fi but no internet)
+    if ok_nm and NetworkMgr and NetworkMgr.runWhenConnected then
+        NetworkMgr:runWhenConnected(run)
     else
         run()
     end
@@ -4052,8 +4053,9 @@ function LuminaBookDetails:searchOnline(st, f)
     end
 
     local ok_nm, NetworkMgr = pcall(require, "ui/network/manager")
-    if ok_nm and NetworkMgr and NetworkMgr.runWhenOnline then
-        NetworkMgr:runWhenOnline(run)
+    -- (runWhenOnline drops `run`, and says nothing, when there is Wi-Fi but no internet)
+    if ok_nm and NetworkMgr and NetworkMgr.runWhenConnected then
+        NetworkMgr:runWhenConnected(run)
     else
         run()
     end

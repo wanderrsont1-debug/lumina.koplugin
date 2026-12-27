@@ -42,7 +42,7 @@ package.preload["ffi/util"] = function() return { purgeDir = function(dir)
     sh("rm -rf '" .. dir .. "'")
 end } end
 -- the package: a list of { path, text, mode }
-local package_files, broken
+local package_files, broken, full
 package.preload["ffi/archiver"] = function()
     local Reader = {}
     Reader.__index = Reader
@@ -58,6 +58,7 @@ package.preload["ffi/archiver"] = function()
         end
     end
     function Reader:extractToPath(path, to)
+        if full then return false end
         for _i, f in ipairs(package_files) do if f[1] == path then write(to, f[2]) return true end end
     end
     function Reader:close() self.err = nil end
@@ -102,6 +103,16 @@ for _i, v in ipairs({ { "1.1.0", "1.0.0" }, { "1.10.0", "1.9.9" }, { "2.0", "1.9
 end
 check(false, Updater.isNewer("1.1", "1.1.0"))
 check(false, Updater.isNewer("1.1.0", "1.1.0"))
+
+-- ── The notes ──
+check("New\n• Cards of Home\n• See the page, in Settings", Updater.plain("## New\r\n\r\n- **Cards** of `Home`\n* See [the page](https://x.y/z), in *Settings*\n", 200))
+check("", Updater.plain(nil, 200))
+check("one two…", Updater.plain("one two three four", 11))          -- (a long paragraph is cut, not left out)
+check("one\ntwo…", Updater.plain("one\ntwo three four", 9))
+check("one\n…", Updater.plain("one\n- abcdefghijkl", 9))
+check("one\ntwo\n…", Updater.plain("one\ntwo\nthree\nfour", 200, 2))
+check("one\ntwo", Updater.plain("one\ntwo", 200, 2))
+check("ação…", Updater.plain("ação é tudo", 8))                       -- (never in the middle of a letter)
 
 -- ── Whose certificate ──
 check(true, Updater.covers({ "*.github.com", "github.com" }, "api.github.com"))
@@ -187,6 +198,20 @@ web[STORE] = nil
 refused("offline")
 web[FILE] = { 302, "http://github.com/z.zip" }  -- out of HTTPS
 refused("damaged")
+
+web[FILE] = { 302, STORE }
+web[STORE] = { 200, ZIP }
+package_files = good()
+full = true                                     -- no room for the files, and then not for the zip either
+refused("disk")
+full = false
+local open = io.open
+io.open = function(path, how)
+    if how ~= "wb" then return open(path, how) end
+    return { seek = function() end, close = function() return true end, write = function() return nil, "No space left on device" end }
+end
+refused("disk")
+io.open = open
 
 -- ── The change of folder ──
 web[FILE], web[STORE] = { 302, STORE }, { 200, ZIP }

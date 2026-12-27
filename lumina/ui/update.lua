@@ -13,6 +13,9 @@ local Updater      = require("lumina.data.updater")
 
 local Update = {}
 
+-- A version was put in and KOReader did not restart yet: what runs is still the one before.
+local installed = false
+
 local function say(reason)
     local text = ({
         unsafe  = _("The connection to GitHub could not be verified. Check the date and the Wi-Fi network of the device."),
@@ -22,25 +25,6 @@ local function say(reason)
         disk    = _("The new version could not be saved. Nothing was changed."),
     })[reason] or _("GitHub did not answer. Check the Wi-Fi and try again.")
     Toast.error(text, { timeout = 6 })
-end
-
--- What a release says of itself, as plain text and short enough for the sheet.
-function Update.notes(text, max)
-    max = max or 420
-    local lines, size = {}, 0
-    for line in (tostring(text or ""):gsub("\r", "") .. "\n"):gmatch("(.-)\n") do
-        line = line:gsub("^%s*#+%s*", ""):gsub("^%s*[%-%*]%s+", "• "):gsub("%[([^%]]*)%]%([^%)]*%)", "%1")
-            :gsub("[%*`]", ""):gsub("%s+$", "")
-        if line ~= "" then
-            if size + #line > max then
-                lines[#lines + 1] = "…"
-                break
-            end
-            lines[#lines + 1] = line
-            size = size + #line
-        end
-    end
-    return table.concat(lines, "\n")
 end
 
 local function restart()
@@ -62,6 +46,7 @@ local function install(info)
     if folder then ok, why = Updater.install(folder) end
     Toast.dismiss(working)
     if not ok then return say(why) end
+    installed = true
     restart()
 end
 
@@ -74,7 +59,7 @@ local function check()
         Toast.show(string.format(_("You have the latest version, %s."), LuminaMeta.VERSION), { timeout = 4 })
         return
     end
-    local notes = Update.notes(info.notes)
+    local notes = Updater.plain(info.notes, 420, 8)
     ConfirmSheet.show{
         title = string.format(_("Lumina %s is out"), info.version),
         message = (notes ~= "" and notes .. "\n\n" or "")
@@ -85,8 +70,10 @@ local function check()
 end
 
 function Update.check()
+    if installed then return restart() end
     local ok, NetworkMgr = pcall(require, "ui/network/manager")
-    if ok and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(check) else check() end
+    -- (runWhenOnline drops `check`, and says nothing, when there is Wi-Fi but no internet)
+    if ok and NetworkMgr.runWhenConnected then NetworkMgr:runWhenConnected(check) else check() end
 end
 
 return Update

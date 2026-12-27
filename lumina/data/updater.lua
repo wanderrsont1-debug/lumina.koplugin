@@ -4,6 +4,7 @@
 --
 --   Updater.latest()          -> { version, url, size, sha256, notes }, or nil and a reason
 --   Updater.isNewer(a, b)     -> whether version `a` came after `b`
+--   Updater.plain(notes, max, most) -> the notes as plain text, cut when they are long
 --   Updater.fetch(info)       -> the new folder, downloaded and checked, or nil and a reason
 --   Updater.install(folder)   -> true, or nil and a reason; KOReader has to restart after it
 --
@@ -47,6 +48,27 @@ function Updater.isNewer(a, b)
         if m ~= n then return m > n end
     end
     return false
+end
+
+-- The notes of a release, written in Markdown, as plain text of about `max` bytes and at most `most`
+-- lines: whole lines, then whole words of the first one that does not fit.
+function Updater.plain(text, max, most)
+    local lines, size = {}, 0
+    for line in (tostring(text or ""):gsub("\r", "") .. "\n"):gmatch("(.-)\n") do
+        line = line:gsub("^%s*#+%s*", ""):gsub("^%s*[%-%*]%s+", "• "):gsub("%[([^%]]*)%]%([^%)]*%)", "%1")
+            :gsub("[%*`]", ""):gsub("%s+$", "")
+        if line ~= "" then
+            local room = #lines < (most or math.huge) and max - size or 0
+            if #line > room then
+                local cut = line:sub(1, room):match("^(.*%S)%s")
+                lines[#lines + 1] = cut and cut ~= "•" and cut .. "…" or "…"
+                break
+            end
+            lines[#lines + 1] = line
+            size = size + #line
+        end
+    end
+    return table.concat(lines, "\n")
 end
 
 -- What the answer of GitHub says of a release, or nil and a reason.
@@ -173,19 +195,20 @@ end
 local function download(info, path)
     local file, err = io.open(path, "wb")
     if not file then return failed("disk", err) end
-    local sum, size
+    local sum, size, unwritten
     local ok, why = get(info.url, function()
         file:seek("set", 0)
         sum, size = require("ffi/sha2").sha256(), 0
         return limited(function(c)
             sum(c)
             size = size + #c
-            assert(file:write(c))
+            local wrote, reason = file:write(c)
+            if not wrote then unwritten = reason or "?" error(unwritten) end
         end, MAX_ZIP, 180)
     end, "application/octet-stream", 180)
     local closed = file:close()
+    if unwritten or ok and not closed then return failed("disk", unwritten or "could not write " .. path) end
     if not ok then return nil, why end
-    if not closed then return failed("disk", "could not write " .. path) end
     if info.size and size ~= info.size then return failed("damaged", size .. " bytes and not " .. info.size) end
     if sum() ~= info.sha256 then return failed("damaged", "SHA-256") end
     return true
@@ -209,7 +232,11 @@ local function unpackTo(path, folder, version)
             local rel = entry.mode == "file" and Updater.inside(entry.path)
             local to = rel and (folder .. "/" .. rel)
             if not to then why = "name: " .. entry.path break end
-            if not reader:extractToPath(entry.path, to) then why = "could not unpack " .. entry.path break end
+            if not reader:extractToPath(entry.path, to) then      -- (the zip is whole, its sum was right)
+                local err = reader.err
+                reader:close()
+                return failed("disk", "could not unpack " .. entry.path .. ": " .. tostring(err))
+            end
             if to:match("%.lua$") then
                 local ok, err = loadfile(to)
                 if not ok then why = err break end
@@ -264,7 +291,8 @@ function Updater.install(folder)
         remove(folder)
         return failed("disk", err)
     end
-    -- What was in the folder and is not of Lumina (files of yours, a .git) goes along.
+    -- What stands in the folder and is not of Lumina (a file of yours, a .git) goes along. Only there: in the
+    -- folders of Lumina there is no telling a file of yours from one that this version left out.
     for name in lfs.dir(old) do
         if name ~= "." and name ~= ".." and not mode(dir .. "/" .. name) then
             os.rename(old .. "/" .. name, dir .. "/" .. name)

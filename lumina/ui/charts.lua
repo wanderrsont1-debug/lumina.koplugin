@@ -127,7 +127,7 @@ function Charts.dial(size, seconds, goal)
     local scale = size / U(1460) * 10
     local function stand(text, big, y, room, title)
         local t
-        for s = floor(big * scale + 0.5), 9, -1 do
+        for s = max(9, floor(big * scale + 0.5)), 9, -1 do
             if t then t:free() end
             t = title and Card.serif(text, s) or Card.quiet(text, s)
             if t:getSize().w <= room then break end

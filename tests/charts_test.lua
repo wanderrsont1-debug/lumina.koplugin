@@ -117,6 +117,7 @@ end
 Charts.dial(100, 600, 1800)
 assert(#put == 2, "a small one has only the number")
 Charts.dial(300, 0, 0)
+for size = 60, 420 do Charts.dial(size, 1500, 1800) Charts.dial(size, 7000, 14400) end      -- (every size a card can have)
 
 -- ── The ring, the hours and how far something is ──
 Charts.goalRing(200, 2100, 1800)
