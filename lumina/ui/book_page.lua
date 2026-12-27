@@ -20,7 +20,6 @@ local Kit           = require("lumina.ui.home_kit")
 local LuminaDates   = require("lumina.data.dates")
 local LuminaWidgets = require("lumina.ui.widgets")
 local MyBooksData   = require("lumina.data.mybooks")
-local Rounded       = require("lumina.ui.rounded")
 
 local U, floor, max, min = BookKit.U, math.floor, math.max, math.min
 local text, quiet, icon, para = BookKit.text, BookKit.quiet, BookKit.icon, BookKit.para
@@ -84,7 +83,8 @@ local function header(p, win, d, rv)
     if d.authors then p:put(quiet(d.authors, 17, w), x, ty) end
     ty = ty + U(33)
     local bottom = max(y + ch, ty + U(23) + U(12) + foot)      -- (a long title: the buttons go lower than the cover)
-    p:put(Rounded.cover(win.file, cw, ch), p.x, y)
+    p:cover(win.file, p.x, y, cw, ch)
+    p:zone("cover", p.x, y, cw, ch, p.cover_drawn.version)
     p:spot("cover", p.x, y, cw, ch, function() win:showCover() end)
     p:zone("top", p.x, 0, p.w, ty, table.concat({ d.title, d.authors or "", d.series or "", d.index or "" }, "|"))
 

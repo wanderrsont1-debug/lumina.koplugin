@@ -32,4 +32,9 @@ assert(names(different) == "title", names(different))
 assert(names(missing) == "language description publisher year isbn", names(missing))
 missing, different = OnlineMeta.compare({}, {}, KEYS)
 assert(#missing == 0 and #different == 0)
+
+-- Two languages, or two ISBN: which edition is this one? Nothing is chosen for the reader
+data.fields.language, data.fields.isbn, data.fields.publisher = items("es", "pt"), items("9781547151578", "9788500000000"), items("A House", "Another")
+missing = OnlineMeta.compare(data, {}, KEYS)
+for _i, e in ipairs(missing) do assert(e.on == (e.key ~= "language" and e.key ~= "isbn"), e.key) end
 print("ok")

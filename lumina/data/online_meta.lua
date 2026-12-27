@@ -15,7 +15,8 @@
 --   OnlineMeta.compare(data, current, keys) -> missing, different
 --       What the sources have that the book does not, in the order of `keys`. current: { [key] = text or nil }. A field the
 --       book has already as one of them says it is in neither list. An entry: { key, items, picked = { value... }, now (what
---       the book says), on (whether to use it: only what is missing starts on) }
+--       the book says), on (whether to use it: only what is missing starts on, and not a language or an ISBN the sources do
+--       not agree on: they belong to one edition, and the language is what KOReader breaks the words by) }
 --   OnlineMeta.cached(book) / OnlineMeta.store(book, data) / OnlineMeta.forget(book)
 --       The answer is kept in memory for each book (same title, author and ISBN),
 --       so that going from one field to the next does not ask again.
@@ -418,6 +419,7 @@ end
 -- ── Against what the book says ─────────────────────────────────────────────
 local SEVERAL = { authors = true, keywords = true }      -- a book has more than one of them
 local MOST = { keywords = 3 }                            -- how many of them are proposed
+local EDITION = { language = true, isbn = true }         -- with more than one answer, the reader says which
 
 -- What to compare: capitals, accents that are written in two ways, spaces and marks do not count.
 local function plain(key, value)
@@ -445,7 +447,8 @@ function OnlineMeta.compare(data, current, keys)
                 local picked = {}
                 for n = 1, math.min(#items, MOST[key] or 1) do picked[n] = items[n].value end
                 local list = now and different or missing
-                list[#list + 1] = { key = key, items = items, picked = picked, now = now, on = now == nil }
+                list[#list + 1] = { key = key, items = items, picked = picked, now = now,
+                    on = now == nil and not (EDITION[key] and #items > 1) }
             end
         end
     end

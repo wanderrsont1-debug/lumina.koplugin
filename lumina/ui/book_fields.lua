@@ -92,6 +92,13 @@ function Fields:metaValue(key)
     return v ~= "" and v or nil
 end
 
+-- All of them in one text, to know whether anything is not the same.
+function Fields:allValues()
+    local out = {}
+    for i, f in ipairs(LIST) do out[i] = self:metaValue(f.key) or "" end
+    return table.concat(out, "\n")
+end
+
 -- A change was saved: KOReader's cover browser reads the book again, the
 -- screen below shows it when this page closes, and this one is drawn again.
 function Fields:metaSaved(restored)

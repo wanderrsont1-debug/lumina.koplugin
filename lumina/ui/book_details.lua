@@ -123,6 +123,19 @@ function LuminaBookDetails:refresh(rect)
     for _i, r in ipairs(changed) do UIManager:setDirty(self, function() return "ui", r end) end
 end
 
+-- The cover browser has read some books, this one among them maybe (its file was written, or is to be read again): the cover
+-- that was missing comes now. In Edit the whole page is refreshed only if the book says something else too.
+function LuminaBookDetails:onLuminaCoversUpdated()
+    if self.closed then return end
+    self:forgetFacts()
+    local drawn = self.page and self.page.cover_drawn
+    if not drawn or drawn.version == require("lumina.data.covers").version(self.file) then return end
+    local said = self.view == "edit" and self:allValues()
+    if said then self:loadMeta() end
+    local same = self.view == "cover" or said and said == self:allValues()
+    self:refresh(same and drawn.rect or nil)
+end
+
 -- ── Details ──
 
 function LuminaBookDetails:showCover() require("lumina.ui.cover_splash").show(self.file) end

@@ -496,7 +496,7 @@ function Cover:buildCover()
     local w = p.wide and floor(p.w * 0.5) or p.w      -- (held sideways, the covers that were found go beside the rest)
     local cw = min(U(140), floor(w * 0.3))
     local ch = floor(cw * BookKit.SPINE)
-    p:put(Rounded.cover(self.file, cw, ch), p.x, y)
+    p:cover(self.file, p.x, y, cw, ch)
     p:spot("now", p.x, y, cw, ch, function() self:showCover() end)
     local x, rows = p.x + cw + U(18), {
         { "search", "globe", _("Search online"), function() self:searchCovers() end },

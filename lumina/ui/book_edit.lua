@@ -16,7 +16,6 @@ local BookKit       = require("lumina.ui.book_kit")
 local Fields        = require("lumina.ui.book_fields")
 local LuminaWidgets = require("lumina.ui.widgets")
 local Metadata      = require("lumina.data.metadata")
-local Rounded       = require("lumina.ui.rounded")
 
 local U, floor, max, min = BookKit.U, math.floor, math.max, math.min
 local text, quiet, icon = BookKit.text, BookKit.quiet, BookKit.icon
@@ -90,7 +89,7 @@ local function bookBlock(p, win, x, y, w, h)
     local ch = floor(cw * BookKit.SPINE)
     local pad = (h - ch) / 2
     p:box(x, y, w, h)
-    p:put(Rounded.cover(win.file, cw, ch), x + U(14), y + pad)
+    p:cover(win.file, x + U(14), y + pad, cw, ch)
     local size = U(30)
     local bx, by = x + U(14) + cw - size * 0.72, y + pad + ch - size * 0.72
     p:box(bx, by, size, size, 0, size / 2)

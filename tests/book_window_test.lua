@@ -34,6 +34,7 @@ local function paragraph(o)
         getLineHeight = function() return lh end, free = function() end, scrollDown = function() end }
 end
 local placed
+local covers = 1       -- which version of the cover
 local fakes = {
     ["device"] = { screen = screen }, ["ui/geometry"] = G,
     ["ffi/blitbuffer"] = { Color8 = function(n) return n end, COLOR_WHITE = 255, COLOR_BLACK = 0 },
@@ -74,6 +75,7 @@ local fakes = {
     end },
     ["lumina.ui.charts"] = { bars = function(w, h, o) assert(h > U(30), "no room for the bars") return box(w, h), w / #o.items end },
     ["lumina.ui.rounded"] = { cover = function(_, w, h) return box(w, h) end },
+    ["lumina.data.covers"] = { version = function() return covers end },
     ["lumina.ui.book_state"] = { ICONS = {} },
     ["lumina.data.dates"] = { duration = function(s) return math.floor(s / 3600) .. " h " .. math.floor(s % 3600 / 60) .. " min" end, short = function() return "30 nov" end, inline = function(s) return s end, format = function() return "Wed" end },
     ["lumina.data.mybooks"] = { formatSize = function() return "1.2 MB" end },
@@ -202,6 +204,9 @@ assert(n == 1 and area < 0.005, "the heart is only the heart")
 area = share("reading", function(win) win.day = 3 end)
 assert(area < 0.25, "a day is only the week")
 assert(said("Wed, 30 nov"), "and it says which day it is")
+-- (a book that was written into, or read again: its cover comes a moment later)
+area, n = share("reading", function() covers = 2 end)
+assert(n == 1 and area > 0.03 and area < 0.12, "a cover that comes late is only the cover")
 assert(BookKit.changed(nil, {}) == nil and BookKit.changed({}, {}) == nil, "two pages with nothing in common: all of it")
 local r = function(x, y) return { rect = G:new{ x = x, y = y, w = 10, h = 10 }, key = "a" } end
 local all = BookKit.changed({ a = r(0, 0), b = r(50, 50), c = r(90, 0) }, { d = r(20, 0) })

@@ -12,6 +12,7 @@
 --   p:spot(name, x, y, w, h, action)       what a tap there does (the last one put wins)
 --   p:zone(name, x, y, w, h, key)          a part of the page: when only its key changes, only that part is drawn on the
 --                                panel (see BookKit.changed)
+--   p:cover(file, x, y, w, h)    the cover of the book. p.cover_drawn: where, and which version of it (see data/covers.lua)
 --   p:done()                     the widget. p.spots and p.zones are kept by the window
 --
 --   p:bar(title, close, back)              the title bar, as in Statistics -> y under it
@@ -129,6 +130,11 @@ function Page:spot(name, x, y, w, h, action)
 end
 
 function Page:zone(name, x, y, w, h, key) self.zones[name] = { rect = rect(x, y, w, h), key = tostring(key) } end
+
+function Page:cover(file, x, y, w, h)
+    self:put(require("lumina.ui.rounded").cover(file, w, h), x, y)
+    self.cover_drawn = { rect = rect(x, y, w, h), version = require("lumina.data.covers").version(file) }
+end
 
 function Page:done()
     return FrameContainer:new{ width = self.W, height = self.H, bordersize = 0, padding = 0, background = WHITE, self.canvas }
