@@ -285,7 +285,7 @@ end
 -- selected books to collections, or select every book of the list.
 function Methods:showUncollectedSelectionMenu(rect)
     require("lumina.ui.book_menu").show{ screen = self, anchor = rect, selected = Clipboard.count(), items = {
-        { text = _("Status"), icon = "check", tile = true, action = function() self:markSelectedAs() end },
+        { text = _("Status"), icon = "check", tile = true, action = function() self:markSelectedAs(rect) end },
         { text = _("Collections"), icon = "book-marked", tile = true, action = function() self:addSelectedToCollections() end },
         { text = _("Select all"), icon = "list-checks", always = true, action = function() self:selectAll() end },
     } }
@@ -400,7 +400,7 @@ end
 -- Uncollected), or select every book of the collection.
 function Methods:showCollectionSelectionMenu(rect)
     require("lumina.ui.book_menu").show{ screen = self, anchor = rect, selected = Clipboard.count(), items = {
-        { text = _("Status"), icon = "check", tile = true, action = function() self:markSelectedAs() end },
+        { text = _("Status"), icon = "check", tile = true, action = function() self:markSelectedAs(rect) end },
         { text = _("Collections"), icon = "book-marked", tile = true, action = function() self:addSelectedToCollections() end },
         { text = _("Select all"), icon = "list-checks", always = true, action = function() self:selectAll() end },
         { text = _("Remove from collection"), icon = "square-minus", danger = true,

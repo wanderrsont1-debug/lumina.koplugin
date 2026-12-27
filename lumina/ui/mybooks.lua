@@ -1506,12 +1506,19 @@ function LuminaMyBooks:goToLetter(letter)
     self:refresh()
 end
 
-function LuminaMyBooks:showLetters()
-    local options = {}
-    for i, c in ipairs(self:initials()) do options[i] = { id = c, label = c } end
-    OptionSheet.show{
-        title = _("Go to letter"),
-        rows = { { options = options, even = true, close = true, on_pick = function(id) self:goToLetter(id) end } },
+-- The card of the "ABC" button (`rect`), with the letters of the page that is open marked: only when the list is in
+-- alphabetical order, as in another one they are all over the place.
+function LuminaMyBooks:showLetters(rect)
+    local here = {}
+    if self:showsGroups() or (self.alpha and not self.sort) then
+        local n = self:perPage()
+        for i = (self.page - 1) * n + 1, math.min(self.page * n, #self.list) do
+            local item = self.list[i]
+            if not (item.unknown or item.no_collection) then here[Alphabet.initial(item.name or item.title)] = true end
+        end
+    end
+    require("lumina.ui.letter_card").show{
+        letters = self:initials(), here = here, anchor = rect, on_pick = function(letter) self:goToLetter(letter) end,
     }
 end
 
@@ -1532,7 +1539,7 @@ function LuminaMyBooks:buildPills()
         -- Names: "ABC" goes straight to a letter
         local pill, w = self:buildPill("ABC")
         local gap = Screen:scaleBySize(10)
-        pager[#pager + 1] = { widget = pill, width = w, gap = gap, action = function() self:showLetters() end }
+        pager[#pager + 1] = { widget = pill, width = w, gap = gap, action = function(rect) self:showLetters(rect) end }
         pager_w = pager_w + w + gap
     end
     local right_icons = 2 + ((self:inCollection() or self.tab == "files") and 1 or 0)

@@ -1159,9 +1159,6 @@ msgstr "Colunas × linhas. Com menos capas, elas ficam maiores. Esta escolha val
 msgid "Columns × rows. Fewer covers are bigger. This choice is for the screen held upright."
 msgstr "Colunas × linhas. Com menos capas, elas ficam maiores. Esta escolha vale para o aparelho em pé."
 
-msgid "Go to letter"
-msgstr "Ir para a letra"
-
 msgid "Next in the series: %s"
 msgstr "Próximo da série: %s"
 
@@ -3163,9 +3160,6 @@ msgstr "Comece um livro de uma série, e o próximo volume aparece aqui."
 msgid "The next volume shows here when it is on this device."
 msgstr "O próximo volume aparece aqui quando estiver neste aparelho."
 
-msgid "What Home shows"
-msgstr "O que mostrar no Início"
-
 msgid "What comes after the books you are reading"
 msgstr "O que vem depois dos livros que você está lendo"
 
@@ -3759,3 +3753,18 @@ msgstr "páginas dos metadados"
 
 msgid "stable pages"
 msgstr "páginas estáveis"
+
+msgid "minute a day"
+msgstr "minuto por dia"
+
+msgid "minutes a day"
+msgstr "minutos por dia"
+
+msgid "book in the year"
+msgstr "livro no ano"
+
+msgid "books in the year"
+msgstr "livros no ano"
+
+msgid "%s a week"
+msgstr "%s por semana"

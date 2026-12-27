@@ -30,11 +30,11 @@ local function toast(text)
 end
 
 -- Mark as: one reading status for every selected book.
-function Methods:markSelectedAs()
+function Methods:markSelectedAs(rect)
     FileActions.markAs(Clipboard.selected(), function()
         Clipboard.exitSelect()
         self:reload()
-    end)
+    end, rect)
 end
 
 -- Ticks every book of the list (not its folders).
@@ -61,7 +61,7 @@ function Methods:showSelectionMenu(rect)
             or string.format(_("%s ready to copy. Open the destination folder, then More > Paste here."), countText(n)))
     end
     local items = {
-        { text = _("Status"), icon = "check", tile = true, action = function() self:markSelectedAs() end },
+        { text = _("Status"), icon = "check", tile = true, action = function() self:markSelectedAs(rect) end },
         { text = _("Collections"), icon = "book-marked", tile = true, action = function() self:addSelectedToCollections() end },
         { text = _("Copy"), icon = "copy", tile = true, action = function() put("copy") end },
         { text = _("Move"), icon = "scissors", tile = true, action = function() put("cut") end },

@@ -1,6 +1,6 @@
 -- lumina/ui/confirm_sheet.lua — Lumina
 -- A small confirmation sheet, in the same style as the other sheets of the
--- plugin (option_sheet.lua): a white panel that rises from the bottom edge
+-- plugin (adjust_sheet.lua): a white panel that rises from the bottom edge
 -- with rounded top corners, a chevron, a bold title over a rule, a short
 -- message and two pills: Cancel (grey) and the confirm action (black).
 -- Meant to be reused wherever something must be confirmed.

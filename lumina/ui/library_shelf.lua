@@ -3238,7 +3238,7 @@ function LibraryShelf:registerTaps()
                 end
             elseif kind == "run" then
                 LuminaTaps.add(home, "shelf_grid_" .. i, x, y, w, h, function(ges)
-                    if not self:pagerTap(ges) then item() end
+                    if not self:pagerTap(ges) then item(Geom:new{ x = x, y = y, w = w, h = h }) end
                 end)
                 parkHold(home, "shelf_grid_hold_" .. i)
             elseif kind == "actions" then

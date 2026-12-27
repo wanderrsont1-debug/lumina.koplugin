@@ -19,9 +19,10 @@
 --
 --   LuminaBookMenu.show{ file | items, header, selected, anchor, near, screen, on_change, on_select, koreader }
 --
--- items     a list of { text, icon, action = function, note, tile, danger, always }. The rows before the first tile stay
+-- items     a list of { text, icon, action = function, note, tile, danger, always, checked }. The rows before the first tile stay
 --           over the tiles, the others under them. `note` goes at the end of a row ("Dune, 42%"). `tile`: it is a tile, so
---           `text` is one short word. `danger`: at the end, under a line. `icon` can be a list: the first that exists
+--           `text` is one short word. `danger`: at the end, under a line. `icon` can be a list: the first that exists.
+--           `checked`: the one of these rows that is chosen now, in bold and with a check
 -- header    { title, subtitle, action }. With `path` (a folder) and no subtitle, it says how many items the folder has
 -- selected  how many books are ticked: the title says it, and with none only the items with `always` are there
 -- anchor    the area of the screen (a Geom) of what was held: the box goes under it, over it or beside it, where there is
@@ -174,26 +175,6 @@ local function groupsOf(items)
     return groups
 end
 
--- Where a box of w x h goes, for what is at `a`.
-local function place(a, w, h, near)
-    local W, H, edge, air = Screen:getWidth(), Screen:getHeight(), U(8), U(4)
-    if not a then return floor((W - w) / 2), floor((H - h) / 2) end
-    local x = a.x + a.w / 2 <= W / 2 and a.x or a.x + a.w - w
-    if near and a.w > w then x = near - w / 2 end
-    local y = a.y + a.h + air
-    if y + h > H - edge then y = a.y - air - h end
-    if y < edge then
-        -- (no room under it nor over it)
-        y = a.y + (a.h - h) / 2
-        if a.x + a.w + air + w <= W - edge then
-            x = a.x + a.w + air
-        elseif a.x - air - w >= edge then
-            x = a.x - air - w
-        end
-    end
-    return floor(max(edge, min(x, W - edge - w))), floor(max(edge, min(y, H - edge - h)))
-end
-
 -- The biggest letter that shows all these names whole in `room`, from `size` down.
 local function sizeFor(items, size, room)
     while size > 9 do
@@ -233,8 +214,10 @@ function LuminaBookMenu:build()
         if not group.tiles then
             rows = rows + #group
             for j, item in ipairs(group) do
-                local row = { item = item, label = text(item.text, 18, widest - text_x - side) }
-                local need = text_x + row.label:getSize().w + side
+                local check_w = item.checked and U(20) + gap or 0
+                local row = { item = item, label = keep(TextWidget:new{ text = item.text, face = LuminaWidgets.face(18),
+                    bold = item.checked, max_width = widest - text_x - side - check_w }) }
+                local need = text_x + row.label:getSize().w + side + check_w
                 if item.note then
                     row.note = text(item.note, 14)
                     need = need + gap + row.note:getSize().w
@@ -273,7 +256,7 @@ function LuminaBookMenu:build()
     end
     if rows > 0 then row_h = min(row_h, floor((H - 2 * edge - fixed) / rows)) end
     local h = fixed + rows * row_h
-    local x, y = place(self.anchor, w, h, self.near)
+    local x, y = LuminaPopup.beside(self.anchor, w, h, self.near)
     self.box = Geom:new{ x = x, y = y, w = w, h = h }
 
     local function put(widget, wx, wy) self.drawn[#self.drawn + 1] = { widget = widget, x = floor(wx), y = floor(wy) } end
@@ -329,6 +312,10 @@ function LuminaBookMenu:build()
                     local room = w - text_x - label:getSize().w - gap - side
                     if note:getSize().w > room then note = room >= U(40) and text(item.note, 14, room) or nil end
                     if note then put(note, x + w - side - note:getSize().w, middle(note, y, row_h)) end
+                end
+                if item.checked then
+                    local check = keep(OptionSheet.iconWidget("check", U(20), BLACK))
+                    put(check, x + w - side - U(20), middle(check, y, row_h))
                 end
                 hit(item, x, y, w, row_h)
                 y = y + row_h

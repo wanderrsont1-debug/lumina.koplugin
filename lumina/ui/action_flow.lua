@@ -22,7 +22,6 @@ local _             = require("lumina.i18n")
 local CustomActions = require("lumina.data.custom_actions")
 local IconPicker    = require("lumina.ui.icon_picker")
 local ListPicker    = require("lumina.ui.list_picker")
-local OptionSheet   = require("lumina.ui.option_sheet")
 local RenamePrompt  = require("lumina.ui.rename_prompt")
 local Toast         = require("lumina.ui.toast")
 
@@ -106,24 +105,18 @@ local function toggleId(list, id)
     if i then table.remove(list, i) else list[#list + 1] = id end
 end
 
+-- A question with a few answers: { { text, icon, action }, ... }.
+local function ask(title, items)
+    require("lumina.ui.book_menu").show{ header = { title = title }, items = items }
+end
+
 -- Several were chosen: how should they run? A menu to tap the one wanted, or one
 -- after another.
 local function chooseMode(on_mode)
-    OptionSheet.show{
-        title = _("How should they run?"),
-        rows = {
-            {
-                options = {
-                    { id = "menu", label = _("Show a menu"), icon = "list" },
-                    { id = "sequence", label = _("One after another"), icon = "play" },
-                },
-                close = true,
-                on_pick = function(mode)
-                    later(function() on_mode(mode) end)
-                end,
-            },
-        },
-    }
+    ask(_("How should they run?"), {
+        { text = _("Show a menu"), icon = "list", action = function() on_mode("menu") end },
+        { text = _("One after another"), icon = "play", action = function() on_mode("sequence") end },
+    })
 end
 
 -- What was ticked, as the one target the rest of the flow works with: the target
@@ -605,46 +598,22 @@ end
 -- (or parked under Lumina) both can be read, so ask which one; with none open only the
 -- library's can.
 local function chooseMenuScope(on_scope)
-    local function row(id, label, icon)
-        return {
-            options = { { id = id, label = label, icon = icon } },
-            close = true,
-            on_pick = function(scope) later(function() on_scope(scope) end) end,
-        }
-    end
-    OptionSheet.show{
-        title = _("Which KOReader menu?"),
-        rows = {
-            row("library", _("Library menu"), "home"),
-            row("book", _("Book menu"), "book-open-text"),
-        },
-    }
+    ask(_("Which KOReader menu?"), {
+        { text = _("Library menu"), icon = "home", action = function() on_scope("library") end },
+        { text = _("Book menu"), icon = "book-open-text", action = function() on_scope("book") end },
+    })
 end
 
 -- Step 1: KOReader action, a menu of KOReader or a plugin, then the list of that kind.
--- One pill per row: the three names do not fit side by side on a phone.
 local function chooseTarget(c, on_pick)
-    local function row(id, label, icon)
-        return {
-            options = { { id = id, label = label, icon = icon } },
-            close = true,
-            on_pick = function(kind)
-                if kind == "menu" and require("lumina.data.koreader_menu").readerMenu() then
-                    later(function() chooseMenuScope(function(scope) pickFrom(kind, c, on_pick, scope) end) end)
-                else
-                    later(function() pickFrom(kind, c, on_pick) end)
-                end
-            end,
-        }
-    end
-    OptionSheet.show{
-        title = _("What should it run?"),
-        rows = {
-            row("action", _("KOReader action"), "play"),
-            row("menu", _("KOReader menu"), "settings-2"),
-            row("plugin", _("Plugin"), "package"),
-        },
-    }
+    ask(_("What should it run?"), {
+        { text = _("KOReader action"), icon = "play", action = function() pickFrom("action", c, on_pick) end },
+        { text = _("KOReader menu"), icon = "settings-2", action = function()
+            if not require("lumina.data.koreader_menu").readerMenu() then return pickFrom("menu", c, on_pick) end
+            chooseMenuScope(function(scope) pickFrom("menu", c, on_pick, scope) end)
+        end },
+        { text = _("Plugin"), icon = "package", action = function() pickFrom("plugin", c, on_pick) end },
+    })
 end
 
 -- ── Name and icon ──────────────────────────────────────────────────────────

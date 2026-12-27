@@ -545,51 +545,32 @@ function GeneralStats:askGoal(title, current, min, max, on_set)
     }
 end
 
--- The sheet that changes a goal: kind is "day" (minutes a day) or "books" (books in the year). A few
--- usual values and "Other...", which asks for the number; a value typed before is listed too.
-function GeneralStats:pickGoal(kind)
-    local key, values, title, default, fmt, min, max, ask_title
-    if kind == "day" then
-        key, values, title, default = "goal_daily_min", { 5, 10, 15, 20, 30, 45, 60, 90 }, _("Daily goal"), 30
-        min, max, ask_title = 1, 720, _("Daily goal (minutes)")
-        fmt = function(n) return string.format(_("%d min"), n) end
-    else
-        key, values, title, default = "goal_year_books", { 1, 3, 6, 12, 18, 24, 36, 52 }, _("Yearly goal"), 12
-        min, max, ask_title = 1, 365, _("Yearly goal (books)")
-        fmt = function(n) return n == 1 and _("1 book") or string.format(_("%d books"), n) end
+-- The card that changes a goal, next to it: kind is "day" (minutes a day) or "books" (books in the year). near: where the
+-- finger was.
+function GeneralStats:pickGoal(kind, near)
+    local day = kind == "day"
+    local key, min, max = day and "goal_daily_min" or "goal_year_books", 1, day and 720 or 365
+    local function set(n)
+        LuminaPrefs.set(key, n)
+        self:redraw()
     end
-    local current = tonumber(LuminaPrefs.get(key)) or default
-    local known = false
-    for _i, n in ipairs(values) do if n == current then known = true end end
-    if not known then
-        values[#values + 1] = current
-        table.sort(values)
-    end
-    local options = {}
-    for _i, n in ipairs(values) do options[#options + 1] = { id = n, label = fmt(n) } end
-    options[#options + 1] = { id = "custom", label = _("Other…") }
-    pcall(function()
-        require("lumina.ui.option_sheet").show{
-            title = title,
-            rows = { {
-                options = options, selected = current, close = true,
-                on_pick = function(id)
-                    if id == "custom" then
-                        -- after the sheet has closed
-                        UIManager:nextTick(function()
-                            self:askGoal(ask_title, current, min, max, function(n)
-                                LuminaPrefs.set(key, n)
-                                self:redraw()
-                            end)
-                        end)
-                    elseif id then
-                        LuminaPrefs.set(key, id)
-                        self:redraw()
-                    end
-                end,
-            } },
-        }
-    end)
+    require("lumina.ui.number_card").show{
+        title = day and _("Daily goal") or _("Yearly goal"),
+        value = tonumber(LuminaPrefs.get(key)) or (day and 30 or 12), min = min, max = max, step = day and 5 or 1,
+        usual = day and { 5, 10, 15, 20, 30, 45, 60, 90 } or { 1, 3, 6, 12, 18, 24, 36, 52 },
+        unit = function(n)
+            if day then return n == 1 and _("minute a day") or _("minutes a day") end
+            return n == 1 and _("book in the year") or _("books in the year")
+        end,
+        note = function(n)
+            if day then return string.format(_("%s a week"), Kit.duration(n * 7 * 60)) end
+            local every = math.floor(365 / n + 0.5)
+            return every <= 1 and _("one book a day") or string.format(_("one book every %d days"), every)
+        end,
+        anchor = day and self.goal_day_rect or self.goal_books_rect, near = near,
+        on_pick = set,
+        on_other = function(n) self:askGoal(day and _("Daily goal (minutes)") or _("Yearly goal (books)"), n, min, max, set) end,
+    }
 end
 
 -- ── Taps ──
@@ -612,9 +593,9 @@ function GeneralStats:onTapStats(_ev, ges)
         end
     end
     if inside(self.goal_day_rect, pos) then
-        self:pickGoal("day")
+        self:pickGoal("day", pos.x)
     elseif inside(self.goal_books_rect, pos) then
-        self:pickGoal("books")
+        self:pickGoal("books", pos.x)
     elseif inside(self.review_rect, pos) then
         require("lumina.ui.year_review").show(self.year_back)
     elseif inside(self.prev_rect, pos) then

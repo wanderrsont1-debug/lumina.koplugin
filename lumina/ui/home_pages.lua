@@ -17,7 +17,7 @@
 --       Grid? draw(entries, room): the entries (see toEntries) as the shelf draws them. Like the other pages of the shelf it
 --       leaves in it what is where: total_pages, page_items, page_kinds and item_rects. Kinds: "reading" (a book: a tap opens
 --       it), "details" (a book: a tap opens its page), "cards" (a folder) and "run" (a function)
---   HomePages.choose(shelf)          the sheet with the four
+--   HomePages.choose(shelf, anchor)  the menu with the four, next to `anchor` (the name of the page)
 --   HomePages.set(shelf, id)         changes it
 --   HomePages.shows(shelf, file)     is this book on it? (Recent does not repeat it)
 --   HomePages.frame(w, h)            a Frame with only f.page, f.w and f.h: for f:text, f:lines, f:cover... on another screen
@@ -45,7 +45,6 @@ local Kit           = require("lumina.ui.home_kit")
 local LuminaMetrics = require("lumina.ui.metrics")
 local LuminaPrefs   = require("lumina.data.prefs")
 local LuminaWidgets = require("lumina.ui.widgets")
-local OptionSheet   = require("lumina.ui.option_sheet")
 local Queue         = require("lumina.data.queue")
 local Rounded       = require("lumina.ui.rounded")
 local Tabs          = require("lumina.data.tabs")
@@ -78,14 +77,14 @@ function HomePages.set(shelf, id)
     end
 end
 
-function HomePages.choose(shelf)
-    local options = {}
-    for i, id in ipairs(HomePages.IDS) do options[i] = { id = id, label = HomePages.name(id), icon = HomePages.icon(id) } end
-    OptionSheet.show{
-        title = _("What Home shows"),
-        rows = { { options = options, selected = LuminaPrefs.choice("home_folders"), close = true,
-            on_pick = function(id) HomePages.set(shelf, id) end } },
-    }
+function HomePages.choose(shelf, anchor)
+    local items, now = {}, LuminaPrefs.choice("home_folders")
+    for i, id in ipairs(HomePages.IDS) do
+        items[i] = { text = HomePages.name(id), icon = HomePages.icon(id), checked = id == now, action = function()
+            if id ~= now then HomePages.set(shelf, id) end
+        end }
+    end
+    require("lumina.ui.book_menu").show{ items = items, anchor = anchor }
 end
 
 -- ── The frame ──
@@ -202,7 +201,7 @@ function Frame:head(count, action, name)
         local n = self:text(tostring(count), 14, { soft = true })
         x = x + page:put(n, x, (th - n:getSize().h) / 2) + U(12)
     end
-    self:slot(function() HomePages.choose(self.shelf) end, "run", 0, -U(ABOVE), x, top + U(ABOVE) - U(2))
+    self:slot(function(rect) HomePages.choose(self.shelf, rect) end, "run", 0, -U(ABOVE), x, top + U(ABOVE) - U(2))
     local right = w
     if action then
         local bw, bh = buttonWidth(self, action), U(26)

@@ -60,7 +60,8 @@ Cada arquivo começa com um comentário que diz o que ele faz e como é usado. L
 | Cartões do topo, estilo Clássico | `home_current`, `home_book`, `home_goal`, `home_week`, `home_calendar`, `home_clock`, `home_strip` | `stats`, `literary` |
 | Biblioteca | `mybooks`, `mybooks_collections`, `mybooks_files`, `folder_index`, `group_page`, `group_card` | `mybooks`, `library`, `library_views` (a visão de cada aba), `tabs`, `genres`, `genre_icons`, `alphabet` |
 | As linhas das listas, as mesmas no Início e na Biblioteca | `usual_row` (formato Normal), `book_row` (densa e espaçosa), `volume_title` (o título cortado antes do número) | `reading_time` |
-| Menu de segurar: o cartão de livro, pasta e seleção | `book_menu` | |
+| Menu de segurar: o cartão de livro, pasta e seleção, e os menus de poucas opções | `book_menu` | |
+| Cartões de escolher uma letra (o ABC da Biblioteca) ou um número (as metas) | `letter_card`, `number_card`; a base dos dois: `small_card` | `alphabet` |
 | O que o menu de uma pasta tem, no Início e na Biblioteca | `group_menu`, `pin_mark` | `pins` (as fixadas), `genre_icons` |
 | Capas, selos e progresso | `rounded`, `cover_badge`, `cover_progress`, `progress_tag`, `drawn_cover`, `spine`, `case_card` | `covers`, `cover_disk`, `cover_color`, `series_case` |
 | Janela do livro: abrir, fechar, toques, o que redesenha | `book_details`; peças comuns em `book_kit` | `book_facts` (tudo o que se sabe do livro) |
@@ -71,8 +72,9 @@ Cada arquivo começa com um comentário que diz o que ele faz e como é usado. L
 | Anotações do livro | `book_notes` | `annotations` |
 | Estatísticas | `general_stats` (a tela, as abas, os toques), `stats_cards` (o que cada aba mostra), `year_review`, `charts` | `stats`, `finished` |
 | Configurações | `settings`, `editors`, `grid_picker`, `home_thumb`, `koreader_pages`, `about` | `prefs` |
-| Barras, avisos e folhas | `widgets`, `nav`, `metrics`, `popup`, `toast`, `confirm_sheet`, `option_sheet`, `adjust_sheet`, `view_sheet`, `more_menu`, `refresh` | `clock`, `fonts` |
+| Barras, avisos e folhas | `widgets`, `nav`, `metrics`, `popup`, `toast`, `confirm_sheet`, `adjust_sheet`, `view_sheet`, `more_menu`, `refresh` | `clock`, `fonts` |
 | Central de ações | `menu_tab`, `controls`, `actions`, `action_flow` | `center_items`, `custom_actions`, `koreader_menu`, `plugins` |
+| Desenhar um ícone (`OptionSheet.iconWidget`) | `option_sheet` | |
 | Escolher um ícone | `icon_picker`, `action_icon` | `icon_themes` (os ícones por assunto), `icon_words` (as palavras da busca) |
 | Escolher numa lista (coleção, pasta, ação, imagem) | `list_picker` | |
 | O campo de busca das duas janelas acima | `search_field` | |
@@ -120,6 +122,8 @@ linhas: procure neles pela função, sem ler de ponta a ponta.
   de propósito e limpa a tela, ao trocar de tela.
 - Em Kindle, um segundo `"ui"` sobre um menu pequeno faz ele piscar. Por isso `Refresh.settle` aceita
   o modo, e o menu dos três pontos e o de segurar usam `"fast"` nas duas vezes. Por isso eles não têm cinza nem capa.
+- Nada escurece a tela para abrir um menu: é uma atualização da tela inteira. A folha que fazia isso saiu na 1.1.9.
+- Um widget com um campo ou método chamado `closed` não recebe a segunda atualização: para o `Refresh.settle` ele já fechou.
 - São 16 tons de cinza. Preto é para o que importa: hoje, a meta alcançada, o botão principal.
 
 ### Ícones
@@ -171,6 +175,8 @@ que der.
 - **Menu de segurar:** um cartão pequeno ao lado do que foi segurado, sem escurecer a tela. Em cima o nome, que abre; depois
   o que ler; os ícones lado a lado, com uma palavra curta cada (Fixar é sempre o primeiro numa pasta); as outras linhas; e o
   que apaga por último, separado.
+- **Cartões do ABC e das metas:** ao lado do que foi tocado, em preto e branco. No ABC, só as letras que existem, e em preto as da
+  página aberta. Na meta, um toque num valor comum escolhe e fecha; − e + deixam aberto, e vale quando o cartão fecha.
 - **Janela do livro:** tela inteira, sem abas e sem escurecer nada atrás. Detalhes é uma página só: topo (capa, estrelas, progresso,
   ler, situação), os quatro botões, a leitura, o que você achou, a sinopse. Editar também: tudo o que se corrige à vista, com
   "Adicionar" no que falta. Cada pedaço da página diz qual é a sua parte (`zone`, com uma chave) e o que o toque faz (`spot`): o que

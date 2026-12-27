@@ -80,6 +80,28 @@ function LuminaPopup.anchor(name)
     return anchors[name]
 end
 
+-- Top-left corner of a menu of w x h for what is at `a` (a Geom; nil: the middle of the screen): under it, over it or beside
+-- it, where there is room. near: the x of the finger, for something wider than the menu.
+function LuminaPopup.beside(a, w, h, near)
+    local floor, max, min = math.floor, math.max, math.min
+    local W, H, edge, air = Screen:getWidth(), Screen:getHeight(), Screen:scaleBySize(8), Screen:scaleBySize(4)
+    if not a then return floor((W - w) / 2), floor((H - h) / 2) end
+    local x = a.x + a.w / 2 <= W / 2 and a.x or a.x + a.w - w
+    if near and a.w > w then x = near - w / 2 end
+    local y = a.y + a.h + air
+    if y + h > H - edge then y = a.y - air - h end
+    if y < edge then
+        -- (no room under it nor over it)
+        y = a.y + (a.h - h) / 2
+        if a.x + a.w + air + w <= W - edge then
+            x = a.x + a.w + air
+        elseif a.x - air - w >= edge then
+            x = a.x - air - w
+        end
+    end
+    return floor(max(edge, min(x, W - edge - w))), floor(max(edge, min(y, H - edge - h)))
+end
+
 -- Full-screen transparent layer with `box` drawn at (fx, fy). (Older callers
 -- still pass an anchor for a pointer; there is none now and it is ignored.)
 function LuminaPopup.place(dimen, fx, fy, box)

@@ -414,7 +414,7 @@ function FileSelector:showSelectionMenu(rect)
     local n = self:countSelected()
     local items = {
         { text = _("Status"), icon = "check", tile = true,
-          action = function() FileActions.markAs(self:selectedFiles(), function() self:afterChange() end) end },
+          action = function() FileActions.markAs(self:selectedFiles(), function() self:afterChange() end, rect) end },
         { text = _("Collections"), icon = "book-marked", tile = true,
           action = function()
               -- the Library's own screen for it
