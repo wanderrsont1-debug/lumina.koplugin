@@ -2,8 +2,9 @@
 -- The menu of the three dots (Home and Library): a small box that hangs from the button, made to open at once.
 --
 -- On e-ink what takes time is how much of the screen changes. So nothing around the box is darkened, and only its own
--- area is refreshed, when it opens and when it closes. It is black on white, so it opens in the panel's quickest mode;
--- the usual "ui" update comes right after, to smooth the edges of the letters.
+-- area is refreshed, when it opens and when it closes. It is black on white, so it opens in the panel's quickest mode,
+-- "fast", which does not flash. The second update (Refresh.settle, in case the first is lost) has to be "fast" too: on a
+-- Kindle "ui" lets the panel choose, and for the grey edges of the letters it chooses a mode that makes the box blink.
 --
 --   MoreMenu.show{ anchor = rect, items = { { text, icon, action }, ... }, refresh = function() end }
 --
@@ -137,7 +138,7 @@ end
 function MoreMenu.show(o)
     local menu = MoreMenu:new{ anchor = o.anchor, items = o.items, refresh = o.refresh }
     UIManager:show(menu, "fast", menu.box)
-    Refresh.settle(menu, menu.box)
+    Refresh.settle(menu, menu.box, "fast")
     return menu
 end
 

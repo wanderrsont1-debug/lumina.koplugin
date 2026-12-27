@@ -11,8 +11,10 @@
 -- is already in the screen buffer to the panel, so if the first update went
 -- through the second one changes nothing the eye can see.
 --
---   Refresh.settle(widget, region)   region: a Geom, or a function returning one
---                                    (the area the widget covers, nil = all)
+--   Refresh.settle(widget, region, mode)
+--                                    region: a Geom, or a function returning one
+--                                    (the area the widget covers)
+--                                    mode: the refresh type ("ui" when not given)
 --   Refresh.afterPaint(region, fn)   sends `region` to the panel again, gives the
 --                                    panel time to show it, and only then runs
 --                                    `fn` (a slow, blocking job such as opening
@@ -34,7 +36,7 @@ local function inStack(widget)
     return false
 end
 
-function Refresh.settle(widget, region)
+function Refresh.settle(widget, region, mode)
     if type(widget) ~= "table" then return end
     -- A newer call for the same widget replaces the pending one.
     local token = {}
@@ -51,7 +53,7 @@ function Refresh.settle(widget, region)
         end
         if not r then return end
         -- No widget given: only the panel is updated, nothing is painted again.
-        UIManager:setDirty(nil, "ui", r)
+        UIManager:setDirty(nil, mode or "ui", r)
     end)
 end
 
