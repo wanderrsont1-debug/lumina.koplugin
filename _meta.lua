@@ -6,7 +6,7 @@
 -- at this file.
 -- `name` is "lumina", as in main.lua. Recent versions of KOReader ignore it and
 -- take the name of the folder, so the folder has to be called lumina.koplugin.
--- Change VERSION here when releasing.
+-- Change VERSION here when releasing (tools/release.sh publishes it).
 
 local _ = require("lumina.i18n")
 
@@ -18,7 +18,9 @@ local LuminaMeta = {
 
     -- Used by Lumina.
     NAME    = "Lumina",
-    VERSION = "1.0.0",
+    VERSION = "1.1.0",
+    -- Where new versions come from (lumina/data/updater.lua): its releases on GitHub.
+    REPO    = "wanderrsont1-debug/lumina.koplugin",
     LICENSE = "GPL-3.0",
     -- Developer tools, default state. When on: long-press the clock in the
     -- status bar to save a screenshot (see LuminaWidgets.statusBarFrame).

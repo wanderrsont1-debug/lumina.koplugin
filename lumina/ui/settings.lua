@@ -589,7 +589,7 @@ function LuminaSettings:getPageDefinition(page_id)
             place(_("Sleep screen"), "moon.svg", "sleep_screen", _("What shows while the device sleeps"), sleep),
             place(_("Actions"), "zap.svg", "actions", _("Your shortcuts and the Action center")),
             place(_("KOReader Settings"), { "koreader.svg", "tool-case.svg" }, "koreader_menus", _("The menus of KOReader itself")),
-            place(_("System"), "settings.svg", "system", _("Restart, exit, reset and about")),
+            place(_("System"), "settings.svg", "system", _("Updates, restart, exit, reset and about")),
         } }
     end
 
@@ -1123,6 +1123,12 @@ function LuminaSettings:getPageDefinition(page_id)
         return {
             title = _("System"),
             items = {
+                {
+                    text = _("Check for updates"), icon = "cloud-download.svg", kind = "action",
+                    value = LuminaMeta.VERSION,
+                    desc = _("Looks on GitHub for a newer version of Lumina."),
+                    callback = function() require("lumina.ui.update").check() end,
+                },
                 {
                     text = _("Restart Lumina"), icon = "refresh-cw.svg", kind = "action",
                     callback = function() self:restartLumina() end,

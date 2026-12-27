@@ -3513,8 +3513,8 @@ msgstr "Seus atalhos e a Central de ações"
 msgid "The menus of KOReader itself"
 msgstr "Os menus do próprio KOReader"
 
-msgid "Restart, exit, reset and about"
-msgstr "Reiniciar, sair, voltar ao padrão e sobre"
+msgid "Updates, restart, exit, reset and about"
+msgstr "Atualizar, reiniciar, sair, voltar ao padrão e sobre"
 
 msgid "Only the covers"
 msgstr "Só as capas"
@@ -3617,3 +3617,48 @@ msgstr "em %B"
 
 msgid "%d at goal"
 msgstr "%d na meta"
+
+msgid "Looks on GitHub for a newer version of Lumina."
+msgstr "Procura no GitHub uma versão mais nova do Lumina."
+
+msgid "The connection to GitHub could not be verified. Check the date and the Wi-Fi network of the device."
+msgstr "Não foi possível confirmar que a conexão é mesmo com o GitHub. Confira a data do aparelho e a rede Wi-Fi."
+
+msgid "GitHub is asking to wait. Try again in an hour."
+msgstr "O GitHub pediu para esperar. Tente de novo daqui a uma hora."
+
+msgid "There is no version of Lumina on GitHub to download."
+msgstr "Não há nenhuma versão do Lumina no GitHub para baixar."
+
+msgid "The new version did not arrive as it should. Nothing was changed."
+msgstr "A versão nova não chegou como deveria. Nada foi alterado."
+
+msgid "The new version could not be saved. Nothing was changed."
+msgstr "Não foi possível gravar a versão nova. Nada foi alterado."
+
+msgid "GitHub did not answer. Check the Wi-Fi and try again."
+msgstr "O GitHub não respondeu. Confira o Wi-Fi e tente de novo."
+
+msgid "Done. Close KOReader and open it again to use the new version."
+msgstr "Pronto. Feche e abra o KOReader para usar a versão nova."
+
+msgid "Downloading Lumina %s…"
+msgstr "Baixando o Lumina %s…"
+
+msgid "Looking for a new version…"
+msgstr "Procurando uma versão nova…"
+
+msgid "You have the latest version, %s."
+msgstr "Você já tem a versão mais recente, %s."
+
+msgid "Lumina %s is out"
+msgstr "Saiu o Lumina %s"
+
+msgid "You have version %s. KOReader restarts at the end; your settings and books stay as they are."
+msgstr "Você tem a versão %s. O KOReader reinicia no fim; suas configurações e seus livros ficam como estão."
+
+msgid "Update"
+msgstr "Atualizar"
+
+msgid "Not now"
+msgstr "Agora não"
