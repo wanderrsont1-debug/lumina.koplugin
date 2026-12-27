@@ -57,7 +57,8 @@ Cada arquivo começa com um comentário que diz o que ele faz e como é usado. L
 | Cartões do topo, estilo Novo | `home_fresh`, `home_finish`, `home_next`, `home_year`, `home_quote`; peças comuns em `home_card`, `home_kit`, `charts`, `smooth`, `canvas` | `current_book`, `book_end`, `reading_time`, `daily_highlight` |
 | Cartões do topo, estilo Clássico | `home_current`, `home_book`, `home_goal`, `home_week`, `home_calendar`, `home_clock`, `home_strip` | `stats`, `literary` |
 | Biblioteca | `mybooks`, `mybooks_collections`, `mybooks_files`, `folder_index`, `group_page`, `group_card` | `mybooks`, `library`, `library_views` (a visão de cada aba), `tabs`, `genres`, `genre_icons`, `alphabet` |
-| Menu de uma pasta (segurar), no Início e na Biblioteca | `group_menu`, `pin_mark`, `book_menu` | `pins` (as fixadas), `genre_icons` |
+| Menu de segurar: o cartão de livro, pasta e seleção | `book_menu` | |
+| O que o menu de uma pasta tem, no Início e na Biblioteca | `group_menu`, `pin_mark` | `pins` (as fixadas), `genre_icons` |
 | Capas, selos e progresso | `rounded`, `cover_badge`, `cover_progress`, `progress_tag`, `drawn_cover`, `spine`, `case_card` | `covers`, `cover_disk`, `cover_color`, `series_case` |
 | Detalhes do livro e edição | `book_details`, `book_menu`, `file_actions` | `metadata`, `epub_writer`, `review`, `annotations`, `online_meta`, `cover_online` |
 | Estatísticas | `general_stats`, `year_review`, `charts` | `stats`, `finished` |
@@ -106,7 +107,7 @@ linhas: procure neles pela função, sem ler de ponta a ponta.
 - `"fast"` é preto e branco, rápido e sem piscar: menus pequenos. `"ui"` é o normal. `"flashui"` pisca
   de propósito e limpa a tela, ao trocar de tela.
 - Em Kindle, um segundo `"ui"` sobre um menu pequeno faz ele piscar. Por isso `Refresh.settle` aceita
-  o modo, e o menu dos três pontos usa `"fast"` nas duas vezes.
+  o modo, e o menu dos três pontos e o de segurar usam `"fast"` nas duas vezes. Por isso eles não têm cinza nem capa.
 - São 16 tons de cinza. Preto é para o que importa: hoje, a meta alcançada, o botão principal.
 
 ### Ícones
@@ -149,6 +150,9 @@ que der.
 - O estilo Clássico continua existindo ao lado do Novo.
 - **Pastas** (autor, série, coleção, gênero, pasta de arquivos): tocar abre, segurar mostra o menu, igual no Início e na
   Biblioteca. Cada aba da Biblioteca guarda a sua visão; mudar uma não muda as outras.
+- **Menu de segurar:** um cartão pequeno ao lado do que foi segurado, sem escurecer a tela. Em cima o nome, que abre; depois
+  o que ler; os ícones lado a lado, com uma palavra curta cada (Fixar é sempre o primeiro numa pasta); as outras linhas; e o
+  que apaga por último, separado.
 - **Janela de escolher** com muitos itens tem campo de busca.
 - Mudança grande no visual: mostrar antes e depois e esperar a aprovação antes de programar.
 

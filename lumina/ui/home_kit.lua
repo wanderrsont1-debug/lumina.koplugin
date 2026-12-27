@@ -209,12 +209,12 @@ function Kit.ring(size, thickness, fraction, child)
 end
 
 -- A title in the serif of the titles, in the first of `tries` ({ size, lines }) that shows it whole; in the
--- last one it is cut. Returns the widget and whether it was.
-function Kit.title(str, tries, w, align)
+-- last one it is cut. `paper`: the colour under it (the grey of a card when nil). Returns the widget and whether it was.
+function Kit.title(str, tries, w, align, paper)
     for i, try in ipairs(tries) do
         local args = {
             text = str, face = LuminaWidgets.titleFace(try[1]), bold = true, width = w,
-            bgcolor = Kit.PANEL, alignment = align or "left",
+            bgcolor = paper or Kit.PANEL, alignment = align or "left",
         }
         local probe = TextBoxWidget:new{ text = "A" .. ("\nA"):rep(try[2] - 1), face = args.face, bold = true, width = w }
         local max_h = probe:getSize().h

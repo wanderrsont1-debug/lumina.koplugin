@@ -3003,12 +3003,10 @@ function LibraryShelf:libraryHost(item)
     end })
 end
 
-function LibraryShelf:holdCard(item, anchor)
+function LibraryShelf:holdCard(item, anchor, near)
     local host = self:libraryHost(item)
-    local W = Screen:getWidth()
-    local align = anchor.x < W / 2 and "left" or "right"
     if item.path then
-        host:showFolderMenu(item.path, anchor, align, item.files)
+        host:showFolderMenu(item.path, anchor, near, item.files)
     elseif item.case or self.tab ~= "collections" then
         local kind = item.case and "series" or self.tab
         GroupMenu.show(host, {
@@ -3016,16 +3014,16 @@ function LibraryShelf:holdCard(item, anchor)
             -- (a series by volume, and only the books that pass the filters, as when it is open)
             files = item.case and item.files or self:filtered(item.files),
             unknown = kind == "authors" and item.name == UNKNOWN_AUTHOR,
-            open = function() host:openGroup(item) end,
+            open = function() host:openGroup(item) end, anchor = anchor, near = near,
         })
     elseif item.no_collection then
         -- "Uncollected" is a list, not a collection: its menu opens it or
         -- disables it (Settings brings it back)
-        host:showCollectionOptions(item, anchor, align)
+        host:showCollectionOptions(item, anchor, near)
     else
         -- the collection as the Library's group: its key and its shown name
         local key = tostring(item.name)
-        host:showCollectionOptions({ key = key, name = collectionTitle(key), files = item.files }, anchor, align)
+        host:showCollectionOptions({ key = key, name = collectionTitle(key), files = item.files }, anchor, near)
     end
 end
 
@@ -3033,9 +3031,8 @@ end
 -- menu as holding it in the Library's Files tab or inside a collection (Read
 -- now, View Details, Select, Edit book and, in a collection, Remove from
 -- collection). Everywhere else a hold opens the details page directly.
-function LibraryShelf:holdBook(file, anchor)
+function LibraryShelf:holdBook(file, anchor, near)
     local host = self:libraryHost()
-    local W = Screen:getWidth()
     local on_remove, on_select, on_add_to_collection
     -- Uncollected: add this book to collections without going through Select.
     if self:inUncollected() then
@@ -3058,8 +3055,7 @@ function LibraryShelf:holdBook(file, anchor)
         end
     end
     require("lumina.ui.book_menu").show{
-        file = file, screen = self.home, anchor = anchor,
-        align = anchor.x < W / 2 and "left" or "right",
+        file = file, screen = self.home, anchor = anchor, near = near,
         on_remove = on_remove, on_select = on_select,
         on_add_to_collection = on_add_to_collection,
         koreader = true,   -- Edit book, as in the Library
@@ -3117,10 +3113,8 @@ end
 -- A tile was held: the small menu (Rename, Change icon, ..., Delete).
 function LibraryShelf:holdAction(item, anchor)
     if item.add then return end
-    local W = Screen:getWidth()
     require("lumina.ui.action_flow").menu{
         screen = self.home, anchor = anchor,
-        align = anchor.x < W / 2 and "left" or "right",
         action = item, on_change = function() self:actionsChanged() end,
     }
 end
@@ -3128,10 +3122,8 @@ end
 -- A chip was held (any of them): the small menu with one row that opens the
 -- Shelves page of Settings, where the chips are ordered, turned on and added.
 function LibraryShelf:holdChip(anchor)
-    local W = Screen:getWidth()
     require("lumina.ui.book_menu").show{
         screen = self.home, anchor = anchor,
-        align = anchor.x < W / 2 and "left" or "right",
         items = {
             { text = _("Configure your shelves"), icon = { "settings-2", "settings" },
               action = function() require("lumina.ui.settings").show("shelves") end },
@@ -3231,8 +3223,8 @@ function LibraryShelf:registerTaps()
                     if not self:pagerTap(ges) then self:openGroup(item) end
                 end)
                 if self:cardHasMenu(item) and not self:selecting() then
-                    LuminaTaps.hold(home, "shelf_grid_hold_" .. i, x, y, w, h, function()
-                        self:holdCard(item, Geom:new{ x = x, y = y, w = w, h = h })
+                    LuminaTaps.hold(home, "shelf_grid_hold_" .. i, x, y, w, h, function(ges)
+                        self:holdCard(item, Geom:new{ x = x, y = y, w = w, h = h }, ges.pos.x)
                     end)
                 else
                     parkHold(home, "shelf_grid_hold_" .. i)
@@ -3261,14 +3253,14 @@ function LibraryShelf:registerTaps()
                     if kind == "details" then self.onTapDetails(item) return end
                     if self.onTapFile then self.onTapFile(item) end
                 end)
-                LuminaTaps.hold(home, "shelf_grid_hold_" .. i, x, y, w, h, function()
+                LuminaTaps.hold(home, "shelf_grid_hold_" .. i, x, y, w, h, function(ges)
                     local anchor = Geom:new{ x = x, y = y, w = w, h = h }
                     if self:selecting() then self:toggleSelect(item) return end
                     -- (the ones on the pages of Home are in any folder: they are not for the actions of this one)
                     if kind == "books" and (self:inFiles() or self:inCollection() or self:inUncollected()) then
-                        self:holdBook(item, anchor)
+                        self:holdBook(item, anchor, ges.pos.x)
                     elseif self.onHoldFile then
-                        self.onHoldFile(item, anchor)
+                        self.onHoldFile(item, anchor, ges.pos.x)
                     end
                 end)
             end

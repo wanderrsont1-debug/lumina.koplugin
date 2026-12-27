@@ -649,12 +649,6 @@ msgstr "Este livro está aqui"
 msgid "View Details"
 msgstr "Ver detalhes"
 
-msgid "View Annotations"
-msgstr "Ver anotações"
-
-msgid "Collection"
-msgstr "Coleção"
-
 msgid "Edit book"
 msgstr "Editar livro"
 
@@ -841,20 +835,8 @@ msgstr "Toque em um livro para selecioná-lo"
 msgid "This folder is empty."
 msgstr "Esta pasta está vazia."
 
-msgid "Select at least one book first."
-msgstr "Selecione pelo menos um livro primeiro."
-
-msgid "Copy (%d)"
-msgstr "Copiar (%d)"
-
-msgid "Move (%d)"
-msgstr "Mover (%d)"
-
 msgid "Select all"
 msgstr "Selecionar tudo"
-
-msgid "Delete (%d)"
-msgstr "Excluir (%d)"
 
 msgid "space"
 msgstr "espaço"
@@ -978,9 +960,6 @@ msgstr "Os livros não puderam ser adicionados."
 
 msgid "Removes it from this collection only. The book stays in your library."
 msgstr "Remove apenas desta coleção. O livro continua na sua biblioteca."
-
-msgid "Remove from collection (%d)"
-msgstr "Remover da coleção (%d)"
 
 msgid "Remove %s from this collection? Only the collection changes. The books stay in your library."
 msgstr "Remover %s desta coleção? Apenas a coleção muda. Os livros continuam na sua biblioteca."
@@ -1281,9 +1260,6 @@ msgstr "Quantas capas cabem em cada página da Biblioteca no modo grade, em colu
 
 msgid "Mark as"
 msgstr "Marcar como"
-
-msgid "Mark as (%d)"
-msgstr "Marcar como (%d)"
 
 msgid "%s marked as \"%s\"."
 msgstr "%s: status \"%s\"."
@@ -1926,9 +1902,6 @@ msgstr "Sem coleção desativada."
 
 msgid "The selected books are already in every collection."
 msgstr "Os livros selecionados já estão em todas as coleções."
-
-msgid "Add to collections (%d)"
-msgstr "Adicionar às coleções (%d)"
 
 msgid "%s added to the collections."
 msgstr "%s adicionado(s) às coleções."
@@ -3711,14 +3684,8 @@ msgstr "%d para ler"
 msgid "Back to the automatic icon"
 msgstr "Voltar ao ícone automático"
 
-msgid "Pin to the start"
-msgstr "Fixar no começo"
-
 msgid "Unpin"
-msgstr "Tirar do começo"
-
-msgid "Add to a collection"
-msgstr "Adicionar a uma coleção"
+msgstr "Desafixar"
 
 msgid "%d read"
 msgstr "%d lidos"
@@ -3734,3 +3701,27 @@ msgstr "Nenhum ícone encontrado."
 
 msgid "Nothing found."
 msgstr "Nada encontrado."
+
+msgid "Pin"
+msgstr "Fixar"
+
+msgid "Icon"
+msgstr "Ícone"
+
+msgid "Add books"
+msgstr "Pôr livros"
+
+msgid "No books selected"
+msgstr "Nenhum livro selecionado"
+
+msgid "1 book selected"
+msgstr "1 livro selecionado"
+
+msgid "%d books selected"
+msgstr "%d livros selecionados"
+
+msgid "Delete the book"
+msgstr "Excluir o livro"
+
+msgid "Delete the %d books"
+msgstr "Excluir os %d livros"

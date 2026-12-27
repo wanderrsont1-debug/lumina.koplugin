@@ -1,67 +1,54 @@
 -- lumina/ui/book_menu.lua — Lumina
--- The menu of Lumina, in the style of Google Play Books: a white sheet that
--- rises from the bottom edge, with a small grey pill (the handle) on top, over
--- a darkened screen. Everything that used to open as a small box opens here:
+-- The menu of holding a book or a folder, and of the other things that have a few options: a small box next to what was
+-- held, black on white. Like the menu of the three dots (more_menu.lua, which says why), it darkens nothing, only its own
+-- area is refreshed, and it opens in the panel's quickest mode, "fast". So there is nothing grey in it, and no cover:
+-- the book is there, beside it.
 --
---   * a book (hold it anywhere: Home, Files, a collection, the other tabs of
---     the Library, or its "..." in My Books): a header with its cover, title and
---     "Author · FORMAT" (tapping it reads the book; it takes the place of the old
---     "Read now" row), then always the same four rows: View Details, View
---     Annotations, Collection (the picker of Edit's Collections row: it adds the
---     book to collections and takes it out of them) and Edit, and after them
---     Select where the book can be selected;
---   * a folder or a collection (hold it): a header with the folder / collection
---     tile, its name and how many items / books it holds (tapping it opens it;
---     it takes the place of the old bold row with the icon), then the rows;
---   * the selection menus: only the rows, no header (the three dots have a menu of
---     their own, more_menu.lua).
+-- From top to bottom, the same for a book and for a folder:
+--   * the name, and a line about it. Tapping it opens the book or the folder;
+--   * what to read in a folder (group_menu.lua);
+--   * the tiles: what every book (or folder of its kind) has, side by side, an icon over a short name. One or two of
+--     them have the name beside the icon;
+--   * the other rows;
+--   * what deletes or takes away, under a line of its own.
+-- Who opens it:
+--   * a book, wherever it is (`file`): Details, Annotations, Collections and Edit, then the rows of the queue and Select;
+--   * an author, a series, a genre, a collection or a folder (`items` and `header`);
+--   * the selection mode (`items` and `selected`);
+--   * a tab or an action of Home, the end of a book, an action that is a menu: rows only.
 --
--- Each row is an svg icon and a text, exactly the entries (and icons) the
--- callers always passed. The screen behind is darkened like the X-Ray cards do
--- (an AlphaContainer with a black layer). Tapping outside the sheet, on its
--- handle, swiping it down or the Back key closes it.
+--   LuminaBookMenu.show{ file | items, header, selected, anchor, near, screen, on_change, on_select, koreader }
 --
--- opts = { file, screen, on_change, koreader, on_remove, on_select,
---          on_add_to_collection, items, header }
---   items   a list of { text, icon, action = function, bold?, note? } that replaces the
---           book rows. A first item with `bold` is the title of a folder / a
---           collection: it becomes the header (its text, icon and action). A `note`
---           goes in grey at the end of the row ("Dune, 42%").
---   header  optional, how that header looks: { kind = "folder", path = dir } or
---           { kind = "collection", file = <first book>, count = <n books> }.
---           A folder's `file` (optional) is the cover to show instead of its tile.
---           A collection's `subtitle` (optional) goes in the place of "12 books", and its
---           `icon` is for when it has no cover.
---   anchor / align / side are still accepted (the callers pass them) but a sheet
---   has no anchor: it always sits at the bottom.
+-- items     a list of { text, icon, action = function, note, tile, danger, always }. The rows before the first tile stay
+--           over the tiles, the others under them. `note` goes at the end of a row ("Dune, 42%"). `tile`: it is a tile, so
+--           `text` is one short word. `danger`: at the end, under a line. `icon` can be a list: the first that exists
+-- header    { title, subtitle, action }. With `path` (a folder) and no subtitle, it says how many items the folder has
+-- selected  how many books are ticked: the title says it, and with none only the items with `always` are there
+-- anchor    the area of the screen (a Geom) of what was held: the box goes under it, over it or beside it, where there is
+--           room, and in the middle of the screen when there is no anchor
+-- near      the x of the finger: an anchor that is wider than the box (a row of a list) has the box under the finger
+--
+-- For the tests, menu.hits is what can be tapped: { text, action, rect }, and menu.box is its area.
 
-local Blitbuffer      = require("ffi/blitbuffer")
-local CenterContainer = require("ui/widget/container/centercontainer")
-local Device          = require("device")
-local FrameContainer  = require("ui/widget/container/framecontainer")
-local Geom            = require("ui/geometry")
-local GestureRange    = require("ui/gesturerange")
-local InputContainer  = require("ui/widget/container/inputcontainer")
-local TextWidget      = require("ui/widget/textwidget")
-local UIManager       = require("ui/uimanager")
-local lfs             = require("libs/libkoreader-lfs")
-local _               = require("lumina.i18n")
-local OptionSheet     = require("lumina.ui.option_sheet")
-local LuminaMeta      = require("lumina.meta")
-local LuminaWidgets   = require("lumina.ui.widgets")
-local Refresh         = require("lumina.ui.refresh")
-local Rounded         = require("lumina.ui.rounded")
-local FolderCard      = require("lumina.ui.folder_card")
+local Blitbuffer     = require("ffi/blitbuffer")
+local Device         = require("device")
+local Geom           = require("ui/geometry")
+local GestureRange   = require("ui/gesturerange")
+local InputContainer = require("ui/widget/container/inputcontainer")
+local TextWidget     = require("ui/widget/textwidget")
+local UIManager      = require("ui/uimanager")
+local lfs            = require("libs/libkoreader-lfs")
+local _              = require("lumina.i18n")
+local Kit            = require("lumina.ui.home_kit")
+local LuminaMeta     = require("lumina.meta")
+local LuminaPopup    = require("lumina.ui.popup")
+local LuminaWidgets  = require("lumina.ui.widgets")
+local OptionSheet    = require("lumina.ui.option_sheet")
+local Refresh        = require("lumina.ui.refresh")
 
 local Screen = Device.screen
+local floor, max, min = math.floor, math.max, math.min
 local BLACK, WHITE = Blitbuffer.COLOR_BLACK, Blitbuffer.COLOR_WHITE
-local C_HANDLE    = Blitbuffer.Color8(0x88)   -- the pill on top of the sheet
-local C_RULE      = Blitbuffer.Color8(0xBB)   -- thin rule under the header
-local C_SECONDARY = Blitbuffer.Color8(0x55)   -- subtitle of the header
-local C_TILE      = Blitbuffer.Color8(0xDD)   -- folder / collection tile
-
--- How dark the screen behind the sheet gets (0 = not at all, 1 = black).
-local DIM_ALPHA = 0.4
 
 local function U(n) return Screen:scaleBySize(n) end
 
@@ -69,14 +56,15 @@ local LuminaBookMenu = InputContainer:extend{
     modal = true,
     name = "lumina_book_menu",
     file = nil,
-    screen = nil,   -- the Lumina screen it opened from
-    on_change = nil, -- runs after the KOReader menu changed something
-    koreader = false, -- no longer needed: every book menu has the Edit row (kept so callers can still pass it)
-    on_remove = nil, -- not used any more (the Collection row takes a book out of a collection); callers may still pass it
-    on_select = nil, -- Files tab: adds "Select" and runs this when tapped
-    on_add_to_collection = nil, -- not used any more (the Collection row does it); callers may still pass it
-    items = nil,     -- a list of { text, icon, action = function, bold? } that replaces the book rows
-    header = nil,    -- how the header of a folder / collection looks (see the top of this file)
+    items = nil,
+    header = nil,
+    selected = nil,
+    anchor = nil,
+    near = nil,
+    screen = nil,     -- the Lumina screen it opened from
+    on_change = nil,  -- runs after something changed in the book
+    on_select = nil,  -- adds "Select" to a book, and runs when it is tapped
+    koreader = false, -- the details page it opens has the "..." to KOReader's own menu
 }
 
 -- The first icon of `names` (a name or a list of names) whose svg exists in
@@ -131,58 +119,6 @@ local function itemsText(count)
     return count == 1 and _("1 item") or string.format(_("%d items"), count)
 end
 
-local function booksText(n)
-    if n == 1 then return _("1 book") end
-    return n .. _(" books")
-end
-
--- Fills a rectangle with its top corners of radius rt and its bottom corners
--- of radius rb (0: square).
-local function fillRounded(bb, x, y, w, h, color, rt, rb)
-    local limit = math.floor(math.min(w, h) / 2)
-    rt = math.max(0, math.min(rt, limit))
-    rb = math.max(0, math.min(rb, limit))
-    if h - rt - rb > 0 then bb:paintRect(x, y + rt, w, h - rt - rb, color) end
-    if rt > 0 then bb:paintRoundedRect(x, y, w, 2 * rt, color, rt) end
-    if rb > 0 then bb:paintRoundedRect(x, y + h - 2 * rb, w, 2 * rb, color, rb) end
-end
-
--- The rows (and the header) of this menu: { header, rows }. `header` is nil
--- for a plain menu; a row is { text, icon, action }.
-function LuminaBookMenu:collect()
-    local header = nil
-    if self.header then
-        header = {}
-        for k, v in pairs(self.header) do header[k] = v end
-    end
-    local rows = {}
-    if self.items then
-        for i, item in ipairs(self.items) do rows[i] = item end
-        -- A bold first row is the name of a folder / a collection: it is the header now.
-        if rows[1] and rows[1].bold then
-            local first = table.remove(rows, 1)
-            header = header or { kind = "plain" }
-            header.kind = header.kind or "plain"
-            header.title = header.title or first.text
-            header.icon = header.icon or first.icon
-            header.action = header.action or first.action
-        end
-    else
-        -- A book: the header (cover, title, author) reads it, so no "Read now" row.
-        header = { kind = "book", file = self.file, action = "read" }
-        rows[#rows + 1] = { text = _("View Details"), action = "details", icon = "notepad-text" }
-        rows[#rows + 1] = { text = _("View Annotations"), action = "annotations", icon = { "bookmark", "notepad-text" } }
-        rows[#rows + 1] = { text = _("Collection"), action = "collections", icon = "book-marked" }
-        rows[#rows + 1] = { text = _("Edit"), action = "edit", icon = "pencil" }
-        -- the queue, when it is what Home shows; and what depends on where the book is: Select (Files, a collection, Uncollected)
-        for _i, row in ipairs(self:queueRows()) do rows[#rows + 1] = row end
-        if self.on_select then
-            rows[#rows + 1] = { text = _("Select"), action = "select", icon = { "crop", "square-dot" } }
-        end
-    end
-    return header, rows
-end
-
 -- The rows about the reader's queue (see data/queue.lua), only when Home shows it.
 function LuminaBookMenu:queueRows()
     local rows = {}
@@ -211,252 +147,251 @@ function LuminaBookMenu:queueRows()
     return rows
 end
 
--- The picture at the left of the header: a cover, or for a folder / a collection
--- the card of the Library's list (see folder_card.lua).
-function LuminaBookMenu:headerThumb(header, w, h)
-    local function tile(radius, icon)
-        return FrameContainer:new{
-            width = w, height = h,
-            bordersize = 0, margin = 0, padding = 0,
-            radius = radius,
-            background = C_TILE,
-            CenterContainer:new{ dimen = Geom:new{ w = w, h = h }, icon },
-        }
-    end
-    local icon_size = math.floor(math.min(w, h) * 0.45)
-    if header.kind == "book" then
-        return Rounded.cover(header.file, w, h)
-    elseif header.kind == "folder" then
-        -- the card of the Library's list: the folder icon in its header and the
-        -- first book's cover (grey when there is none)
-        return FolderCard.build(header.title or "", header.path and folderCount(header.path) or 0,
-            header.file, w, h, { compact = true })
-    elseif header.kind == "collection" then
-        return FolderCard.build(header.title or "", header.count or 0, header.file, w, h,
-            { icon = header.icon or "book-marked", compact = true })
-    end
-    return tile(Rounded.enabled() and U(10) or 0,
-        OptionSheet.iconWidget(pickIcon(header.icon or "book-marked"), icon_size, BLACK))
+local function selectedText(n)
+    if n == 0 then return _("No books selected") end
+    return n == 1 and _("1 book selected") or string.format(_("%d books selected"), n)
 end
 
-function LuminaBookMenu:release()
-    for _i, w in ipairs(self.widgets or {}) do
-        if w.free then pcall(w.free, w) end
+-- The header (nil when there is none) and the items of this menu.
+function LuminaBookMenu:collect()
+    if self.selected then
+        local items = {}
+        for _i, item in ipairs(self.items) do
+            if self.selected > 0 or item.always then items[#items + 1] = item end
+        end
+        return { title = selectedText(self.selected) }, items
+    elseif self.items then
+        local h = self.header
+        if h and h.path and not h.subtitle then
+            h = { title = h.title, action = h.action, subtitle = itemsText(folderCount(h.path)) }
+        end
+        return h, self.items
     end
-    self.widgets = {}
+    local title, author, ext = bookText(self.file)
+    local items = {
+        { text = _("Details"), action = "details", icon = "notepad-text", tile = true },
+        { text = _("Annotations"), action = "annotations", icon = "bookmark", tile = true },
+        { text = _("Collections"), action = "collections", icon = "book-marked", tile = true },
+        { text = _("Edit"), action = "edit", icon = "pencil", tile = true },
+    }
+    -- the queue, when it is what Home shows; and what depends on where the book is: Select (Files, a collection, Uncollected)
+    for _i, row in ipairs(self:queueRows()) do items[#items + 1] = row end
+    if self.on_select then items[#items + 1] = { text = _("Select"), action = "select", icon = "crop" } end
+    return { title = title, subtitle = author and author .. " \u{00B7} " .. ext or ext, action = "read" }, items
+end
+
+-- The groups of the menu, from top to bottom: lists of items, one of them with tiles = true. A line goes between them.
+local function groupsOf(items)
+    local over, tiles, under, danger = {}, { tiles = true }, {}, {}
+    for _i, item in ipairs(items) do
+        local list = item.danger and danger or item.tile and tiles or #tiles > 0 and under or over
+        list[#list + 1] = item
+    end
+    local groups = {}
+    for _i, list in ipairs{ over, tiles, under, danger } do
+        if #list > 0 then groups[#groups + 1] = list end
+    end
+    return groups
+end
+
+-- Where a box of w x h goes, for what is at `a`.
+local function place(a, w, h, near)
+    local W, H, edge, air = Screen:getWidth(), Screen:getHeight(), U(8), U(4)
+    if not a then return floor((W - w) / 2), floor((H - h) / 2) end
+    local x = a.x + a.w / 2 <= W / 2 and a.x or a.x + a.w - w
+    if near and a.w > w then x = near - w / 2 end
+    local y = a.y + a.h + air
+    if y + h > H - edge then y = a.y - air - h end
+    if y < edge then
+        -- (no room under it nor over it)
+        y = a.y + (a.h - h) / 2
+        if a.x + a.w + air + w <= W - edge then
+            x = a.x + a.w + air
+        elseif a.x - air - w >= edge then
+            x = a.x - air - w
+        end
+    end
+    return floor(max(edge, min(x, W - edge - w))), floor(max(edge, min(y, H - edge - h)))
+end
+
+-- The biggest letter that shows all these names whole in `room`, from `size` down.
+local function sizeFor(items, size, room)
+    while size > 9 do
+        local widest = 0
+        for _i, item in ipairs(items) do
+            local t = TextWidget:new{ text = item.text, face = LuminaWidgets.face(size) }
+            widest = max(widest, t:getSize().w)
+            t:free()
+        end
+        if widest <= room then break end
+        size = size - 1
+    end
+    return size
 end
 
 function LuminaBookMenu:build()
-    self:release()
-    self.widgets = {}
-    local function keep(w) self.widgets[#self.widgets + 1] = w; return w end
-
+    self.widgets, self.drawn, self.lines, self.hits = {}, {}, {}, {}
+    local function keep(w)
+        self.widgets[#self.widgets + 1] = w
+        return w
+    end
+    local function text(str, size, max_width)
+        return keep(TextWidget:new{ text = str, face = LuminaWidgets.face(size), max_width = max_width })
+    end
     local W, H = Screen:getWidth(), Screen:getHeight()
-    local side = U(24)
-    local radius = U(24)                  -- top corners of the sheet
-    local handle_w, handle_h = U(40), U(5)
-    local icon_size, icon_gap = U(21), U(20)
-    local row_h = U(52)
-    local thumb_w, thumb_h = U(56), U(84)
-    local rule_h = math.max(1, U(1))
+    local edge, side, gap, icon_size = U(8), U(18), U(16), U(22)
+    local text_x = side + icon_size + gap
+    self.border = U(2)
+    local rim = self.border + U(6)
+    local header, items = self:collect()
+    local groups = groupsOf(items)
 
-    local header, rows = self:collect()
-    self.radius = radius
-
-    -- Header: picture, then the title and the subtitle, top aligned.
-    local hd
+    -- How wide it is: as wide as its rows and its name need, between two limits.
+    local widest = min(W - 2 * edge, U(400))
+    local w, rows = (header or groups[1] and groups[1].tiles) and U(330) or U(200), 0
+    for _i, group in ipairs(groups) do
+        if not group.tiles then
+            rows = rows + #group
+            for j, item in ipairs(group) do
+                local row = { item = item, label = text(item.text, 18, widest - text_x - side) }
+                local need = text_x + row.label:getSize().w + side
+                if item.note then
+                    row.note = text(item.note, 14)
+                    need = need + gap + row.note:getSize().w
+                end
+                group[j] = row
+                w = max(w, need)
+            end
+        end
+    end
+    local arrow = header and header.action and U(20) + U(8) or 0
     if header then
-        hd = { action = header.action }
-        local title, subtitle
-        if header.kind == "book" then
-            local t, author, ext = bookText(header.file)
-            title = t
-            subtitle = author and (author .. " · " .. ext) or ext
-        elseif header.kind == "folder" then
-            title = header.title
-            subtitle = header.subtitle or header.path and itemsText(folderCount(header.path)) or nil
-        elseif header.kind == "collection" then
-            title = header.title
-            subtitle = header.subtitle or header.count and booksText(header.count) or nil
+        local t = TextWidget:new{ text = header.title, face = LuminaWidgets.titleFace(18), bold = true }
+        w = max(w, t:getSize().w + U(2) + arrow + 2 * side)
+        t:free()
+    end
+    w = min(w, widest)
+
+    -- How tall: the rows get tighter when there are too many for the screen.
+    local head_h, title, subtitle = 0, nil, nil
+    if header then
+        title = keep(Kit.title(header.title, { { 18, 1 }, { 18, 2 }, { 16, 3 } }, w - 2 * side - arrow, nil, WHITE))
+        head_h = title:getSize().h
+        if header.subtitle then
+            subtitle = text(header.subtitle, 14, w - 2 * side - arrow)
+            head_h = head_h + subtitle:getSize().h
+        end
+        head_h = head_h + U(12)
+    end
+    local line_h, row_h = U(9), U(48)
+    local fixed = 2 * rim + head_h + line_h * (#groups - (header and 0 or 1))
+    for _i, group in ipairs(groups) do
+        if group.tiles then
+            group.h = #group > 2 and U(68) or U(50)
+            fixed = fixed + group.h
+        end
+    end
+    if rows > 0 then row_h = min(row_h, floor((H - 2 * edge - fixed) / rows)) end
+    local h = fixed + rows * row_h
+    local x, y = place(self.anchor, w, h, self.near)
+    self.box = Geom:new{ x = x, y = y, w = w, h = h }
+
+    local function put(widget, wx, wy) self.drawn[#self.drawn + 1] = { widget = widget, x = floor(wx), y = floor(wy) } end
+    local function hit(item, hx, hy, hw, hh)
+        self.hits[#self.hits + 1] = { text = item.text or item.title, action = item.action,
+            rect = Geom:new{ x = floor(hx), y = hy, w = floor(hw), h = hh } }
+    end
+    local function middle(widget, top, height) return top + (height - widget:getSize().h) / 2 end
+
+    y = y + rim
+    if header then
+        put(title, x + side, y + U(4))
+        if subtitle then put(subtitle, x + side, y + U(4) + title:getSize().h) end
+        if header.action then
+            local chevron = keep(OptionSheet.iconWidget("chevron-right", U(20), BLACK))
+            put(chevron, x + w - side - U(20) + U(4), middle(chevron, y, head_h))
+            hit(header, x, y, w, head_h)
+        end
+        y = y + head_h
+    end
+    for i, group in ipairs(groups) do
+        if header or i > 1 then
+            self.lines[#self.lines + 1] = { x = x + side, y = y + floor(line_h / 2), w = w - 2 * side }
+            y = y + line_h
+        end
+        if group.tiles then
+            local flat, air = #group <= 2, U(8)
+            local tile_w = (w - 2 * air) / #group
+            local room = floor(tile_w) - (flat and icon_size + U(24) or U(6))
+            local size = sizeFor(group, flat and 16 or 14, room)
+            for j, item in ipairs(group) do
+                local tx = x + air + (j - 1) * tile_w
+                local icon, name = keep(OptionSheet.iconWidget(pickIcon(item.icon), icon_size, BLACK)), text(item.text, size, room)
+                local name_w = name:getSize().w
+                if flat then
+                    local ix = tx + (tile_w - icon_size - U(9) - name_w) / 2
+                    put(icon, ix, middle(icon, y, group.h))
+                    put(name, ix + icon_size + U(9), middle(name, y, group.h))
+                else
+                    put(icon, tx + (tile_w - icon_size) / 2, y + U(9))
+                    put(name, tx + (tile_w - name_w) / 2, y + U(9) + icon_size + U(6))
+                end
+                hit(item, tx, y, tile_w, group.h)
+            end
+            y = y + group.h
         else
-            title = header.title
+            for _j, row in ipairs(group) do
+                local item, label, note = row.item, row.label, row.note
+                local icon = keep(OptionSheet.iconWidget(pickIcon(item.icon), icon_size, BLACK))
+                put(icon, x + side, middle(icon, y, row_h))
+                put(label, x + text_x, middle(label, y, row_h))
+                if note then
+                    local room = w - text_x - label:getSize().w - gap - side
+                    if note:getSize().w > room then note = room >= U(40) and text(item.note, 14, room) or nil end
+                    if note then put(note, x + w - side - note:getSize().w, middle(note, y, row_h)) end
+                end
+                hit(item, x, y, w, row_h)
+                y = y + row_h
+            end
         end
-        hd.thumb = keep(self:headerThumb(header, thumb_w, thumb_h))
-        local ts = hd.thumb:getSize()
-        hd.thumb_w, hd.thumb_h = ts.w, ts.h
-        local navigates = header.kind == "folder" or header.kind == "collection"
-        if navigates then
-            hd.chevron = keep(OptionSheet.iconWidget("chevron-right", U(20), BLACK))
-        end
-        local text_x = side + hd.thumb_w + U(16)
-        local text_w = W - text_x - side - (navigates and (U(20) + U(12)) or 0)
-        hd.text_x = text_x
-        hd.title = keep(TextWidget:new{
-            text = title or "", face = LuminaWidgets.titleFace(18), bold = true, max_width = text_w,
-        })
-        if subtitle and subtitle ~= "" then
-            hd.subtitle = keep(TextWidget:new{
-                text = subtitle, face = LuminaWidgets.secondaryFace(14),
-                fgcolor = C_SECONDARY, max_width = text_w,
-            })
-        end
-        hd.h = math.max(thumb_h, hd.thumb_h)
-    end
-
-    -- The rows: an icon and a text, as the old menu had.
-    local text_x = side + icon_size + icon_gap
-    local list = {}
-    for i, item in ipairs(rows) do
-        list[i] = {
-            action = item.action,
-            icon = keep(OptionSheet.iconWidget(pickIcon(item.icon), icon_size, BLACK)),
-            text = keep(TextWidget:new{
-                text = item.text, face = LuminaWidgets.face(18),
-                max_width = W - text_x - side,
-            }),
-        }
-        local room = W - text_x - side - list[i].text:getSize().w - U(24)
-        if item.note and room >= U(40) then
-            list[i].note = keep(TextWidget:new{
-                text = item.note, face = LuminaWidgets.secondaryFace(14), fgcolor = C_SECONDARY, max_width = room,
-            })
-        end
-    end
-
-    -- Vertical layout, from the top of the sheet.
-    local y = U(10)
-    self.handle_y = y
-    y = y + handle_h + (hd and U(16) or U(6))
-    if hd then
-        hd.y = y
-        y = y + hd.h + U(16)
-        self.rule_y = y
-        y = y + rule_h + U(6)
-    end
-    local rows_y = y
-    local bottom_pad = U(18)
-    local sheet_h = rows_y + #list * row_h + bottom_pad
-    -- A long menu never covers more than 90% of the screen: rows get tighter.
-    local max_h = math.floor(H * 0.9)
-    if sheet_h > max_h and #list > 0 then
-        row_h = math.max(U(40), math.floor((max_h - rows_y - bottom_pad) / #list))
-        sheet_h = rows_y + #list * row_h + bottom_pad
-    end
-
-    self.sheet_h = sheet_h
-    self.top = H - sheet_h
-    self.hd, self.list = hd, list
-    self.row_h, self.rows_y = row_h, rows_y
-    self.side, self.icon_size, self.text_x = side, icon_size, text_x
-    self.handle_w, self.handle_h, self.rule_h = handle_w, handle_h, rule_h
-    self.row_rects = {}
-    for i, r in ipairs(list) do
-        self.row_rects[i] = Geom:new{ x = 0, y = self.top + rows_y + (i - 1) * row_h, w = W, h = row_h }
-    end
-    if hd then
-        -- the whole header band is tappable
-        self.header_rect = Geom:new{ x = 0, y = self.top + hd.y - U(8), w = W, h = hd.h + U(16) }
-    else
-        self.header_rect = nil
     end
 end
 
 function LuminaBookMenu:init()
-    local W, H = Screen:getWidth(), Screen:getHeight()
-    self.dimen = Geom:new{ x = 0, y = 0, w = W, h = H }
-
-    -- The darkened screen behind the sheet (the same layer the X-Ray cards use).
-    local ok, AlphaContainer = pcall(require, "ui/widget/container/alphacontainer")
-    if ok and AlphaContainer then
-        local dim_child = {
-            getSize = function() return Geom:new{ w = W, h = H } end,
-            paintTo = function(_this, bb, x, y)
-                bb:paintRoundedRect(x, y, W, H, BLACK, 0)
-            end,
-        }
-        self.dim_bg = AlphaContainer:new{ alpha = DIM_ALPHA, dim_child }
-    end
-
-    self:build()
-    if Device:hasKeys() then
-        self.key_events = { Close = { { Device.input.group.Back } } }
-    end
+    self.dimen = Geom:new{ x = 0, y = 0, w = Screen:getWidth(), h = Screen:getHeight() }
+    if Device:hasKeys() then self.key_events = { Close = { { Device.input.group.Back } } } end
     if Device:isTouchDevice() then
         self.ges_events = {
             TapMenu   = { GestureRange:new{ ges = "tap",   range = self.dimen } },
             SwipeMenu = { GestureRange:new{ ges = "swipe", range = self.dimen } },
         }
     end
+    self:build()
 end
 
-function LuminaBookMenu:paintTo(bb, x, y)
-    if self.dim_bg then pcall(self.dim_bg.paintTo, self.dim_bg, bb, x, y) end
-    local W = self.dimen.w
-    local top = y + self.top
-    fillRounded(bb, x, top, W, self.sheet_h, WHITE, self.radius, 0)
-
-    -- the handle
-    bb:paintRoundedRect(x + math.floor((W - self.handle_w) / 2), top + self.handle_y,
-        self.handle_w, self.handle_h, C_HANDLE, math.floor(self.handle_h / 2))
-
-    local hd = self.hd
-    if hd then
-        local hy = top + hd.y
-        hd.thumb:paintTo(bb, x + self.side, hy)
-        hd.title:paintTo(bb, x + hd.text_x, hy + U(2))
-        if hd.subtitle then
-            hd.subtitle:paintTo(bb, x + hd.text_x, hy + U(2) + hd.title:getSize().h + U(4))
-        end
-        if hd.chevron then
-            local cs = hd.chevron:getSize()
-            hd.chevron:paintTo(bb, x + W - self.side - cs.w + U(4), hy + math.floor((hd.thumb_h - cs.h) / 2))
-        end
-        bb:paintRect(x + self.side, top + self.rule_y, W - 2 * self.side, self.rule_h, C_RULE)
-    end
-
-    for i, r in ipairs(self.list) do
-        local ry = top + self.rows_y + (i - 1) * self.row_h
-        local isz = r.icon:getSize()
-        r.icon:paintTo(bb, x + self.side + math.floor((self.icon_size - isz.w) / 2),
-            ry + math.floor((self.row_h - isz.h) / 2))
-        r.text:paintTo(bb, x + self.text_x, ry + math.floor((self.row_h - r.text:getSize().h) / 2))
-        if r.note then
-            local ns = r.note:getSize()
-            r.note:paintTo(bb, x + W - self.side - ns.w, ry + math.floor((self.row_h - ns.h) / 2))
-        end
-    end
+function LuminaBookMenu:paintTo(bb)
+    local b, r = self.box, LuminaPopup.boxRadius()
+    bb:paintRoundedRect(b.x, b.y, b.w, b.h, BLACK, r)
+    bb:paintRoundedRect(b.x + self.border, b.y + self.border, b.w - 2 * self.border, b.h - 2 * self.border, WHITE, r - self.border)
+    for _i, line in ipairs(self.lines) do bb:paintRect(line.x, line.y, line.w, max(1, U(1)), BLACK) end
+    for _i, d in ipairs(self.drawn) do d.widget:paintTo(bb, d.x, d.y) end
 end
 
-local function inside(rect, pos)
-    return pos.x >= rect.x and pos.x < rect.x + rect.w and pos.y >= rect.y and pos.y < rect.y + rect.h
-end
-
-function LuminaBookMenu:onTapMenu(_, ges)
-    local pos = ges.pos
-    -- Outside the sheet or on its handle: just close.
-    if pos.y < self.top + U(22) then return self:onClose() end
-    if self.header_rect and self.hd and self.hd.action and inside(self.header_rect, pos) then
-        local action = self.hd.action
-        self:onClose()
-        UIManager:nextTick(function() self:run(action) end)
-        return true
-    end
-    for i, rect in ipairs(self.row_rects) do
-        if inside(rect, pos) then
-            local action = self.list[i].action
+function LuminaBookMenu:onTapMenu(_ev, ges)
+    -- What was tapped runs before the screen is painted again, so a page it opens does not wait for this one.
+    for _i, hit in ipairs(self.hits) do
+        if ges.pos:intersectWith(hit.rect) then
             self:onClose()
-            UIManager:nextTick(function() self:run(action) end)
+            self:run(hit.action)
             return true
         end
     end
-    -- On the sheet but on nothing: stay open.
+    -- On the box but on nothing: it stays open.
+    if not ges.pos:intersectWith(self.box) then self:onClose() end
     return true
 end
 
-function LuminaBookMenu:onSwipeMenu(_, ges)
-    if ges.direction == "south" then return self:onClose() end
-    return true
-end
+function LuminaBookMenu:onSwipeMenu() return self:onClose() end
 
 function LuminaBookMenu:run(action)
     if type(action) == "function" then
@@ -468,10 +403,6 @@ function LuminaBookMenu:run(action)
         require("lumina.ui.book_details").show(self.file, self.screen, self.on_change, not self.koreader)
     elseif action == "select" then
         if self.on_select then self.on_select() end
-    elseif action == "remove" then
-        if self.on_remove then self.on_remove() end
-    elseif action == "add_collection" then
-        if self.on_add_to_collection then self.on_add_to_collection() end
     elseif action == "annotations" then
         -- Straight to the list of annotations of the details page (the bookmark).
         require("lumina.ui.book_details").show(self.file, self.screen, self.on_change, false, "annotations")
@@ -485,31 +416,22 @@ function LuminaBookMenu:run(action)
 end
 
 function LuminaBookMenu:onClose()
-    UIManager:close(self)
-    return true
-end
-
-function LuminaBookMenu:onShow()
-    -- The whole screen changes (it gets darker), so the whole screen is refreshed.
-    UIManager:setDirty(self, "ui", self.dimen)
-    -- Once more when the panel is free, in case this first update is lost.
-    Refresh.settle(self, function() return self.dimen end)
+    UIManager:close(self, "ui", self.box)
     return true
 end
 
 function LuminaBookMenu:onCloseWidget()
-    if self.dim_bg then pcall(self.dim_bg.onCloseWidget, self.dim_bg) end
-    self:release()
-    -- Everything below is drawn again, without the dark layer.
-    UIManager:setDirty(nil, "ui", self.dimen)
+    for _i, w in ipairs(self.widgets) do
+        if w.free then w:free() end
+    end
+    self.widgets, self.drawn = {}, {}
 end
 
--- Opens the menu. See the top of this file for opts. With `items` it is a plain
--- menu of the given rows (the Library's selection menus), not a
--- book's. (`koreader` is not needed any more: a book's menu always has Edit.)
 function LuminaBookMenu.show(opts)
     local menu = LuminaBookMenu:new(opts)
-    UIManager:show(menu, "ui", menu.dimen)
+    UIManager:show(menu, "fast", menu.box)
+    Refresh.settle(menu, menu.box, "fast")
+    return menu
 end
 
 return LuminaBookMenu

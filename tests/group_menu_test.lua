@@ -1,11 +1,15 @@
 -- Run from the plugin folder: luajit tests/group_menu_test.lua
--- What the menu of a folder offers to read: the book that is open, else the next volume, else one at random.
+-- What the menu of a folder offers to read: the book that is open, else the next volume, else one at random. And the
+-- order of the menu of an author, a series and a genre.
 local state, times = {}, {}
 package.loaded["lumina.i18n"] = function(s) return s end
-package.loaded["lumina.data.genre_icons"] = {}
+local own_icon
+package.loaded["lumina.data.genre_icons"] = { chosen = function() return own_icon end, of = function() return "tag" end }
 package.loaded["lumina.data.pins"] = { has = function() return false end }
-package.loaded["lumina.ui.action_icon"] = {}
-package.loaded["lumina.ui.group_card"] = {}
+package.loaded["lumina.ui.action_icon"] = { path = function(spec) return spec end }
+package.loaded["lumina.ui.group_card"] = { mark = function() return "tag" end }
+local shown
+package.loaded["lumina.ui.book_menu"] = { show = function(o) shown = o end }
 package.loaded["lumina.ui.library_shelf"] = { bookMeta = function(file) return { title = file:upper() } end }
 package.loaded["lumina.data.mybooks"] = {
     resolve = function(entries)
@@ -44,4 +48,24 @@ is(row("a", false), "Pick a book at random: 1 to read")
 is(row("a~ b", false), "Continue: A, 42%")
 is(row("a+ b!", false, 1), nil)                             -- (one that was put aside is not offered)
 is(row("", false), nil)
+
+-- A tile is in brackets. Pin is always the first one, and Collections the second.
+local function menu(kind, more)
+    state, times = {}, {}
+    local group = { kind = kind, name = "x", title = "X", files = { "a", "b" }, anchor = "there", near = 7 }
+    for k, v in pairs(more or {}) do group[k] = v end
+    Menu.show({}, group)
+    assert(shown.anchor == "there" and shown.near == 7, "it knows where it goes")
+    is(shown.header.title .. ", " .. shown.header.subtitle, #group.files == 0 and "X, 0 books" or "X, 2 books")
+    local out = {}
+    for i, item in ipairs(shown.items) do out[i] = item.tile and "[" .. item.text .. "]" or item.text end
+    return table.concat(out, " ")
+end
+is(menu("series"), "Read the next one [Pin] [Collections]")
+is(menu("authors"), "Pick a book at random [Pin] [Collections]")
+is(menu("authors", { unknown = true }), "Pick a book at random [Collections]")
+is(menu("authors", { files = {} }), "[Pin]")
+is(menu("genres"), "Pick a book at random [Pin] [Collections] [Icon]")
+own_icon = "lumina:sword"
+is(menu("genres"), "Pick a book at random [Pin] [Collections] [Icon] Back to the automatic icon")
 print("menu of a folder: ok")

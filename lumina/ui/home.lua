@@ -465,7 +465,7 @@ function LuminaHome:build()
         onTapFile = function(file) LuminaReader.tapOpen(self, file) end,
         onTapDetails = function(file) self:openCardDetails(file) end,
         -- Holding a book opens its menu (View Details, View Annotations, Collection, Edit).
-        onHoldFile = function(file, _anchor) self:openBookMenu(file) end,
+        onHoldFile = function(file, anchor, near) self:openBookMenu(file, anchor, near) end,
     }
     self.top_rect   = #modes > 0 and Geom:new{ x = margin, y = y_read, w = content_w, h = read_h } or nil
     self.shelf_rect = Geom:new{ x = margin, y = y_lib, w = content_w, h = shelf_h }
@@ -613,7 +613,12 @@ function LuminaHome:build()
                 or mode == "quote" and self.top_highlight and self.top_highlight.file
                 or mode == "finish" and current and current.file
                 or mode == "next" and self:nextPick() and self:nextPick().file
-            if file then self:openBookMenu(file) end
+            if not file then return end
+            local x, w = 0, content_w
+            for _i, z in ipairs(zones) do
+                if z.mode == mode then x, w = z.x, z.w end
+            end
+            self:openBookMenu(file, Geom:new{ x = margin + x, y = y_read, w = w, h = read_h }, ges.pos.x)
         end)
     else
         LuminaTaps.add(self, "LuminaTopRow", 0, 0, 0, 0, function() end)
@@ -803,12 +808,11 @@ function LuminaHome:keepClock(holder, args, now)
     self:scheduleClock()
 end
 
--- The menu of holding a book anywhere on Home (the current book card, the shelf): View Details,
--- View Annotations, Collection and Edit. After it changed something Home loads
--- its data again.
-function LuminaHome:openBookMenu(file)
+-- The menu of holding a book anywhere on Home (the current book card, the shelf), next to where it is: see
+-- book_menu.lua for `anchor` and `near`. After it changed something Home loads its data again.
+function LuminaHome:openBookMenu(file, anchor, near)
     require("lumina.ui.book_menu").show{
-        file = file, screen = self,
+        file = file, screen = self, anchor = anchor, near = near,
         on_change = function()
             if self.onLuminaReturn then self:onLuminaReturn() end
         end,

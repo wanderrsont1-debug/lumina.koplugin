@@ -45,7 +45,6 @@ local LuminaMyBooksData = require("lumina.data.mybooks")
 local LuminaWidgets   = require("lumina.ui.widgets")
 local ListPicker      = require("lumina.ui.list_picker")
 local OptionSheet     = require("lumina.ui.option_sheet")
-local Toast           = require("lumina.ui.toast")
 
 local Screen = Device.screen
 local BLACK, WHITE = Blitbuffer.COLOR_BLACK, Blitbuffer.COLOR_WHITE
@@ -409,53 +408,32 @@ function FileSelector:goToPage(page)
 end
 
 -- ── The Selection menu ─────────────────────────────────────────────────────
--- The same rows as the Selection menu of the Files tab: Mark as, Add to collections,
--- Copy, Move, Select all
--- and, with books ticked, Delete.
+-- The same as the Selection menu of the Files tab: Status, Collections, Copy, Move, Select all and Delete.
 
 function FileSelector:showSelectionMenu(rect)
     local n = self:countSelected()
-    local function needBooks()
-        if n > 0 then return false end
-        Toast.show(_("Select at least one book first."))
-        return true
-    end
     local items = {
-        { text = string.format(_("Mark as (%d)"), n), icon = { "pencil" },
+        { text = _("Status"), icon = "check", tile = true,
+          action = function() FileActions.markAs(self:selectedFiles(), function() self:afterChange() end) end },
+        { text = _("Collections"), icon = "book-marked", tile = true,
           action = function()
-              if needBooks() then return end
-              FileActions.markAs(self:selectedFiles(), function() self:afterChange() end)
-          end },
-        { text = string.format(_("Add to collections (%d)"), n), icon = { "square-plus", "plus" },
-          action = function()
-              if needBooks() then return end
               -- the Library's own screen for it
               require("lumina.ui.mybooks").addSelectedToCollections(
                   { reload = function() self:afterChange() end }, self:selectedFiles())
           end },
-        { text = string.format(_("Copy (%d)"), n), icon = { "copy" },
-          action = function()
-              if needBooks() then return end
-              self:pickFolder("copy")
-          end },
-        { text = string.format(_("Move (%d)"), n), icon = "scissors",
-          action = function()
-              if needBooks() then return end
-              self:pickFolder("cut")
-          end },
-        { text = _("Select all"), icon = { "list-checks", "square-dot" },
+        { text = _("Copy"), icon = "copy", tile = true, action = function() self:pickFolder("copy") end },
+        { text = _("Move"), icon = "scissors", tile = true, action = function() self:pickFolder("cut") end },
+        { text = _("Select all"), icon = "list-checks", always = true,
           action = function()
               for _i, it in ipairs(self.list) do
                   if not it.is_dir and it.file then self.selected[it.file] = true end
               end
               self:redrawAll()
           end },
+        { text = n == 1 and _("Delete the book") or string.format(_("Delete the %d books"), n), icon = "trash-2", danger = true,
+          action = function() self:confirmDelete() end },
     }
-    if n > 0 then
-        items[#items + 1] = { text = string.format(_("Delete (%d)"), n), icon = { "trash-2" },
-            action = function() self:confirmDelete() end }
-    end
-    require("lumina.ui.book_menu").show{ screen = self, anchor = rect, align = "right", items = items }
+    require("lumina.ui.book_menu").show{ screen = self, anchor = rect, items = items, selected = n }
 end
 
 -- Something was copied, moved or deleted: nothing stays ticked, the folder is

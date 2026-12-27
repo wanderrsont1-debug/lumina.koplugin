@@ -36,6 +36,14 @@ function Methods:markSelectedAs()
     end)
 end
 
+-- Ticks every book of the list (not its folders).
+function Methods:selectAll()
+    for _i, it in ipairs(self.list) do
+        if not it.is_dir and it.file then Clipboard.add(it.file) end
+    end
+    self:refreshList()
+end
+
 -- Menu of the actions button in selection mode: give the selected books a status, add
 -- them to collections, put them on the clipboard to copy or move them, or select every
 -- book of this folder.
@@ -44,10 +52,6 @@ function Methods:showSelectionMenu(rect)
     if self:inUncollected() then return self:showUncollectedSelectionMenu(rect) end
     local n = Clipboard.count()
     local function put(mode)
-        if n == 0 then
-            toast(_("Select at least one book first."))
-            return
-        end
         Clipboard.put(Clipboard.selected(), mode)
         Clipboard.exitSelect()
         self:refresh()
@@ -56,33 +60,15 @@ function Methods:showSelectionMenu(rect)
             or string.format(_("%s ready to copy. Open the destination folder, then More > Paste here."), countText(n)))
     end
     local items = {
-            { text = string.format(_("Mark as (%d)"), n), icon = { "pencil" },
-              action = function()
-                  if n == 0 then toast(_("Select at least one book first.")) return end
-                  self:markSelectedAs()
-              end },
-            { text = string.format(_("Add to collections (%d)"), n), icon = { "square-plus", "plus" },
-              action = function()
-                  if n == 0 then toast(_("Select at least one book first.")) return end
-                  self:addSelectedToCollections()
-              end },
-            { text = string.format(_("Copy (%d)"), n), icon = { "copy" },
-              action = function() put("copy") end },
-            { text = string.format(_("Move (%d)"), n), icon = "scissors",
-              action = function() put("cut") end },
-            { text = _("Select all"), icon = { "list-checks", "square-dot" },
-              action = function()
-                  for _i, it in ipairs(self.list) do
-                      if not it.is_dir and it.file then Clipboard.add(it.file) end
-                  end
-                  self:refreshList()
-              end },
+        { text = _("Status"), icon = "check", tile = true, action = function() self:markSelectedAs() end },
+        { text = _("Collections"), icon = "book-marked", tile = true, action = function() self:addSelectedToCollections() end },
+        { text = _("Copy"), icon = "copy", tile = true, action = function() put("copy") end },
+        { text = _("Move"), icon = "scissors", tile = true, action = function() put("cut") end },
+        { text = _("Select all"), icon = "list-checks", always = true, action = function() self:selectAll() end },
+        { text = n == 1 and _("Delete the book") or string.format(_("Delete the %d books"), n), icon = "trash-2", danger = true,
+            action = function() self:confirmDelete() end },
     }
-    if n > 0 then
-        items[#items + 1] = { text = string.format(_("Delete (%d)"), n), icon = { "trash-2" },
-            action = function() self:confirmDelete() end }
-    end
-    require("lumina.ui.book_menu").show{ screen = self, anchor = rect, align = "right", items = items }
+    require("lumina.ui.book_menu").show{ screen = self, anchor = rect, items = items, selected = n }
 end
 
 -- Select (from Edit in the book details): shows the Files tab in the folder
@@ -313,44 +299,27 @@ local function filesIn(books, dir)
     return out
 end
 
--- Long-press on a folder: Lumina's own row of options (book_menu.lua): its
--- name (a title that also opens it), what to read in it and Pin (group_menu.lua),
--- Rename, Set as home and Delete Folder.
--- `anchor` and `align` say where the menu points, as for a book. `files` (Home)
--- are the folder's books: the first one's cover is the header's picture (in
--- the Library, the first book found inside the folder).
-function Methods:showFolderMenu(dir, anchor, align, files)
+-- Long-press on a folder: its menu (book_menu.lua): its name (which also opens it),
+-- what to read in it and Pin (group_menu.lua), Rename, Set as home and Delete Folder.
+-- `anchor` and `near` say where it is, as for a book. `files` (Home) are the folder's books.
+function Methods:showFolderMenu(dir, anchor, near, files)
     local name = dir:match("[^/]+$") or dir
-    -- The cover of the header: the first of the folder's books (Home hands them
-    -- over); in the Library it is the one its row shows (folderInfo).
-    local cover = files and files[1]
-    if not cover and self.folderInfo then
-        local ok, info = pcall(self.folderInfo, self, dir)
-        if ok and type(info) == "table" then cover = info.file end
-    end
-    local items = {
-        { text = name, icon = "folder", bold = true,
-          action = function() self:openFolder(dir) end },
-    }
     files = files or filesIn(self.books, dir)
     local reading, summary = GroupMenu.reading(self, files)
-    items[#items + 1] = reading
+    local items = { reading }
     for _i, row in ipairs({
         GroupMenu.pin(self, "files", dir),
-        { text = _("Rename"), icon = "square-pen",
+        { text = _("Rename"), icon = "pencil", tile = true,
           action = function() self:renameFolder(dir) end },
         { text = _("Set as home"), icon = "home",
           action = function() self:setHomeFolder(dir) end },
-        { text = _("Delete Folder"), icon = "trash-2",
+        { text = _("Delete Folder"), icon = "trash-2", danger = true,
           action = function() self:confirmDeleteFolder(dir) end },
     }) do items[#items + 1] = row end
     require("lumina.ui.book_menu").show{
-        items = items, screen = self, anchor = anchor,
-        align = align ~= "side" and align or nil, side = align == "side",
-        -- the header of the sheet: the folder's tile (or, where the folder is a
-        -- stack of covers, as on Home, its first cover), its name and how many
-        -- books it holds (the items, when it has no book)
-        header = { kind = "folder", path = dir, file = cover, subtitle = #files > 0 and summary or nil },
+        items = items, screen = self, anchor = anchor, near = near,
+        -- (how many books it holds, or its items when it has no book)
+        header = { title = name, path = dir, subtitle = #files > 0 and summary or nil, action = function() self:openFolder(dir) end },
     }
 end
 

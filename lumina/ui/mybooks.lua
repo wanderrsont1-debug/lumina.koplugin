@@ -1795,13 +1795,13 @@ function LuminaMyBooks:itemAt(pos)
 end
 
 -- A hold on an author, a series, a collection, a genre or the case of a series: its menu.
-function LuminaMyBooks:holdGroup(item, anchor, align)
-    if self.tab == "collections" then return self:showCollectionOptions(item, anchor, align) end
+function LuminaMyBooks:holdGroup(item, anchor, near)
+    if self.tab == "collections" then return self:showCollectionOptions(item, anchor, near) end
     local files = {}
     for i, b in ipairs(item.books) do files[i] = b.file end
     GroupMenu.show(self, {
         kind = item.case and "series" or self.tab, name = item.name, files = files, unknown = item.unknown,
-        open = function() self:openGroup(item) end,
+        open = function() self:openGroup(item) end, anchor = anchor, near = near,
     })
 end
 
@@ -1825,16 +1825,16 @@ function LuminaMyBooks:onListHold(pos)
     end
     if self.tab == "files" then
         if item.is_dir then
-            self:showFolderMenu(item.path, self:rowRect(pos), "side")
+            self:showFolderMenu(item.path, self:rowRect(pos), pos.x)
         else
-            self:openBookMenu(item.file, self:rowRect(pos), "side", item)
+            self:openBookMenu(item.file, self:rowRect(pos), pos.x, item)
         end
     elseif item.books then
-        self:holdGroup(item, self:rowRect(pos), "side")
+        self:holdGroup(item, self:rowRect(pos), pos.x)
     elseif item.file then
         -- every book: the same menu as its "..." (inside a collection or in Uncollected it also has
         -- Select / Remove from collection; the other tabs have the four rows every book menu has)
-        self:openBookMenu(item.file, self:rowRect(pos), "side", item)
+        self:openBookMenu(item.file, self:rowRect(pos), pos.x, item)
     end
 end
 
@@ -2385,12 +2385,6 @@ end
 -- What goes on a book cover in grid view: nothing but the square of selection mode ──
 local function selectSize() return Screen:scaleBySize(24) end
 
--- The cover's bottom right corner, which the book menu points at.
-local function menuCorner(rect)
-    local z = Screen:scaleBySize(40)
-    return { x = rect.x + rect.w - z, y = rect.y + rect.h - z, w = z, h = z }
-end
-
 local OutlinedIcon = require("lumina.ui.outlined_icon")  -- shared with Home (library_shelf.lua)
 
 -- The square of selection mode, in the corner of a cover: empty, or ticked
@@ -2661,9 +2655,7 @@ function LuminaMyBooks:gridCellAt(pos)
         local x, y = pos.x - L.list_x, pos.y - L.y_list - L.grid_top
         for i, c in ipairs(self.grid_cards) do
             if x >= c.x and x <= c.x + c.w and y >= c.y and y <= c.y + c.h then
-                -- (the column only tells which half of the page it is in)
-                return self.page_items[i], c.x + c.w / 2 > L.grid_w / 2 and L.grid_cols or 0,
-                    L.list_x + c.x, L.y_list + L.grid_top + c.y, c.w, c.h
+                return self.page_items[i], L.list_x + c.x, L.y_list + L.grid_top + c.y, c.w, c.h
             end
         end
         return nil
@@ -2679,27 +2671,10 @@ function LuminaMyBooks:gridCellAt(pos)
         if rel_x >= place.x and rel_x <= place.x + place.w then
             local item = self.page_items[row * L.grid_cols + c]
             if not item then return nil end
-            return item, c - 1, L.list_x + place.x, cell_y, place.w, L.grid_cell_h
+            return item, L.list_x + place.x, cell_y, place.w, L.grid_cell_h
         end
     end
     return nil
-end
-
--- Where a menu of a whole grid cell (a collection, a folder) points: the cell,
--- opening to its left or right edge depending on the column.
-function LuminaMyBooks:cellAnchor(col, cell_x, cell_y, cell_w, cell_h)
-    local L = self.L
-    return Geom:new{ x = cell_x, y = cell_y, w = cell_w, h = cell_h },
-        (col < L.grid_cols / 2) and "left" or "right"
-end
-
--- The book menu of a grid book, opened by a long-press. It points at the bottom
--- right corner of the cover.
-function LuminaMyBooks:openGridMenu(item, col, cell_x, cell_y, cell_w)
-    local L = self.L
-    local z = menuCorner(self:coverRect(cell_x, cell_y, cell_w))
-    self:openBookMenu(item.file, Geom:new{ x = z.x, y = z.y, w = z.w, h = z.h },
-        col < L.grid_cols / 2 and "left" or "right", item)
 end
 
 -- A tap on the grid: on a series, its books
@@ -2725,13 +2700,11 @@ end
 
 -- A long-press on a grid book: its book menu.
 function LuminaMyBooks:onGridHold(pos)
-    local item, col, cell_x, cell_y, cell_w, cell_h = self:gridCellAt(pos)
+    local item, cell_x, cell_y, cell_w, cell_h = self:gridCellAt(pos)
     if not item then return end
+    local cell = Geom:new{ x = cell_x, y = cell_y, w = cell_w, h = cell_h }
     if item.is_dir then
-        if not self:selecting() then
-            local anchor, align = self:cellAnchor(col, cell_x, cell_y, cell_w, cell_h)
-            self:showFolderMenu(item.path, anchor, align)
-        end
+        if not self:selecting() then self:showFolderMenu(item.path, cell, pos.x) end
         return
     end
     if self:selecting() then
@@ -2739,11 +2712,12 @@ function LuminaMyBooks:onGridHold(pos)
         return
     end
     if item.books then
-        self:holdGroup(item, self:cellAnchor(col, cell_x, cell_y, cell_w, cell_h))
+        self:holdGroup(item, cell, pos.x)
         return
     end
     -- a book, wherever it is: its menu (inside a collection it also has "Remove from collection")
-    self:openGridMenu(item, col, cell_x, cell_y, cell_w)
+    local cover = self:coverRect(cell_x, cell_y, cell_w)
+    self:openBookMenu(item.file, Geom:new{ x = cover.x, y = cover.y, w = cover.w, h = cover.h }, pos.x, item)
 end
 
 function LuminaMyBooks:onListTap(pos)
@@ -2770,7 +2744,7 @@ function LuminaMyBooks:onListTap(pos)
         self:openBookMenu(item.file, Geom:new{
             x = L.list_x + L.list_w - L.dots_w, y = L.y_list + (i - 1) * slot_h + dy - math.floor(dots_h / 2),
             w = L.dots_w, h = dots_h,
-        }, "side", item)
+        }, nil, item)
     else
         LuminaReader.tapOpen(self, item.file)
     end
@@ -3043,10 +3017,10 @@ end
 -- top of this screen; changes it makes are picked up by hookFileManager.
 -- Lumina's book menu (Read now, View Details, KOReader Details), pointing
 -- at `anchor` (a Geom on screen). Changes made from it reload the list.
--- `align` "side" opens it beside the anchor (book rows, as on the e-reader).
+-- `near` is the x of the finger: the row of a list is wider than the menu.
 -- `item` (optional) is the list item of the book; inside a collection it adds
 -- "Remove from collection" (it asks first, see confirmRemoveFromCollection).
-function LuminaMyBooks:openBookMenu(file, anchor, align, item)
+function LuminaMyBooks:openBookMenu(file, anchor, near, item)
     local on_remove, on_select, on_add_to_collection
     if item and self:inCollection() then
         on_remove = function() self:confirmRemoveFromCollection(item) end
@@ -3069,18 +3043,18 @@ function LuminaMyBooks:openBookMenu(file, anchor, align, item)
         on_remove = on_remove,
         on_select = on_select,
         on_add_to_collection = on_add_to_collection,
-        align = align ~= "side" and align or nil, side = align == "side",
+        near = near,
         koreader = true,   -- the Library tab is where a book gets edited
         on_change = function() self:scheduleReload() end,
     }
 end
 
--- Screen rectangle of the "..." column of the list row under `pos`.
+-- Screen rectangle of the list row under `pos`.
 function LuminaMyBooks:rowRect(pos)
     local L = self.L
     local _n, slot_h, row_h = self:rowSize()
     local i = math.floor((pos.y - L.y_list) / slot_h)
-    return Geom:new{ x = L.list_x + L.list_w - L.dots_w, y = L.y_list + i * slot_h, w = L.dots_w, h = row_h }
+    return Geom:new{ x = L.list_x, y = L.y_list + i * slot_h, w = L.list_w, h = row_h }
 end
 
 function LuminaMyBooks:showBookMenu(file)

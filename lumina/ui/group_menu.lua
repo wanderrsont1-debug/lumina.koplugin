@@ -3,13 +3,14 @@
 -- that a collection and a folder have too (their menus are in mybooks_collections.lua and mybooks_files.lua):
 --
 --   Continue / Read the next one / Pick a book at random   one of the three, or none, see GroupMenu.reading
---   Change icon, Back to the automatic icon                genres only (data/genre_icons.lua)
---   Pin to the start / Unpin                               data/pins.lua
---   Add to a collection                                    all its books at once
+--   Pin / Unpin                                            at the start of its tab (data/pins.lua)
+--   Collections                                            puts all its books in collections at once
+--   Icon, Back to the automatic icon                       genres only (data/genre_icons.lua)
 --
 --   GroupMenu.show(host, group)
 --       group: { kind = "authors" | "series" | "genres", name, title (as it is shown; the name when nil),
---                files (its books: a series by volume), unknown (the books with no author), open = function }
+--                files (its books: a series by volume), unknown (the books with no author), open = function,
+--                anchor, near (where it is on the screen, see book_menu.lua) }
 --   GroupMenu.reading(host, files, in_order)   -> a row for book_menu.lua, or nil when everything was read;
 --                                                 and "12 books · 3 read", for the header
 --   GroupMenu.pin(host, kind, name)            -> a row for book_menu.lua
@@ -92,7 +93,7 @@ end
 
 function GroupMenu.pin(host, kind, name)
     local on = Pins.has(kind, name)
-    return { text = on and _("Unpin") or _("Pin to the start"), icon = "pin", action = function()
+    return { text = on and _("Unpin") or _("Pin"), icon = "pin", tile = true, action = function()
         Pins.set(kind, name, not on)
         host:groupsChanged(not on)
     end }
@@ -103,7 +104,7 @@ local function iconRows(host, name, title)
     local chosen = GenreIcons.chosen(name)
     -- (a picture that was erased counts as none)
     local current = ActionIcon.path(chosen) and chosen or "lumina:" .. GenreIcons.of(name)
-    local rows = { { text = _("Change icon"), icon = GroupCard.mark("genres", name), action = function()
+    local rows = { { text = _("Icon"), icon = GroupCard.mark("genres", name), tile = true, action = function()
         require("lumina.ui.icon_picker").show{
             title = title, action_label = _("Use icon"),
             current = current,
@@ -127,19 +128,18 @@ end
 function GroupMenu.show(host, group)
     local kind, files, title = group.kind, group.files, group.title or group.name
     local what = GroupMenu.toRead(files, kind == "series")
-    local items = { { text = title, bold = true, action = group.open } }
-    items[#items + 1] = rowFor(host, what)
-    if kind == "genres" then
-        for _i, row in ipairs(iconRows(host, group.name, title)) do items[#items + 1] = row end
-    end
+    local items = { rowFor(host, what) }
     if not group.unknown then items[#items + 1] = GroupMenu.pin(host, kind, group.name) end
     if #files > 0 then
-        items[#items + 1] = { text = _("Add to a collection"), icon = "bookmark-plus", note = booksText(#files),
+        items[#items + 1] = { text = _("Collections"), icon = "book-marked", tile = true,
             action = function() host:addSelectedToCollections(files) end }
     end
+    if kind == "genres" then
+        for _i, item in ipairs(iconRows(host, group.name, title)) do items[#items + 1] = item end
+    end
     require("lumina.ui.book_menu").show{
-        items = items, screen = host,
-        header = { kind = "collection", file = files[1], count = #files, subtitle = summary(files, what), icon = GroupCard.icon(kind, group.name) },
+        items = items, screen = host, anchor = group.anchor, near = group.near,
+        header = { title = title, subtitle = summary(files, what), action = group.open },
     }
 end
 

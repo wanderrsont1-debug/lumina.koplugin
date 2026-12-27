@@ -300,10 +300,11 @@ function Page:build()
     for _i, b in ipairs({
         { _("Back to Home"), w1, function() self:goHome() end },
         { _("See highlights"), w2, function() self:highlights() end },
-        { _("More"), w3, function() self:more() end },
+        { _("More"), w3, function(rect) self:more(rect) end },
     }) do
         add(button(b[1], b[2], btn_h), bx, by)
-        onTap(bx, by - U(6), b[2], btn_h + U(12), b[3])
+        local rect = Geom:new{ x = bx, y = by, w = b[2], h = btn_h }
+        onTap(bx, by - U(6), b[2], btn_h + U(12), function() b[3](rect) end)
         bx = bx + b[2] + bgap
     end
 
@@ -382,7 +383,7 @@ end
 function Page:highlights() self:details("annotations") end
 
 -- The rest of what KOReader's own box offers.
-function Page:more()
+function Page:more(anchor)
     local ui, status = self.ui, self.ui.status
     local summary = ui.doc_settings:readSetting("summary") or {}
     local collate = G_reader_settings:readSetting("collate")
@@ -409,8 +410,8 @@ function Page:more()
             action = leaving(function() status:onOpenNextOrPreviousFileInFolder() end),
         }
     end
-    items[#items + 1] = { text = _("Delete file"), icon = "trash-2", action = leaving(function() status:deleteFile() end) }
-    require("lumina.ui.book_menu").show{ items = items }
+    items[#items + 1] = { text = _("Delete file"), icon = "trash-2", danger = true, action = leaving(function() status:deleteFile() end) }
+    require("lumina.ui.book_menu").show{ items = items, anchor = anchor }
 end
 
 function Page:onClose()

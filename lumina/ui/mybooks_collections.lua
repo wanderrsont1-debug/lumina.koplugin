@@ -19,11 +19,6 @@ local _                 = require("lumina.i18n")
 local Methods = {}
 local countText   -- "3 books"; given by mybooks.lua in install()
 
--- A small message that goes away by itself (toast.lua stacks several).
-local function toast(text)
-    Toast.show(text)
-end
-
 -- New collection: the full-screen editor (collection_editor.lua) asks for a
 -- name and the books to put in it, creates it in KOReader's collections, then
 -- opens it here.
@@ -65,20 +60,8 @@ local function readCollection()
     return nil
 end
 
--- The first book (its file) and how many books a collection holds, for the
--- header of its menu. The Library's groups carry them as `books` (each with
--- its `file`); Home's cards as `files`.
-local function collectionBooks(group)
-    if group.books then
-        return group.books[1] and group.books[1].file, #group.books
-    end
-    if group.files then
-        return group.files[1], #group.files
-    end
-    return nil, 0
-end
-
--- All its books (files), in the order it shows them: by title.
+-- All the books of a collection (files), in the order it shows them: by title. The Library's groups
+-- carry them as `books` (each with its `file`); Home's cards as `files`.
 local function collectionFiles(group)
     if not group.books then return group.files or {} end
     local files = {}
@@ -86,67 +69,50 @@ local function collectionFiles(group)
     return files
 end
 
--- Options for one collection, as a row of Lumina's own menu (book_menu.lua):
--- its name (a title that also opens it), what to read in it and Pin (group_menu.lua),
--- Rename, Add to it and Remove.
--- `anchor` (a Geom) and `align` ("side", "left" or "right") say where the
--- menu points, as for a book. KOReader's built-in Favorites cannot be
+-- The menu of one collection (book_menu.lua): its name (which also opens it), what to read in it
+-- and Pin (group_menu.lua), Rename, Add books and Remove.
+-- `anchor` (a Geom) and `near` say where it is, as for a book. KOReader's built-in Favorites cannot be
 -- renamed or removed, as in KOReader.
-function Methods:showCollectionOptions(group, anchor, align)
+function Methods:showCollectionOptions(group, anchor, near)
+    local function show(items, summary)
+        require("lumina.ui.book_menu").show{
+            items = items, screen = self, anchor = anchor, near = near,
+            header = { title = group.name, subtitle = summary, action = function() self:openGroup(group) end },
+        }
+    end
     -- "Uncollected" is a list, not a collection: nothing to rename, add to
     -- or remove. Its menu opens it, or turns the list off (Settings brings it back).
     if group.no_collection then
-        local items = {
-            { text = group.name, icon = "book-marked", bold = true,
-              action = function() self:openGroup(group) end },
-        }
         local row, summary = GroupMenu.reading(self, collectionFiles(group))
-        items[#items + 1] = row
-        items[#items + 1] = { text = _("Disable collection"), icon = { "square-minus", "trash-2" },
+        local items = { row }
+        items[#items + 1] = { text = _("Disable collection"), icon = "square-minus", danger = true,
             action = function() self:confirmDisableUncollected() end }
-        local first = collectionBooks(group)
-        require("lumina.ui.book_menu").show{
-            items = items, screen = self, anchor = anchor,
-            align = align ~= "side" and align or nil, side = align == "side",
-            header = { kind = "collection", file = first, subtitle = summary },
-        }
-        return
+        return show(items, summary)
     end
     local RC = readCollection()
     if not RC then return end
     local name = group.key
-    local items = {
-        { text = group.name, icon = "book-marked", bold = true,
-          action = function() self:openGroup(group) end },
-    }
     local editable = name ~= RC.default_collection_name
     -- Favorites and To be read are not removed: they are switched off (they
     -- leave Collections, and Settings brings them back).
     local special = require("lumina.data.chips").collectionKind(RC, name)
     local row, summary = GroupMenu.reading(self, collectionFiles(group), true)
-    items[#items + 1] = row
+    local items = { row }
     items[#items + 1] = GroupMenu.pin(self, "collections", name)
     if editable then
-        items[#items + 1] = { text = _("Rename collection"), icon = "square-pen",
+        items[#items + 1] = { text = _("Rename"), icon = "pencil", tile = true,
             action = function() self:renameCollection(group) end }
     end
-    items[#items + 1] = { text = string.format(_("Add to %s"), group.name), icon = "square-plus",
+    items[#items + 1] = { text = _("Add books"), icon = "square-plus", tile = true,
         action = function() self:addBookToCollection(group) end }
     if special then
-        items[#items + 1] = { text = _("Disable collection"), icon = { "square-minus", "trash-2" },
+        items[#items + 1] = { text = _("Disable collection"), icon = "square-minus", danger = true,
             action = function() self:confirmDisableCollection(group, special) end }
     elseif editable then
-        items[#items + 1] = { text = _("Remove Collection"), icon = "trash-2",
+        items[#items + 1] = { text = _("Remove Collection"), icon = "trash-2", danger = true,
             action = function() self:confirmRemoveCollection(group) end }
     end
-    -- the header of the sheet: the collection's first cover (or its grey tile
-    -- when it is empty), its name, how many books it holds and how many were read
-    local first = collectionBooks(group)
-    require("lumina.ui.book_menu").show{
-        items = items, screen = self, anchor = anchor,
-        align = align ~= "side" and align or nil, side = align == "side",
-        header = { kind = "collection", file = first, subtitle = summary },
-    }
+    show(items, summary)
 end
 
 -- Saves KOReader's collections file. KOReader itself only writes it when its
@@ -318,30 +284,11 @@ end
 -- Menu of the actions button in selection mode inside Uncollected: add the
 -- selected books to collections, or select every book of the list.
 function Methods:showUncollectedSelectionMenu(rect)
-    local n = Clipboard.count()
-    local items = {
-        { text = string.format(_("Mark as (%d)"), n), icon = { "pencil" },
-          action = function()
-              if n == 0 then toast(_("Select at least one book first.")) return end
-              self:markSelectedAs()
-          end },
-        { text = string.format(_("Add to collections (%d)"), n), icon = { "square-plus", "plus" },
-          action = function()
-              if n == 0 then
-                  toast(_("Select at least one book first."))
-                  return
-              end
-              self:addSelectedToCollections()
-          end },
-        { text = _("Select all"), icon = { "list-checks", "square-dot" },
-          action = function()
-              for _i, it in ipairs(self.list) do
-                  if not it.is_dir and it.file then Clipboard.add(it.file) end
-              end
-              self:refreshList()
-          end },
-    }
-    require("lumina.ui.book_menu").show{ screen = self, anchor = rect, align = "right", items = items }
+    require("lumina.ui.book_menu").show{ screen = self, anchor = rect, selected = Clipboard.count(), items = {
+        { text = _("Status"), icon = "check", tile = true, action = function() self:markSelectedAs() end },
+        { text = _("Collections"), icon = "book-marked", tile = true, action = function() self:addSelectedToCollections() end },
+        { text = _("Select all"), icon = "list-checks", always = true, action = function() self:selectAll() end },
+    } }
 end
 
 -- The same screen as Edit book > Collections (a full-screen list with ticks),
@@ -452,38 +399,13 @@ end
 -- selected books from it, add them to other collections (the same screen as in
 -- Uncollected), or select every book of the collection.
 function Methods:showCollectionSelectionMenu(rect)
-    local n = Clipboard.count()
-    local items = {
-        { text = string.format(_("Remove from collection (%d)"), n), icon = { "square-minus", "trash-2" },
-          action = function()
-              if n == 0 then
-                  toast(_("Select at least one book first."))
-                  return
-              end
-              self:confirmRemoveSelectedFromCollection()
-          end },
-        { text = string.format(_("Mark as (%d)"), n), icon = { "pencil" },
-          action = function()
-              if n == 0 then toast(_("Select at least one book first.")) return end
-              self:markSelectedAs()
-          end },
-        { text = string.format(_("Add to collections (%d)"), n), icon = { "square-plus", "plus" },
-          action = function()
-              if n == 0 then
-                  toast(_("Select at least one book first."))
-                  return
-              end
-              self:addSelectedToCollections()
-          end },
-        { text = _("Select all"), icon = { "list-checks", "square-dot" },
-          action = function()
-              for _i, it in ipairs(self.list) do
-                  if not it.is_dir and it.file then Clipboard.add(it.file) end
-              end
-              self:refreshList()
-          end },
-    }
-    require("lumina.ui.book_menu").show{ screen = self, anchor = rect, align = "right", items = items }
+    require("lumina.ui.book_menu").show{ screen = self, anchor = rect, selected = Clipboard.count(), items = {
+        { text = _("Status"), icon = "check", tile = true, action = function() self:markSelectedAs() end },
+        { text = _("Collections"), icon = "book-marked", tile = true, action = function() self:addSelectedToCollections() end },
+        { text = _("Select all"), icon = "list-checks", always = true, action = function() self:selectAll() end },
+        { text = _("Remove from collection"), icon = "square-minus", danger = true,
+            action = function() self:confirmRemoveSelectedFromCollection() end },
+    } }
 end
 
 -- Asks before removing the selected books from the open collection (the books

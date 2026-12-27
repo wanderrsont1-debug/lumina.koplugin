@@ -257,7 +257,7 @@ function FolderIndex.hold(screen, pos)
     if hit == nil then return pos.y < L.y_list end
     if hit and hit.line and hit.line.folder and not screen:selecting() then
         screen:showFolderMenu(hit.line.folder.path,
-            Geom:new{ x = L.margin, y = L.index_y + hit.y, w = L.index_w, h = hit.h }, "left", hit.line.folder.files)
+            Geom:new{ x = L.margin, y = L.index_y + hit.y, w = L.index_w, h = hit.h }, pos.x, hit.line.folder.files)
     end
     return true
 end

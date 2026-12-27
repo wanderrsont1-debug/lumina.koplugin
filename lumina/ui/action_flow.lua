@@ -11,7 +11,7 @@
 --   Flow.changeIcon(c, on_change)
 --   Flow.changeTarget(c, on_change)     what it runs
 --   Flow.confirmDelete(c, on_change)
---   Flow.menu{ screen, anchor, align, action = c, on_change }
+--   Flow.menu{ screen, anchor, action = c, on_change }
 --                                        the small menu of holding a tile (on the
 --                                        Actions chip of Home)
 --
@@ -755,10 +755,10 @@ function Flow.menu(o)
     end
     items[#items + 1] = { text = _("Hide from Home"), icon = { "square-minus", "minus" },
         action = function() CustomActions.setShown("actions", c.id, false); call(on_change) end }
-    items[#items + 1] = { text = _("Delete"), icon = "trash-2",
+    items[#items + 1] = { text = _("Delete"), icon = "trash-2", danger = true,
         action = function() Flow.confirmDelete(c, on_change) end }
     require("lumina.ui.book_menu").show{
-        screen = o.screen, anchor = o.anchor, align = o.align or "right", items = items,
+        screen = o.screen, anchor = o.anchor, items = items,
     }
 end
 
