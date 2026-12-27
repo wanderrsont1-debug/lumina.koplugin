@@ -58,12 +58,12 @@ local C_BODY = Blitbuffer.Color8(0xDD)   -- the body when there is no cover
 local function U(n) return Screen:scaleBySize(n) end
 
 -- The biggest size (13 to 10) at which every word of `name` fits in `width`, so a
--- narrow card never cuts a word in two. The second value is false when not even 10 does.
-local function nameSize(name, width)
+-- narrow card never cuts a word in two. The second value is false when not even 10 does. (`light`: it is not bold.)
+local function nameSize(name, width, light)
     for size = 13, 10, -1 do
         local fits = true
         for word in name:gmatch("%S+") do
-            local t = TextWidget:new{ text = word, face = LuminaWidgets.face(size), bold = true }
+            local t = TextWidget:new{ text = word, face = LuminaWidgets.face(size), bold = not light }
             if t:getSize().w > width - U(2) then fits = false end   -- (a text box needs a little more)
             t:free()
             if not fits then break end

@@ -502,9 +502,10 @@ function LuminaWidgets.inverted(child)
     return InvertedIcon:new{ child = child }
 end
 
--- An icon that does nothing right now (the arrow at the last page), drawn light grey
--- on white. Lumina's icons are drawings with a black of their own, so asking for them
--- in another colour changes nothing: the finished icon is lightened instead. `inset`:
+-- An icon that does nothing right now (the arrow at the last page), drawn light grey.
+-- Lumina's icons are drawings with a black of their own, so asking for them in another
+-- colour changes nothing: two thirds of what was under it is put back over the finished
+-- icon instead, whatever the colour of the ground (a row that is dragged is grey). `inset`:
 -- how much of the icon's top and bottom is empty and must be left as it is, when it
 -- lies over something else.
 local FadedIcon = InvertedIcon:extend{ inset = 0 }
@@ -512,8 +513,14 @@ local FadedIcon = InvertedIcon:extend{ inset = 0 }
 function FadedIcon:paintTo(bb, x, y)
     local s = self.child:getSize()
     self.dimen = Geom:new{ x = x, y = y, w = s.w, h = s.h }
+    x, y = math.floor(x), math.floor(y)
+    local w, h = math.floor(s.w), math.floor(s.h - 2 * self.inset)
+    local under = w > 0 and h > 0 and Blitbuffer.new(w, h, bb:getType())
+    if under then under:blitFrom(bb, 0, 0, x, y + self.inset, w, h) end
     self.child:paintTo(bb, x, y)
-    bb:lightenRect(x, y + self.inset, s.w, s.h - 2 * self.inset, 0.67)
+    if not under then return end
+    bb:addblitFrom(under, x, y + self.inset, 0, 0, w, h, 0.67)
+    under:free()
 end
 
 function LuminaWidgets.faded(child, inset)

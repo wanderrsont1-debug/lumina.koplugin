@@ -184,6 +184,7 @@ versões já instaladas procuram exatamente por eles.
 
 | Versão | Data | O que trouxe |
 |---|---|---|
+| 1.1.3 | 27/12/2026 | correções da 1.1.2: mais gêneros com o ícone certo, nomes compridos sem corte nos cartões, seletor aberto na página do ícone em uso |
 | 1.1.2 | 27/12/2026 | de 98 para 491 ícones, todos em um só estilo (Lucide); cada gênero com o seu ícone; ícones na situação do livro e no Topo do Início; seletor de ícones por assunto |
 | 1.1.1 | 27/12/2026 | correções da 1.1.0: cartão da meta em telas baixas, busca com Wi-Fi sem internet, mensagens da atualização |
 | 1.1.0 | 27/12/2026 | cartões do topo com desenho novo, menu dos três pontos sem piscar, atualização pelo GitHub |

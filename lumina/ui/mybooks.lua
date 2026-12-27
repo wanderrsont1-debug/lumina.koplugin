@@ -2558,7 +2558,9 @@ function LuminaMyBooks:buildGrid()
                             GroupProgress.line(self:progressOf(item), #item.books, cw, true),
                         },
                         GroupCard.named(GroupCard.mark(self.tab, item.name), 14, L.grid_cell_w, function(w)
-                            return TextBoxWidget:new{ text = item.name, face = LuminaWidgets.face(13), width = w,
+                            -- (a word that is too long even in small letters is cut anyway: not small as well)
+                            local size, fits = FolderCard.nameSize(item.name, w, true)
+                            return TextBoxWidget:new{ text = item.name, face = LuminaWidgets.face(fits and size or 13), width = w,
                                 line_height = 0, height = L.gname_h, height_adjust = true, height_overflow_show_ellipsis = true }
                         end, LuminaWidgets.face(13).size),
                     }

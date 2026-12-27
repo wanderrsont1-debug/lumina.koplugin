@@ -115,4 +115,15 @@ draw(539, 486, 2, 3, 3)
 assert(table.concat(words, "|"):find("Volume 3", 1, true) and table.concat(words, "|"):find("All read", 1, true))
 draw(539, 486, 5, 1, 0)
 assert(table.concat(words, "|"):find("1 book, being read", 1, true) and not table.concat(words, "|"):find("0 of 1", 1, true))
+-- the icon of a genre: over the name in a narrow card, which then has all the width; beside it in a wide one
+mark = "rocket"
+for _i, c in ipairs({ { 2, false }, { 5, true } }) do
+    draw(539, 486, c[1], 3, 0)
+    local icon, name
+    for k, p in ipairs(put) do
+        if p.text and p.text:find("^A Chronicle") and not name then icon, name = put[k - 1], p end
+    end
+    assert(icon.w == icon.h and icon.text == nil, "the icon is put just before the name")
+    assert((icon.x == name.x and icon.y + icon.h <= name.y) == c[2], c[2] and "narrow: over the name" or "wide: beside the name")
+end
 print("ok")

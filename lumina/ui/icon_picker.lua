@@ -7,10 +7,10 @@
 -- it go), swipe up / down to turn the page.
 --
 -- It opens in the plugin's own icons folder (the one the icon that was
--- already chosen is in, or the last folder used, when there is one); the
--- "Parent folder" tile goes up from there to any folder of KOReader. The
--- plugin's own icons are by subject (data/icon_themes.lua), in smaller tiles
--- without names: each subject starts a page, and is named under the header.
+-- already chosen is in, at its page, or the last folder used, when there is
+-- one); the "Parent folder" tile goes up from there to any folder of KOReader.
+-- The plugin's own icons are by subject (data/icon_themes.lua), in smaller
+-- tiles without names: each subject starts a page, and is named under the header.
 --
 --   require("lumina.ui.icon_picker").show{
 --       title        = "Choose an icon",
@@ -136,7 +136,7 @@ local Picker = InputContainer:extend{
 function Picker:init()
     local W, H = Screen:getWidth(), Screen:getHeight()
     self.dimen = Geom:new{ x = 0, y = 0, w = W, h = H }
-    self.page = 1
+    self.page = nil       -- (the one of the icon in use, see build)
     self.counts, self.cache = {}, {}
 
     -- Where it opens: the folder of the icon in use, else the last folder used,
@@ -238,6 +238,14 @@ function Picker:pagesOf(per_page)
         end
     end
     return out
+end
+
+-- The page an icon is on, or the first one.
+function Picker:pageOf(path, pages)
+    for i, page in ipairs(pages) do
+        for _j, item in ipairs(page.items) do if path and item.path == path then return i end end
+    end
+    return 1
 end
 
 -- "3 icons" under a folder's name, counted by name alone (nothing is opened or
@@ -409,6 +417,7 @@ function Picker:build()
     local per_page = cols * rows_per_page
     local pages = self:pagesOf(per_page)
     self.pages = #pages
+    if not self.page then self.page = self:pageOf(self.picked, pages) end
     self.page = math.max(1, math.min(self.page, self.pages))
     local shown = pages[self.page]
     local face = shown.title and LuminaWidgets.face(16) or LuminaWidgets.secondaryFace(14)

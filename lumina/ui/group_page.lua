@@ -103,13 +103,19 @@ local function drawCard(f, group, x, y, m)
     local ty = y + pad - U(3)
     local name_x = 0
     if group.mark then
-        -- (beside the first line)
-        local side = U(size)
-        f.page:put(OptionSheet.iconWidget(group.mark, side, Blitbuffer.COLOR_BLACK), tx, ty + floor((one - side) / 2) + U(2))
-        name_x = side + U(7)
+        -- Beside the first line; or over the name in a narrow card, where a long word needs all the width, when there
+        -- is room for it.
+        local side, over = U(size), U(size + 7)
+        if not wide and foot - author_h - ty - over >= 3 * one then
+            f.page:put(OptionSheet.iconWidget(group.mark, U(size + 3), Blitbuffer.COLOR_BLACK), tx, ty + U(3))
+            ty = ty + over
+        else
+            f.page:put(OptionSheet.iconWidget(group.mark, side, Blitbuffer.COLOR_BLACK), tx, ty + floor((one - side) / 2) + U(2))
+            name_x = side + U(7)
+        end
     end
     local name, name_h = f:lines(group.name, size, tw - name_x, max(1, min(wide and 2 or 4, floor((foot - ty - author_h) / one))),
-        { title = true, bold = true, tile = true })
+        { title = true, bold = true, tile = true, least = 9 })
     f.page:put(name, tx + name_x, ty)
     ty = ty + name_h
     if group.author and ty + author_h <= foot then
