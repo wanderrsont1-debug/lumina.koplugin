@@ -1111,6 +1111,7 @@ function LuminaMyBooks:build()
         end
     end
 
+    self.large_cover = nil         -- (see Large, in grid_looks.lua)
     local list = self:isGrid() and self:buildGrid() or self:buildList()
     if self:showsIndex() then list = FolderIndex.build(self, list) end
     local body = FrameContainer:new{
@@ -2482,7 +2483,7 @@ function LuminaMyBooks:buildLook(m)
             } }
         end
     end
-    local page, places = GridLooks.draw(m, L.grid_w, L.grid_h, things, selectSize())
+    local page, places = GridLooks.draw(m, L.grid_w, L.grid_h, things, selectSize(), self)
     self.grid_cards = places
     return VerticalGroup:new{ align = "left", VerticalSpan:new{ width = L.grid_top }, page }
 end
@@ -2869,9 +2870,9 @@ function LuminaMyBooks:showViewDialog()
             end,
         },
         all = #tabs > 1 and {
-            state = function() return LibraryViews.allLike(self.tab, tabs) and "same" or "other" end,
+            state = function() return LibraryViews.allLike(self.tab, tabs, not self:showsGroups()) and "same" or "other" end,
             apply = function()
-                before = LibraryViews.putInAll(self.tab, tabs)
+                before = LibraryViews.putInAll(self.tab, tabs, not self:showsGroups())
                 return #tabs
             end,
             undo = function() LibraryViews.putBack(before) end,

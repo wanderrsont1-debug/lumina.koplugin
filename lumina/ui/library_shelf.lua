@@ -1368,7 +1368,7 @@ function LibraryShelf:openLayoutMenu(_anchor)
     local function formats() return not self:onHomePage() or self:homePage() == "folders" end
     local function view()
         local value = layoutFor(key)
-        return value, value == "list" and formats() and BookRow.look(key) or nil, value == "grid" and LuminaPrefs.gridLook(key) or nil
+        return value, value == "list" and formats() and BookRow.look(key) or nil, value == "grid" and self:hasGridLooks() and LuminaPrefs.gridLook(key) or nil
     end
     local before      -- how every chip was, for Undo
     local groups = self:showsGroups()
@@ -2201,7 +2201,7 @@ function LibraryShelf:buildLook(entries, avail)
             }
         end
     end
-    local page, places = GridLooks.draw(m, self.body_w, avail - top, things, U(24))
+    local page, places = GridLooks.draw(m, self.body_w, avail - top, things, U(24), self.home)
     self.item_rects = places
     for _i, p in ipairs(places) do p.y = p.y + top end
     return VerticalGroup:new{ align = "left", VerticalSpan:new{ width = top }, page }
@@ -2819,6 +2819,7 @@ function LibraryShelf:rebuild()
     if self:onHomePage() and (self:homePage() ~= "folders" or self:hasFolders()) then self:showWhole() end
     self:syncView()
     self.needs_tap_registration = true
+    if self.home then self.home.large_cover = nil end     -- (see Large, in grid_looks.lua)
 
     local t_items = LuminaPerf.start()
     local kind, items = self:computeItems()

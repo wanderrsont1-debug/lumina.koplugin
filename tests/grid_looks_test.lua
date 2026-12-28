@@ -43,6 +43,20 @@ package.preload["lumina.ui.home_pages"] = function() return { frame = function(w
     function f:text(text, size, o) return widget(math.min(o.max_width, math.ceil(#text * U(size) * 0.5)), self:lineHeight(size)) end
     return f
 end } end
+local later, top, dirty, blurred, sharpened = nil, nil, 0, false, {}
+package.preload["ui/geometry"] = function() return { new = function(_, o) return o end } end
+package.preload["ui/uimanager"] = function() return {
+    scheduleIn = function(_, _s, run) later = run end, getTopmostVisibleWidget = function() return top end,
+    setDirty = function(_, _w, how, area) assert(how == "ui" and area.w) dirty = dirty + 1 end,
+} end
+package.preload["ui/widget/widget"] = function() return { extend = function(_, class)
+    class.new = function(self, o) o = setmetatable(o, { __index = self }) if o.init then o:init() end return o end
+    return class
+end } end
+package.preload["lumina.data.covers"] = function() return {
+    isSmall = function() return blurred end,
+    sharpen = function(file, w) sharpened[#sharpened + 1] = file .. " " .. w blurred = false return true end,
+} end
 local GridLooks = require("lumina.ui.grid_looks")
 
 local function books(n, folders)
@@ -188,4 +202,48 @@ assert(draw("feature", 539, 575, 30).n == 9 and #names == 9 and draw("feature", 
 -- small covers: also the last column has room for a few words
 draw("feature", 539, 575, 30, nil, 5, 4)
 for _i, w in ipairs(names) do assert(w >= 80, "the names are " .. w .. " wide") end
+
+-- The large cover: when the picture there is would look blurred, the one of the book takes its place, a moment later and only
+-- while the page is on the screen with nothing over it.
+name_h, progress = 0, "off"
+local owner, menu, painted = {}, {}, 0
+local function page()
+    local m, large = GridLooks.measure("feature", 539, 575), nil
+    local real = package.loaded["lumina.ui.cover_progress"].cover
+    package.loaded["lumina.ui.cover_progress"].cover = function(...)
+        local c = real(...)
+        c.paintTo = function() painted = painted + 1 end
+        return c
+    end
+    put, covers, tags, titles, cards, names = {}, {}, 0, {}, {}, {}
+    local frame = package.loaded["lumina.ui.home_pages"].frame
+    package.loaded["lumina.ui.home_pages"].frame = function(w, h)
+        local f = frame(w, h)
+        local usual = f.page.put
+        f.page.put = function(self, item, x, y) if item.sharpen then large = item end return usual(self, item, x, y) end
+        return f
+    end
+    GridLooks.draw(m, 539, 575, books(9), 24, owner)
+    package.loaded["lumina.ui.home_pages"].frame, package.loaded["lumina.ui.cover_progress"].cover = frame, real
+    return large
+end
+local large = page()
+large:paintTo({}, 5, 6)
+assert(later == nil and painted == 1, "a good picture: nothing to do")
+blurred = true
+large:paintTo({}, 5, 6)
+assert(later and #sharpened == 0, "not while the page is being shown")
+top = menu
+later() later = nil
+assert(#sharpened == 0, "a menu is open")
+large:paintTo({}, 5, 6)                      -- (it closed)
+top = owner
+later()
+assert(#sharpened == 1 and sharpened[1]:match("^book 1 ") and dirty == 1, "done, and only its place is refreshed")
+blurred, later = true, nil
+large = page()
+large:paintTo({}, 5, 6)
+owner.large_cover = nil                      -- (another page was opened)
+later()
+assert(#sharpened == 1 and dirty == 1, "the page is gone")
 print("grid looks: ok")

@@ -16,8 +16,9 @@
 --                                                there is no room for it, or when it is the usual grid. o: { left, right:
 --                                                from there to the edges of the screen, for the wall; cols, rows: the covers
 --                                                per page chosen in Settings, nil when it is automatic }
---   GridLooks.draw(m, w, h, things, mark_size)   the page (a widget) and where each thing is in it ({ x, y, w, h }; reach:
+--   GridLooks.draw(m, w, h, things, mark_size, owner)   the page (a widget) and where each thing is in it ({ x, y, w, h }; reach:
 --                                                how far a tap is still on it, when its name goes on beside the cover)
+--                                                owner: the screen it is on (a window), for the large cover (see Large)
 --       things: a book   { file, title, author, pct, done, onhold, next, mark, name }     mark: the square of the selection
 --                        mode; name = function(w): what goes under the cover, a widget or nil
 --               another  { tile = function(w, h, above), group }     its picture, and what GroupPage.card says of it
@@ -25,6 +26,10 @@
 local Blitbuffer    = require("ffi/blitbuffer")
 local Device        = require("device")
 local LuminaPrefs   = require("lumina.data.prefs")
+local Geom          = require("ui/geometry")
+local UIManager     = require("ui/uimanager")
+local Widget        = require("ui/widget/widget")
+local LuminaCovers  = require("lumina.data.covers")
 local CoverBadge    = require("lumina.ui.cover_badge")
 local CoverName     = require("lumina.ui.cover_name")
 local CoverProgress = require("lumina.ui.cover_progress")
@@ -50,6 +55,36 @@ local GridLooks = {}
 local measure, draw = {}, {}
 
 -- ── Pieces ──
+-- The large cover. The cover browser has only a small picture of the book, which looks blurred here, so when this has been on the
+-- screen for a moment, with nothing over it, the picture of the book itself takes its place. That is done once for each book.
+local WAIT = 0.6
+local Large = Widget:extend{ child = nil, make = nil, file = nil, w = 0, h = 0, owner = nil }
+
+function Large:init()
+    self.dimen = Geom:new{ w = self.w, h = self.h }
+end
+
+function Large:getSize() return self.dimen end
+
+function Large:paintTo(bb, x, y)
+    self.dimen.x, self.dimen.y = x, y
+    self.child:paintTo(bb, x, y)
+    if self.asked or not LuminaCovers.isSmall(self.file, self.w, self.h) then return end
+    self.asked, self.owner.large_cover = true, self
+    UIManager:scheduleIn(WAIT, function() self:sharpen() end)
+end
+
+function Large:sharpen()
+    if self.owner.large_cover ~= self then return end       -- (another page is open)
+    if UIManager:getTopmostVisibleWidget() ~= self.owner then
+        self.asked = false                                  -- (again when what is over it closes)
+        return
+    end
+    if not LuminaCovers.sharpen(self.file, self.w, self.h) then return end
+    self.child = self.make()
+    UIManager:setDirty(self.owner, "ui", self.dimen)
+end
+
 -- The cover of a book, or the picture of what is not one. o.square: with square corners, and how far it is on its foot, as there
 -- is nothing under it; o.above: the sheets of a folder may peek out over it.
 local function picture(f, t, x, y, w, h, o)
@@ -62,7 +97,9 @@ local function picture(f, t, x, y, w, h, o)
     if o.square and look == "under" then look = "foot" end
     -- (in selection mode the corner of the cover is for the square)
     local state = (look == "foot" or look == "seal") and not t.mark and CoverProgress.state(t.pct, t.done, t.onhold, t.next) or nil
-    local cover, seal = CoverProgress.cover(t.file, w, h, state, { look = look, square = o.square })
+    local function make() return CoverProgress.cover(t.file, w, h, state, { look = look, square = o.square }) end
+    local cover, seal = make()
+    if o.large and f.owner then cover = Large:new{ child = cover, file = t.file, w = w, h = h, make = make, owner = f.owner } end
     f.page:put(cover, x, y)
     if t.mark or seal then
         f.page:put(CoverBadge.Overlay:new{
@@ -187,7 +224,7 @@ function draw.feature(f, things, m)
             k = k + 1
             x, y = spots[k][1], spots[k][2]
         end
-        picture(f, t, x, y, w, h, { above = true })
+        picture(f, t, x, y, w, h, { above = true, large = i == first })
         reach = max(w, min(reach, f.w - x))
         local name = m.name_h > 0 and t.name and t.name(reach)
         if name then f.page:put(name, x, y + h) end
@@ -247,9 +284,9 @@ function GridLooks.measure(look, w, h, o)
     return m
 end
 
-function GridLooks.draw(m, w, h, things, mark_size)
+function GridLooks.draw(m, w, h, things, mark_size, owner)
     local f = require("lumina.ui.home_pages").frame(w, h)
-    f.mark_size = mark_size
+    f.mark_size, f.owner = mark_size, owner
     if m.look ~= "cards" then return f.page, draw[m.look](f, things, m) end
     -- (what is drawn on the cards has their grey around it, also the pictures that are put together when they are painted)
     local places

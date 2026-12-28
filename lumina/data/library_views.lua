@@ -8,8 +8,9 @@
 --   LibraryViews.setLook(tab, look)
 --   LibraryViews.grid(tab)          how the books of its grid are drawn: "covers", "wall", "feature" or "cards"
 --   LibraryViews.setGrid(tab, look)
---   LibraryViews.allLike(tab, tabs)    do all of `tabs` (a list of ids) show their things as `tab` does?
---   LibraryViews.putInAll(tab, tabs)   makes it so. Returns what they had, for putBack
+--   LibraryViews.allLike(tab, tabs, drawn)    do all of `tabs` (a list of ids) show their things as `tab` does? drawn: is the
+--                                   drawing of its grid seen now? (not in a list of authors, series...: it is left out then)
+--   LibraryViews.putInAll(tab, tabs, drawn)   makes it so. Returns what they had, for putBack
 --   LibraryViews.putBack(before)
 --   LibraryViews.anyRows(tabs)      is there one with the list whose number of rows is chosen in Settings?
 --
@@ -57,17 +58,17 @@ function LibraryViews.grid(tab) return LuminaPrefs.gridLook(lookId(tab)) end
 
 function LibraryViews.setGrid(tab, look) LuminaPrefs.setGridLooks({ [lookId(tab)] = look }) end
 
-function LibraryViews.allLike(tab, tabs)
+function LibraryViews.allLike(tab, tabs, drawn)
     local view, look, grid = LibraryViews.of(tab), LibraryViews.look(tab), LibraryViews.grid(tab)
     for _i, id in ipairs(tabs) do
         if LibraryViews.of(id) ~= view then return false end
         if view == "list" and LibraryViews.look(id) ~= look then return false end
-        if view == "grid" and LibraryViews.grid(id) ~= grid then return false end
+        if view == "grid" and drawn and LibraryViews.grid(id) ~= grid then return false end
     end
     return true
 end
 
-function LibraryViews.putInAll(tab, tabs)
+function LibraryViews.putInAll(tab, tabs, drawn)
     local before = { views = {}, looks = LuminaPrefs.get("list_looks"), grids = LuminaPrefs.get("grid_looks") }
     for id, view in pairs(saved()) do before.views[id] = view end
     local view, look, grid = LibraryViews.of(tab), LibraryViews.look(tab), LibraryViews.grid(tab)
@@ -76,7 +77,7 @@ function LibraryViews.putInAll(tab, tabs)
     save(views)
     -- (only of the view that is given: each tab keeps its own of the others for when they come back)
     if view == "list" then LuminaPrefs.setListLooks(looks) end
-    if view == "grid" then LuminaPrefs.setGridLooks(grids) end
+    if view == "grid" and drawn then LuminaPrefs.setGridLooks(grids) end
     return before
 end
 
