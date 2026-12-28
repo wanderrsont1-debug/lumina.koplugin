@@ -3,10 +3,10 @@
 -- reader's queue or, when it is empty, the next volume of a series, or a book that was not begun (data/home_picks.lua). A tap
 -- opens it. Beside another card, the covers of the two books that come after it show behind its own.
 --
---   HomeNext.pick()                       { file, place, volume, seconds, after }, or nil when there is none; after: the
---                                         files of the two that come next
+--   HomeNext.pick(lib)                    lib: HomePicks.open(). { file, place, volume, seconds, after }, or nil when there is
+--                                         none; after: the files of the two that come next
 --   HomeNext.build{ w, h, clear, edge, pick }   the card; clear: what the marks of the views take over it
---   HomeNext.line(o, w)                   the one of the top of Home in one line; o.pick
+--   HomeNext.line(pick, h, w)             the one of the top of Home in one line
 
 local HorizontalGroup = require("ui/widget/horizontalgroup")
 local HorizontalSpan  = require("ui/widget/horizontalspan")
@@ -31,8 +31,8 @@ function HomeNext.signature() return "" end      -- (home.lua keeps the pick, an
 
 function HomeNext.load() end
 
-function HomeNext.pick()
-    local ok, list = pcall(function() return (HomePicks.queue(HomePicks.open(), 1 + BEHIND, 1)) end)
+function HomeNext.pick(lib)
+    local ok, list = pcall(function() return (HomePicks.queue(lib, 1 + BEHIND, 1)) end)
     if not ok then logger.warn("Lumina: the next book of Home failed:", tostring(list)) end
     local pick = ok and list[1] or nil
     if pick then
@@ -100,10 +100,10 @@ function HomeNext.build(o)
     return VerticalGroup:new{ align = "left", VerticalSpan:new{ width = clear }, card }
 end
 
-function HomeNext.line(o, w)
-    local title = about(o.pick.file)
-    local ch = o.h - 2 * U(7)
-    local row = HorizontalGroup:new{ align = "center", Rounded.cover(o.pick.file, math.floor(ch / 1.5), ch), HorizontalSpan:new{ width = U(12) } }
+function HomeNext.line(pick, h, w)
+    local title = about(pick.file)
+    local ch = h - 2 * U(7)
+    local row = HorizontalGroup:new{ align = "center", Rounded.cover(pick.file, math.floor(ch / 1.5), ch), HorizontalSpan:new{ width = U(12) } }
     row[3] = VerticalGroup:new{
         align = "left", Card.quiet(_("Read next"), 13), Kit.titleLine(title, { 18, 17, 16, 15 }, w - row[1]:getSize().w - U(12)),
     }

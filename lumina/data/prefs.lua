@@ -229,7 +229,7 @@ end
 -- Top of Home views: ordered list of { id = one of HOME_TOP_ORDER, enabled = bool }.
 -- A view that is not in the saved list yet (a new one) is added at the end, turned off.
 -- (There was a "recent" view, the row of recent books: it is the Recent chip of the shelf now.)
-local HOME_TOP_ORDER = { "current", "goal", "quote", "week", "calendar", "clock", "finish", "year", "next" }
+local HOME_TOP_ORDER = { "current", "goal", "quote", "week", "calendar", "clock", "finish", "year", "next", "series", "month", "streak" }
 local HOME_TOP_VALID = {}
 for _i, id in ipairs(HOME_TOP_ORDER) do HOME_TOP_VALID[id] = true end
 

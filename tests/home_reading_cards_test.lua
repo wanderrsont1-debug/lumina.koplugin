@@ -1,0 +1,273 @@
+-- Run from the plugin folder: luajit tests/home_reading_cards_test.lua
+-- The cards "Series being read", "This month" and "Streak and records" of the top of Home: with all their numbers, with none
+-- and with a part of them, in the three languages, at every size and at night. Nothing is drawn out of the card, no two texts
+-- are over each other, only the name of a series can be cut, and what is not known is not written.
+package.path = "./?.lua;" .. package.path
+local function U(n) return math.ceil(n * 2) end
+local class = { extend = function(self, o) o.__index = o return setmetatable(o, { __index = self }) end, new = function(self, o) return setmetatable(o or {}, { __index = self }) end }
+package.preload["ffi/blitbuffer"] = function() return { Color8 = function(n) return n end, COLOR_WHITE = 255, COLOR_BLACK = 0, COLOR_GRAY_E = 0xEE } end
+package.preload["ui/geometry"] = function() return { new = function(_, o) return o end } end
+package.preload["logger"] = function() return { warn = function(...) error(table.concat({ ... }, " ")) end } end
+package.preload["gettext"] = function() return setmetatable({}, { __call = function(_, s) return s end }) end
+
+-- KOReader's names of the months, in the three languages
+local language = "en"
+G_reader_settings = { readSetting = function(_, key) return key == "language" and language or nil end }
+local MONTHS = { pt_BR = { November = "Novembro", December = "Dezembro", Jul = "Jul", Aug = "Ago" }, es = { November = "Noviembre", December = "Diciembre", Jul = "Jul", Aug = "Ago" }, en = {} }
+local names = setmetatable({}, { __index = function(_, name) return MONTHS[language][name] end })
+package.preload["datetime"] = function() return { longMonthTranslation = names, shortMonthTranslation = names } end
+
+-- ── A screen that only writes down what is put on it ──
+local night, card, seen = false, nil, nil
+local function letters(s) return select(2, s:gsub("[^\128-\191]", "")) end
+local function text(str, size, o)
+    o = o or {}
+    local w, h = math.ceil(letters(str) * size * 1.02), math.ceil(size * 2.7)
+    local cut = o.max_width and w > o.max_width
+    if cut then w = math.floor(o.max_width) end
+    assert(size >= 9 and w >= 0, "a text that cannot be read: " .. str)
+    return { text = str, size = size, cut = cut, color = o.color, getSize = function() return { w = w, h = h } end,
+        getBaseline = function() return math.floor(h * 0.78) end, free = function() end }
+end
+local function box(w, h, more)
+    local b = more or {}
+    b.getSize, b.free = function() return { w = math.floor(w), h = math.floor(h) } end, function() end
+    return b
+end
+package.preload["ui/widget/textwidget"] = function() return { new = function(_, o) return text(o.text, o.face, { max_width = o.max_width, color = o.fgcolor }) end } end
+package.preload["ui/widget/textboxwidget"] = function() return { new = function(_, o)
+    local lines = math.max(1, math.ceil(letters(o.text) * o.face * 1.05 / o.width))
+    return box(o.width, lines * o.face * 2.6, { text = o.text, vertical_string_list = {}, has_split_inside_word = false, getLineHeight = function() return o.face * 2.6 end, size = o.face })
+end } end
+local function group(across)
+    return { new = function(_, o)
+        o.getSize = function(self)
+            local w, h = 0, 0
+            for _i, c in ipairs(self) do
+                local s = c:getSize()
+                if across then w, h = w + s.w, math.max(h, s.h) else w, h = math.max(w, s.w), h + s.h end
+            end
+            return { w = w, h = h }
+        end
+        o.resetLayout, o.free = function() end, function() end
+        return o
+    end }
+end
+package.preload["ui/widget/horizontalgroup"] = function() return group(true) end
+package.preload["ui/widget/verticalgroup"] = function() return group(false) end
+package.preload["ui/widget/horizontalspan"] = function() return { new = function(_, o) return box(o.width, 0) end } end
+package.preload["ui/widget/verticalspan"] = function() return { new = function(_, o) return box(0, o.width) end } end
+package.preload["ui/widget/widget"] = function() return class end
+package.preload["device"] = function() return { screen = setmetatable({ scaleBySize = function(_, n) return U(n) end }, { __index = function(_, k) return k == "night_mode" and night or nil end }) } end
+package.preload["lumina.ui.widgets"] = function() local function face(n) return n end return { face = face, secondaryFace = face, titleFace = face, subtitleColor = function() return 0x44 end } end
+package.preload["lumina.ui.rounded"] = function() return { cover = function(file, w, h) assert(file and w > 0 and h > w, "a cover with no room") return box(w, h, { cover = file }) end } end
+package.preload["lumina.ui.canvas"] = function() return { of = function(w, h)
+    local c = box(w, h, { page = true })
+    function c:put(item, x, y)
+        local s, e = item:getSize(), card.edge or { x = 0, y = 0, w = w, h = h }
+        -- (the line of a text is taller than its letters: a little of it may be out)
+        local air = item.text and U(9) or item.cover and 0 or U(4)
+        assert(x >= -e.x - U(3) and x + s.w <= e.w - e.x + 1 and y >= -e.y - air and y + s.h <= e.h - e.y + air,
+            ("out of the card: %s at %d,%d (%dx%d) in %dx%d"):format(tostring(item.text or item.cover or "a drawing"), x, y, s.w, s.h, w, h))
+        seen[#seen + 1] = { item = item, x = x, y = y, w = s.w, h = s.h }
+        return s.w, s.h
+    end
+    return c
+end } end
+package.preload["lumina.ui.smooth"] = function() return { picture = function(w, h, draw)
+    -- (what is not a number, or is out of its picture, is found here)
+    local function spot(x, y, r) assert(x == x and y == y and x >= -r - 1 and x <= w + r + 1 and y >= -1 and y <= h + 1, ("a line out of its picture: %s,%s in %dx%d"):format(x, y, w, h)) end
+    local ink = { w = math.floor(w), h = math.floor(h) }
+    function ink:rect(x, y, rw, rh) spot(x, y, 0) spot(x + rw, y + rh, 1) end
+    function ink:disc(x, y, r) spot(x, y, r) end
+    function ink:line(x1, y1, x2, y2, r) spot(x1, y1, r) spot(x2, y2, r) end
+    function ink:ring(x, y, r) spot(x, y, r) end
+    function ink:columns(x, cw, bottom, _grey, top) spot(x, bottom, 1) spot(x + cw, top(x + cw / 2), 1) end
+    assert(ink.w > 0 and ink.h > 0, "a picture with no room")
+    draw(ink)
+    return box(w, h)
+end } end
+local Dates = require("lumina.data.dates")
+local _ = require("lumina.i18n")
+package.preload["lumina.ui.home_kit"] = function()
+    local Kit = { U = U, PANEL = 0xEE, TRACK_GREY = 0xC4, duration = Dates.duration, statsSignature = function() return "x" end }
+    function Kit.text(str, size, o) return text(str, size, { max_width = o and o.max_width, color = o and o.color }) end
+    function Kit.fit(str, sizes, w) for _i, s in ipairs(sizes) do local t = text(str, s) if t:getSize().w <= w then return t end end return text(str, sizes[#sizes], { max_width = w }) end
+    function Kit.titleLine(str, sizes, w) return Kit.fit(str, sizes, w) end
+    function Kit.title(str, tries, w) return box(w, tries[1][2] * tries[1][1] * 2.6, { text = str, size = tries[1][1] }) end
+    function Kit.days(n) return string.format(n == 1 and _("%d day") or _("%d days"), n) end
+    function Kit.message(w, h, message) seen[#seen + 1] = { item = text(message, 14), x = 0, y = 0, w = 0, h = 0 } return box(w, h, { message = message }) end
+    function Kit.edge(w, h) return box(w, h) end
+    return Kit
+end
+package.preload["lumina.ui.home_clock"] = function() return { dateText = function(pattern, ts) return (Dates.format(pattern, ts):gsub("%s+", " "):gsub(" de (%u)", function(c) return " de " .. c:lower() end)) end } end
+package.preload["lumina.ui.group_progress"] = function() return { words = function(p, n) return string.format(_("%d of %d read"), p.read, n) end } end
+package.preload["lumina.data.reading_time"] = function() return { text = function(s) return s and Dates.duration(s) end } end
+package.preload["lumina.data.home_picks"] = function() return { running = function(lib) return lib.run end, toRead = function(lib) return lib.left end } end
+
+local stats = {}
+package.preload["lumina.data.stats"] = function() return {
+    exists = function() return stats.none ~= true end, heatmap = function() return stats.by_day and { by_day = stats.by_day } or nil end,
+    streaks = function() return stats.streak end, records = function() return stats.records end,
+} end
+local NOW = os.time{ year = 2026, month = 12, day = 28, hour = 20 }
+local real_time, real_date = os.time, os.date
+os.time = function(t) return t and real_time(t) or NOW end
+os.date = function(f, t) return real_date(f, t or NOW) end
+local function noon(y, m, d) return real_time{ year = y, month = m, day = d, hour = 12 } end
+
+local Series, Month, Streak = require("lumina.ui.home_series"), require("lumina.ui.home_month"), require("lumina.ui.home_streak")
+
+-- ── The sizes: beside another card, alone, a low one, a tall one, a pair on a screen lying down, and with the marks inside ──
+local function shape(w, h, more)
+    local o = { w = U(w - 28), h = U(h - 28), edge = { x = U(14), y = U(14), w = U(w), h = U(h) } }
+    for k, v in pairs(more or {}) do o[k] = v end
+    return o
+end
+local SIZES = { half = shape(265, 198), wide = shape(544, 198), low = shape(544, 128), tall = shape(544, 390), lying = shape(388, 206),
+    small = shape(222, 168), marks = shape(265, 198, { pager_w = U(45) }), marks_wide = shape(544, 198, { pager_w = U(45) }), narrow = shape(400, 128) }
+
+local said
+local function build(Card, size, pick)
+    card, seen = {}, {}
+    for k, v in pairs(SIZES[size]) do card[k] = v end
+    card.pick = pick
+    local widget = assert(Card.build(card), "no card")
+    said = {}
+    for _i, p in ipairs(seen) do
+        local str = p.item.text
+        if str then
+            said[#said + 1] = str
+            for _j, bad in ipairs({ "nan", "inf", "nil", "%%", "%-%d", "  " }) do assert(not str:lower():find(bad) or str:find("infin"), size .. ": " .. str) end
+            assert(not p.item.cut or pick and str == pick.name or size == "narrow", size .. ", " .. language .. ": cut: " .. str)
+            -- (dark letters on the light grey of the card: at night the whole screen is turned round, and it is as much)
+            assert((p.item.color or 0) <= 0x55, "letters too light: " .. str)
+        end
+    end
+    for i, a in ipairs(seen) do
+        for j = i + 1, #seen do
+            local b = seen[j]
+            if a.item.getBaseline and b.item.getBaseline then
+                local ya, yb = a.y + a.item:getBaseline(), b.y + b.item:getBaseline()
+                -- (from the line they stand on up to the top of a capital letter)
+                assert(ya <= yb - 1.4 * b.item.size or yb <= ya - 1.4 * a.item.size or a.x + a.w <= b.x or b.x + b.w <= a.x,
+                    size .. ": one over the other: " .. a.item.text .. " and " .. b.item.text)
+            end
+        end
+    end
+    return widget
+end
+local function has(...)
+    local all = "|" .. table.concat(said, "|") .. "|"
+    for _i, s in ipairs({ ... }) do assert(all:find("|" .. s .. "|", 1, true), s .. " is not in " .. all) end
+end
+local function hasnt(part) local all = table.concat(said, "|") assert(not all:find(part, 1, true), part .. " is in " .. all) end
+local function covers() local out = {} for _i, p in ipairs(seen) do if p.item.cover then out[#out + 1] = p.item.cover end end return table.concat(out, " ") end
+local function everywhere(what)
+    for _i, lang in ipairs({ "en", "pt_BR", "es" }) do
+        for _j, dark in ipairs({ false, true }) do
+            language, night = lang, dark
+            for size in pairs(SIZES) do what(size) end
+        end
+    end
+    language, night = "en", false
+end
+
+-- ── This month ──
+local function month(this, before)
+    local by = {}
+    for d = 1, 28 do by[("2026-12-%02d"):format(d)] = this end
+    for d = 1, 30 do by[("2026-11-%02d"):format(d)] = before end
+    stats = { by_day = by }
+end
+month(1800, 1200)
+everywhere(function(size) build(Month, size) end)
+build(Month, "half") has("December", "+4 h 40 min", "All of November: 10 h", "14", "h")
+build(Month, "wide") has("December", "14 h", "+4 h 40 min", "compared with November 28", "All of November: 10 h")
+language = "pt_BR" build(Month, "wide") has("Dezembro", "14 h", "do que em 28 de novembro", "Novembro inteiro: 10 h")
+build(Month, "half") has("Dezembro", "Novembro inteiro: 10 h")
+language = "es" build(Month, "wide") has("Diciembre", "que el 28 de noviembre", "Todo noviembre: 10 h")
+language = "en"
+month(24600, 15000) everywhere(function(size) build(Month, size) end)      -- as wide as the hours get
+month(1200, 1800) everywhere(function(size) build(Month, size) end)
+build(Month, "wide") has("\u{2212}\u{200A}4 h 40 min")
+month(1800, nil) everywhere(function(size) build(Month, size) end)      -- nothing the month before: nothing is compared
+build(Month, "wide") has("14 h", "28 days read") hasnt("+") hasnt("compared") hasnt("November")
+build(Month, "half") has("28 days read") hasnt("+")
+month(nil, 1800) everywhere(function(size) build(Month, size) end)      -- nothing this month yet
+build(Month, "wide") has("0 min", "All of November: 15 h") hasnt("\u{2212}")
+month(1800, 1800) build(Month, "wide") hasnt("+") hasnt("compared")      -- the same in both
+stats = { by_day = { ["2026-12-28"] = 40 } } build(Month, "wide") has("< 1 min", "1 day read")
+stats = { by_day = { ["2026-12-01"] = 3600 * 700, ["2026-11-01"] = 60 } } everywhere(function(size) build(Month, size) end)
+stats = { by_day = { ["2025-12-05"] = 5000 } } assert(build(Month, "half").message == "No reading in this month.")      -- only long ago
+stats = { by_day = {} } assert(build(Month, "wide").message == "No reading in this month.")
+for _i, none in ipairs({ { none = true }, {} }) do stats = none assert(build(Month, "wide").message == "Nothing to show yet.") assert(Month.line()) end
+
+-- ── Streak and records ──
+local BEST = { day = { ts = NOW, seconds = 5220 }, month = { ts = NOW, seconds = 72480 }, streak = {} }
+local function streak(current, longest, from, to, records) stats = { streak = { current = current, longest = longest, from = from, to = to }, records = records or BEST } end
+streak(8, 38, noon(2026, 7, 24), noon(2026, 8, 30))
+everywhere(function(size) build(Streak, size) end)
+build(Streak, "half") has("Days in a row", "8", "Record", "38 days", "24 Jul – 30 Aug", "30 days to your record")
+build(Streak, "wide") has("8", "Longest streak", "38 days", "Most in one day", "1 h 27 min", "Most in one month", "20 h 8 min")
+language = "pt_BR" build(Streak, "half") has("Dias seguidos de leitura", "Recorde", "38 dias", "24 jul – 30 ago", "Faltam 30 dias para o recorde")
+build(Streak, "wide") has("Dia com mais leitura", "Mês com mais leitura", "Maior sequência")
+language = "es" build(Streak, "half") has("Días seguidos de lectura", "Récord", "38 días", "24 jul – 30 ago", "Faltan 30 días para el récord")
+language = "en"
+streak(37, 38, noon(2026, 7, 24), noon(2026, 8, 30)) build(Streak, "half") has("1 day to your record")
+streak(0, 38, noon(2026, 7, 24), noon(2026, 8, 30)) everywhere(function(size) build(Streak, size) end)      -- none is running
+build(Streak, "half") has("0", "38 days", "Read today to start again") hasnt("to your record")
+streak(28, 28, noon(2026, 12, 1), noon(2026, 12, 28)) build(Streak, "half") has("It is your longest streak")
+streak(27, 27, noon(2026, 12, 1), noon(2026, 12, 27)) build(Streak, "half") has("It is your longest streak")      -- (not read today yet)
+streak(5, 5, noon(2026, 3, 1), noon(2026, 3, 5)) build(Streak, "half") has("As long as your record")
+streak(1, 1, noon(2026, 12, 28), noon(2026, 12, 28)) build(Streak, "half") has("1 day", "28 Dec", "It is your longest streak")
+streak(123, 1365, noon(2021, 11, 24), noon(2025, 8, 19)) everywhere(function(size) build(Streak, size) end)
+build(Streak, "half") has("24 Nov 2021 – 19 Aug 2025")      -- (the years, when it was not in this one)
+stats = { streak = { current = 2, longest = 4 } } everywhere(function(size) build(Streak, size) end)      -- no dates, and no other records
+build(Streak, "half") has("2 days to your record") hasnt("–")
+build(Streak, "wide") has("Longest streak") hasnt("Most in one")
+for _i, none in ipairs({ { none = true }, {}, { streak = { current = 0, longest = 0 } } }) do
+    stats = none
+    assert(build(Streak, "half").message == "Nothing to show yet.") assert(Streak.line())
+end
+
+-- ── Series being read ──
+local function series(n, at, o)
+    o = o or {}
+    local v = {}
+    for i = 1, n do v[i] = { file = "v" .. i, status = i < at and "finished" or i == at and not o.next and "reading" or "unread", percent = i == at and 0.35 or nil, series_index = o.index and o.index(i) or i } end
+    return Series.pick({ run = { name = o.name or "Foundation", volumes = v, at = at, read = at - 1, book = v[at], percent = not o.next and 0.35 or nil }, left = o.left })
+end
+local pick = series(3, 2, { left = 21600 })
+everywhere(function(size) build(Series, size, pick) end)
+build(Series, "half", pick) has("Foundation", "Volume 2 of 3", "6 h left") assert(covers() == "v1 v2 v3", covers())
+build(Series, "wide", pick) has("Series being read", "Foundation", "Volume 2 of 3", "6 h left")
+language = "pt_BR" build(Series, "wide", pick) has("Série em andamento", "Volume 2 de 3", "Faltam 6 h")
+build(Series, "half", pick) has("faltam 6 h")
+language = "es" build(Series, "wide", pick) has("Serie en curso", "Volumen 2 de 3", "Quedan 6 h")
+language = "en"
+for n = 2, 14 do      -- any number of volumes, at any of them: the one that is being read always shows
+    for at = 1, n do
+        local p = series(n, at)
+        for _i, size in ipairs({ "half", "wide", "low", "tall", "lying", "small" }) do
+            build(Series, size, p)
+            assert((" " .. covers() .. " "):find(" v" .. at .. " ", 1, true), size .. ": " .. at .. " of " .. n .. " is not in " .. covers())
+        end
+    end
+end
+build(Series, "half", series(3, 2)) has("Volume 2 of 3", "1 of 3 read") hasnt("left")      -- it cannot be told how long it takes
+build(Series, "half", series(3, 2, { next = true, left = 7200 })) has("Volume 2 of 3", "2 h left")      -- between two volumes
+build(Series, "half", series(3, 2, { index = function(i) return i + 0.5 end })) has("Volume 2.5")      -- volumes that are not here
+hasnt(" of 3|")
+pick = series(4, 2, { name = "The Chronicles of the Slayer of Kings and Other Stories of the Four Corners of Civilization", left = 360000 })
+everywhere(function(size) build(Series, size, pick) end)
+assert(Series.pick({}) == nil, "with no series there is no card")
+
+-- ── In one line ──
+for _i, lang in ipairs({ "en", "pt_BR", "es" }) do
+    language = lang
+    month(1800, 1200) assert(Month.line():getSize().w < U(240))
+    streak(8, 38) assert(Streak.line():getSize().w < U(240))
+    seen = {} assert(Series.line(pick, U(58), U(300)):getSize().w <= U(300) + 1)
+end
+print("ok")

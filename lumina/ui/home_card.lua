@@ -1,6 +1,6 @@
 -- lumina/ui/home_card.lua — Lumina
--- What the new drawings of the cards at the top of Home share (home_fresh.lua, home_finish.lua, home_year.lua and
--- home_next.lua): one order for all of them, so two cards side by side are level.
+-- What the new drawings of the cards at the top of Home share (home_fresh.lua, home_finish.lua, home_year.lua,
+-- home_next.lua, home_series.lua, home_month.lua and home_streak.lua): one order for all of them, so two cards side by side are level.
 --
 --   what it is about           a detail
 --        the thing that matters
@@ -16,6 +16,7 @@
 --   p:part(x, w)                      the same page from x on, with a head and a foot of its own
 --   p:done()                          the widget
 --   Card.wide(o)                      is it so wide that things go side by side?
+--   Card.broad(o)                     and with a lot to say on both sides? (Not a pair of them on a screen lying down)
 --   Card.quiet(text, size, max_w), Card.strong(text, size, max_w), Card.serif(text, size, max_w)
 --   Card.title(text, sizes, w, h, air)    the title of a book in the first of `sizes` that fits; cut when none does
 --   Card.book(o)                      a card about a book: see there
@@ -59,6 +60,8 @@ function Card.serif(text, size, max_w)
 end
 
 function Card.wide(o) return o.w >= 2 * o.h or o.w >= U(420) end
+
+function Card.broad(o) return o.w >= U(420) or o.w >= 2 * o.h and o.h < U(130) end
 
 local function lineHeight()
     local t = Card.quiet("Ag")

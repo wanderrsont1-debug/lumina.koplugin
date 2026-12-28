@@ -3904,3 +3904,51 @@ msgstr "Volver"
 
 msgid "Beta of Lumina: %s"
 msgstr "Beta de Lumina: %s"
+
+msgid "Series being read"
+msgstr "Serie en curso"
+
+msgid "Streak and records"
+msgstr "Racha y récords"
+
+msgid "Volume %s"
+msgstr "Volumen %s"
+
+msgid "Volume %s of %d"
+msgstr "Volumen %s de %d"
+
+msgid "this month"
+msgstr "este mes"
+
+msgid "All of %s: %s"
+msgstr "Todo %s: %s"
+
+msgid "compared with %s"
+msgstr "que el %s"
+
+msgid "Days in a row"
+msgstr "Días seguidos de lectura"
+
+msgid "in a row"
+msgstr "seguidos"
+
+msgid "%d day to your record"
+msgstr "Falta %d día para el récord"
+
+msgid "%d days to your record"
+msgstr "Faltan %d días para el récord"
+
+msgid "Read today to start again"
+msgstr "Lee hoy para volver a empezar"
+
+msgid "It is your longest streak"
+msgstr "Es tu racha más larga"
+
+msgid "As long as your record"
+msgstr "Igual que tu récord"
+
+msgid "Most in one day"
+msgstr "Día con más lectura"
+
+msgid "Most in one month"
+msgstr "Mes con más lectura"

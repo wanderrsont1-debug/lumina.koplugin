@@ -20,6 +20,12 @@
 --                                  -> list, how many are in the queue. list: { file, place, why, volume, seconds }, first
 --                                  the reader's (with place: 1, 2...), then suggestions (without it) up to `room`. timed:
 --                                  only the first so many get their seconds (a book may have to be measured for it)
+--   HomePicks.running(lib)         -> { name, volumes, at, read, book, percent }, the series that is being read (the last one
+--                                  opened), or nil. at: where in volumes the book is that is being read or, between two
+--                                  volumes, the one that comes next (percent is nil then); read: how many were finished.
+--                                  A series with only one volume here is not told: there is nothing to show of it
+--   HomePicks.toRead(lib, run, room)   the seconds that are left of that series, or nil when it cannot be told for every
+--                                  volume. room: the seconds that measuring them may take
 --   HomePicks.time(lib, books)     sets b.seconds in these: about how long each takes (see reading_time.lua), or nil
 --
 -- The books are entries of the library (see data/mybooks.lua).
@@ -128,6 +134,44 @@ function HomePicks.volumes(lib)
         return a.key < b.key
     end)
     return out, reading
+end
+
+function HomePicks.running(lib)
+    local best
+    for _i, s in ipairs(lib.series) do
+        local at, opened, read, last = nil, -1, 0, 0
+        for i, b in ipairs(s.volumes) do
+            if b.status == "finished" then
+                read, last = read + 1, i
+            elseif b.status == "reading" and (lib.opened[b.file] or 0) >= opened then
+                at, opened = i, lib.opened[b.file] or 0
+            end
+        end
+        local now = at ~= nil
+        -- (between two volumes: the one after the last that was read. One that is on hold stops the series)
+        if not at and last > 0 and s.volumes[last + 1] and s.volumes[last + 1].status == "unread" then at, opened = last + 1, s.opened end
+        if at and #s.volumes > 1 and (not best or now and not best.now or now == best.now and opened > best.opened) then
+            best = { name = s.name, volumes = s.volumes, at = at, read = read, book = s.volumes[at], now = now, opened = opened }
+        end
+    end
+    if best and best.now then best.percent = math.max(0, math.min(1, tonumber(best.book.percent) or 0)) end
+    return best
+end
+
+function HomePicks.toRead(lib, run, room)
+    local left, total = {}, 0
+    for _i, b in ipairs(run.volumes) do
+        if b.status ~= "finished" then left[#left + 1] = b end
+    end
+    ReadingTime.fill(left, lib.books, room)
+    for _i, b in ipairs(left) do
+        if not b.seconds then return nil end
+        local part = b.status ~= "unread" and math.max(0, math.min(1, tonumber(b.percent) or 0)) or 0
+        -- (of the one that is being read, what its own statistics say: the card of the current book has the same number)
+        local own = b == run.book and run.now and require("lumina.data.current_book").secondsLeft(b.file, part, b.pages)
+        total = total + (own or b.seconds * (1 - part))
+    end
+    return total
 end
 
 -- The books that can be begun, by why (see the top): nexts and later as the series come, the last one opened first;

@@ -23,7 +23,8 @@ quando você pede.
 | <img src="docs/telas/inicio-lista.png" width="240" alt="Início com a previsão de término do livro, a semana de leitura e os recentes em lista"> | <img src="docs/telas/inicio-trecho.png" width="240" alt="Início com um trecho destacado, o calendário do mês e os livros por autor"> | <img src="docs/telas/noite.png" width="240" alt="Início no modo noturno"> |
 
 - **Cartões no topo, à sua escolha:** livro atual, meta diária, trecho do dia, sua semana, calendário de
-  leitura, relógio, fim do livro, livros do ano e a próxima leitura. Um por vez, dois lado a lado ou numa linha só.
+  leitura, relógio, fim do livro, livros do ano, a próxima leitura, a série em andamento, este mês e a sua sequência
+  com os recordes. Um por vez, dois lado a lado ou numa linha só.
 - **Quando você termina o livro:** a data prevista, calculada pelo seu ritmo.
 - **Abas para o que você usa:** recentes, biblioteca, séries, autores, coleções, favoritos, para ler, gêneros e
   as suas ações. Você liga, desliga e muda a ordem.

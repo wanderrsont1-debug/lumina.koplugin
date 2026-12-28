@@ -93,10 +93,11 @@ local HOME_TOP_LABELS = {
     current = _("Current book"), goal = _("Daily goal"), quote = _("Highlight of the day"),
     week = _("Your week"), calendar = _("Reading calendar"), clock = _("Clock"),
     finish = _("End of the book"), year = _("Books of the year"), next = _("Read next"),
+    series = _("Series being read"), month = _("This month"), streak = _("Streak and records"),
 }
 local HOME_TOP_ICONS = {
     current = "book-open-text", goal = "target", quote = "quote", week = "stats", calendar = "calendar-days", clock = "clock",
-    finish = "flag", year = "trophy", next = "list-ordered",
+    finish = "flag", year = "trophy", next = "list-ordered", series = "library-big", month = "chart-line", streak = "flame",
 }
 -- The choices of how the top of Home and the two bars look: { setting, what it is called, its explanation, { id, name, under it } }
 -- (card: their drawings are a card, not a whole Home)

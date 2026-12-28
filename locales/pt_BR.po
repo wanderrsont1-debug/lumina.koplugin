@@ -3909,3 +3909,51 @@ msgstr "Voltar"
 
 msgid "Beta of Lumina: %s"
 msgstr "Beta do Lumina: %s"
+
+msgid "Series being read"
+msgstr "Série em andamento"
+
+msgid "Streak and records"
+msgstr "Sequência e recordes"
+
+msgid "Volume %s"
+msgstr "Volume %s"
+
+msgid "Volume %s of %d"
+msgstr "Volume %s de %d"
+
+msgid "this month"
+msgstr "neste mês"
+
+msgid "All of %s: %s"
+msgstr "%s inteiro: %s"
+
+msgid "compared with %s"
+msgstr "do que em %s"
+
+msgid "Days in a row"
+msgstr "Dias seguidos de leitura"
+
+msgid "in a row"
+msgstr "seguidos"
+
+msgid "%d day to your record"
+msgstr "Falta %d dia para o recorde"
+
+msgid "%d days to your record"
+msgstr "Faltam %d dias para o recorde"
+
+msgid "Read today to start again"
+msgstr "Leia hoje para recomeçar"
+
+msgid "It is your longest streak"
+msgstr "É a sua maior sequência"
+
+msgid "As long as your record"
+msgstr "Igual ao seu recorde"
+
+msgid "Most in one day"
+msgstr "Dia com mais leitura"
+
+msgid "Most in one month"
+msgstr "Mês com mais leitura"

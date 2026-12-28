@@ -56,7 +56,7 @@ Cada arquivo começa com um comentário que diz o que ele faz e como é usado. L
 | O quê | Arquivos em `lumina/ui/` | Dados em `lumina/data/` |
 |---|---|---|
 | Início e suas abas | `home`, `library_shelf` (a estante), `home_pages`, `home_books`, `home_folders`, `recent_parts` | `home`, `home_picks`, `queue`, `folders` |
-| Cartões do topo, estilo Novo | `home_fresh`, `home_finish`, `home_next`, `home_year`, `home_quote`; peças comuns em `home_card`, `home_kit`, `charts`, `smooth`, `canvas` | `current_book`, `book_end`, `reading_time`, `daily_highlight` |
+| Cartões do topo, estilo Novo | `home_fresh`, `home_finish`, `home_next`, `home_year`, `home_quote`, `home_series`, `home_month`, `home_streak`; peças comuns em `home_card`, `home_kit`, `charts`, `smooth`, `canvas` | `current_book`, `book_end`, `reading_time`, `daily_highlight`, `home_picks` (a série em andamento), `month_run` (o mês, dia a dia) |
 | Cartões do topo, estilo Clássico | `home_current`, `home_book`, `home_goal`, `home_week`, `home_calendar`, `home_clock`, `home_strip` | `stats`, `literary` |
 | Biblioteca | `mybooks`, `mybooks_collections`, `mybooks_files`, `folder_index`, `group_page`, `group_card` | `mybooks`, `library`, `library_views` (a visão de cada aba), `group_order` (a ordem e o filtro das pastas), `tabs`, `genres`, `genre_icons`, `alphabet` |
 | As linhas das listas, as mesmas no Início e na Biblioteca | `usual_row` (formato Normal), `book_row` (densa e espaçosa), `volume_title` (o título cortado antes do número) | `reading_time` |
@@ -167,6 +167,10 @@ que der.
 - **Calendário:** os números dos dias aparecem sempre, não só os círculos.
 - **Fim do livro:** o mini gráfico fica, de uma borda à outra do cartão.
 - O estilo Clássico continua existindo ao lado do Novo.
+- **Cartão novo no topo:** desligado de fábrica e no fim da lista (`HOME_TOP_ORDER`). `tests/home_top_test.lua` recusa um sem nome, ícone
+  próprio, ou sem `build`, `line` e `signature`. O que sai da biblioteca inteira (`PICKED`, em `home.lua`: A seguir e Série em andamento) é
+  lido uma vez só, para os dois. Sem dado, o cartão diz isso ou sai da tela: nunca um número inventado. Este mês só compara quando há
+  leitura nos dois meses; Sequência não conta livros lidos, porque isso percorre a biblioteca.
 - **Estatísticas:** toda aba segue a mesma ordem (resumo, desenho, livros), com os mesmos quatro números no resumo e sem caixa
   dentro de caixa. O Total não tem gráfico de horas nem de dias da semana: tem os recordes.
 - **Pastas** (autor, série, coleção, gênero, pasta de arquivos): tocar abre, segurar mostra o menu, igual no Início e na

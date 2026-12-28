@@ -85,7 +85,12 @@ local TOP_CARDS = {
     goal = "lumina.ui.home_goal", week = "lumina.ui.home_week",
     calendar = "lumina.ui.home_calendar", quote = "lumina.ui.home_quote",
     finish = "lumina.ui.home_finish", year = "lumina.ui.home_year", next = "lumina.ui.home_next",
+    series = "lumina.ui.home_series", month = "lumina.ui.home_month", streak = "lumina.ui.home_streak",
 }
+
+-- The ones about books that are looked for in the whole library. Each has pick(lib), what it shows; with nothing, the view
+-- is left out.
+local PICKED = { next = true, series = true }
 
 -- The highlight of the day, or nil when there is none to show.
 local function dailyHighlight()
@@ -102,8 +107,8 @@ function LuminaHome:activeTopModes()
         local has = true
         if id == "current" or id == "finish" then
             has = current and current.file
-        elseif id == "next" then
-            has = self:nextPick()
+        elseif PICKED[id] then
+            has = self:picked(id)
         elseif id == "quote" then
             has = dailyHighlight()
         end
@@ -112,18 +117,33 @@ function LuminaHome:activeTopModes()
         end
     end
     if #modes == 0 then modes[1] = "goal" end   -- no book opened yet: the one that needs none
+    if self.picks then self.picks.lib = nil end   -- (the whole library: nothing else is asked of it now)
     return modes
 end
 
--- The book of the "Read next" card, or nil: worked out once (it reads the library), and again when a book or the queue
--- changes.
-function LuminaHome:nextPick()
-    local memo, revision = self.next_memo, Queue.revision()
+-- What one of PICKED shows (a book to read next, a series), or nil: worked out once, and again when a book or the queue
+-- changes. The library is read once for all of them.
+function LuminaHome:picked(id)
+    local memo, revision = self.picks, Queue.revision()
     if not memo or memo.revision ~= revision then
-        memo = { revision = revision, pick = require("lumina.ui.home_next").pick() }
-        self.next_memo = memo
+        memo = { revision = revision }
+        self.picks = memo
     end
-    return memo.pick
+    if memo[id] == nil then
+        local ok, pick = pcall(function()
+            memo.lib = memo.lib or require("lumina.data.home_picks").open()
+            return require(TOP_CARDS[id]).pick(memo.lib)
+        end)
+        if not ok then logger.warn("Lumina: what the", id, "card of Home shows failed:", tostring(pick)) end
+        memo[id] = ok and pick or false
+    end
+    return memo[id] or nil
+end
+
+-- The book that a tap on one of them opens and that holding it is about.
+function LuminaHome:pickedFile(id)
+    local pick = PICKED[id] and self:picked(id)
+    return pick and (pick.file or pick.book.file) or nil
 end
 
 -- What the top of Home is: "none" (turned off), a "pair" of views side by side, a "strip" (one line) or,
@@ -212,7 +232,7 @@ local function bookTitles()
 end
 
 function LuminaHome:loadData()
-    self.next_memo = nil
+    self.picks = nil
     self.data = LuminaHomeData.getHomeData()
     self.read_stamp = self:readStamp()
     self.titles = bookTitles()
@@ -612,7 +632,7 @@ function LuminaHome:build()
             local file = mode == "current" and self.card_file
                 or mode == "quote" and self.top_highlight and self.top_highlight.file
                 or mode == "finish" and current and current.file
-                or mode == "next" and self:nextPick() and self:nextPick().file
+                or self:pickedFile(mode)
             if not file then return end
             local x, w = 0, content_w
             for _i, z in ipairs(zones) do
@@ -649,6 +669,9 @@ function LuminaHome:build()
     }
 end
 
+-- The tab of Statistics that a card opens, when it is not the first one.
+local RANGES = { calendar = "year", month = "month", streak = "all" }
+
 -- A tap at `pos` on one of the views of the top of Home.
 function LuminaHome:topTapped(mode, pos)
     if mode == "current" then
@@ -673,16 +696,16 @@ function LuminaHome:topTapped(mode, pos)
     elseif mode == "finish" then
         local current = self.data.reading and self.data.reading[1]
         if current then self:openCardDetails(current.file) end
-    elseif mode == "next" then
-        local pick = self:nextPick()
-        if pick then LuminaReader.tapOpen(self, pick.file) end
+    elseif PICKED[mode] then
+        local file = self:pickedFile(mode)
+        if file then LuminaReader.tapOpen(self, file) end
     elseif TOP_CARDS[mode] then
         -- the screen of the statistics it is taken from
         UIManager:nextTick(function()
             pcall(function()
                 require("lumina.ui.general_stats").show{
                     goals = mode == "goal" or mode == "year" or nil,
-                    range = mode == "calendar" and "year" or nil,
+                    range = RANGES[mode],
                 }
             end)
         end)
@@ -782,7 +805,10 @@ function LuminaHome:buildStrip(item, modes, L)
         if mode == "current" then o.book = self:currentBook(item) end
         if TOP_CARDS[mode] then self:rememberCard(mode) end
     end
-    o.highlight, o.file, o.pick = self.top_highlight, item and item.file, self.next_memo and self.next_memo.pick
+    o.highlight, o.file = self.top_highlight, item and item.file
+    for _i, mode in ipairs(modes) do
+        if PICKED[mode] then o[mode] = self:picked(mode) end
+    end
     local strip, zones, clock = require("lumina.ui.home_strip").build(o)
     self.card_hits = { whole = true }
     if clock then
@@ -833,7 +859,7 @@ function LuminaHome:buildTopCard(mode, L)
     local current = self.data.reading and self.data.reading[1]
     local ok, card, pending = pcall(Card.build, {
         w = L.w, h = L.h, clear = L.clear, pager_w = L.pager_w, edge = L.edge, highlight = self.top_highlight,
-        file = current and current.file, pick = mode == "next" and self:nextPick() or nil,
+        file = current and current.file, pick = PICKED[mode] and self:picked(mode) or nil,
     })
     if not ok or not card then
         logger.warn("Lumina: the", mode, "card of Home failed:", tostring(card))

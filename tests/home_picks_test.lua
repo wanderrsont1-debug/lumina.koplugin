@@ -137,6 +137,39 @@ byFile("t2").status = "finished"
 local list_now, reading = volumes()
 check("d1>d2", list_now) check(2, reading)      -- the last volume: nothing to show, but a series is being read
 
+-- ── The series that is being read ──
+local left_of = {}
+package.preload["lumina.data.current_book"] = function() return { secondsLeft = function(file) return left_of[file] end } end
+local function running()
+    local at = HomePicks.open()
+    local run = HomePicks.running(at)
+    if not run then return "none" end
+    return ("%s %d/%d read %d%s"):format(run.book.file, run.at, #run.volumes, run.read, run.percent and " at " .. run.percent or ""), HomePicks.toRead(at, run)
+end
+books, hist[1], hist[2], hist[3], hist[4] = {}, nil, nil, nil, nil
+check("none", (running()))                                    -- an empty library
+book("a1", { series = "A", n = 1 }) book("a2", { series = "A", n = 2 }) book("lone", { status = "reading", percent = 0.5 })
+check("none", (running()))                                    -- a series that was not begun, and a book that is of none
+byFile("a1").status, byFile("a1").percent = "reading", 0.25
+check("a1 1/2 read 0 at 0.25", (running())) check(nil, select(2, running()))      -- (nobody knows how long they take)
+byFile("a1").seconds_to_read = 8000 check(nil, select(2, running()))              -- (nor with one of them)
+byFile("a2").seconds_to_read = 3000 check(9000, select(2, running()))             -- what is left of the first, and the second
+left_of.a1 = 5000 check(8000, select(2, running())) left_of.a1 = nil              -- its own statistics know better
+byFile("a1").status, byFile("a1").percent = "finished", 1
+check("a2 2/2 read 1", (running())) check(3000, select(2, running()))             -- between two volumes: the one that comes next
+byFile("a2").status = "onhold" check("none", (running()))                         -- on hold: it is not being read
+byFile("a2").status = "finished" check("none", (running()))                       -- all of it was read
+book("a4", { series = "A", n = 4, time = 1000 }) check("a4 3/3 read 2", (running()))
+book("only", { series = "Only", n = 2, status = "reading", percent = 0.9 }) check("a4 3/3 read 2", (running()))      -- one volume alone is not a series
+book("b1", { series = "B", n = 1, status = "reading", percent = 0.1 }) book("b2", { series = "B", n = 2 })
+check("b1 1/2 read 0 at 0.1", (running()))                    -- one that is open comes before one that waits
+byFile("a4").status, byFile("a4").percent = "reading", 7      -- (a percent that cannot be)
+hist[1], hist[2] = { file = "a4", time = 300 }, { file = "b1", time = 200 } check("a4 3/3 read 2 at 1", (running())) check(0, select(2, running()))
+hist[1].time = 100 check("b1 1/2 read 0 at 0.1", (running()))      -- two of them: the last one opened
+byFile("b2").status, byFile("b2").percent = "reading", nil hist[3] = { file = "b2", time = 900 }
+check("b2 2/2 read 0 at 0", (running()))                      -- and of two volumes at the same time too
+hist[1], hist[2], hist[3] = nil, nil, nil
+
 -- ── The draw ──
 books, rc.coll["to be read"] = {}, {}
 for i = 1, 12 do book(("alone%02d"):format(i)) end
