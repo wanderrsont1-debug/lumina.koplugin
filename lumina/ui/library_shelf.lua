@@ -2150,14 +2150,6 @@ function LibraryShelf:hasGridLooks()
     return self.tab ~= "actions" and not self:showsGroups()
 end
 
--- The book on the card at the top of Home, when there is one and the list may go without it: not inside an author or a folder,
--- where it would seem to be missing, nor in selection mode, where it could not be ticked.
-function LibraryShelf:fileOnTop()
-    if self.drill or self:selecting() or self:inFiles() and self.path and self.path ~= self:rootDir() then return nil end
-    local reading = self.home and self.home.data and self.home.data.reading
-    return reading and reading[1] and LuminaPrefs.homeTopHas("current") and reading[1].file or nil
-end
-
 -- The books in the drawing this chip chose for its grid (see grid_looks.lua), or nil: the usual shelves.
 function LibraryShelf:buildLook(entries, avail)
     local look = LuminaPrefs.gridLook(self:layoutKey())
@@ -2167,14 +2159,12 @@ function LibraryShelf:buildLook(entries, avail)
     local m = GridLooks.measure(look, self.body_w, avail - top,
         { left = self.x, right = Screen:getWidth() - self.x - self.body_w, cols = cols, rows = rows })
     if not m then return nil end
-    -- (the large one would be the same as the one on the card, right above it)
-    local from = look == "feature" and entries[2] and entries[1].kind == "book" and entries[1].data == self:fileOnTop() and 1 or 0
-    self.total_pages = math.max(1, math.ceil((#entries - from) / m.n))
+    self.total_pages = math.max(1, math.ceil(#entries / m.n))
     self.page = math.max(1, math.min(self.page, self.total_pages))
     self.page_items, self.page_kinds = {}, {}
     local progress, selecting, things = LuminaPrefs.progressLook(), self:selecting(), {}
     for i = 1, m.n do
-        local e = entries[from + (self.page - 1) * m.n + i]
+        local e = entries[(self.page - 1) * m.n + i]
         if not e then break end
         self.page_items[i], self.page_kinds[i] = e.data, e.kind == "card" and "cards" or "books"
         if e.kind == "card" then
@@ -2183,9 +2173,9 @@ function LibraryShelf:buildLook(entries, avail)
             local icon, read = cardIcon(e.data, self.tab), cardProgress(e.data, self.tab)
             local function case(w, h) return CaseCard.build({ name = name, members = caseMembers(files) }, w, h) end
             things[i] = {
-                tile = function(w, h, above)
+                tile = function(w, h)
                     local card = e.data.case and case(w, h) or GroupCard.build(name, #files, files, w, h,
-                        { icon = icon, mark = GroupCard.mark(self.tab, e.data.name), above = above, progress = read })
+                        { icon = icon, mark = GroupCard.mark(self.tab, e.data.name), progress = read })
                     return pinned and PinMark.over(card, card.pic_w or w) or card
                 end,
                 group = { name = name, count = #files, files = files, titles = {}, icon = icon, progress = read, pinned = pinned,
@@ -2197,11 +2187,10 @@ function LibraryShelf:buildLook(entries, avail)
             things[i] = {
                 file = e.data, title = meta.title, author = meta.authors[1], pct = pct, done = done, onhold = onhold,
                 next = self:isNext(e.data), mark = selecting and self:selectIcon(Clipboard.isSelected(e.data)) or nil,
-                name = function(w) return self:coverName(e.data, w) end,
             }
         end
     end
-    local page, places = GridLooks.draw(m, self.body_w, avail - top, things, U(24), self.home)
+    local page, places = GridLooks.draw(m, self.body_w, avail - top, things, U(24))
     self.item_rects = places
     for _i, p in ipairs(places) do p.y = p.y + top end
     return VerticalGroup:new{ align = "left", VerticalSpan:new{ width = top }, page }
@@ -2819,7 +2808,6 @@ function LibraryShelf:rebuild()
     if self:onHomePage() and (self:homePage() ~= "folders" or self:hasFolders()) then self:showWhole() end
     self:syncView()
     self.needs_tap_registration = true
-    if self.home then self.home.large_cover = nil end     -- (see Large, in grid_looks.lua)
 
     local t_items = LuminaPerf.start()
     local kind, items = self:computeItems()

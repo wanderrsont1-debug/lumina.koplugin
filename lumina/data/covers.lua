@@ -10,13 +10,9 @@
 -- Dropped entries are not freed by hand: a widget on screen may still draw
 -- them, and Blitbuffer frees its memory itself once nothing refers to it.
 --
--- The cover browser keeps its covers as big as those of a shelf. For a slot that is much larger (isSmall), sharpen reads the
--- picture from the book itself; it is saved like the others, so that is done once for each book.
---
 -- Disk cache (cover_disk.lua): every scaled cover is also saved, so after a
 -- restart a cover is a file read instead of a decompress and scale.
 
-local Blitbuffer      = require("ffi/blitbuffer")
 local Device          = require("device")
 local Event           = require("ui/event")
 local UIManager       = require("ui/uimanager")
@@ -38,7 +34,6 @@ local cache_bytes = 0
 local use_counter = 0
 local last_fingerprint = nil
 local last_check = 0
-local from_book = {}   -- [file] = true: its own picture was read, or could not be, in this session (see LuminaCovers.sharpen)
 local versions = {}    -- [file] = how many times its cover may have changed (see LuminaCovers.version)
 
 local function bim()
@@ -156,12 +151,6 @@ function LuminaCovers.get(file, w, h)
     local src = bi.cover_bb
     local sw, sh = src:getWidth(), src:getHeight()
     local scale = fitScale(sw, sh, w, h)
-    -- (one that sharpen made is better than this one, also where it is still small)
-    local better = entry and entry.bb or saved
-    if better and better:getWidth() > sw then
-        store(file, better, false)
-        return better
-    end
     if scale >= 1 then
         store(file, src, true)
         LuminaCoverDisk.save(file, mtime, src, true)
@@ -174,44 +163,6 @@ function LuminaCovers.get(file, w, h)
     store(file, bb, bb == src)
     LuminaCoverDisk.save(file, mtime, bb, bb == src)
     return bb
-end
-
--- Is the cover of `file` stretched so much in w x h that it looks blurred, and may the book have a better one?
-local BLURRED = 1.2
-function LuminaCovers.isSmall(file, w, h)
-    if from_book[file] then return false end
-    local bb = LuminaCovers.get(file, w, h)
-    return bb ~= nil and fitScale(bb:getWidth(), bb:getHeight(), w, h) > BLURRED
-end
-
--- Reads the picture of the book itself for a slot of w x h. The book is opened for it, so this takes a moment. Returns true
--- when `get` has a better cover now.
-function LuminaCovers.sharpen(file, w, h)
-    from_book[file] = true
-    local ok, bb, whole = pcall(function()
-        local RU = package.loaded["apps/reader/readerui"]
-        local open = RU and RU.instance and RU.instance.document or nil
-        local bb = require("apps/filemanager/filemanagerbookinfo"):getCoverImage(open, file)
-        if not bb then return nil end
-        local bw, bh = bb:getWidth(), bb:getHeight()
-        local scale = math.max(w / bw, h / bh)
-        if scale < 1 then
-            bb = require("ui/renderimage"):scaleBlitBuffer(bb, math.ceil(bw * scale), math.ceil(bh * scale), true)
-        end
-        if not Device:hasColorScreen() and bb:getType() ~= Blitbuffer.TYPE_BB8 then
-            local grey = Blitbuffer.new(bb:getWidth(), bb:getHeight(), Blitbuffer.TYPE_BB8)
-            grey:blitFrom(bb, 0, 0, 0, 0, bb:getWidth(), bb:getHeight())
-            bb:free()
-            bb = grey
-        end
-        return bb, scale >= 1
-    end)
-    if not (ok and bb) then return false end
-    local had = cache[file]
-    if had and had.bb:getWidth() >= bb:getWidth() then return false end
-    store(file, bb, whole)
-    LuminaCoverDisk.save(file, lfs.attributes(file, "modification") or 0, bb, whole)
-    return true
 end
 
 -- Size of the cover fitted inside w x h keeping its shape, or nil, nil when
@@ -309,7 +260,7 @@ function LuminaCovers.forget(file)
     if type(entry) == "table" and entry.bytes then cache_bytes = cache_bytes - entry.bytes end
     cache[file] = nil
     versions[file] = (versions[file] or 0) + 1
-    requested[file], from_book[file] = nil, nil
+    requested[file] = nil
     LuminaCoverDisk.remove(file)
 end
 

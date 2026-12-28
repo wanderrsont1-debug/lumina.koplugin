@@ -1159,8 +1159,8 @@ msgstr "Columnas × filas. Con menos portadas, son más grandes. Esta opción es
 msgid "Columns × rows. Fewer covers are bigger. This choice is for the screen held upright."
 msgstr "Columnas × filas. Con menos portadas, son más grandes. Esta opción es para la pantalla en vertical."
 
-msgid "Wall and Featured come close to it. Cards have their own size."
-msgstr "Mural y Destacado se acercan a esto. Las Fichas tienen su propio tamaño."
+msgid "Wall comes close to it. Cards have their own size."
+msgstr "El Mural se acerca a esto. Las Fichas tienen su propio tamaño."
 
 msgid "Next in the series: %s"
 msgstr "Siguiente de la serie: %s"
@@ -2863,9 +2863,6 @@ msgstr "Espaciosa"
 
 msgid "Wall"
 msgstr "Mural"
-
-msgid "Featured"
-msgstr "Destacado"
 
 msgid "Cards"
 msgstr "Fichas"

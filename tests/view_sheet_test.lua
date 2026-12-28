@@ -59,7 +59,7 @@ applies = false check("grid list sort filter all", ids("main")) applies = true
 local drawn = true
 local with = home()
 with.layout.grid = { selected = "covers", on_pick = note("drawing"), applies = function() return drawn end }
-check("grid list covers wall feature cards case sort filter all", ids("main")) check(true, row("main", "covers").on)
+check("grid list covers wall cards case sort filter all", ids("main")) check(true, row("main", "covers").on)
 row("main", "wall").run() check("drawing wall nil", last()) check(true, row("main", "wall").on)
 drawn = false check("grid list case sort filter all", ids("main")) drawn = true
 row("main", "list").run() check("grid list rows dense roomy sort filter all", ids("main"))

@@ -1111,7 +1111,6 @@ function LuminaMyBooks:build()
         end
     end
 
-    self.large_cover = nil         -- (see Large, in grid_looks.lua)
     local list = self:isGrid() and self:buildGrid() or self:buildList()
     if self:showsIndex() then list = FolderIndex.build(self, list) end
     local body = FrameContainer:new{
@@ -2466,12 +2465,11 @@ function LuminaMyBooks:buildLook(m)
                 file = item.file, title = item.title, author = item.author_list and item.author_list[1] or item.authors,
                 pct = item.status == "reading" and item.percent or nil, done = item.read, onhold = item.status == "onhold",
                 mark = self:selecting() and self:selectIcon(Clipboard.isSelected(item.file)) or nil,
-                name = function(w) return self:coverName(item, w) end,
             }
         else
             local pinned = self:isPinned(item)
-            local function tile(w, h, above)
-                local card = item.case and self:buildCaseTile(item, w, h) or self:buildFolderTile(item, w, h, above)
+            local function tile(w, h)
+                local card = item.case and self:buildCaseTile(item, w, h) or self:buildFolderTile(item, w, h)
                 return pinned and PinMark.over(card, card.pic_w or card:getSize().w) or card
             end
             local info = item.is_dir and self:folderInfo(item.path)
@@ -2483,7 +2481,7 @@ function LuminaMyBooks:buildLook(m)
             } }
         end
     end
-    local page, places = GridLooks.draw(m, L.grid_w, L.grid_h, things, selectSize(), self)
+    local page, places = GridLooks.draw(m, L.grid_w, L.grid_h, things, selectSize())
     self.grid_cards = places
     return VerticalGroup:new{ align = "left", VerticalSpan:new{ width = L.grid_top }, page }
 end
@@ -2620,7 +2618,7 @@ function LuminaMyBooks:gridCellAt(pos)
     if self.grid_cards then
         local x, y = pos.x - L.list_x, pos.y - L.y_list - L.grid_top
         for i, c in ipairs(self.grid_cards) do
-            if x >= c.x and x <= c.x + (c.reach or c.w) and y >= c.y and y <= c.y + c.h then
+            if x >= c.x and x <= c.x + c.w and y >= c.y and y <= c.y + c.h then
                 return self.page_items[i], L.list_x + c.x, L.y_list + L.grid_top + c.y, c.w, c.h
             end
         end

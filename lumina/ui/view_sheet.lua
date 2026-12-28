@@ -3,7 +3,7 @@
 -- new collection:
 --
 --   first page   Grid / List (and Names in the Library); for a list, its format (Normal / Compact / Roomy: see
---                book_row.lua), and for a grid, how its books are drawn (Normal / Wall / Featured / Cards: see
+--                book_row.lua), and for a grid, how its books are drawn (Normal / Wall / Cards: see
 --                grid_looks.lua); then a line for each other thing, with what is chosen now: Sort, Filter...
 --   Sort         one list with every order: the alphabetical ones are in it
 --   Filter       Status, Rating, Type and Language (only the ones there is something to choose in), and "Clear"
@@ -186,8 +186,7 @@ function ViewSheet.show(o)
             local G = L.grid
             if G and L.selected == "grid" and (not G.applies or G.applies()) then
                 add{ small = true, selected = G.selected, pick = function(id) G.selected, applied = id, nil G.on_pick(id) end, choices = {
-                    { id = "covers", label = _("Normal") }, { id = "wall", label = _("Wall") }, { id = "feature", label = _("Featured") },
-                    { id = "cards", label = _("Cards") },
+                    { id = "covers", label = _("Normal") }, { id = "wall", label = _("Wall") }, { id = "cards", label = _("Cards") },
                 } }
             end
             if L.folders then

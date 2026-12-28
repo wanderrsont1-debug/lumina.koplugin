@@ -6,6 +6,7 @@
 --
 --   Migrate.settings()   KOReader's settings file; does its work once
 --   Migrate.home()       the Home tab had something over the folders, and now it has one thing at a time (data/prefs.lua); once
+--   Migrate.grid()       1.1.12 had one more drawing for the grids ("feature"): a tab that kept it goes back to the usual one
 --   Migrate.book(ds)     the settings kept with one book (its sidecar); once per book
 --   Migrate.read(ds, key)   one of those, without writing anything to the book
 
@@ -71,6 +72,19 @@ function Migrate.home()
     saved.home_folders, saved.home_loose = nil, nil
     settings:saveSetting("lumina_settings", saved)
     if page then require("lumina.data.tabs").setHome(page) end
+end
+
+-- (LuminaPrefs.gridLook already takes a word it does not know for the usual grid: this only leaves nothing behind)
+function Migrate.grid()
+    local settings = G_reader_settings
+    local saved = settings and settings:readSetting("lumina_settings")
+    if type(saved) ~= "table" then return end
+    local found = saved.grid_look == "feature"
+    if found then saved.grid_look = nil end
+    for where, look in pairs(type(saved.grid_looks) == "table" and saved.grid_looks or {}) do
+        if look == "feature" then saved.grid_looks[where], found = nil, true end
+    end
+    if found then settings:saveSetting("lumina_settings", saved) end
 end
 
 local BOOK_KEYS = {

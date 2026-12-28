@@ -52,6 +52,31 @@ G_reader_settings = store{}
 Migrate.home()
 assert(G_reader_settings.data.lumina_settings == nil)
 
+-- The drawing of a grid that 1.1.12 had and is gone: its tabs go back to the usual one, and the others keep theirs.
+do
+    local Prefs = require("lumina.data.prefs")
+    local function looks() return G_reader_settings.data.lumina_settings.grid_looks end
+    G_reader_settings = store{ lumina_settings = { cover_rows = 3, grid_look = "feature",
+        grid_looks = { my_books_files = "feature", home = "feature", my_books_books = "wall", recents = "cards" } } }
+    assert(Prefs.gridLook("my_books_files") == "covers" and Prefs.gridLook("tbr") == "covers", "the usual one, also before the cleaning")
+    Migrate.grid()
+    assert(looks().my_books_files == nil and looks().home == nil and G_reader_settings.data.lumina_settings.grid_look == nil, "nothing is left")
+    assert(Prefs.gridLook("my_books_files") == "covers" and Prefs.gridLook("home") == "covers")
+    assert(Prefs.gridLook("my_books_books") == "wall" and Prefs.gridLook("recents") == "cards" and Prefs.get("cover_rows") == 3, "the others stay")
+    local writes, save = 0, G_reader_settings.saveSetting
+    G_reader_settings.saveSetting = function(...) writes = writes + 1 return save(...) end
+    Migrate.grid()
+    assert(writes == 0, "with nothing to clean, nothing is written")
+    for _i, broken in ipairs({ { grid_looks = "broken" }, { grid_looks = {} }, {} }) do
+        G_reader_settings = store{ lumina_settings = broken }
+        Migrate.grid()
+        assert(Prefs.gridLook("home") == "covers")
+    end
+    G_reader_settings = store{}
+    Migrate.grid()
+    assert(G_reader_settings.data.lumina_settings == nil)
+end
+
 local ds = store{ kikome_stable = "metadata", kikome_pages_orig = false, kikome_chapter_left = { pages = 4 } }
 assert(Migrate.read(ds, "chapter_left").pages == 4 and ds.data.lumina_migrated == nil, "read must not write")
 Migrate.book(ds)

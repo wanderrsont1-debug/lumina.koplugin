@@ -59,8 +59,8 @@ local DEFAULTS = {
     group_show         = true,           -- how much of each group of books was read
     list_look          = "rows",         -- the lists of books and of groups: the usual "rows", "dense" (twice as many) or "roomy" (with
                                          -- the synopsis), see ui/book_row.lua. A list can have its own: see listLook
-    grid_look          = "covers",       -- the books in grid view: the usual "covers", a "wall" of them, the first one large ("feature") or
-                                         -- "cards" with the text beside, see ui/grid_looks.lua. Each grid has its own: see gridLook
+    grid_look          = "covers",       -- the books in grid view: the usual "covers", a "wall" of them or "cards" with the text
+                                         -- beside, see ui/grid_looks.lua. Each grid has its own: see gridLook
     state_look         = "tags",         -- in those lists, how a book is: the usual "tags" and bar, "signs" (only icons) or "words"
     night_stripes      = false,          -- the lists of the Library in night mode: every other row on grey, with no lines
     -- The covers everywhere (Settings > Covers). (Without a default here: "cover_outline" and
@@ -118,7 +118,7 @@ local CHOICES = {
     cover_name      = { by_place = true, title = true, author = true, volume = true },
     group_look      = { auto = true, sheets = true, mosaic = true, pile = true, four = true, fan = true, box = true, plain = true },
     list_look       = { rows = true, dense = true, roomy = true },
-    grid_look       = { covers = true, wall = true, feature = true, cards = true },
+    grid_look       = { covers = true, wall = true, cards = true },
     state_look      = { tags = true, signs = true, words = true },
     outline_look    = { thin = true, thick = true },
     corner_look     = { little = true, middle = true, much = true },
