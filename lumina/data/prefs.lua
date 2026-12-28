@@ -48,12 +48,12 @@ local DEFAULTS = {
     clock_place        = "left",         -- the clock of the status bar: at the "left" or in the "center"
     bar_icons          = "each",         -- brightness, Wi-Fi and search: "each" with its icon, or one "button" for the three
     nav_show           = true,           -- the bottom bar; off: its two tabs go to the status bar
-    nav_look           = "icons",        -- the bottom bar: only "icons", with their "names", or a "pill"
+    nav_look           = "named",        -- the bottom bar: a black button with the name of the screen ("named"), only "icons", with their "names", or a "pill"
     -- The books and the groups on Home and in the Library (Settings > Lists and groups):
     cover_look         = "same",         -- covers in grid view: all the "same" size, or "even" (one height, each its own width)
     series_case        = false,          -- in grid view, the volumes of a series together in a case (see data/series_case.lua)
     progress_show      = true,           -- how far each book is, on the covers of the grids
-    progress_look      = "under",        -- where: "under" the cover, along its "foot" or in a round "seal"
+    progress_look      = "foot",         -- where: at the "foot" of the cover, "under" it or in a round "seal"
     cover_name_show    = false,          -- something written under the covers of the grids (see ui/cover_name.lua)
     cover_name         = "by_place",     -- what: the most useful "by_place", the "title", the "author" or the "volume"
     group_look         = "auto",         -- the picture of an author, a series, a genre, a collection or a folder (see
@@ -67,7 +67,7 @@ local DEFAULTS = {
     -- The covers everywhere (Settings > Covers). (Without a default here: "cover_outline" and
     -- "rounded_corners", both on unless they are false.)
     outline_look       = "thin",         -- the outline: "thin" and grey, or "thick"
-    cover_shadow       = false,          -- a light shadow at the right of a cover and under it
+    cover_shadow       = true,           -- a light shadow at the right of a cover and under it
     corner_look        = "middle",       -- the round corners: "little", "middle" or "much"
     -- The folders (Settings > Home and Settings > Library):
     -- The Home chip (Settings > Home > The Home tab shows, see ui/home_pages.lua) shows one thing: the "folders", the next "volumes" of what is
@@ -115,7 +115,7 @@ local CHOICES = {
     series_card     = { volumes = true, next = true },
     clock_place     = { left = true, center = true },
     bar_icons       = { each = true, button = true },
-    nav_look        = { icons = true, names = true, pill = true },
+    nav_look        = { named = true, icons = true, names = true, pill = true },
     cover_look      = { same = true, even = true },
     progress_look   = { under = true, foot = true, seal = true },
     cover_name      = { by_place = true, title = true, author = true, volume = true },

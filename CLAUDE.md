@@ -59,6 +59,7 @@ Cada arquivo começa com um comentário que diz o que ele faz e como é usado. L
 | Cartões do topo, estilo Novo | `home_fresh`, `home_finish`, `home_next`, `home_year`, `home_quote`, `home_series`, `home_month`, `home_streak`; onde cada um fica em cada Formato: `home_slots`; peças comuns em `home_card`, `home_kit`, `charts`, `smooth`, `canvas` | `current_book`, `book_end`, `reading_time`, `daily_highlight`, `home_picks` (a série em andamento), `month_run` (o mês, dia a dia) |
 | Cartões do topo, estilo Clássico | `home_current`, `home_book`, `home_goal`, `home_week`, `home_calendar`, `home_clock`, `home_strip` | `stats`, `literary` |
 | Biblioteca | `mybooks`, `mybooks_collections`, `mybooks_files`, `folder_index`, `group_page`, `group_card` | `mybooks`, `library`, `library_views` (a visão de cada aba), `group_order` (a ordem e o filtro das pastas), `tabs`, `genres`, `genre_icons`, `alphabet` |
+| As abas, as mesmas no Início e na Biblioteca | `tab_pill` | |
 | As linhas das listas, as mesmas no Início, na Biblioteca e na busca | `usual_row` (formato Normal), `book_row` (densa e espaçosa), `volume_title` (o título cortado antes do número) | `reading_time` |
 | Buscar, criar uma coleção e pôr livros numa coleção ou pasta | `collection_editor` | `mybooks` |
 | O que a estante e a Biblioteca dizem quando não têm nada, e a página de quem ainda não tem livros | `empty_page` | `library` (`homeDir`, a pasta dos livros) |
@@ -206,6 +207,13 @@ que der.
 - **Ordenar e filtrar pastas** (autores, séries, coleções, gêneros): as mesmas ordens e situações no Início e na Biblioteca, por
   `GroupOrder.arrange`. A situação é a da pasta (por ler, em andamento, tudo lido); a dos livros só aparece dentro de uma, e cada
   uma fica guardada à parte. As fixadas vêm sempre primeiro, e "Autor desconhecido" e "Sem coleção", por último.
+- **Abas:** um desenho só, `TabPill`, no Início e na Biblioteca. A aberta é uma pílula preta com dois aros; as outras, cinza-escuro, sem traço
+  embaixo. A letra diminui antes de as abas se dividirem em páginas, e trocar de aba não muda o tamanho das outras.
+- **Capas, prateleiras e barra de baixo (1.1.21):** de fábrica, a capa tem sombra e, dentro dela, a barra do progresso ou uma marca redonda (lido, em
+  pausa, próximo), sem número. A prateleira, só no Início, passa um pouco das capas dos dois lados. A barra de baixo mostra a tela aberta num botão
+  preto com o nome. Os outros desenhos do progresso e da barra continuam em Configurações, menos a barra colada no pé da capa, que virou esta. As fileiras são contadas
+  como se a linha do progresso estivesse embaixo das capas: sem ela, a página tem os mesmos livros, um pouco maiores. Quem tinha gravado o que
+  vinha de fábrica passa para o novo uma vez só (`Migrate.look`). A última linha de uma lista do Início não tem traço quando a barra de baixo tem o seu.
 - **Nome embaixo das capas:** desligado de fábrica, e com "Nada" a grade fica igual ponto a ponto. Ligado, as colunas não mudam: a
   capa encolhe e o texto segue pelo vão ao lado dela (`CoverName.room`), onde o toque também vale. O que se escreve sai só de
   `CoverName.of`, igual no Início e na Biblioteca.

@@ -90,8 +90,7 @@ function LuminaWidgets.outlineWidth(opts, w)
     return Screen:scaleBySize(look == "thick" and not (w and w < Screen:scaleBySize(80)) and 2 or 1)
 end
 
--- Its grey: the thick one is black, but not white in night mode (a white frame around every cover is all one sees);
--- the thin one is lighter beside a shadow, which tells the cover from the page already.
+-- Its grey: the thick one is black, but not white in night mode (a white frame around every cover is all one sees).
 -- `kept`: for a picture that is inverted afterwards, to look the same in night mode as by day.
 function LuminaWidgets.outlineColor(kept)
     local night = Screen.night_mode
@@ -99,7 +98,6 @@ function LuminaWidgets.outlineColor(kept)
         if not night then return Blitbuffer.COLOR_BLACK end
         return Blitbuffer.Color8(kept and 0x99 or 0x66)
     end
-    if LuminaPrefs.get("cover_shadow") == true then return Blitbuffer.Color8(night and kept and 0x4B or 0xB4) end
     return Blitbuffer.COLOR_DARK_GRAY
 end
 

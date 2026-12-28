@@ -1,11 +1,11 @@
 -- lumina/ui/cover_badge.lua — Lumina
 -- What is drawn on top of a book cover in grid view, in My Books (Library) and on Home, in its bottom right corner:
--- in selection mode a square; else the round seal of how far the book is, when that is chosen (cover_progress.lua).
--- (How far a book is goes under the cover, see progress_tag.lua, unless Settings say otherwise.)
+-- in selection mode a square; else the round mark of a book that was read, is on hold or is the next of its series, or the seal
+-- of how far it is when that is chosen (cover_progress.lua).
 --
 --   CoverBadge.Overlay:new{ w, h, rect, more, more_size }
 --                              put it over the cover in an OverlapGroup. rect: the cover inside the cell; more: the
---                              square or the seal, more_size px wide; nil: nothing
+--                              square or the mark, more_size px wide; nil: nothing
 --   CoverBadge.inset()         from the edges of a cover to what is drawn on it
 
 local Device         = require("device")

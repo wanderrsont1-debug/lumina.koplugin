@@ -84,13 +84,13 @@ for _i, c in ipairs({
     seen[sig] = true
 end
 
--- The same for the status bar and the bottom bar: as they always were, until something is chosen.
+-- The same for the status bar and the bottom bar.
 saved(nil)
-assert(Prefs.get("nav_show") == true and Prefs.choice("nav_look") == "icons" and Prefs.choice("clock_place") == "left"
-    and Prefs.choice("bar_icons") == "each", "the bars as they always were")
+assert(Prefs.get("nav_show") == true and Prefs.choice("nav_look") == "named" and Prefs.choice("clock_place") == "left"
+    and Prefs.choice("bar_icons") == "each", "the bars, with nothing chosen")
 seen = { [Prefs.barsSignature()] = true }
 for _i, c in ipairs({
-    { "nav_show", false }, { "nav_look", "names" }, { "nav_look", "pill" }, { "clock_place", "center" }, { "bar_icons", "button" },
+    { "nav_show", false }, { "nav_look", "icons" }, { "nav_look", "names" }, { "nav_look", "pill" }, { "clock_place", "center" }, { "bar_icons", "button" },
 }) do
     saved(nil)
     Prefs.set(c[1], c[2])
@@ -101,12 +101,12 @@ end
 
 -- The same for the covers of the shelves, their progress and the cards of the groups.
 saved(nil)
-assert(Prefs.choice("cover_look") == "same" and Prefs.progressLook() == "under" and Prefs.choice("group_look") == "auto"
+assert(Prefs.choice("cover_look") == "same" and Prefs.progressLook() == "foot" and Prefs.choice("group_look") == "auto"
     and Prefs.groupLook() == "sheets" and Prefs.groupLook(true) == "mosaic" and Prefs.choice("list_look") == "rows" and Prefs.get("group_show") == true,
-    "the shelves as they always were")
+    "the shelves, with nothing chosen")
 seen = { [Prefs.shelfSignature()] = true }
 for _i, c in ipairs({
-    { "cover_look", "even" }, { "progress_look", "foot" }, { "progress_look", "seal" },
+    { "cover_look", "even" }, { "progress_look", "under" }, { "progress_look", "seal" },
     { "progress_show", false }, { "cover_name_show", true }, { "group_look", "sheets" }, { "group_look", "mosaic" },
     { "group_look", "pile" }, { "group_look", "four" }, { "group_look", "fan" }, { "group_look", "box" }, { "group_look", "plain" },
     { "list_look", "dense" }, { "list_look", "roomy" }, { "group_show", false }, { "series_case", true },
@@ -162,15 +162,15 @@ assert(Prefs.progressLook() == "off", "not shown, wherever it was")
 saved({ cover_look = "spines" })
 assert(Prefs.choice("cover_look") == "same", "no spines on the shelf any more")
 saved({ cover_look = "real", progress_look = "strip", group_look = 3 })
-assert(Prefs.choice("cover_look") == "same" and Prefs.progressLook() == "under" and Prefs.choice("group_look") == "auto",
+assert(Prefs.choice("cover_look") == "same" and Prefs.progressLook() == "foot" and Prefs.choice("group_look") == "auto",
     "unknown words count as the default")
 
--- The outline, the corners and the shadow: as they always were until something is chosen; the two switches count first.
+-- The outline, the corners and the shadow; the two switches count first.
 saved(nil)
-assert(Prefs.outlineLook() == "thin" and Prefs.cornerLook() == "middle" and Prefs.get("cover_shadow") == false
-    and Prefs.get("night_stripes") == false and Prefs.choice("state_look") == "tags", "the covers and the lists as they always were")
+assert(Prefs.outlineLook() == "thin" and Prefs.cornerLook() == "middle" and Prefs.get("cover_shadow") == true
+    and Prefs.get("night_stripes") == false and Prefs.choice("state_look") == "tags", "the covers and the lists, with nothing chosen")
 seen = { [Prefs.coversSignature()] = true }
-for _i, c in ipairs({ { "outline_look", "thick" }, { "corner_look", "little" }, { "corner_look", "much" }, { "cover_shadow", true },
+for _i, c in ipairs({ { "outline_look", "thick" }, { "corner_look", "little" }, { "corner_look", "much" }, { "cover_shadow", false },
     { "cover_outline", false }, { "rounded_corners", false } }) do
     saved(nil)
     Prefs.set(c[1], c[2])
@@ -213,7 +213,7 @@ for setting, block in source:match("local LOOKS = (%b{})"):gmatch("([%w_]+) = (%
             or drawings:find('bar("' .. id .. '"', 1, true), "no drawing for " .. id)
         ::continue::
     end
-    local count = { top_look = 2, clock_look = 2, clock_place = 2, bar_icons = 2, group_look = 8, cover_look = 2,
+    local count = { top_look = 2, clock_look = 2, clock_place = 2, bar_icons = 2, nav_look = 4, group_look = 8, cover_look = 2,
         home_folders = 4, library_folders = 2, cover_name = 4, outline_look = 2, home_top_layout = 6 }
     assert(n == (count[setting] or 3), setting .. " has all its choices")
 end

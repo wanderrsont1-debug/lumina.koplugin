@@ -53,7 +53,7 @@ local DRAWINGS = {
     same     = { { 4, 10, 92, 80, PANEL }, { 10, 20, 24, 56, MID }, { 38, 20, 24, 56, EDGE }, { 66, 20, 24, 56, MID }, { 8, 77, 84, 5, BLACK } },
     even     = { { 4, 10, 92, 80, PANEL }, { 10, 20, 19, 56, MID }, { 33, 20, 32, 56, EDGE }, { 69, 20, 21, 56, MID }, { 8, 77, 84, 5, BLACK } },
     under    = { { 4, 10, 92, 80, PANEL }, { 38, 17, 24, 52, MID }, { 38, 74, 24, 7, WHITE, true }, { 38, 74, 15, 7, BLACK, true } },
-    foot     = { { 4, 10, 92, 80, PANEL }, { 36, 17, 28, 64, MID }, { 36, 71, 28, 10, WHITE }, { 36, 71, 17, 10, BLACK } },
+    foot     = { { 4, 10, 92, 80, PANEL }, { 36, 17, 28, 64, MID }, { 38, 70, 24, 7, WHITE, true }, { 38, 70, 15, 7, BLACK, true } },
     seal     = { { 4, 10, 92, 80, PANEL }, { 36, 17, 28, 64, MID }, { 47, 53, 16, 24, BLACK, true }, { 49.5, 57, 11, 16, WHITE, true } },
     by_place = { { 4, 10, 92, 80, PANEL }, { 38, 16, 24, 46, MID }, { 38, 67, 24, 6, BLACK }, { 38, 77, 17, 5, MID } },
     title    = { { 4, 10, 92, 80, PANEL }, { 38, 16, 24, 46, MID }, { 38, 67, 24, 6, BLACK }, { 38, 76, 15, 6, BLACK } },
@@ -99,6 +99,7 @@ do
     bar("each", true, { { 11, 24, 18, 9, MID }, { 52, 22, 8, 12, BLACK, true }, { 65, 22, 8, 12, BLACK, true }, { 78, 22, 8, 12, BLACK, true } })
     bar("button", true, { { 11, 24, 18, 9, MID }, { 63, 24, 10, 9, MID } })
     DRAWINGS.button.path = { 79, 24, 83, 31, 87, 24 }
+    bar("named", false, { { 14, 58, 35, 21, BLACK, true }, { 20, 63.5, 7, 10, WHITE }, { 30, 66, 13, 5, WHITE }, { 65, 62, 9, 12, MID } })
     bar("icons", false, { { 26, 60, 9, 12, BLACK }, { 25, 77, 11, 4, BLACK }, { 65, 60, 9, 12, MID } })
     bar("names", false, { { 26, 57, 9, 12, BLACK }, { 20, 75, 21, 5, BLACK }, { 65, 57, 9, 12, MID }, { 59, 75, 21, 5, MID } })
     bar("no_nav_look", false, {})

@@ -182,6 +182,7 @@ local LOOKS = {
     nav_look = {
         title = _("Bottom bar"), icon = "panel-bottom.svg", card = true,
         desc = _("How the bar shows Home and Library."),
+        { "named", _("Black button"), _("The screen you are on in black, with its name") },
         { "icons", _("Only icons"), _("A line marks the screen you are on") },
         { "names", _("Icons with names"), _("Home and Library written under them") },
         { "pill", _("Floating pill"), _("The buttons together in the middle, with the screen you are on in black") },
@@ -196,9 +197,9 @@ local LOOKS = {
     },
     progress_look = {
         title = _("Progress on the covers"), icon = "stats.svg", card = true,
-        desc = _("Under the cover, along its foot, or in a round seal in its corner."),
+        desc = _("At the foot of the cover, under it, or in a round seal in its corner."),
+        { "foot", _("On the cover"), _("A bar at its foot, and a round mark on the ones you read") },
         { "under", _("Under the cover"), _("A bar and the percentage") },
-        { "foot", _("Along the foot of the cover"), _("A bar over the cover") },
         { "seal", _("Round seal"), _("The percentage in the corner") },
         { "off", _("Off"), _("Only the covers") },
     },
@@ -649,7 +650,7 @@ function LuminaSettings:getPageDefinition(page_id)
             lookRow("corner_look"),
             {
                 text = _("Light shadow"), icon = "layers.svg", kind = "toggle",
-                setting = "cover_shadow", default = false,
+                setting = "cover_shadow", default = true,
                 desc = _("A soft shadow at the right of every cover and under it. In night mode it is a faint glow."),
             },
             lookRow("cover_look"),

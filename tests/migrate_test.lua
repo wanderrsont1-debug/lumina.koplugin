@@ -94,6 +94,24 @@ do
     assert(G_reader_settings.data.lumina_settings == nil)
 end
 
+-- 1.1.21 has another look for the covers and the bottom bar: the old one that was saved goes away once, whatever else was chosen
+-- stays, and the old one can be chosen again.
+do
+    local Prefs = require("lumina.data.prefs")
+    G_reader_settings = store{ lumina_settings = { nav_look = "icons", progress_look = "under", cover_shadow = false, cover_rows = 3 } }
+    Migrate.look()
+    assert(Prefs.choice("nav_look") == "named" and Prefs.progressLook() == "foot" and Prefs.get("cover_shadow") == true and Prefs.get("cover_rows") == 3)
+    Prefs.set("nav_look", "icons") Prefs.set("progress_look", "under") Prefs.set("cover_shadow", false)
+    Migrate.look()
+    assert(Prefs.choice("nav_look") == "icons" and Prefs.progressLook() == "under" and Prefs.get("cover_shadow") == false, "what is chosen later stays")
+    G_reader_settings = store{ lumina_settings = { nav_look = "pill", progress_look = "seal", progress_show = false } }
+    Migrate.look()
+    assert(Prefs.choice("nav_look") == "pill" and Prefs.choice("progress_look") == "seal" and Prefs.progressLook() == "off", "another choice stays")
+    G_reader_settings = store{}
+    Migrate.look()
+    assert(G_reader_settings.data.lumina_settings == nil)
+end
+
 local ds = store{ kikome_stable = "metadata", kikome_pages_orig = false, kikome_chapter_left = { pages = 4 } }
 assert(Migrate.read(ds, "chapter_left").pages == 4 and ds.data.lumina_migrated == nil, "read must not write")
 Migrate.book(ds)

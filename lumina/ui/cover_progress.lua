@@ -1,14 +1,14 @@
 -- lumina/ui/cover_progress.lua — Lumina
 -- How far a book is, told on its cover instead of under it (Settings > Covers > Progress on the covers; under it
--- is progress_tag.lua): along the foot of the cover, or in a round seal in its corner.
+-- is progress_tag.lua): in a bar at the foot of the cover, or in a round seal in its corner.
 --
 --              being read           finished          on hold           next of its series
---   foot       a black bar          black, a tick     grey, a pause     white, an arrow
+--   foot       a bar                a round mark in the corner, the same as the seal and a little smaller
 --   seal       a ring and "62%"     black, a tick     white, a pause    white, an arrow
 --
 --   CoverProgress.state(pct, done, onhold, next)   what there is to tell of a book, or nil: { pct, done, onhold, next }
---   CoverProgress.cover(file, w, h, state)         its cover (w x h, corners and all) and, when the seal is the one
---                                                  chosen, the seal: it goes to CoverBadge.Overlay as its `more`
+--   CoverProgress.cover(file, w, h, state)         its cover (w x h, corners and all) and the round mark of its corner, or
+--                                                  nil when it has none: it goes to CoverBadge.Overlay as its `more`
 --   CoverProgress.sealSize()                       (and this as its `more_size`)
 --   CoverProgress.number(n)                        a number in a black circle, for the same place, and its size
 --   CoverProgress.text(state)                      "62%"
@@ -42,48 +42,51 @@ function CoverProgress.text(state)
     return max(1, floor(state.pct * 100 + 0.5)) .. "%"
 end
 
--- ── Along the foot ──
--- Painted over the cover before its corners are cut (see Rounded.wrap), so the bar follows them.
-local Foot = Widget:extend{ child = nil, state = nil }
+-- ── The bar at the foot ──
+-- White with a black line around it, and black as far as the book was read. The thin white edge outside the line tells it from
+-- a dark cover. It keeps clear of the edges of the cover.
+local BAR_H, BAR_SIDE, BAR_FOOT = 7, 7, 6       -- dp
 
-function Foot:getSize() return self.child:getSize() end
+local Bar = Widget:extend{ child = nil, pct = 0 }
 
-function Foot:free()
+function Bar:getSize() return self.child:getSize() end
+
+function Bar:free()
     if self.child.free then self.child:free() end
 end
 
-function Foot:paintTo(bb, x, y)
+function Bar:paintTo(bb, x, y)
     self.child:paintTo(bb, x, y)
-    local size, st, line = self.child:getSize(), self.state, max(1, U(1))
-    local marked = st.done or st.onhold or st.next
-    local h = U(marked and 13 or 9)
-    local top = y + size.h - h
-    bb:paintRect(x, top, size.w, h, st.done and BLACK or st.onhold and Blitbuffer.Color8(0xC8) or WHITE)
-    if not marked then bb:paintRect(x, top, floor(size.w * st.pct), h, BLACK) end
-    if not st.done then bb:paintRect(x, top, size.w, line, BLACK) end
-    Marks.state(bb, x + size.w / 2, top + (h + (st.done and 0 or line)) / 2, U(7), max(2, U(1.6)), st, st.done and 255 or 0)
-    line = LuminaWidgets.outlineWidth(nil, size.w)
-    if line > 0 then      -- the outline of the cover goes round the bar too
-        local dark = LuminaWidgets.outlineColor()
-        bb:paintRect(x, top, line, h, dark)
-        bb:paintRect(x + size.w - line, top, line, h, dark)
-        bb:paintRect(x, y + size.h - line, size.w, line, dark)
+    local size, h, side = self.child:getSize(), U(BAR_H), U(BAR_SIDE)
+    local line = max(1, floor(U(10) / 10))
+    local w = size.w - 2 * side
+    local left, top = x + side, y + size.h - U(BAR_FOOT) - h
+    if w < 2 * h then return end
+    local function box(out, width, color)
+        local tall = h + 2 * out
+        bb:paintRoundedRect(left - out, top - out, width + 2 * out, tall, color, floor(tall / 2))
     end
+    box(line, w, WHITE)
+    box(0, w, BLACK)
+    box(-line, w, WHITE)
+    box(-line, max(h, floor(w * self.pct)), BLACK)
 end
 
--- ── The seal ──
-local SEAL_R = 17       -- dp
+-- ── The round marks ──
+local SEAL_R, MARK_R = 17, 13       -- dp: the seal with the number, and the one that goes with the bar
 
-function CoverProgress.sealSize() return 2 * U(SEAL_R) end
+local function sealRadius() return U(LuminaPrefs.progressLook() == "foot" and MARK_R or SEAL_R) end
+
+function CoverProgress.sealSize() return 2 * sealRadius() end
 
 -- The seal, with nothing (transparent) around the circle.
 local function drawSeal(state)
-    local side, r = CoverProgress.sealSize(), U(SEAL_R)
+    local side, r = CoverProgress.sealSize(), sealRadius()
     local rim = state.done and 255 or 0           -- a thin edge of the other colour, to tell it from the cover
     local flat = Blitbuffer.new(side, side, Blitbuffer.TYPE_BB8)
     flat:paintRect(0, 0, side, side, Blitbuffer.Color8(rim))
     Marks.disc(flat, r, r, r - (state.done and U(1.5) or max(1, U(1))), 255 - rim)
-    if not Marks.state(flat, r, r, U(12), U(2.6), state, rim) then
+    if not Marks.state(flat, r, r, r * 0.7, max(2, r * 0.15), state, rim) then
         local out, inn = r - U(2), r - U(5)
         Marks.disc(flat, r, r, out, 0xD0, inn)
         Marks.arc(flat, r, r, out, inn, state.pct, 0)
@@ -142,8 +145,10 @@ function CoverProgress.number(n) return Number:new{ n = n }, U(NUMBER) end
 function CoverProgress.cover(file, w, h, state)
     local look = state and LuminaPrefs.progressLook()
     local cover = LuminaWidgets.makeCover(file, w, h, { fill = true })
-    if look == "foot" then cover = Foot:new{ child = cover, state = state } end
-    return Rounded.wrap(cover, LuminaWidgets.outlineWidth(nil, w)), look == "seal" and Seal:new{ state = state } or nil
+    local marked = state and (state.done or state.onhold or state.next)
+    if look == "foot" and not marked then cover = Bar:new{ child = cover, pct = state.pct } end
+    return Rounded.wrap(cover, LuminaWidgets.outlineWidth(nil, w)),
+        (look == "seal" or look == "foot" and marked) and Seal:new{ state = state } or nil
 end
 
 return CoverProgress

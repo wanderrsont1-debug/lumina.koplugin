@@ -2620,6 +2620,12 @@ msgstr "Barra de baixo"
 msgid "How the bar shows Home and Library."
 msgstr "Como a barra mostra Início e Biblioteca."
 
+msgid "Black button"
+msgstr "Botão preto"
+
+msgid "The screen you are on in black, with its name"
+msgstr "A tela em que você está, em preto e com o nome"
+
 msgid "Only icons"
 msgstr "Só ícones"
 
@@ -2656,8 +2662,8 @@ msgstr "Mesma altura"
 msgid "Each cover as wide as it really is"
 msgstr "Cada capa com a sua largura"
 
-msgid "Under the cover, along its foot, or in a round seal in its corner."
-msgstr "Embaixo da capa, no pé dela ou em um selo redondo no canto."
+msgid "At the foot of the cover, under it, or in a round seal in its corner."
+msgstr "No pé da capa, embaixo dela ou em um selo redondo no canto."
 
 msgid "Under the cover"
 msgstr "Embaixo da capa"
@@ -2665,11 +2671,11 @@ msgstr "Embaixo da capa"
 msgid "A bar and the percentage"
 msgstr "Uma barra e a porcentagem"
 
-msgid "Along the foot of the cover"
-msgstr "No pé da capa"
+msgid "On the cover"
+msgstr "Na capa"
 
-msgid "A bar over the cover"
-msgstr "Uma barra sobre a capa"
+msgid "A bar at its foot, and a round mark on the ones you read"
+msgstr "Uma barra no pé, e uma marca redonda nos que você leu"
 
 msgid "Round seal"
 msgstr "Selo redondo"

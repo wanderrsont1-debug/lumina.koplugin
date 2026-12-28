@@ -51,8 +51,8 @@ local LuminaPrefs     = require("lumina.data.prefs")
 local LuminaDates     = require("lumina.data.dates")
 local LuminaStats     = require("lumina.data.stats")
 local LuminaTaps      = require("lumina.ui.taps")
-local LuminaFonts     = require("lumina.data.fonts")
 local LuminaWidgets   = require("lumina.ui.widgets")
+local LuminaNav       = require("lumina.ui.nav")
 local OptionSheet     = require("lumina.ui.option_sheet")
 local FolderCard      = require("lumina.ui.folder_card")
 local GridTimeline    = require("lumina.ui.grid_timeline")
@@ -75,6 +75,7 @@ local ProgressTag     = require("lumina.ui.progress_tag")
 local Queue           = require("lumina.data.queue")
 local RecentParts     = require("lumina.ui.recent_parts")
 local Rounded         = require("lumina.ui.rounded")
+local TabPill         = require("lumina.ui.tab_pill")
 local Chips           = require("lumina.data.chips")
 local Folders         = require("lumina.data.folders")
 local HomePages       = require("lumina.ui.home_pages")
@@ -290,16 +291,20 @@ local function memberLess(kind)
 end
 
 -- ── Shelf board ────────────────────────────────────────────────────────────
--- The wooden board under the books: a light top lip and a darker front. It holds nothing:
--- how far each book is goes over it, between the cover and the board (see progress_tag.lua).
+-- The board under the books: a dark line at its back, a light top and a dark front. It goes a little past the covers at both
+-- sides and is painted before them, so they stand on it and their shadow falls on it. When how far each book is goes under
+-- the covers, that is between them and the board (see progress_tag.lua).
 local CHIP_DP, CHIP_PAD_DP = 41, 8   -- the chips, and the space over and under them
-local BOARD_DP = 10       -- the board, as in the statistics
+local BOARD_DP, LOW_BOARD_DP = 12, 10      -- the board, and with the line for the progress over it: the covers keep their size
+local BOARD_OVER_DP = 10  -- how far it goes past the covers, at each side
 local NO_BOARD_DP = 4     -- what is left in its place when the chip draws no boards
 local TAG_DP = 15         -- the line for how far each book is
 local TOP_DP = 7          -- the least air above a row (the three together decide how big the covers are)
 
 -- The height of that line: none when the progress is on the covers, or not shown (Settings > Covers).
 local function tagHeight() return LuminaPrefs.progressLook() == "under" and U(TAG_DP) or 0 end
+
+local function boardHeight() return U(tagHeight() > 0 and LOW_BOARD_DP or BOARD_DP) end
 
 -- What is under the covers of books: the height of what is written there (see cover_name.lua), and of that line. When
 -- the line is not there, the text keeps this little over the board.
@@ -308,20 +313,23 @@ local function underCovers()
     local name_h = CoverName.height()
     return name_h, math.max(tagHeight(), name_h > 0 and U(NAME_AIR_DP) or 0)
 end
-local ShelfBoard = Widget:extend{ width = 0, height = 0 }
 
-local function boardLip(h) return math.max(2, math.floor(h * 0.21)) end
+-- It goes in the page before the row of covers, with no height of its own: `down` is how far under that place it is.
+local ShelfBoard = Widget:extend{ width = 0, height = 0, down = 0 }
 
 function ShelfBoard:getSize()
-    return Geom:new{ w = self.width, h = self.height }
+    return Geom:new{ w = self.width, h = 0 }
 end
 
 function ShelfBoard:paintTo(bb, x, y)
-    self.dimen = Geom:new{ x = x, y = y, w = self.width, h = self.height }
-    if self.hidden then return end   -- Settings > Home > Tabs: this chip has no boards
-    local lip = boardLip(self.height)
-    bb:paintRect(x, y, self.width, lip, Blitbuffer.COLOR_LIGHT_GRAY)
-    bb:paintRect(x, y + lip, self.width, self.height - lip, Blitbuffer.COLOR_GRAY)
+    local over = U(BOARD_OVER_DP)
+    local w, h = self.width + 2 * over, self.height
+    local back, front = math.max(2, math.floor(h * 0.14)), math.floor(h * 0.36)
+    x, y = x - over, y + self.down
+    local night = Screen.night_mode      -- (inverted, the dark front would be the brightest thing of the page)
+    bb:paintRoundedRect(x, y, w, h, Blitbuffer.Color8(night and 0x99 or 0x55), U(3))
+    bb:paintRect(x, y, w, h - front, Blitbuffer.Color8(0xCC))
+    bb:paintRect(x, y, w, back, Blitbuffer.Color8(night and 0xAA or 0x77))
 end
 
 -- A thin line across the width.
@@ -352,29 +360,6 @@ end
 
 -- A small arrow pointing right (the "opens" mark on folder rows), drawn as two
 -- strokes meeting at the right edge.
-
--- A chip: a tab like the ones of the Library, only its name, or in bold with a bar under it
--- when it is the one in use. `pad_l` and `pad_r` are half the room to the next one, so the
--- finger has that too.
-local Chip = Widget:extend{ text = "", selected = false, font_size = 15, height = 0, pad_l = 0, pad_r = 0 }
-
-function Chip:init()
-    self.label = TextWidget:new{ text = self.text, face = LuminaWidgets.face(self.font_size), bold = self.selected }
-    self.text_w = self.label:getSize().w
-    self.width = self.text_w + self.pad_l + self.pad_r
-end
-
-function Chip:getSize() return Geom:new{ w = self.width, h = self.height } end
-
-function Chip:paintTo(bb, x, y)
-    self.dimen = Geom:new{ x = x, y = y, w = self.width, h = self.height }
-    local lh = self.label:getSize().h
-    local ty = y + math.floor((self.height - lh) / 2)
-    self.label:paintTo(bb, x + self.pad_l, ty)
-    if self.selected then bb:paintRect(x + self.pad_l, ty + lh + U(3), self.text_w, U(3), BLACK) end
-end
-
-function Chip:free() if self.label then self.label:free() end end
 
 -- The tile of a custom action (Actions chip): a rounded grey square with the
 -- action's icon in the middle, or, for the "+" that adds one, a white square
@@ -497,7 +482,7 @@ function LibraryShelf:init()
     self.chip_pad   = Screen:scaleBySize(CHIP_PAD_DP)
     self.chip_gap   = Screen:scaleBySize(8)
     self.gap        = Screen:scaleBySize(14)
-    self.board_h    = Screen:scaleBySize(BOARD_DP)
+    self.board_h    = boardHeight()
     self.tag_h      = tagHeight()
     self.name_h     = 0                      -- what is written under the covers (see buildShelves)
     self.top_min    = Screen:scaleBySize(TOP_DP)
@@ -1507,8 +1492,8 @@ end
 
 -- ── Widgets ────────────────────────────────────────────────────────────────
 function LibraryShelf:makeChip(label, selected, onClick, font_size, pad_l, pad_r)
-    local chip = Chip:new{
-        text = label, selected = selected, font_size = font_size or 15, height = self.chip_h, pad_l = pad_l, pad_r = pad_r,
+    local chip = TabPill:new{
+        text = label, selected = selected, size = font_size, height = self.chip_h, pad_l = pad_l, pad_r = pad_r,
     }
     return { widget = chip, width = chip.width, height = self.chip_h, onClick = onClick }
 end
@@ -1558,29 +1543,6 @@ function LibraryShelf:buildAdjustButton()
     return { buttons = buttons, width = total }
 end
 
--- How wide the names of `chips` are together at `size`, with the one that grows the most in bold.
--- (Measured once for each name, size and font.)
-local text_widths = {}
-local function rowTextWidth(chips, size)
-    local font = LuminaFonts.signature()
-    local sum, extra = 0, 0
-    for _i, c in ipairs(chips) do
-        local key = font .. "|" .. size .. "|" .. Screen:scaleBySize(100) .. "|" .. c.label
-        local w = text_widths[key]
-        if not w then
-            w = {}
-            for i, bold in ipairs({ false, true }) do
-                local t = TextWidget:new{ text = c.label, face = LuminaWidgets.face(size), bold = bold }
-                w[i] = t:getSize().w
-                t:free()
-            end
-            text_widths[key] = w
-        end
-        sum, extra = sum + w[1], math.max(extra, w[2] - w[1])
-    end
-    return sum + extra
-end
-
 -- The chips along the top. When they all fit they sit in one row, as before.
 -- When they do not (even at the small size, closer together) they are split in pages: a
 -- chevron right after the last chip of a page goes to the next page of
@@ -1595,7 +1557,7 @@ function LibraryShelf:buildChipBar()
     local right_w = adjust.width
     local avail = self.width - right_w - gap
 
-    -- the chips at one size, `space` apart (the space is part of them: see Chip)
+    -- the chips at one size, `space` apart (the space is part of them: see tab_pill.lua)
     local function build(size, space)
         local all, total = {}, 0
         local half = math.floor(space / 2)
@@ -1625,21 +1587,13 @@ function LibraryShelf:buildChipBar()
         return row, {}
     end
 
-    -- Everything in one row, at the biggest size that fits. It is worked out for the chip that
-    -- grows the most in bold, so opening another one changes neither the size nor the page.
+    -- Everything in one row, at the biggest size that fits.
     gap = 0
+    local labels = {}
+    for i, c in ipairs(self.chips) do labels[i] = c.label end
+    local size, space = TabPill.fit(labels, avail, U(22), U(6))
     local all, total
-    for size = 17, 13, -1 do
-        local least = U(size == 13 and 6 or 11)
-        local space = U(22)
-        if #self.chips > 1 then
-            space = math.min(space, math.floor((avail - rowTextWidth(self.chips, size)) / (#self.chips - 1)))
-        end
-        if space >= least then
-            all, total = build(size, space)
-            break
-        end
-    end
+    if size then all, total = build(size, space) end
     if not all then all, total = build(14, U(14)) end   -- too many for one row
     if total <= avail then
         self.chip_page = 1
@@ -1953,7 +1907,7 @@ end
 function LibraryShelf.measureGrid(width, height, grid)
     local name_h, tag_h = underCovers()
     local shelf = {
-        body_w = width, gap = U(14), top_min = U(TOP_DP), name_h = name_h, tag_h = tag_h, board_h = U(BOARD_DP),
+        body_w = width, gap = U(14), top_min = U(TOP_DP), name_h = name_h, tag_h = tag_h, board_h = boardHeight(),
     }
     if not grid then
         local cols, rows = automaticGrid(width, shelf.gap)
@@ -1985,7 +1939,7 @@ function LibraryShelf.heightFor(width, grid, max_rows)
     if max_rows then rows = math.min(rows, max_rows) end
     local cover_h = math.floor(math.floor((width - gap * (cols - 1)) / cols) * COVER_RATIO)
     local name_h, tag_h = underCovers()
-    return U(CHIP_DP) + 2 * U(CHIP_PAD_DP) + rows * (cover_h + U(TOP_DP) + name_h + tag_h + U(BOARD_DP) + 2)
+    return U(CHIP_DP) + 2 * U(CHIP_PAD_DP) + rows * (cover_h + U(TOP_DP) + name_h + tag_h + boardHeight() + 2)
 end
 
 -- The things to show as one flat list: { kind = "card" | "book", data }.
@@ -2194,7 +2148,7 @@ function LibraryShelf:buildShelves(entries, avail)
     local top_min = self.top_min
     local names_h = entries[1] and entries[1].part and Canvas.headingHeight() or 0
     self.top_min = top_min + names_h
-    self.board_h = U(boards and BOARD_DP or NO_BOARD_DP)
+    self.board_h = boards and boardHeight() or U(NO_BOARD_DP)
     -- What is written under the covers (Settings > Covers). A list of cards has their names on them already.
     self.name_h, self.tag_h = 0, tagHeight()
     for _i, e in ipairs(entries) do
@@ -2288,7 +2242,8 @@ function LibraryShelf:buildShelves(entries, avail)
     if max_rows then
         per, lead = rowAir(avail, max_rows, self.top_min + m.book.h + self.name_h + self.tag_h + self.board_h)
     elseif #page_rows > 0 then
-        per = math.min(math.floor(math.max(0, avail - used) / #page_rows), U(10))
+        -- (and what the line of the progress would take, when it is not there)
+        per = math.min(math.floor(math.max(0, avail - used) / #page_rows), U(10) + math.max(0, U(TAG_DP) - self.tag_h))
     end
 
     -- A page where no book has anything to tell (folders, series, books not started) has no
@@ -2430,6 +2385,9 @@ function LibraryShelf:buildShelves(entries, avail)
             end
         end
         rows_out[#rows_out + 1] = names_h > 0 and partNames(slots, places, self.body_w, top_gap, names_h) or VerticalSpan:new{ width = top_gap }
+        if boards then
+            rows_out[#rows_out + 1] = ShelfBoard:new{ width = self.body_w, height = self.board_h, down = r.cell_h + name_h + tag_h }
+        end
         rows_out[#rows_out + 1] = cells
         if name_h > 0 then
             names.dimen = Geom:new{ w = self.body_w, h = name_h }
@@ -2439,7 +2397,7 @@ function LibraryShelf:buildShelves(entries, avail)
             tags.dimen = Geom:new{ w = self.body_w, h = tag_h }
             rows_out[#rows_out + 1] = OverlapGroup:new(tags)
         end
-        rows_out[#rows_out + 1] = ShelfBoard:new{ width = self.body_w, height = self.board_h, hidden = not boards }
+        rows_out[#rows_out + 1] = VerticalSpan:new{ width = self.board_h }
         y = y + top_gap + r.cell_h + name_h + tag_h + self.board_h
     end
     rows_out.align = "left"
@@ -2765,7 +2723,9 @@ function LibraryShelf:buildList(entries, avail, look, piece, fill)
             out[#out + 1] = VerticalSpan:new{ width = inside and math.max(0, margin - line_h) or margin }
             y_acc = y_acc + row_h
             if lined then
-                out[#out + 1] = Rule:new{ width = body_w, height = line_h }
+                -- (not two lines together: this one is not drawn when the list ends right over the one of the bottom bar)
+                local twice = last and not piece and avail - y_acc < U(24) and LuminaNav.hasLine()
+                out[#out + 1] = Rule:new{ width = body_w, height = line_h, color = twice and WHITE or nil }
                 if not inside then y_acc = y_acc + line_h end
             end
         end

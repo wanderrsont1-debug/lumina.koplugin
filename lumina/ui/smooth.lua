@@ -1,8 +1,8 @@
 -- lumina/ui/smooth.lua — Lumina
 -- Drawings with smooth edges, for the cards at the top of Home: KOReader's own circles have steps.
 --
---   Smooth.picture(w, h, draw)     a widget; draw(ink) is called once, the first time it is painted, and what it drew is
---                                  kept in a picture of its own (on the grey of the cards)
+--   Smooth.picture(w, h, draw, ground)   a widget; draw(ink) is called once, the first time it is painted, and what it drew is
+--                                  kept in a picture of its own. ground: the grey under it, by default the one of the cards
 --   ink:rect(x, y, w, h, grey, r)  a box with round corners
 --   ink:disc(cx, cy, r, grey)      a full circle
 --   ink:line(x1, y1, x2, y2, r, grey)            with round ends, r to each side
@@ -121,7 +121,7 @@ function Ink:columns(x, w, bottom, grey, top)
     end
 end
 
-local Picture = Widget:extend{ width = 0, height = 0, draw = nil }
+local Picture = Widget:extend{ width = 0, height = 0, draw = nil, ground = PANEL }
 
 function Picture:getSize() return Geom:new{ w = self.width, h = self.height } end
 
@@ -130,7 +130,7 @@ function Picture:paintTo(bb, x, y)
     if self.width < 1 or self.height < 1 then return end
     if not self.bb then
         self.bb = Blitbuffer.new(self.width, self.height, Blitbuffer.TYPE_BB8)
-        self.bb:fill(Blitbuffer.Color8(PANEL))
+        self.bb:fill(Blitbuffer.Color8(self.ground))
         self.draw(setmetatable({
             w = self.width, h = self.height, data = ffi.cast("uint8_t *", self.bb.data), stride = tonumber(self.bb.stride),
         }, Ink))
@@ -145,8 +145,8 @@ end
 
 local Smooth = { PANEL = PANEL }
 
-function Smooth.picture(w, h, draw)
-    return Picture:new{ width = max(0, floor(w)), height = max(0, floor(h)), draw = draw }
+function Smooth.picture(w, h, draw, ground)
+    return Picture:new{ width = max(0, floor(w)), height = max(0, floor(h)), draw = draw, ground = ground }
 end
 
 return Smooth

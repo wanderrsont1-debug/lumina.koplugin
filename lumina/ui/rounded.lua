@@ -1,7 +1,7 @@
 -- lumina/ui/rounded.lua — Lumina
 -- Rounded corners and the shadow of the covers. The options live in Settings >
 -- Covers. The corners are rounded by default; off means every cover
--- keeps square corners. The shadow is off by default.
+-- keeps square corners. The shadow is on by default.
 --
 --   Rounded.enabled()             whether the corners are rounded
 --   Rounded.radiusFor(w, h)       how much, for a cover of that size
@@ -11,6 +11,7 @@
 --                                 rounded when the setting is on
 --   Rounded.shade(bb, x, y, w, h, r)   the shadow of a cover that is about to be
 --                                 painted there; nothing when it is off
+--   Rounded.shadow(w, h, foot)    the same as a widget, for a cover that fills the left of a block
 --   Rounded.shadeSize(w, h)       how far it goes out of the cover; 0 when it is off
 --   Rounded.card(bb, picture, x, y, w, h, r, line)   a finished picture (a pile, a case),
 --                                 with its shadow and its corners cut
@@ -307,20 +308,21 @@ function M.finish(bb, x, y, w, h, r, line, snap, fill)
 end
 
 -- ── The shadow ──────────────────────────────────────────────────────────────
--- It is as dark as SHADE beside the cover and gone SPREAD dp away, at the right and under it: the light comes from
--- the top left. It darkens what is there already, so it has to be painted once, before the cover. Its three corners
+-- It is as dark as SHADE beside the cover and gone SPREAD dp away (less on a small cover: PART of its smaller side), at the
+-- right and under it: the light comes from the top left. It darkens what is there already, so it has to be painted once, before the cover. Its three corners
 -- are small pictures, the same for all the covers with that radius; between them there are only lines.
-local SPREAD, SHADE, SHADE_NIGHT = 6, 0.42, 0.26
+local SPREAD, PART, SHADE, SHADE_NIGHT = 10, 0.08, 0.36, 0.24
 local shade_corners = {}
 
 function M.shadeSize(w, h)
     if LuminaPrefs.get("cover_shadow") ~= true then return 0 end
-    return math.max(2, math.min(Screen:scaleBySize(SPREAD), math.floor(math.min(w, h) * 0.06)))
+    return math.max(2, math.min(Screen:scaleBySize(SPREAD), math.floor(math.min(w, h) * PART)))
 end
 
--- How dark it is that far from the cover's edge.
+-- How dark it is that far from the cover's edge: it goes away slowly at both ends, so there is no line where it begins or ends.
 local function fade(away, n, dark)
-    return dark * (1 - math.max(0, math.min(1, away / n))) ^ 1.2
+    local t = math.max(0, math.min(1, away / n))
+    return dark * (1 - t * t * (3 - 2 * t))
 end
 
 -- The corner of a shadow whose arc has its middle at cx, cy.
@@ -351,7 +353,8 @@ local function shadeCorners(r, n, dark)
     return c
 end
 
-function M.shade(bb, x, y, w, h, r)
+-- (`foot`: how round the corner at the left of its foot is, when it is not like the others)
+function M.shade(bb, x, y, w, h, r, foot)
     local n = M.shadeSize(w, h)
     if n == 0 then return end
     r = clampRadius(w, h, r)
@@ -363,14 +366,25 @@ function M.shade(bb, x, y, w, h, r)
         local function corner(pic, px, py) bb:alphablitFrom(pic, px, py, 0, 0, pic:getWidth(), pic:getHeight()) end
         corner(c.tr, x + w - r, y)
         corner(c.br, x + w - r, y + h - r)
-        corner(c.bl, x, y + h - r)
+        local left = foot or r
+        corner(shadeCorners(left, n, dark).bl, x, y + h - left)
         for i = 0, n - 1 do
             local by = fade(i + 0.5, n, dark)
             bb:darkenRect(x + w + i, y + s, 1, h - r - s, by)
-            bb:darkenRect(x + s, y + h + i, w - r - s, 1, by)
+            bb:darkenRect(x + left + n, y + h + i, w - r - left - n, 1, by)
         end
     end)
 end
+
+-- The shadow alone, for a cover that fills the left of a block (its right corners are straight, and the one at the left of its
+-- foot is as round as the block) and is painted right after it.
+local Shadow = Widget:extend{ w = 0, h = 0, foot = 0 }
+
+function Shadow:getSize() return Geom:new{ w = self.w, h = self.h } end
+
+function Shadow:paintTo(bb, x, y) M.shade(bb, x, y, self.w, self.h, 0, self.foot) end
+
+function M.shadow(w, h, foot) return Shadow:new{ w = w, h = h, foot = foot } end
 
 function M.card(bb, picture, x, y, w, h, r, line)
     M.shade(bb, x, y, w, h, r)

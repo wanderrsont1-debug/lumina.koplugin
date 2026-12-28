@@ -1,9 +1,10 @@
 -- lumina/ui/nav.lua — Lumina
 -- Bottom navigation bar shared by the Lumina screens: Home and Library.
 -- Settings is not here; it opens from the button beside the shelf chips.
--- Settings > Bars and fonts > Bottom bar has three looks for it ("nav_look"), all of the same height:
---   icons   a short bar under its icon marks the selected tab, like the one under the tabs of the Library and of
---           Home's shelf
+-- Settings > Bars and fonts > Bottom bar has four looks for it ("nav_look"), all of the same height:
+--   named   the selected tab is a black button with its icon and its name, like the tabs of the Library and of Home's
+--           shelf; the other one is only its icon. A thin line over the bar tells it from the books
+--   icons   a short bar under its icon marks the selected tab
 --   names   the name of each tab under its icon, in bold for the selected one
 --   pill    the tabs together in the middle, inside an outline; the selected one is black
 -- It can also be turned off ("nav_show"): the tabs go to the status bar (see statusIcons in widgets.lua).
@@ -26,10 +27,12 @@ local VerticalGroup   = require("ui/widget/verticalgroup")
 local VerticalSpan    = require("ui/widget/verticalspan")
 local lfs             = require("libs/libkoreader-lfs")
 local LuminaMeta      = require("lumina.meta")
+local LuminaMetrics   = require("lumina.ui.metrics")
 local LuminaPrefs     = require("lumina.data.prefs")
 local LuminaRouter    = require("lumina.ui.router")
 local LuminaTaps      = require("lumina.ui.taps")
 local LuminaWidgets   = require("lumina.ui.widgets")
+local Smooth          = require("lumina.ui.smooth")
 
 local Screen = Device.screen
 local BLACK, WHITE = Blitbuffer.COLOR_BLACK, Blitbuffer.COLOR_WHITE
@@ -71,6 +74,9 @@ function LuminaNav.height()
     return U(shown() and 50 or 8)
 end
 
+-- Is there a line over the bar? (a list that ends right over it leaves its own out)
+function LuminaNav.hasLine() return shown() and LuminaPrefs.choice("nav_look") == "named" end
+
 local PILL_TOP, PILL_H = 1, 43     -- the pill, from the top of the bar
 
 -- Where the page of Home's shelf goes, between the two tabs; nil without the bar.
@@ -82,9 +88,41 @@ function LuminaNav.middleSpot()
     return Geom:new{ x = math.floor(W / 2) - U(80), y = H - nav_h + y, w = U(160), h = h }
 end
 
--- ── The three looks: a widget W wide and as tall as the bar ──
+-- ── The four looks: a widget W wide and as tall as the bar ──
 
 local LOOKS = {}
+
+function LOOKS.named(W, active)
+    local nav_h, tab_w, top, h = LuminaNav.height(), math.floor(W / #TABS), U(8), U(37)
+    local margin, line = LuminaMetrics.statusBar().margin, math.max(1, U(1))
+    local rule = LineWidget:new{ dimen = Geom:new{ w = W - 2 * margin, h = line }, background = Blitbuffer.Color8(0xCC) }
+    rule.overlap_offset = { margin, U(3) }
+    local row = HorizontalGroup:new{}
+    for i, tab in ipairs(TABS) do
+        local content
+        if tab.id == active then
+            local inside = HorizontalGroup:new{
+                align = "center",
+                LuminaWidgets.inverted(tabIcon(tab, true, U(20))),
+                HorizontalSpan:new{ width = U(7) },
+                TextWidget:new{
+                    text = tab.text, face = LuminaWidgets.face(15), bold = true, fgcolor = WHITE, bgcolor = BLACK, max_width = tab_w - U(60),
+                },
+            }
+            local w = math.max(U(120), inside:getSize().w + 2 * U(14))
+            content = OverlapGroup:new{
+                dimen = Geom:new{ w = w, h = h },
+                Smooth.picture(w, h, function(ink) ink:rect(0, 0, w, h, 0x00, h / 2) end, 0xFF),
+                CenterContainer:new{ dimen = Geom:new{ w = w, h = h }, inside },
+            }
+        else
+            content = tabIcon(tab, false, U(25))
+        end
+        row[i] = CenterContainer:new{ dimen = Geom:new{ w = tab_w, h = h }, content }
+    end
+    row.overlap_offset = { 0, top }
+    return OverlapGroup:new{ dimen = Geom:new{ w = W, h = nav_h }, rule, row }
+end
 
 local function iconsOrNames(W, active, names)
     local nav_h, bar_h = LuminaNav.height(), U(3)

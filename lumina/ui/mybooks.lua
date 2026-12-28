@@ -76,6 +76,7 @@ local ProgressTag     = require("lumina.ui.progress_tag")
 local LuminaReader    = require("lumina.ui.reader")
 local LuminaTaps      = require("lumina.ui.taps")
 local LuminaWidgets   = require("lumina.ui.widgets")
+local TabPill         = require("lumina.ui.tab_pill")
 local Rounded         = require("lumina.ui.rounded")
 local BookRow         = require("lumina.ui.book_row")
 local GridTimeline    = require("lumina.ui.grid_timeline")
@@ -331,7 +332,8 @@ function LuminaMyBooks:layoutRows()
     -- much of it was read (see group_progress.lua) and its name.
     L.grid_gap_x  = Screen:scaleBySize(18)
     -- (with the progress on the covers, or not shown, it is only what sets the rows apart)
-    L.grid_tag_h  = Screen:scaleBySize(LuminaPrefs.progressLook() == "under" and 18 or 9)
+    local tag_line = Screen:scaleBySize(18)
+    L.grid_tag_h  = LuminaPrefs.progressLook() == "under" and tag_line or Screen:scaleBySize(9)
     -- Room kept free under the grid, so it does not sit right on the nav bar.
     L.grid_bottom_gap = Screen:scaleBySize(10)
     -- ...and over it (taken from the room under it, see gridLead).
@@ -440,7 +442,18 @@ function LuminaMyBooks:layoutRows()
         return { cover_h = cover_h, cell_h = cell_h, rows = rows, per_page = L.grid_cols * rows, gap = gap }
     end
     -- (what is under a book's cover already sets the rows apart)
-    local function bookSet() return gridSet(L.grid_tag_h, Screen:scaleBySize(5)) end
+    -- The columns and the rows are counted with the line of the progress, there or not, as on Home: without it a page has the
+    -- same books, and its height goes to the covers (`counted`: how tall they are with it) or else between the rows.
+    local function bookSet()
+        local gap = Screen:scaleBySize(5)
+        if chosen_rows or L.grid_tag_h == tag_line then return gridSet(L.grid_tag_h, gap) end
+        local set = gridSet(tag_line, gap)
+        set.counted = set.cover_h
+        set.cover_h = math.min(math.floor(L.grid_cell_w * COVER_RATIO), set.cover_h + tag_line - L.grid_tag_h)
+        set.gap = set.gap + set.cell_h - set.cover_h - L.grid_tag_h
+        set.cell_h = set.cover_h + L.grid_tag_h
+        return set
+    end
     -- (its text is taller than a book's: the covers shrink a little more before a row is lost)
     local function groupSet()
         return gridSet(L.gcount_h + L.gname_h + Screen:scaleBySize(2), Screen:scaleBySize(4), 0.70)
@@ -455,7 +468,7 @@ function LuminaMyBooks:layoutRows()
     local base_gap_x = L.grid_gap_x
     local max_cols = L.grid_cols * 2
     for _pass = 1, chosen_rows and 0 or 3 do
-        local cw = math.floor(L.grid_books.cover_h / COVER_RATIO)
+        local cw = math.floor((L.grid_books.counted or L.grid_books.cover_h) / COVER_RATIO)
         if cw >= L.grid_cell_w * 0.92 then break end
         local cols = math.min(max_cols, (LuminaMetrics.fitRow(L.grid_w, base_gap_x, cw, L.grid_cols)))
         if cols <= L.grid_cols then break end
@@ -546,9 +559,6 @@ local function bands()
         status_h   = bar.h,
         tabs_gap   = Screen:scaleBySize(12),
         tabs_h     = Screen:scaleBySize(40),
-        tab_bar_h  = Screen:scaleBySize(3),   -- black bar under the selected tab
-        tab_rule_h = Screen:scaleBySize(2),   -- light rule under all the tabs
-        tab_gap    = Screen:scaleBySize(26),
         pills_gap  = Screen:scaleBySize(12),
         pills_h    = Screen:scaleBySize(38),
         pill_gap   = Screen:scaleBySize(10),
@@ -1250,70 +1260,27 @@ function LuminaMyBooks:buildGroupHeader()
     }
 end
 
--- The tabs over a light rule that spans the whole screen width. The selected tab is bold with
--- a black bar that sits on the rule. Records each tab's tap rectangle.
+-- The tabs, the same as the ones of Home's shelf (see tab_pill.lua). Records each tab's tap rectangle.
 function LuminaMyBooks:buildTabs()
     local L = self.L
     if self:inGroupView() then return self:buildGroupHeader() end
-    local row = HorizontalGroup:new{}
-    local x = L.margin
+    local row, x = HorizontalGroup:new{}, L.margin
     self.tab_hits = {}
-    local tabs = visibleTabs()
-    -- With many tabs on a narrow screen they would run off the edge: the gap
-    -- between them shrinks first, then the letters.
-    local font_size, tab_gap = 17, L.tab_gap
-    local function widths(size)
-        local total = 0
-        for _i, tab in ipairs(tabs) do
-            local t = TextWidget:new{ text = tab.text, face = LuminaWidgets.face(size), bold = true }
-            total = total + t:getSize().w
-            t:free()
-        end
-        return total
-    end
-    local min_gap = Screen:scaleBySize(10)
-    local text_total = widths(font_size)
-    if #tabs > 1 and text_total + min_gap * (#tabs - 1) > L.content_w then
-        font_size = 15
-        text_total = widths(font_size)
-    end
-    if #tabs > 1 then
-        tab_gap = math.max(min_gap, math.min(L.tab_gap, math.floor((L.content_w - text_total) / (#tabs - 1))))
-    end
+    local tabs, labels = visibleTabs(), {}
+    for i, tab in ipairs(tabs) do labels[i] = tab.text end
+    local size, space = TabPill.fit(labels, L.content_w, Screen:scaleBySize(26), Screen:scaleBySize(4))
+    -- (they are six at most: even in a long language on a narrow screen they fit at the smallest size, or nearly)
+    local half = math.floor((space or Screen:scaleBySize(4)) / 2)
     for i, tab in ipairs(tabs) do
-        local selected = tab.id == self.tab
-        local text = TextWidget:new{ text = tab.text, face = LuminaWidgets.face(font_size), bold = selected }
-        local w = text:getSize().w
-        if i > 1 then row[#row + 1] = HorizontalSpan:new{ width = tab_gap } end
-        row[#row + 1] = VerticalGroup:new{
-            align = "left",
-            CenterContainer:new{
-                dimen = Geom:new{ w = w, h = L.tabs_h - L.tab_bar_h },
-                text,
-            },
-            selected and LineWidget:new{
-                dimen = Geom:new{ w = w, h = L.tab_bar_h },
-                background = Blitbuffer.COLOR_BLACK,
-            } or VerticalSpan:new{ width = L.tab_bar_h },
+        local pill = TabPill:new{
+            text = tab.text, selected = tab.id == self.tab, size = size or TabPill.SMALLEST, height = L.tabs_h,
+            pad_l = i > 1 and half or 0, pad_r = i < #tabs and half or 0,
         }
-        -- Tap area reaches halfway into the gaps on both sides.
-        local half = math.floor(tab_gap / 2)
-        self.tab_hits[i] = Geom:new{ x = x - half, y = L.y_tabs, w = w + 2 * half, h = L.tabs_h }
-        x = x + w + tab_gap
+        row[i] = pill
+        self.tab_hits[i] = Geom:new{ x = x, y = L.y_tabs, w = pill.width, h = L.tabs_h }
+        x = x + pill.width
     end
-    -- The rule runs edge to edge, past the side margins (the screen's body is
-    -- padded by `margin`, so it starts that far to the left), like the divider
-    -- under Kindle's tabs. It goes first so the selected tab's bar paints over it.
-    local rule = LineWidget:new{
-        dimen = Geom:new{ w = L.W, h = L.tab_rule_h },
-        background = Blitbuffer.COLOR_LIGHT_GRAY,
-    }
-    rule.overlap_offset = { -L.margin, L.tabs_h - L.tab_rule_h }
-    return OverlapGroup:new{
-        dimen = Geom:new{ w = L.content_w, h = L.tabs_h },
-        rule,
-        row,
-    }
+    return LeftContainer:new{ dimen = Geom:new{ w = L.content_w, h = L.tabs_h }, row }
 end
 
 -- One rounded gray pill, exactly pills_h tall. `icon` is a widget placed

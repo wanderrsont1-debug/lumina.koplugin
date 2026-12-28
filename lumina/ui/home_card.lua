@@ -34,7 +34,7 @@
 --   s:title(text, sizes, x, y, w, h)  the title of a book in the first of `sizes` that fits; cut at the last one
 --   s:figures(text, size, x, y, max_w)    "3 h 6 min", "42%": the numbers big, what goes with them half as big. -> width
 --   s:bar(x, y, w, part)              how much was read, 0 to 1
---   s:cover(file, w)                  the cover fills the left of the block
+--   s:cover(file, w)                  the cover fills the left of the block, and its shadow falls on the rest of it
 --   s:icon(name, x, y)                before a text of 14 that stands on y. -> how far to its right the text goes
 --   s:put(widget, x, y), s:picture(x, y, w, h, draw), s:done()
 
@@ -168,6 +168,7 @@ function Sheet:bar(x, y, w, part)
 end
 
 function Sheet:cover(file, w)
+    self:put(Rounded.shadow(w, self.h, U(16)), 0, 0)
     self:put(LuminaWidgets.makeCover(file, w, self.h, { fill = true, outline = false }), 0, 0)
     local line = LuminaWidgets.outlineWidth()
     if line > 0 then self:put(Kit.edge(line, self.h), w - line, 0) end

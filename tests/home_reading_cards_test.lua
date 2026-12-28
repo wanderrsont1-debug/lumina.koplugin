@@ -62,7 +62,7 @@ package.preload["ui/widget/widget"] = function() return class end
 package.preload["device"] = function() return { screen = setmetatable({ scaleBySize = function(_, n) return U(n) end }, { __index = function(_, k) return k == "night_mode" and night or nil end }) } end
 package.preload["lumina.ui.widgets"] = function() local function face(n) return n end return { face = face, secondaryFace = face, titleFace = face, subtitleColor = function() return 0x44 end, coverBox = function(_, w, h) return w, h end,
     makeCover = function(file, w, h) assert(file and w > 0 and h > 0, "a cover with no room") return box(w, h, { cover = file }) end, outlineWidth = function() return 2 end } end
-package.preload["lumina.ui.rounded"] = function() return { cover = function(file, w, h) assert(file and w > 0 and h > w, "a cover with no room") return box(w, h, { cover = file }) end } end
+package.preload["lumina.ui.rounded"] = function() return { shadow = function(w, h) return box(w, h) end, cover = function(file, w, h) assert(file and w > 0 and h > w, "a cover with no room") return box(w, h, { cover = file }) end } end
 package.preload["lumina.ui.canvas"] = function() return { of = function(w, h)
     local c = box(w, h, { page = true })
     function c:put(item, x, y)
