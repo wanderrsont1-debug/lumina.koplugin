@@ -6,7 +6,8 @@
 -- in book_row.lua.)
 --
 --   UsualRow.fill(entries, books)   works out what the text of these list entries needs (see data/mybooks.lua). books: a
---                                   function that gives the whole library, for the pace of the reader
+--                                   function that gives the whole library, for the pace of the reader; without it, only what
+--                                   is known already: nothing is measured (while someone is typing)
 --   UsualRow.facts(entry, begun)    { "300 pages", "opened today" }, the ones that are known
 --   UsualRow.build(o)               the widget, o.w x o.h. o: title; author, series, series_index (or nil); facts; state
 --                                   { pct, done, onhold, next } (or nil: not begun); left, the seconds to its end; time, the
@@ -69,7 +70,7 @@ function UsualRow.fill(entries, books)
         -- (the pages of a book that was opened are known: the others have to be measured)
         if e.status == "unread" or not e.pages then fresh[#fresh + 1] = e end
     end
-    ReadingTime.fill(fresh, books, MEASURE)
+    ReadingTime.fill(fresh, books, books and MEASURE or -1)
     return entries
 end
 

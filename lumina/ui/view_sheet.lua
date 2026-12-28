@@ -33,6 +33,8 @@
 --       sort   = { selected = nil, more = true },     -- id or nil; more: also by author, rating and length;
 --                                                     -- groups: the ones of a list of groups (GroupOrder.IDS)
 --       alpha  = { selected = nil, always = true },   -- "az", "za" or nil; always: there is no other order (no "Usual order")
+--       usual  = "added_newest",      -- what the order is when none is chosen, if it is one of the list: it is told by its name,
+--                                     -- and "Usual order" is only for a list with an order of its own (a folder, a series)
 --       on_order = function(sort, alpha) end,         -- one of them, or none
 --       lang   = { list = { "EN", "ES" }, selected = nil, on_pick = function(id) end },
 --       on_clear = function() end,   -- no filter at all, in one go
@@ -115,7 +117,7 @@ local function orderOptions(o)
     local function add(...)
         for _i, id in ipairs({ ... }) do out[#out + 1] = { id = id, label = ViewSheet.orderLabel(id) } end
     end
-    if not (o.alpha and o.alpha.always) then add("usual") end
+    if not (o.usual or o.alpha and o.alpha.always) then add("usual") end
     if o.sort then add("recent", "oldest", "added_newest", "added_oldest") end
     if o.alpha then add("az", "za") end
     if o.sort and o.sort.more then add("author", "rating", "shortest", "longest") end
@@ -157,7 +159,7 @@ end
 function ViewSheet.show(o)
     local L = o.layout
     local orders, filters = orderOptions(o), filtersOf(o)
-    local order = o.sort and o.sort.selected or o.alpha and o.alpha.selected or "usual"
+    local order = o.sort and o.sort.selected or o.alpha and o.alpha.selected or o.usual or "usual"
     local applied      -- in how many tabs the view of this one was put
     local pages = {}
 
@@ -219,7 +221,7 @@ function ViewSheet.show(o)
                 local names = {}
                 for _i, f in ipairs(filters) do names[#names + 1] = labelOf(f.options, f.from.selected) end
                 add{ id = "filter", icon = "adjust", name = _("Filter"), to = "filter",
-                    value = #names > 0 and table.concat(names, ", ") or o.state and _("No filter") or _("All books") }
+                    value = #names > 0 and table.concat(names, ", ") or _("No filter") }
             end
         end
         if L and L.all then add(everywhere()) end
@@ -254,6 +256,7 @@ function ViewSheet.show(o)
                 if order == x.id then return end
                 order = x.id
                 local by_name = x.id == "az" or x.id == "za"
+                if x.id == o.usual then return o.on_order(nil, nil) end      -- (nothing chosen, which is this one)
                 o.on_order(x.id ~= "usual" and not by_name and x.id or nil, by_name and x.id or nil)
             end }
         end

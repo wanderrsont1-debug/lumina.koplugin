@@ -1373,8 +1373,7 @@ function LuminaMyBooks:statusText()
         else
             return nil
         end
-        order = self.group_order == "az" and _("A-Z") or self.group_order == "za" and _("Z-A")
-            or ViewSheet.orderLabel(self.group_order)
+        order = ViewSheet.orderLabel(self.group_order)
     else
         -- (a case is as many books as it holds)
         local books = 0
@@ -1384,7 +1383,7 @@ function LuminaMyBooks:statusText()
         local parts = {}
         local by_volume = self.case ~= nil   -- (always, whatever the order of the list it is in)
         if self.sort and not by_volume then parts[#parts + 1] = ViewSheet.orderLabel(self.sort) end
-        if self.alpha and not by_volume then parts[#parts + 1] = (self.alpha == "za") and _("Z-A") or _("A-Z") end
+        if self.alpha and not by_volume then parts[#parts + 1] = ViewSheet.orderLabel(self.alpha) end
         if self.dates then      -- what is not in any month is said from the first page on
             local todo, none = self.dates.counts.todo, self.dates.counts.none
             order = todo and string.format(_("%d not opened"), todo) or none and string.format(_("%d with no date"), none) or _("By date")
@@ -1396,7 +1395,7 @@ function LuminaMyBooks:statusText()
             local n_folders = #self.index.folders
             order = n_folders == 1 and _("1 folder") or string.format(_("%d folders"), n_folders)
         elseif self.tab == "collections" then
-            order = _("A-Z")                 -- a collection's books are in title order
+            order = ViewSheet.orderLabel("az")      -- a collection's books are in title order
         end                                  -- (a series or an author keeps its own order)
     end
     if order then return count .. "  \u{00B7}  " .. order, order end
@@ -2911,6 +2910,9 @@ function LuminaMyBooks:showViewDialog()
     end
     if self.tab == "books" or self.tab == "files" or self.group then
         o.sort, o.alpha = { selected = self.sort, more = true }, { selected = self.alpha }
+        if not self.case then      -- (which is by volume, always)
+            o.usual = self.tab == "books" and "added_newest" or self.group and self.tab ~= "series" and "az" or nil
+        end
         o.on_order = function(sort, alpha)
             self.alpha = alpha
             self:setChoice("sort", sort)

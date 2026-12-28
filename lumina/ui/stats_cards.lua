@@ -31,6 +31,7 @@ local LuminaPrefs   = require("lumina.data.prefs")
 local LuminaStats   = require("lumina.data.stats")
 local LuminaWidgets = require("lumina.ui.widgets")
 local Smooth        = require("lumina.ui.smooth")
+local VolumeTitle   = require("lumina.ui.volume_title")
 
 local U = Kit.U
 local floor, max, min, ceil = math.floor, math.max, math.min, math.ceil
@@ -314,35 +315,51 @@ local function readText(i)
     return pct and string.format(_("%d%% read"), floor(pct * 100 + 0.5)) or nil
 end
 
--- Rows of books between x and r: cover, title and author; time and how far the book is.
+-- Who wrote it, and the same with the pages that were read.
+local function authorOf(it, about)
+    local author = about and type(about.authors) == "string" and about.authors:gsub("\n", ", ") or it.authors or ""
+    return author, it.pages and (author ~= "" and author .. "  ·  " or "") .. pages(it.pages) or author
+end
+
+-- Rows of books between x and r: cover, title and author; time and how far the book is. They are beside the title, or under the
+-- author in a tall row, where the title has the whole width.
+local TALL = 90
 local function bookRows(b, list, x, r, top, row_h, n)
     local ch = row_h - U(9)
     local cw = floor(ch / 1.5)
+    local tx, tall = x + cw + U(12), row_h >= U(TALL)
     for i = 1, min(n, #list) do
         local it, y = list[i], top + (i - 1) * row_h
         local about = it.file and info(it.file) or nil
         local cover, bw, bh = b.screen:cover(it, cw, ch)
         b:put(cover, x + (cw - bw) / 2, y + (row_h - bh) / 2)
-        local tx = x + cw + U(12)
         local time = Card.strong(duration(it.seconds), 14)
         local far = readText(about)
         local under = far and Card.quiet(far, 13) or nil
-        local title = Card.serif(it.title or "", 15, r - tx - time:getSize().w - U(12))
-        local author = about and type(about.authors) == "string" and about.authors:gsub("\n", ", ") or it.authors or ""
-        local sub = author
-        if it.pages then sub = (author ~= "" and author .. "  ·  " or "") .. pages(it.pages) end
-        local sub_w = r - tx - (under and under:getSize().w or 0) - U(12)
-        local second = Card.quiet(sub, 13)
-        if second:getSize().w > sub_w then
-            second:free()
-            second = Card.quiet(author, 13, sub_w)
+        local author, whole = authorOf(it, about)
+        if tall then
+            local title, second = Card.serif(it.title or "", 16, r - tx), Card.quiet(whole, 13, r - tx)
+            local ty = y + (row_h - height(title) - height(second) - U(5) - height(time)) / 2
+            b:put(title, tx, ty)
+            b:put(second, tx, ty + height(title))
+            ty = ty + height(title) + height(second) + U(5)
+            b:put(time, tx, ty)
+            if under then b:right(under, r, ty + time:getBaseline() - under:getBaseline()) end
+        else
+            local title = Card.serif(it.title or "", 15, r - tx - time:getSize().w - U(12))
+            local sub_w = r - tx - (under and under:getSize().w or 0) - U(12)
+            local second = Card.quiet(whole, 13)
+            if second:getSize().w > sub_w then
+                second:free()
+                second = Card.quiet(author, 13, sub_w)
+            end
+            local th, sh = height(title), height(second)
+            local ty = y + (row_h - th - sh + U(1)) / 2
+            b:put(title, tx, ty)
+            b:right(time, r, ty + title:getBaseline() - time:getBaseline())
+            b:put(second, tx, ty + th - U(1))
+            if under then b:right(under, r, ty + th - U(1)) end
         end
-        local th, sh = height(title), height(second)
-        local ty = y + (row_h - th - sh + U(1)) / 2
-        b:put(title, tx, ty)
-        b:right(time, r, ty + title:getBaseline() - time:getBaseline())
-        b:put(second, tx, ty + th - U(1))
-        if under then b:right(under, r, ty + th - U(1)) end
         if i > 1 then b:line(tx, y, r - tx) end
     end
 end
@@ -370,6 +387,41 @@ local function bookCells(b, list, x, r, top, row_h)
     end
 end
 
+-- A book that is alone in its block is large: the cover beside its text, or over it when the block is taller than wide.
+local function oneBook(b, it, x, r, top, room)
+    local about = it.file and info(it.file) or nil
+    local far, pct = readText(about), about and (about.status == "complete" and 1 or tonumber(about.percent)) or nil
+    local over = room > (r - x) * 0.8
+    local ch = floor(over and min(room * 0.6, U(236)) or room - U(6))
+    local cw = floor(ch / 1.5)
+    local tx, tr = x + cw + U(18), r
+    if over then tx, tr = x + U(12), r - U(12) end
+    local w = tr - tx
+    local title = Card.serif(VolumeTitle.line(it.title or "", LuminaWidgets.titleFace(19), w, true), 19, w)
+    local second, time = Card.quiet(select(2, authorOf(it, about)), 14, w), Card.strong(duration(it.seconds), 15)
+    local bar = pct and U(13) + U(6) or 0      -- (with the air over it)
+    local text_h = height(title) + height(second) + bar + U(5) + height(time)
+    local y = top + (room - (over and ch + U(16) or 0) - text_h) / 2
+    local cover, bw, bh = b.screen:cover(it, cw, ch)
+    if over then
+        b:put(cover, (x + r - bw) / 2, y + (ch - bh) / 2)
+        y = y + ch + U(16)
+    else
+        b:put(cover, x + (cw - bw) / 2, top + (room - bh) / 2)
+    end
+    for _i, line in ipairs({ title, second }) do
+        b:put(line, over and tx + (w - line:getSize().w) / 2 or tx, y)
+        y = y + height(line)
+    end
+    if pct then b:put(Charts.bar(floor(w), U(6), pct), tx, y + U(13)) end
+    y = y + bar + U(5)
+    b:put(time, tx, y)
+    if far then
+        local how = Card.quiet(far, 14)
+        b:right(how, tr, y + time:getBaseline() - how:getBaseline())
+    end
+end
+
 local function listKey(list)
     local key = {}
     for i, it in ipairs(list or {}) do key[i] = tostring(it.title) .. ":" .. tostring(it.seconds) end
@@ -385,11 +437,14 @@ local function booksBlock(screen, w, h, x, y, list, o)
         b:put(t, (w - t:getSize().w) / 2, top + (h - top - U(PAD) - height(t)) / 2)
     else
         local room = h - top - U(8)
-        if #list > 2 and w >= U(420) then
+        if #list == 1 then
+            oneBook(b, list[1], b.l, b.r, top, room)
+        elseif #list > 2 and w >= U(420) then
             bookCells(b, list, b.l, b.r, top, floor(room / 2))
         else
-            local n = max(1, floor(room / U(50)))
-            bookRows(b, list, b.l, b.r, top, min(U(62), floor(room / max(2, min(n, #list)))), n)
+            -- (a few of them share a tall block, as high rows)
+            local n, most = max(1, floor(room / U(50))), #list <= 3 and room > U(240) and U(112) or U(62)
+            bookRows(b, list, b.l, b.r, top, min(most, floor(room / max(2, min(n, #list)))), n)
         end
     end
     b:zone(".list", b.l, top, b.r - b.l, h - top - U(6), listKey(list))
@@ -404,7 +459,11 @@ local function mostBlock(screen, w, h, x, y, list, authors)
     local top = b:head(_("Most read"), nil) + U(5)
     local room = (wide and h or h * 0.56) - top - U(8)
     local row_h = floor(room / 3)
-    bookRows(b, list or {}, b.l, split, top, row_h, 3)
+    if list and #list == 1 then
+        oneBook(b, list[1], b.l, split, top, room)
+    else
+        bookRows(b, list or {}, b.l, split, top, row_h, 3)
+    end
     local ax, ay = wide and split + U(28) or b.l, wide and U(13) or h * 0.56 + U(6)
     if wide then
         b.canvas:box(split + U(14), top + U(4), max(1, U(1)), room - U(8), LINE)
@@ -793,7 +852,7 @@ function TABS.goals(s)
                 caption = _("Daily goal"), icon = "pencil",
                 big = today_s >= goal_s and _("Goal reached") or string.format(_("%s to go"), duration(goal_s - today_s)),
                 note = today_s >= goal_s and over > 0 and "+" .. duration(over * 60) or nil,
-                side = function(size) return Charts.goalRing(size, today_s, goal_s) end,
+                side = function(size) return Charts.dial(size, today_s, goal_s) end,
                 figures = {
                     { Kit.days(streak.current), _("Streak") }, { Kit.days(streak.longest), _("Record") },
                     { of(reached(wk.buckets) or 0, 7), _("In the week") },

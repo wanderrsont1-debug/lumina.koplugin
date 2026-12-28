@@ -5,9 +5,8 @@
 --   Charts.bars(w, h, o)               a bar for each of o.items = { { seconds, label, strong } }, its minutes over it and
 --                                      `label` under it. o.goal: seconds, a dotted line; o.numbers = false: no minutes;
 --                                      o.unit = 3600: hours in their place. Returns the widget, the width of a column and the height of the line (or nil)
---   Charts.goalRing(size, seconds, goal)   how much of the goal of the day was read, with the minutes inside
---   Charts.dial(size, seconds, goal)   the same with a mark for each minute of the goal (more minutes in each when it is over an
---                                      hour), black when it was read: the card of Home
+--   Charts.dial(size, seconds, goal)   how much of the goal of the day was read, with the minutes inside: a mark for each minute of
+--                                      the goal (more minutes in each when it is over an hour), black when it was read
 --   Charts.month(w, h, o)              the days of a month, o.days = { { seconds, future, today } }; o.shift: empty places
 --                                      before the 1st; o.goal; o.sel: the day that was tapped; o.minutes = true: the minutes
 --                                      of each day in place of its number
@@ -81,42 +80,6 @@ function Charts.bars(w, h, o)
         middle(page, d.strong and Card.strong(d.label, 13) or Card.quiet(d.label, 13), cx, base + U(3) + letters / 2)
     end
     return page, col, line and base - room * goal / whole or nil
-end
-
-function Charts.goalRing(size, seconds, goal)
-    local page = Canvas.of(size, size)
-    local thick = max(U(5), floor(size * 0.09))
-    page:put(Smooth.picture(size, size, function(ink)
-        ink:ring(size / 2, size / 2, size / 2 - 1, thick, goal > 0 and min(1, seconds / goal) or 0, Card.BLACK, Card.TRACK)
-    end), 0, 0)
-    local room = size - 2 * thick - U(8)
-    local minutes = floor(seconds / 60 + 0.5)
-    -- (only the number, when the goal under it says it is minutes)
-    local text = goal < 3600 and minutes < 100 and tostring(minutes) or Kit.duration(seconds)
-    local mid = size / 2
-    local big = floor(size / U(1) * 0.3)
-    local sizes = {}
-    for s = big, 12, -2 do sizes[#sizes + 1] = s end
-    if size < U(84) then
-        middle(page, Kit.fit(text, #sizes > 0 and sizes or { 12 }, room, { bold = true }), mid, mid)
-        return page
-    end
-    local number = Kit.fit(text, sizes, room, { bold = true })
-    -- the goal stands lower, where the ring is narrower: without the "of" when it does not fit there
-    local y = U(4) + number:getSize().h * 0.34
-    local wide = 2 * math.sqrt(max(0, (mid - thick - U(2)) ^ 2 - (y + U(7)) ^ 2))
-    local dim, of = { secondary = true, color = Blitbuffer.Color8(0x44) }, nil
-    for _i, str in ipairs({ string.format(_("of %s"), Kit.duration(goal)), Kit.duration(goal) }) do
-        for font = 14, 11, -1 do
-            if of then of:free() end
-            of = Kit.text(str, font, dim)
-            if of:getSize().w <= wide then break end
-        end
-        if of:getSize().w <= wide then break end
-    end
-    middle(page, number, mid, mid - U(7))
-    if of:getSize().w <= room then middle(page, of, mid, mid + y) else of:free() end
-    return page
 end
 
 function Charts.dial(size, seconds, goal)

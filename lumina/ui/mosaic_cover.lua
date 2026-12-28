@@ -72,9 +72,16 @@ end
 
 -- The drawn cover of a book without a picture, tw x th, or nil when it could not be drawn. (A copy: the one of drawn_cover.lua
 -- may be on show somewhere else)
-local function drawnTile(file, tw, th)
+-- seen: only this much of its height is seen, so it is drawn there.
+local function drawnTile(file, tw, th, seen)
     if not file or tw < 1 or th < 1 then return nil end
-    local ok, bm = pcall(function() return LuminaWidgets.titlePicture(file, tw, th):copy() end)
+    local ok, bm = pcall(function()
+        local picture = LuminaWidgets.titlePicture(file, tw, seen or th)
+        if not seen or seen == th then return picture:copy() end
+        local whole = Blitbuffer.new(tw, th, picture:getType())
+        whole:blitFrom(picture, 0, 0, 0, 0, tw, seen)
+        return whole
+    end)
     if not ok then return nil end
     if Screen.night_mode then bm:invertRect(0, 0, tw, th) end
     return bm
@@ -194,7 +201,7 @@ function Pile:free() self.freed = true end
 local M = {}
 
 -- (also used by folder_card.lua for the folder's one cover)
-M.tileBitmap = tileBitmap
+M.tileBitmap, M.drawnTile = tileBitmap, drawnTile
 
 function M.build(look, files, w, h, opts)
     if look == "pile" then return Pile:new{ w = w, h = h, files = { files[1], files[2], files[3] } } end

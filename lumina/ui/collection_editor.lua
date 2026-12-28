@@ -2,9 +2,11 @@
 -- Full-screen editor to make a collection or a folder (a name and the books
 -- in it) or to add books to a collection that exists. Everything happens on this one screen: no
 -- KOReader dialogs. Top: Cancel, the title and a black Create / Add pill that
--- shows how many books are ticked. Under it a rounded name field (new
+-- shows how many books are ticked; in a search, the title and the X of every
+-- other window. Under it a rounded name field (new
 -- collection only), a search field with the adjust button (the same Sort &
--- Filter sheet as Home and Library), then the books, with the same square /
+-- Filter sheet as Home and Library), then the books, in the same rows as the
+-- lists (usual_row.lua), with the same square /
 -- square-dot ticks as the selection mode of the Files tab. The text fields
 -- are typed with the plugin's own keyboard (keyboard.lua), which rises from
 -- the bottom while a field is in use and shrinks the list instead of covering
@@ -49,10 +51,13 @@ local Names           = require("lumina.data.names")
 local LuminaCovers    = require("lumina.data.covers")
 local Keyboard        = require("lumina.ui.keyboard")
 local LuminaMyBooksData = require("lumina.data.mybooks")
+local LuminaStats     = require("lumina.data.stats")
 local OptionSheet     = require("lumina.ui.option_sheet")
 local ViewSheet       = require("lumina.ui.view_sheet")
 local LuminaReader    = require("lumina.ui.reader")
 local LuminaWidgets   = require("lumina.ui.widgets")
+local Rounded         = require("lumina.ui.rounded")
+local UsualRow        = require("lumina.ui.usual_row")
 
 local Screen = Device.screen
 local BLACK, WHITE = Blitbuffer.COLOR_BLACK, Blitbuffer.COLOR_WHITE
@@ -118,6 +123,7 @@ function Editor:init()
     self.coll_name = ""
     self.query = nil
     self.selected = {}
+    self.told = {}      -- the books whose row has all it can tell (see tell)
     self.all_books = self.books or {}
     -- The order and filters of the list (see ViewSheet): A-Z until changed.
     self.sort, self.alpha, self.status, self.lang, self.kind = nil, "az", nil, nil, nil
@@ -427,50 +433,56 @@ function Editor:pathOf(file)
     return dir == "" and "/" or dir
 end
 
--- One book row: cover, title over authors (and the folder it is in), and the
--- tick on the right.
-function Editor:bookRow(book, row_w, row_h)
+-- What the rows tell of these books, read once for each. While the keyboard is up only what is known already is told: a letter
+-- never waits for a book to be measured.
+function Editor:tell(entries)
+    LuminaMyBooksData.resolve(entries)
+    local typing, new = self.focus ~= nil, {}
+    for _i, b in ipairs(entries) do if not self.told[b.file] then new[#new + 1] = b end end
+    if #new == 0 then return end
+    if not typing then
+        local left = LuminaStats.secondsLeft(new)
+        for _i, b in ipairs(new) do b.seconds_left, self.told[b.file] = b.md5 and left[b.md5] or nil, true end
+    end
+    UsualRow.fill(new, not typing and function() return LuminaMyBooksData.resolve(LuminaMyBooksData.getBooks()) end or nil)
+end
+
+-- One book row, the same as in the lists: the cover and its text (with the folder it is in, in the place of its pages), the tick on
+-- the right, and a grey line under it, but not under the last one.
+function Editor:bookRow(book, row_w, row_h, last)
     local gap = U(16)
     local thumb_h = row_h - U(20)
     local thumb_w = math.floor(thumb_h / 1.5)
-    local check_w = U(26)
-    local text_w = row_w - thumb_w - check_w - 2 * gap
-    local text = VerticalGroup:new{
-        align = "left",
-        TextWidget:new{ text = book.title, face = LuminaWidgets.face(17), max_width = text_w },
-    }
-    if book.authors then
-        text[#text + 1] = VerticalSpan:new{ width = U(4) }
-        text[#text + 1] = TextWidget:new{
-            text = book.authors, face = LuminaWidgets.face(14),
-            fgcolor = LuminaWidgets.subtitleColor(), max_width = text_w,
-        }
-    end
-    if self.show_path then
-        text[#text + 1] = VerticalSpan:new{ width = U(2) }
-        text[#text + 1] = TextWidget:new{
-            text = self:pathOf(book.file), face = LuminaWidgets.face(13),
-            fgcolor = C_PLACEHOLDER, max_width = text_w,
-        }
-    end
-    local cover = CenterContainer:new{
-        dimen = Geom:new{ w = thumb_w, h = row_h },
-        LuminaWidgets.makeCover(book.file, thumb_w, thumb_h),
-    }
-    local right
-    if self.mode == "search" then
-        right = HorizontalSpan:new{ width = 0 }
-    else
-        right = OptionSheet.iconWidget(self.selected[book.file] and "square-dot" or "square", check_w, BLACK)
-    end
-    return LuminaWidgets.fixed(row_w, row_h, HorizontalGroup:new{
+    local check_w = self.mode == "search" and 0 or U(26) + gap
+    local text_w = row_w - thumb_w - gap - check_w
+    local row = HorizontalGroup:new{
         align = "center",
-        cover,
+        CenterContainer:new{
+            dimen = Geom:new{ w = thumb_w, h = row_h }, Rounded.cover(book.file, thumb_w, thumb_h, { fill = true }),
+        },
         HorizontalSpan:new{ width = gap },
-        LeftContainer:new{ dimen = Geom:new{ w = text_w, h = row_h }, text },
-        HorizontalSpan:new{ width = gap },
-        CenterContainer:new{ dimen = Geom:new{ w = check_w, h = row_h }, right },
-    })
+        LeftContainer:new{ dimen = Geom:new{ w = text_w, h = row_h }, UsualRow.build{
+            w = text_w, h = thumb_h, title = book.title, author = book.authors,
+            -- (the folder is what is looked for there: the series leaves it its place)
+            series = not self.show_path and book.series or nil, series_index = book.series_index,
+            facts = self.show_path and { self:pathOf(book.file) } or UsualRow.facts(book, book.status ~= "unread"),
+            state = { pct = tonumber(book.percent), done = book.read, onhold = book.status == "onhold" },
+            left = book.seconds_left, time = book.status == "unread" and book.seconds or nil,
+        } },
+    }
+    if check_w > 0 then
+        row[#row + 1] = RightContainer:new{ dimen = Geom:new{ w = check_w, h = row_h },
+            OptionSheet.iconWidget(self.selected[book.file] and "square-dot" or "square", U(26), BLACK) }
+    end
+    if last then return LuminaWidgets.fixed(row_w, row_h, row) end
+    local line = math.max(1, U(1))
+    return OverlapGroup:new{
+        dimen = Geom:new{ w = row_w, h = row_h }, row,
+        VerticalGroup:new{
+            VerticalSpan:new{ width = row_h - line },
+            LineWidget:new{ dimen = Geom:new{ w = row_w, h = line }, background = Blitbuffer.COLOR_LIGHT_GRAY },
+        },
+    }
 end
 
 function Editor:emptyText()
@@ -495,32 +507,43 @@ function Editor:build()
     local y = U(32)
     body[#body + 1] = VerticalSpan:new{ width = y }
 
-    -- Header: Cancel, the title, and the Create / Add pill with the count.
-    local header_h = U(52)
+    -- Header: Cancel, the title, and the Create / Add pill with the count. A search has nothing to finish: its head is the one of
+    -- the other windows, the title at the left and the X at the right.
+    local searching = (self.mode == "search")
+    local header_h = searching and U(48) or U(52)
     local can = self:canFinish()
     -- what the header and the hint show now, to refresh them only when they change
     self.shown_can, self.shown_name_error = can, self.name_error
-    local searching = (self.mode == "search")
-    local label = (new and _("Create") or (self.action_label or _("Add"))) .. (n > 0 and (" (" .. n .. ")") or "")
-    local create, create_w = HorizontalSpan:new{ width = 0 }, 0
-    if not searching then
-        create, create_w = pill(label, U(40), can and BLACK or C_FIELD, can and WHITE or C_PLACEHOLDER, true)
+    if searching then
+        local x_size = U(26)
+        local head = Geom:new{ w = content_w, h = header_h }
+        body[#body + 1] = OverlapGroup:new{
+            dimen = head,
+            LeftContainer:new{ dimen = head:copy(), TextWidget:new{
+                text = self.title or "", face = LuminaWidgets.titleFace(26), bold = true, max_width = content_w - x_size - U(30),
+            } },
+            RightContainer:new{ dimen = head:copy(), LuminaWidgets.icon("close", x_size) },
+        }
+        local x = margin + content_w - x_size - U(24)
+        self.cancel_rect, self.create_rect = Geom:new{ x = x, y = y, w = W - x, h = header_h }, nil
+    else
+        local label = (new and _("Create") or (self.action_label or _("Add"))) .. (n > 0 and (" (" .. n .. ")") or "")
+        local create, create_w = pill(label, U(40), can and BLACK or C_FIELD, can and WHITE or C_PLACEHOLDER, true)
+        local cancel = TextWidget:new{ text = _("Cancel"), face = LuminaWidgets.face(17) }
+        local side_w = math.max(create_w, cancel:getSize().w) + U(8)
+        local title = TextWidget:new{
+            text = self.title or "", face = LuminaWidgets.titleFace(18), bold = true,
+            max_width = math.max(U(60), content_w - 2 * side_w - gap),
+        }
+        body[#body + 1] = LuminaWidgets.fixed(content_w, header_h, HorizontalGroup:new{
+            align = "center",
+            LeftContainer:new{ dimen = Geom:new{ w = side_w, h = header_h }, cancel },
+            CenterContainer:new{ dimen = Geom:new{ w = content_w - 2 * side_w, h = header_h }, title },
+            RightContainer:new{ dimen = Geom:new{ w = side_w, h = header_h }, create },
+        })
+        self.cancel_rect = Geom:new{ x = margin, y = y, w = side_w, h = header_h }
+        self.create_rect = Geom:new{ x = margin + content_w - side_w, y = y, w = side_w, h = header_h }
     end
-    local cancel = TextWidget:new{ text = searching and _("Close") or _("Cancel"), face = LuminaWidgets.face(17) }
-    local side_w = math.max(create_w, cancel:getSize().w) + U(8)
-    local title = TextWidget:new{
-        text = self.title or "", face = LuminaWidgets.titleFace(18), bold = true,
-        max_width = math.max(U(60), content_w - 2 * side_w - gap),
-    }
-    body[#body + 1] = LuminaWidgets.fixed(content_w, header_h, HorizontalGroup:new{
-        align = "center",
-        LeftContainer:new{ dimen = Geom:new{ w = side_w, h = header_h }, cancel },
-        CenterContainer:new{ dimen = Geom:new{ w = content_w - 2 * side_w, h = header_h }, title },
-        RightContainer:new{ dimen = Geom:new{ w = side_w, h = header_h }, create },
-    })
-    self.cancel_rect = Geom:new{ x = margin, y = y, w = side_w, h = header_h }
-    self.create_rect = (not searching)
-        and Geom:new{ x = margin + content_w - side_w, y = y, w = side_w, h = header_h } or nil
     y = y + header_h
     body[#body + 1] = VerticalSpan:new{ width = U(10) }
     y = y + U(10)
@@ -598,11 +621,14 @@ function Editor:build()
         }
         used = list_h
     end
+    local entries = {}
+    for i = 1, per_page do entries[i] = self.books_shown[first + i] end
+    self:tell(entries)
     for i = 1, per_page do
-        local book = self.books_shown[first + i]
+        local book = entries[i]
         if not book then break end
         page_files[#page_files + 1] = book.file
-        rows[#rows + 1] = self:bookRow(book, row_w, row_h)
+        rows[#rows + 1] = self:bookRow(book, row_w, row_h, i == #entries)
         self.row_hits[#self.row_hits + 1] = {
             rect = Geom:new{ x = margin, y = y + used, w = row_w, h = row_h }, file = book.file,
         }
@@ -682,6 +708,7 @@ function Editor:showAdjust()
         kind   = { list = BookType.available(self.all_books), selected = self.kind, on_pick = function(id) apply{ { "kind", id } } end },
         sort   = { selected = self.sort },
         alpha  = { selected = self.alpha },
+        usual  = "added_newest",
         on_order = function(sort, alpha) apply{ { "sort", sort }, { "alpha", alpha } } end,
         lang   = {
             list = BookLang.languages(self.all_books), selected = self.lang,

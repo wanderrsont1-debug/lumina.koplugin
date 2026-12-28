@@ -203,7 +203,8 @@ function FolderCard:paintTo(bb, x, y)
     Rounded.shade(bb, x, cy, w, ch, r)
     local snap = rounded and Rounded.snapCorners(bb, x, cy, w, ch, r) or nil
 
-    local bm = (not self.freed) and MosaicCover.tileBitmap(self.file, w, ch) or nil
+    local bm = (not self.freed) and (MosaicCover.tileBitmap(self.file, w, ch)
+        or MosaicCover.drawnTile(self.file, w, ch, ch - (self.band_h or 0))) or nil
     if bm then
         pcall(function() bb:blitFrom(bm, x, cy, 0, 0, w, ch) end)
         pcall(function() bm:free() end)

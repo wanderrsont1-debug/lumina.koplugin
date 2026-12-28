@@ -48,7 +48,7 @@ local function home(more)
 end
 home()
 check("grid list case sort filter all", ids("main"))
-check("Usual order", row("main", "sort").value) check("All books", row("main", "filter").value)
+check("Usual order", row("main", "sort").value) check("No filter", row("main", "filter").value)
 row("main", "case").run() check("case true nil", last()) check(true, row("main", "case").on)
 row("main", "list").run() check("view list nil", last())
 check("grid list rows dense roomy sort filter all", ids("main"))      -- (the format is for lists, the case for grids)
@@ -79,6 +79,18 @@ row("sort", "za").run() check("order nil za", last()) check("From Z to A", row("
 local n = #did row("sort", "za").run() check(n, #did)      -- (it is that one already)
 row("sort", "usual").run() check("order nil nil", last())
 
+-- the order of a list where none was chosen has its own name when it is one of the others, and is there only once
+home({ usual = "added_newest" })
+check("recent oldest added_newest added_oldest az za", ids("sort"):gsub("^ ", ""))
+check("Added last", row("main", "sort").value) check(true, row("sort", "added_newest").checked)
+n = #did row("sort", "added_newest").run() check(n, #did)
+row("sort", "az").run() check("order nil az", last()) check(false, row("sort", "added_newest").checked)
+row("sort", "added_newest").run() check("order nil nil", last()) check("Added last", row("main", "sort").value)      -- (none chosen, again)
+home({ usual = "az", sort = { selected = "recent" } }) check("Read last", row("main", "sort").value)
+row("sort", "az").run() check("order nil nil", last()) check("From A to Z", row("main", "sort").value)
+row("sort", "za").run() check("order nil za", last())
+home()
+
 -- the filters: a second tap takes one off, and Clear all of them at once
 check("reading unread finished onhold EN PT", ids("filter"):gsub("^clear ", ""))      -- (only one type of file: nothing to choose)
 row("filter", "unread").run() check("status unread nil", last())
@@ -86,7 +98,7 @@ row("filter", "PT").run() check("lang PT nil", last()) check("Unread, PT", row("
 row("filter", "PT").run() check("lang nil nil", last()) check("Unread", row("main", "filter").value)
 check("Clear", pages.filter()[1].link)
 n = #did pages.filter()[1].run() check("clear nil nil", last()) check(n + 1, #did)
-check("All books", row("main", "filter").value) check(nil, pages.filter()[1].link)
+check("No filter", row("main", "filter").value) check(nil, pages.filter()[1].link)
 
 -- in every tab: a button and not a state, that can be undone
 row("main", "all").run() check("all nil nil", last())

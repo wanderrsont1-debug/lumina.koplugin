@@ -59,7 +59,8 @@ Cada arquivo começa com um comentário que diz o que ele faz e como é usado. L
 | Cartões do topo, estilo Novo | `home_fresh`, `home_finish`, `home_next`, `home_year`, `home_quote`, `home_series`, `home_month`, `home_streak`; onde cada um fica em cada Formato: `home_slots`; peças comuns em `home_card`, `home_kit`, `charts`, `smooth`, `canvas` | `current_book`, `book_end`, `reading_time`, `daily_highlight`, `home_picks` (a série em andamento), `month_run` (o mês, dia a dia) |
 | Cartões do topo, estilo Clássico | `home_current`, `home_book`, `home_goal`, `home_week`, `home_calendar`, `home_clock`, `home_strip` | `stats`, `literary` |
 | Biblioteca | `mybooks`, `mybooks_collections`, `mybooks_files`, `folder_index`, `group_page`, `group_card` | `mybooks`, `library`, `library_views` (a visão de cada aba), `group_order` (a ordem e o filtro das pastas), `tabs`, `genres`, `genre_icons`, `alphabet` |
-| As linhas das listas, as mesmas no Início e na Biblioteca | `usual_row` (formato Normal), `book_row` (densa e espaçosa), `volume_title` (o título cortado antes do número) | `reading_time` |
+| As linhas das listas, as mesmas no Início, na Biblioteca e na busca | `usual_row` (formato Normal), `book_row` (densa e espaçosa), `volume_title` (o título cortado antes do número) | `reading_time` |
+| Buscar, criar uma coleção e pôr livros numa coleção ou pasta | `collection_editor` | `mybooks` |
 | O que a estante e a Biblioteca dizem quando não têm nada, e a página de quem ainda não tem livros | `empty_page` | `library` (`homeDir`, a pasta dos livros) |
 | Menu de segurar: o cartão de livro, pasta e seleção, e os menus de poucas opções | `book_menu` | |
 | Cartões de escolher uma letra (o ABC da Biblioteca) ou um número (as metas) | `letter_card`, `number_card`; a base dos dois: `small_card` | `alphabet` |
@@ -183,12 +184,18 @@ que der.
   lado a lado, e a escolha volta com o Novo (`LuminaPrefs.topLayout`). Cada cartão tem um desenho próprio para o lugar pequeno e outro para o
   estreito (`o.size`, "small" ou "tall"), com menos coisas e não com letra menor. O calendário pequeno mostra só duas semanas.
 - **Estatísticas:** toda aba segue a mesma ordem (resumo, desenho, livros), com os mesmos quatro números no resumo e sem caixa
-  dentro de caixa. O Total não tem gráfico de horas nem de dias da semana: tem os recordes.
+  dentro de caixa. Em Mais lidos, um livro sozinho aparece grande. O Total não tem gráfico de horas nem de dias da semana: tem os recordes.
 - **Pastas** (autor, série, coleção, gênero, pasta de arquivos): tocar abre, segurar mostra o menu, igual no Início e na
   Biblioteca. Cada aba da Biblioteca guarda a sua visão; mudar uma não muda as outras. O que se diz de uma pasta ("1 de 3
   lidos", "3 livros", "Vazia") sai só de `GroupProgress.words` e `things`, em `lumina/ui/group_progress.lua`: nunca escrito à parte.
   Na barra, cada livro é uma parte. Numa parte estreita, um livro em leitura é cinza-escuro: o pedaço preto dentro dela virava um ponto solto.
-- **Livro sem capa:** a capa desenhada (`LuminaWidgets.titlePicture`), também dentro do mosaico de uma pasta, nunca um quadrado cinza vazio.
+- **Livro sem capa:** a capa desenhada (`LuminaWidgets.titlePicture`), também no cartão de uma pasta, com uma capa ou em mosaico, nunca um
+  quadrado cinza vazio. Só uma pasta sem nenhum livro mostra um ícone.
+- **Interruptor:** um desenho só, `LuminaWidgets.switch`, em Configurações e nas folhas. `tests/switch_test.lua` recusa outro.
+- **Nome da ordem:** a tela diz a ordem de verdade ("Adicionados por último"), nunca "Padrão". "Padrão" fica só para a ordem que é da própria
+  lista: a de uma série, de uma pasta de arquivos e da fila "Para ler". Quem não tem ordem própria passa `usual` ao `ViewSheet`.
+- **Janela Buscar:** o topo de toda janela (título à esquerda, X à direita). Com o teclado aberto, as linhas mostram só o que já se sabe: uma
+  letra nunca espera um livro ser medido (`Editor:tell`).
 - **Biblioteca sem livros:** a página diz em que pasta o Lumina procura e como escolher outra. O Lumina não escolhe a pasta sozinho: no Kindle seria
   a memória inteira.
 - **Listas:** a linha de um livro e a de uma pasta são as mesmas no Início e na Biblioteca: linha cinza embaixo, capa na borda,

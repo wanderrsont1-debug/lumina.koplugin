@@ -125,13 +125,7 @@ assert(#put == 2, "a small one has only the number")
 Charts.dial(300, 0, 0)
 for size = 60, 420 do Charts.dial(size, 1500, 1800) Charts.dial(size, 7000, 14400) end      -- (every size a card can have)
 
--- ── The ring, the hours and how far something is ──
-Charts.goalRing(200, 2100, 1800)
-assert(ink.frac == 1 and put[2].text == "35" and put[3].text == "of 30 min", "over the goal")
-Charts.goalRing(200, 900, 1800)
-assert(ink.frac == 0.5, "half of it")
-Charts.goalRing(100, 0, 0)
-assert(ink.frac == 0, "no goal")
+-- ── How far something is ──
 Charts.bar(400, 16, 0)
 assert(#ink.rects == 1, "only the track")
 Charts.bar(400, 16, 0.001)

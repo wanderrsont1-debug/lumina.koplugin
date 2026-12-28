@@ -25,23 +25,25 @@ package.preload["lumina.ui.home_card"] = function() return { SOFT = 0xBE,
     quiet = function(str, size, w) return text(str, size, { max_width = w }) end, strong = function(str, size, w) return text(str, size, { max_width = w }) end,
     serif = function(str, size, w) return text(str, size, { max_width = w }) end } end
 package.preload["lumina.ui.widgets"] = function() local icon = function(size) return box(size, size) end
-    return { chevronLeft = icon, chevronRight = icon, faded = function(w) return w end, inverted = function(w) return w end, secondaryFace = function(n) return n end, face = function(n) return n end } end
+    return { chevronLeft = icon, chevronRight = icon, titleFace = function(n) return n end, faded = function(w) return w end, inverted = function(w) return w end, secondaryFace = function(n) return n end, face = function(n) return n end } end
 local texts
+local dials, bars, at = 0, {}, {}
 package.preload["lumina.ui.canvas"] = function() return { lineHeight = function(size) return math.ceil(size * 2.7) end, of = function(w, h)
     local c = box(w, h)
     function c:put(item, x, y)
         local s = item:getSize()
         assert(x >= -1 and y >= -U(8) and x + s.w <= w + 1 and y + s.h <= h + U(8), ("out of its block: %s at %d,%d (%dx%d) in %dx%d"):format(tostring(item.text), x, y, s.w, s.h, w, h))
-        if item.text then texts[#texts + 1] = item.text end
+        if item.text then texts[#texts + 1], at[item.text] = item.text, { x = x, y = y, h = s.h } end
         return s.w, s.h
     end
     function c:box(x, y, bw, bh) assert(x >= 0 and y >= 0 and x + bw <= w + 1 and y + bh <= h + 1, "a box out of its block") end
     return c
 end } end
+package.preload["lumina.ui.volume_title"] = function() return { line = function(title) return "cut: " .. title end } end
 package.preload["lumina.ui.smooth"] = function() return { picture = function(w, h) return box(w, h) end } end
 package.preload["lumina.ui.charts"] = function() return {
     bars = function(w, h, o) return box(w, h), w / #o.items, o.goal and h / 2 or nil end,
-    month = function(w, h) return box(w, h) end, goalRing = function(size) return box(size, size) end, bar = function(w, h) return box(w, h) end } end
+    month = function(w, h) return box(w, h) end, dial = function(size) dials = dials + 1 return box(size, size) end, bar = function(w, h, part) bars[#bars + 1] = { w = w, part = part } return box(w, h) end } end
 local prefs = { goal_daily_min = 30, goal_year_books = 12 }
 package.preload["lumina.data.prefs"] = function() return { get = function(k) return prefs[k] end } end
 package.preload["lumina.data.stats"] = function() return { streaks = function() return { current = 3, longest = 21 } end } end
@@ -146,6 +148,34 @@ assert(s.goal_day_rect and s.goal_books_rect and s.shelf.pages == 1)
 prefs.goal_year_books, s.shelf_page = 52, 99
 build(s)
 assert(s.shelf.pages > 1 and s.shelf.page == s.shelf.pages and s.shelf_page == s.shelf.pages, "never past the last page")
+
+assert(dials > 0, "the goal of the day is the dial of Home")
+
+-- One book alone in its block is large, with a bar for how far it is: beside its text, or over it where the block is tall. Two or
+-- three have high rows there; the others, and a low block, are as they were
+local function covers(n, w, h, tab)
+    local s2 = screen(tab or "week")
+    s2.sel = nil
+    function s2:books() return { list = books(n) } end
+    local list = {}
+    function s2:cover(_, cw, ch) list[#list + 1] = { w = cw, h = ch } return box(cw, ch), cw, ch end
+    bars = {}
+    build(s2, U(w), U(h))
+    return list
+end
+local low, tall = covers(1, 580, 642), covers(1, 860, 500)
+assert(#low == 1 and low[1].h > U(95) and #bars == 1 and bars[1].part == 0.4 and said("cut: A book with a long name 1") and said("40% read"), "beside its text")
+assert(#tall == 1 and tall[1].h > U(200) and #bars == 1, "over it")
+for _i, n in ipairs({ 2, 3 }) do
+    local list = covers(n, 860, 500)
+    assert(#list == n and list[1].h > U(90) and #bars == 0, n .. " books in a tall block: " .. list[1].h)
+    local title, time = at["A book with a long name " .. n], at["2 h 30 min"]      -- (the last one: they all took the same)
+    assert(time.x == title.x and time.y >= title.y + title.h, "the title has the whole width, and the time is under it")
+end
+assert(covers(2, 580, 642)[1].h < U(60) and covers(4, 860, 500)[1].h < U(60) and #covers(4, 580, 642) == 4, "no room for more, or too many")
+low = covers(1, 580, 642, "all")
+assert(#low == 1 and low[1].h > U(80) and #bars == 1 and said("Patrick Rothfuss"), "in Total the authors stay beside it")
+assert(#covers(0, 860, 500) == 0 and said("No reading in this period."))
 
 -- When a part appears or goes away, all of it is drawn
 assert(Cards.changed(nil, {}) == nil and Cards.changed({}, nil) == nil)

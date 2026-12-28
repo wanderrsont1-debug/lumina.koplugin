@@ -1223,6 +1223,14 @@ function LibraryShelf:setPart(id, on)
 end
 
 -- One order at a time: view (Recent, Oldest...) or alpha ("az", "za"), or none.
+-- Which order a list of books is in when none was chosen; nil when it is one of its own (a folder, a series, the queue).
+function LibraryShelf:usualOrder()
+    if self.drill then return self.drill.kind ~= "series" and "az" or nil end
+    if self.tab == "recents" then return "recent" end
+    if self.tab == "folders" or self.tab == "tbr" and Queue.on() then return nil end
+    return "added_newest"
+end
+
 function LibraryShelf:setOrder(view, alpha)
     local key = self:locKey()
     self.views[key], self.alphas[key] = view, alpha
@@ -1428,6 +1436,7 @@ function LibraryShelf:openLayoutMenu(_anchor)
         kind   = { list = self:kindsOfFiles(), selected = self.kind, on_pick = function(id) self:setKind(id) end },
         sort   = groups and { selected = not by_name and order or nil, groups = true } or { selected = self.view },
         alpha  = groups and { selected = by_name and order or nil, always = true } or { selected = self.alpha },
+        usual  = not groups and self:usualOrder() or nil,
         on_order = function(sort, alpha)
             if groups then self:setGroupOrder(sort or alpha) else self:setOrder(sort, alpha) end
         end,

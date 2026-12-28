@@ -34,6 +34,7 @@ local function paragraph(o)
         getLineHeight = function() return lh end, free = function() end, scrollDown = function() end }
 end
 local placed
+local icons = {}
 local covers = 1       -- which version of the cover
 local fakes = {
     ["device"] = { screen = screen }, ["ui/geometry"] = G,
@@ -49,7 +50,7 @@ local fakes = {
         return { text = s, getSize = function() return { w = w, h = h } end, free = function() end }
     end },
     ["lumina.i18n"] = function(s) return s end,
-    ["lumina.ui.home_kit"] = { U = U, text = text, fit = fit, icon = function(_, size) return box(size, size) end,
+    ["lumina.ui.home_kit"] = { U = U, text = text, fit = fit, icon = function(name, size) if name then icons[name] = true end return box(size, size) end,
         days = function(n) return n .. " days" end, bar = function(w, h) return box(w, h) end, titleLine = function(str, sizes, w) return fit(str, sizes, w) end,
         title = function(str, tries, w)
             for i, try in ipairs(tries) do
@@ -204,6 +205,10 @@ assert(n == 1 and area < 0.005, "the heart is only the heart")
 area = share("reading", function(win) win.day = 3 end)
 assert(area < 0.25, "a day is only the week")
 assert(said("Wed, 30 nov"), "and it says which day it is")
+-- a synopsis that is cut says so with the arrow of the other links, which is an icon and not a letter
+icons = {}
+share("long", function() end)
+assert(said("Read it all") and icons["chevron-right"] and not said("\226\128\186"), "the arrow of Read it all")
 -- (a book that was written into, or read again: its cover comes a moment later)
 area, n = share("reading", function() covers = 2 end)
 assert(n == 1 and area > 0.03 and area < 0.12, "a cover that comes late is only the cover")

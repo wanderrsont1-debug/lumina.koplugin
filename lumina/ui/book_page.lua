@@ -283,7 +283,8 @@ local function synopsis(p, win, d, x, y, w, room)
     local body, cut = fitSynopsis(d.synopsis, w, room - head)
     p:put(body, x, y + head)
     if cut then
-        p:ends(text(_("Read it all") .. "  \u{203A}", 14, { bold = true }), x + w, y)
+        local _more_w, more_h = p:ends(text(_("Read it all"), 14, { bold = true }), x + w - U(18), y)
+        p:ends(icon("chevron-right", 16), x + w + U(4), y + (more_h - U(16)) / 2 + U(1))      -- (it has some air in its square)
         p:spot("synopsis", x, y, w, height(body) + head, function() win:openSynopsis() end)
     end
     p:zone("synopsis", x, y, w, room, d.synopsis)

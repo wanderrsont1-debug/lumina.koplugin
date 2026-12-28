@@ -104,6 +104,8 @@ local begun, new, comic = { file = "a", status = "reading", pages = 300 }, { fil
 hist[1], hist[2], hist[3] = { file = "a", time = day(1) }, { file = "a", time = day(9) }, { file = "c", time = day(12) }
 Row.fill({ begun, new, comic }, function() end)
 check(2, filled.n) assert(filled.room and filled.room <= 0.5, "only the ones with no pages of their own are measured, and not for long")
+Row.fill({ { file = "z" } })
+assert(filled.n == 1 and filled.room < 0, "with no library, while someone is typing, no book is measured")
 check("300 pages, opened yesterday", table.concat(Row.facts(begun, true), ", "))
 check("about 200 pages", table.concat(Row.facts(new, false), ", "))
 check("about 200 pages, opened 12 days ago", table.concat(Row.facts(comic, true), ", "))

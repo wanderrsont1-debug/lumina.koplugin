@@ -841,11 +841,11 @@ function LuminaWidgets.registerBarDrag(widget, cfg)
     return state
 end
 
--- On/off switch shared by the popups (brightness, Wi-Fi, clock): a pill with
+-- On/off switch, the only one of Lumina (Settings, the sheets, brightness, Wi-Fi, clock): a pill with
 -- a round knob, painted by hand so it sits exactly in the middle of its row.
 -- On: black pill, white knob on the right. Off: white pill with a black
 -- outline, black knob on the left.
-local Switch = Widget:extend{ w = 0, h = 0, on = false }
+local Switch = Widget:extend{ w = 0, h = 0, on = false, dim = false }
 
 function Switch:getSize() return Geom:new{ w = self.w, h = self.h } end
 
@@ -853,7 +853,8 @@ function Switch:paintTo(bb, x, y)
     local border = Screen:scaleBySize(2)
     local gap = Screen:scaleBySize(3)
     local r = math.floor(self.h / 2)
-    bb:paintRoundedRect(x, y, self.w, self.h, Blitbuffer.COLOR_BLACK, r)
+    local ink = self.dim and Blitbuffer.COLOR_DARK_GRAY or Blitbuffer.COLOR_BLACK
+    bb:paintRoundedRect(x, y, self.w, self.h, ink, r)
     if not self.on then
         bb:paintRoundedRect(x + border, y + border, self.w - 2 * border, self.h - 2 * border,
             Blitbuffer.COLOR_WHITE, r - border)
@@ -861,17 +862,17 @@ function Switch:paintTo(bb, x, y)
     local k = self.h - 2 * (border + gap)
     local kx = self.on and (x + self.w - border - gap - k) or (x + border + gap)
     bb:paintRoundedRect(kx, y + border + gap, k, k,
-        self.on and Blitbuffer.COLOR_WHITE or Blitbuffer.COLOR_BLACK, math.floor(k / 2))
+        self.on and Blitbuffer.COLOR_WHITE or ink, math.floor(k / 2))
 end
 
 function Switch:free() end
 
 LuminaWidgets.Switch = Switch
 
--- A switch of the standard size. Returns the widget and its width.
-function LuminaWidgets.switch(on)
+-- A switch of the standard size. dim: in grey, one that cannot be changed now. Returns the widget and its width.
+function LuminaWidgets.switch(on, dim)
     local w, h = Screen:scaleBySize(52), Screen:scaleBySize(28)
-    return Switch:new{ w = w, h = h, on = on and true or false }, w
+    return Switch:new{ w = w, h = h, on = on and true or false, dim = dim }, w
 end
 
 -- A row with a label at the left and the switch flush with the right edge,

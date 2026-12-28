@@ -977,7 +977,7 @@ msgid "The chips along the top of Home: their order, which are on, and folder ch
 msgstr "As abas na parte superior do Início: sua ordem, quais estão ativas e as abas de pasta."
 
 msgid "Restart Lumina"
-msgstr "Reiniciar Lumina"
+msgstr "Reiniciar o Lumina"
 
 msgid "Exit Lumina"
 msgstr "Sair do Lumina"
@@ -1134,12 +1134,6 @@ msgstr "Pelo menos uma aba deve permanecer ativada."
 
 msgid "Closing the book…"
 msgstr "Fechando o livro…"
-
-msgid "A-Z"
-msgstr "A-Z"
-
-msgid "Z-A"
-msgstr "Z-A"
 
 msgid "Names"
 msgstr "Nomes"

@@ -1135,12 +1135,6 @@ msgstr "Al menos una pestaña debe quedar activada."
 msgid "Closing the book…"
 msgstr "Cerrando el libro…"
 
-msgid "A-Z"
-msgstr "A-Z"
-
-msgid "Z-A"
-msgstr "Z-A"
-
 msgid "Names"
 msgstr "Nombres"
 

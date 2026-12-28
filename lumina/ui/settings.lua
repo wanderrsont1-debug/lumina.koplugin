@@ -1865,11 +1865,7 @@ local function buildChipRow(item, w)
     local is_on = item.enabled
     local color = is_on and Blitbuffer.COLOR_BLACK or Blitbuffer.COLOR_DARK_GRAY
 
-    local glyph = TextWidget:new{
-        text = is_on and "\u{EC20}" or "\u{EC21}",
-        face = Font:getFace("cfont", scale(24)),
-        fgcolor = is_on and Blitbuffer.COLOR_BLACK or Blitbuffer.COLOR_DARK_GRAY,
-    }
+    local switch = LuminaWidgets.switch(is_on)
     -- The grip: six dots. Black while the row is being dragged, gray otherwise. None on a row
     -- that is alone in its list: it has nowhere to go.
     local grip_sz = scale(22)
@@ -1913,7 +1909,7 @@ local function buildChipRow(item, w)
             },
         },
         -- The switch sits flush with the right edge, like the switches of other rows.
-        RightContainer:new{ dimen = Geom:new{ w = w, h = row_h }, glyph },
+        RightContainer:new{ dimen = Geom:new{ w = w, h = row_h }, switch },
     }
     local row = LuminaWidgets.fixed(w, row_h, group)
     if item.dragging then
@@ -1946,7 +1942,7 @@ local function buildRow(item, w)
     local chev_sz  = scale(22)
     local color    = item.disabled and Blitbuffer.COLOR_DARK_GRAY or Blitbuffer.COLOR_BLACK
 
-    -- Right side: value text, then a chevron (submenu), the on / off glyph
+    -- Right side: value text, then a chevron (submenu), the switch
     -- (toggle) or a check (radio).
     local right = HorizontalGroup:new{}
     local right_w = 0
@@ -1975,7 +1971,6 @@ local function buildRow(item, w)
         local chevron = loadSvg("chevron-right.svg", chev_sz, color)
         if chevron then addRight(chevron, chev_sz, true) end
     elseif item.kind == "toggle" then
-        -- The same switch glyphs scrubber_settings uses: on is black, off gray.
         local on
         if item.get then
             on = item.get()
@@ -1983,13 +1978,8 @@ local function buildRow(item, w)
             on = LuminaPrefs.get(item.setting)
             if on == nil then on = item.default end
         end
-        local glyph = TextWidget:new{
-            text = on and "\u{EC20}" or "\u{EC21}",
-            face = Font:getFace("cfont", scale(24)),
-            fgcolor = item.disabled and Blitbuffer.COLOR_DARK_GRAY
-                or (on and Blitbuffer.COLOR_BLACK or Blitbuffer.COLOR_DARK_GRAY),
-        }
-        addRight(glyph, glyph:getSize().w, true)
+        local switch, switch_w = LuminaWidgets.switch(on, item.disabled)
+        addRight(switch, switch_w, true)
     elseif item.kind == "radio" and item.dot ~= nil then
         -- Squares, as in Book settings: a dot marks the choice made, bold marks what is in use.
         local mark = loadSvg(item.dot and "square-dot.svg" or "square.svg", chev_sz, color)

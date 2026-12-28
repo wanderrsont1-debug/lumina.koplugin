@@ -53,7 +53,14 @@ assert(got == "a, drawn c, drawn d, b" and grey == 0, got)
 night = true
 assert(paint("mosaic", { "a", "b", "c" }) == "a*, b*, drawn c*", "at night all of them alike")
 for _i, b in ipairs(kept) do assert(not b.inverted and not b.freed, "the one that is kept is as it was") end
+-- the one cover of the card of a folder (folder_card.lua): drawn in the part that is seen, over the band with the name
+local n = #kept
+local tile = Mosaic.drawnTile("c", 200, 300, 240)
+assert(tile.w == 200 and tile.h == 300 and tile.name == "drawn c" and tile.inverted, "all of its place, and inverted at night")
+assert(#kept == n + 1 and kept[n + 1].h == 240 and not kept[n + 1].inverted, "with the title over the band")
+assert(Mosaic.drawnTile("c", 200, 300).h == 300 and kept[#kept].h == 300 and Mosaic.drawnTile(nil, 200, 300) == nil, "no band; and a folder with no book")
 broken = true
+assert(Mosaic.drawnTile("c", 200, 300, 240) == nil)
 got, grey = paint("mosaic", { "a", "b", "c" })
 assert(got == "a*, b*" and grey == 1, "when it cannot be drawn, the grey square, and nothing breaks")
 print("ok")
