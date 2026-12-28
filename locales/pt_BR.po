@@ -1159,8 +1159,8 @@ msgstr "Colunas × linhas. Com menos capas, elas ficam maiores. Esta escolha val
 msgid "Columns × rows. Fewer covers are bigger. This choice is for the screen held upright."
 msgstr "Colunas × linhas. Com menos capas, elas ficam maiores. Esta escolha vale para o aparelho em pé."
 
-msgid "Wall comes close to it. Cards have their own size."
-msgstr "O Mural chega perto disso. As Fichas têm tamanho próprio."
+msgid "Wall and Timeline come close to it. Cards have their own size."
+msgstr "O Mural e a Linha do tempo chegam perto disso. As Fichas têm tamanho próprio."
 
 msgid "Next in the series: %s"
 msgstr "Próximo da série: %s"
@@ -3822,3 +3822,30 @@ msgstr "Só nos livros de uma série"
 
 msgid "Vol. %s"
 msgstr "Vol. %s"
+
+msgid "Timeline"
+msgstr "Linha do tempo"
+
+msgid "The timeline is only for this tab"
+msgstr "A Linha do tempo é só desta aba"
+
+msgid "By date"
+msgstr "Por data"
+
+msgid "Not opened"
+msgstr "Por abrir"
+
+msgid "No date"
+msgstr "Sem data"
+
+msgid "Opened"
+msgstr "Aberto"
+
+msgid "file date"
+msgstr "data do arquivo"
+
+msgid "%d not opened"
+msgstr "%d por abrir"
+
+msgid "%d with no date"
+msgstr "%d sem data"

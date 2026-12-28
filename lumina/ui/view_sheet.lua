@@ -3,8 +3,8 @@
 -- new collection:
 --
 --   first page   Grid / List (and Names in the Library); for a list, its format (Normal / Compact / Roomy: see
---                book_row.lua), and for a grid, how its books are drawn (Normal / Wall / Cards: see
---                grid_looks.lua); then a line for each other thing, with what is chosen now: Sort, Filter...
+--                book_row.lua), and for a grid, how its books are drawn (Normal / Wall / Cards and,
+--                for the folders, Timeline: see grid_looks.lua); then a line for each other thing, with what is chosen now: Sort, Filter...
 --   Sort         one list with every order: the alphabetical ones are in it
 --   Filter       Status, Rating, Type and Language (only the ones there is something to choose in), and "Clear"
 --
@@ -16,7 +16,8 @@
 --                  format = { selected = "rows", on_pick = function(id) end,        -- optional: the format of the list
 --                             applies = function() end },     -- optional: false while the list is not one of those
 --                  grid = { selected = "covers", on_pick = function(id) end, applies = function() end },    -- optional: the
---                             same for the drawing of the grid
+--                             same for the drawing of the grid. timeline = true: it can be the timeline too, which has its
+--                             own order and is not given to the other tabs
 --                  case = { on = false, on_pick = function(on) end },       -- optional, for a grid: the series in a case
 --                  folders = { name = , icon = , options = { { id, label, icon } }, selected = , on_pick = function(id) end },
 --                                                             -- optional: what Home shows, or how the folders are shown
@@ -161,7 +162,12 @@ function ViewSheet.show(o)
     local applied      -- in how many tabs the view of this one was put
     local pages = {}
 
+    -- Is it a grid with a drawing of its own to choose? And is that one the timeline, which only the folders have?
+    local function drawings() return L and L.grid and L.selected == "grid" and (not L.grid.applies or L.grid.applies()) end
+    local function byDate() return drawings() and L.grid.selected == "timeline" end
+
     local function everywhere()
+        if byDate() then return { icon = "copy", name = _("The timeline is only for this tab"), quiet = true } end
         if applied then
             return { id = "undo", icon = "check", name = string.format(_("Done: %d tabs are like this"), applied), link = _("Undo"),
                 run = function() applied = nil L.all.undo() end }
@@ -183,11 +189,14 @@ function ViewSheet.show(o)
                     { id = "rows", label = _("Normal") }, { id = "dense", label = _("Compact list") }, { id = "roomy", label = _("Roomy list") },
                 } }
             end
-            local G = L.grid
-            if G and L.selected == "grid" and (not G.applies or G.applies()) then
-                add{ small = true, selected = G.selected, pick = function(id) G.selected, applied = id, nil G.on_pick(id) end, choices = {
-                    { id = "covers", label = _("Normal") }, { id = "wall", label = _("Wall") }, { id = "cards", label = _("Cards") },
-                } }
+            if drawings() then
+                local G = L.grid
+                local choices = { { id = "covers", label = _("Normal") }, { id = "wall", label = _("Wall") }, { id = "cards", label = _("Cards") } }
+                if G.timeline then      -- (two lines of two: there is room for their icons)
+                    choices[4] = { id = "timeline", label = _("Timeline") }
+                    for i, icon in ipairs({ "grid-3x3", "brick-wall", "layout-list", "timeline" }) do choices[i].icon = icon end
+                end
+                add{ small = true, selected = G.selected, pick = function(id) G.selected, applied = id, nil G.on_pick(id) end, choices = choices }
             end
             if L.folders then
                 add{ id = "folders", icon = L.folders.icon, name = L.folders.name, to = "folders",
@@ -205,7 +214,9 @@ function ViewSheet.show(o)
                 add{ id = "parts", icon = "shelving-unit", name = _("Show in parts"), to = "parts",
                     value = #names > 0 and table.concat(names, ", ") or _("One list") }
             end
-            if o.sort or o.alpha then
+            if byDate() then
+                add{ icon = "arrow-down-wide-narrow", name = _("Sort"), value = _("By date"), quiet = true }
+            elseif o.sort or o.alpha then
                 add{ id = "sort", icon = "arrow-down-wide-narrow", name = _("Sort"), to = "sort", value = labelOf(orders, order) }
             end
             if #filters > 0 then

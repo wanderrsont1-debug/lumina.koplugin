@@ -200,9 +200,12 @@ local WORDS = [[
     store                   loja tienda livraria libreria mercado
     warehouse               deposito galpao armazem almacen
     grid                    grade cuadricula rejilla capas
+    grid-3x3                grade cuadricula rejilla capas
+    brick-wall              muro parede tijolos mural pared ladrillos
     list                    lista
     layout-list             lista itens elementos
     layout-dashboard        painel panel blocos
+    timeline                linha do tempo linea de tiempo datas fechas meses historico
     list-checks             lista tarefas tareas verificar
     list-ordered            lista numerada fila ordem orden numeros
     list-filter             filtro filtrar lista

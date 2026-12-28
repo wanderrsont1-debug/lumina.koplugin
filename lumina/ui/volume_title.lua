@@ -8,7 +8,8 @@
 --   VolumeTitle.fit(title, fits, words)   the title, or the longest cut of it for which fits(text) is true. words: only whole
 --                                         ones. A title with no number comes back as it is, for the widget to cut its end
 --   VolumeTitle.line(title, face, w, bold)      the same for one line of a TextWidget, w px wide
---   VolumeTitle.box(title, face, w, lines)      a bold TextBoxWidget of up to that many lines, no taller than the ones it has
+--   VolumeTitle.box(title, face, w, lines, side)      a bold TextBoxWidget of up to that many lines, no taller than the ones it
+--                                         has. side: where they start or end, "left" (the usual one) or "right"
 --   VolumeTitle.SPREAD                    how far apart its lines are (its line_height)
 
 local Blitbuffer    = require("ffi/blitbuffer")
@@ -117,11 +118,11 @@ local function together(title)
     return title:sub(1, -#tail - 1) .. tail:gsub(" ", "\u{00A0}")
 end
 
-function VolumeTitle.box(title, face, w, lines)
+function VolumeTitle.box(title, face, w, lines, side)
     local one = ceil((1 + VolumeTitle.SPREAD) * face.size)
     local function box(str, tall)
         return TextBoxWidget:new{
-            text = str, face = face, bold = true, width = w, alignment = "left", line_height = VolumeTitle.SPREAD,
+            text = str, face = face, bold = true, width = w, alignment = side or "left", line_height = VolumeTitle.SPREAD,
             bgcolor = Blitbuffer.Color8(Pictures.paper()),
             height = tall * one + 1, height_adjust = true, height_overflow_show_ellipsis = true,
         }

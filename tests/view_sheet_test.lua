@@ -63,6 +63,18 @@ check("grid list covers wall cards case sort filter all", ids("main")) check(tru
 row("main", "wall").run() check("drawing wall nil", last()) check(true, row("main", "wall").on)
 drawn = false check("grid list case sort filter all", ids("main")) drawn = true
 row("main", "list").run() check("grid list rows dense roomy sort filter all", ids("main"))
+
+-- the timeline: only where the screen has it. It has its own order, which is said, and is not given to the other tabs
+with = home()
+with.layout.grid = { selected = "cards", timeline = true, on_pick = note("drawing") }
+check("grid list covers wall cards timeline case sort filter all", ids("main"))
+row("main", "timeline").run() check("drawing timeline nil", last()) check(true, row("main", "timeline").on)
+check("grid list covers wall cards timeline case filter", (ids("main"):gsub(" nil", "")))
+local said = {}
+for _i, r in ipairs(pages.main()) do if r.quiet then assert(not r.run and not r.to) said[#said + 1] = r.name .. "=" .. tostring(r.value) end end
+check("Sort=By date, The timeline is only for this tab=nil", table.concat(said, ", "))
+row("main", "wall").run() check("grid list covers wall cards timeline case sort filter all", ids("main"))
+row("main", "timeline").run() row("main", "list").run() check("grid list sort filter all", (ids("main"):gsub("rows dense roomy ", "")))
 home()
 
 -- the orders are one list: one at a time

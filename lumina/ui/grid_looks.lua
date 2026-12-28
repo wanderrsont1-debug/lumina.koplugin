@@ -4,10 +4,12 @@
 --
 --   wall      covers side by side up to the edges of the screen, with square corners and nothing written
 --   cards     each book on a grey card: its cover, its title, its author and how far it is
+--   timeline  a line with the months, and on both sides of it what was read in each (grid_timeline.lua). Only for the folders:
+--             the screen puts its list in that order (data/timeline.lua) and gives `when` to each thing
 --
--- The covers per page chosen in Settings: the wall comes close to them, with whatever columns and rows fill the page; the cards
--- do not use them, as their text needs its width. What Settings can write under the covers is not for these two: the wall has
--- nothing written, and the cards have the title and the author.
+-- The covers per page chosen in Settings: the wall comes close to them, with whatever columns and rows fill the page, and so does
+-- the timeline; the cards do not use them, as their text needs its width. What Settings can write under the covers is not for
+-- these: the wall has nothing written, and the others have the title.
 -- A list of authors, series... is never drawn like this; a folder or the case of a series among the books is.
 --
 --   GridLooks.measure(look, w, h, o)             what fits in w x h, as a table for draw; m.n: how many on a page. nil when
@@ -17,12 +19,14 @@
 --   GridLooks.draw(m, w, h, things, mark_size)   the page (a widget) and where each thing is in it ({ x, y, w, h })
 --       things: a book   { file, title, author, pct, done, onhold, next, mark }     mark: the square of the selection mode
 --               another  { tile = function(w, h), group }     its picture, and what GroupPage.card says of it
+--               when     of any of them, for the timeline: its mark of Timeline.arrange
 
 local Blitbuffer    = require("ffi/blitbuffer")
 local Device        = require("device")
 local LuminaPrefs   = require("lumina.data.prefs")
 local CoverBadge    = require("lumina.ui.cover_badge")
 local CoverProgress = require("lumina.ui.cover_progress")
+local GridTimeline  = require("lumina.ui.grid_timeline")
 local GroupPage     = require("lumina.ui.group_page")
 local LuminaWidgets = require("lumina.ui.widgets")
 local Pictures      = require("lumina.ui.pictures")
@@ -43,14 +47,14 @@ local measure, draw = {}, {}
 
 -- ── Pieces ──
 -- The cover of a book, or the picture of what is not one. o.square: with square corners, and how far it is on its foot, as there
--- is nothing under it.
+-- is nothing under it. o.plain: only the cover, when how far it is goes beside it whatever was chosen.
 local function picture(f, t, x, y, w, h, o)
     x, y, w, h = floor(x), floor(y), floor(w), floor(h)
     if t.tile then
         f.page:put(t.tile(w, h), x, y)
         return
     end
-    local look = LuminaPrefs.progressLook()
+    local look = o.plain and "off" or LuminaPrefs.progressLook()
     if o.square and look == "under" then look = "foot" end
     -- (in selection mode the corner of the cover is for the square)
     local state = (look == "foot" or look == "seal") and not t.mark and CoverProgress.state(t.pct, t.done, t.onhold, t.next) or nil
@@ -155,6 +159,10 @@ function draw.cards(f, things, m)
     end
     return places
 end
+
+-- ── The timeline ──
+measure.timeline = GridTimeline.measure
+function draw.timeline(f, things, m) return GridTimeline.draw(f, things, m, picture) end
 
 -- ── The page ──
 function GridLooks.measure(look, w, h, o)

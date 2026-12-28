@@ -18,6 +18,7 @@ package.preload["lumina.ui.cover_progress"] = function() return {
         return widget(w, h)
     end,
 } end
+package.preload["lumina.ui.grid_timeline"] = function() return {} end      -- (it has its own test)
 package.preload["lumina.ui.group_page"] = function() return { card = function(_f, group, x, y, m) cards[#cards + 1] = { group = group, x = x, y = y, m = m } end } end
 package.preload["lumina.ui.widgets"] = function() return { titleFace = function(n) return { size = U(n) } end } end
 package.preload["lumina.ui.pictures"] = function() return { on = function(_, f) f() end } end

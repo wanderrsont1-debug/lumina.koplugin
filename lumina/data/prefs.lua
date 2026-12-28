@@ -189,13 +189,29 @@ end
 -- looks: { [where] = format }, for some lists; the others stay as they are.
 function LuminaPrefs.setListLooks(looks) setLooks("list", looks) end
 
--- The same for how the books of one grid are drawn: one of CHOICES.grid_look.
-function LuminaPrefs.gridLook(where)
-    local look = ownLooks("grid")[where]
-    return look and CHOICES.grid_look[look] and look or LuminaPrefs.choice("grid_look")
+-- The drawings that only some grids can have: the timeline is for the folders, in the Library and on Home.
+local ONLY_IN = { timeline = { my_books_files = true, folders = true } }
+
+function LuminaPrefs.canHaveGridLook(look, where)
+    if look == nil or where == nil then return false end
+    return CHOICES.grid_look[look] == true or ONLY_IN[look] ~= nil and ONLY_IN[look][where] == true
 end
 
-function LuminaPrefs.setGridLooks(looks) setLooks("grid", looks) end
+-- The same for how the books of one grid are drawn: one of CHOICES.grid_look, or of the ones only that grid has. Any other thing
+-- that was saved (by another version, or for another grid) counts as the usual one.
+function LuminaPrefs.gridLook(where)
+    local look = ownLooks("grid")[where]
+    return LuminaPrefs.canHaveGridLook(look, where) and look or LuminaPrefs.choice("grid_look")
+end
+
+-- (a grid that cannot have the one it is given keeps its own)
+function LuminaPrefs.setGridLooks(looks)
+    local can = {}
+    for where, look in pairs(looks) do
+        if LuminaPrefs.canHaveGridLook(look, where) then can[where] = look end
+    end
+    setLooks("grid", can)
+end
 
 -- Tells the open screens that something changed (the Library tabs, which are
 -- kept elsewhere, use it): the revision goes up, nothing is saved.

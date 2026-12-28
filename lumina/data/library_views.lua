@@ -6,8 +6,9 @@
 --   LibraryViews.set(tab, view)
 --   LibraryViews.look(tab)          the format of its list: "rows", "dense" or "roomy"
 --   LibraryViews.setLook(tab, look)
---   LibraryViews.grid(tab)          how the books of its grid are drawn: "covers", "wall" or "cards"
+--   LibraryViews.grid(tab)          how the books of its grid are drawn: "covers", "wall" or "cards"; "timeline" only in Files
 --   LibraryViews.setGrid(tab, look)
+--   LibraryViews.canHave(tab, look) can its grid be drawn like that?
 --   LibraryViews.allLike(tab, tabs, drawn)    do all of `tabs` (a list of ids) show their things as `tab` does? drawn: is the
 --                                   drawing of its grid seen now? (not in a list of authors, series...: it is left out then)
 --   LibraryViews.putInAll(tab, tabs, drawn)   makes it so. Returns what they had, for putBack
@@ -57,6 +58,8 @@ function LibraryViews.setLook(tab, look) LuminaPrefs.setListLooks({ [lookId(tab)
 function LibraryViews.grid(tab) return LuminaPrefs.gridLook(lookId(tab)) end
 
 function LibraryViews.setGrid(tab, look) LuminaPrefs.setGridLooks({ [lookId(tab)] = look }) end
+
+function LibraryViews.canHave(tab, look) return LuminaPrefs.canHaveGridLook(look, lookId(tab)) end
 
 function LibraryViews.allLike(tab, tabs, drawn)
     local view, look, grid = LibraryViews.of(tab), LibraryViews.look(tab), LibraryViews.grid(tab)

@@ -63,6 +63,7 @@ Cada arquivo começa com um comentário que diz o que ele faz e como é usado. L
 | Menu de segurar: o cartão de livro, pasta e seleção, e os menus de poucas opções | `book_menu` | |
 | Cartões de escolher uma letra (o ABC da Biblioteca) ou um número (as metas) | `letter_card`, `number_card`; a base dos dois: `small_card` | `alphabet` |
 | Os modos da grade (Mural, Fichas), os mesmos no Início e na Biblioteca | `grid_looks` | `prefs` (`gridLook`: um por aba), `library_views` |
+| A Linha do tempo, o modo que só as pastas têm | `grid_timeline` | `timeline` (a data de cada livro e a ordem), `prefs` (`ONLY_IN`: em que abas ela existe) |
 | O que o menu de uma pasta tem, no Início e na Biblioteca | `group_menu`, `pin_mark` | `pins` (as fixadas), `genre_icons` |
 | Capas, selos, progresso e o nome embaixo delas | `rounded`, `cover_badge`, `cover_progress`, `progress_tag`, `cover_name`, `drawn_cover`, `spine`, `case_card` | `covers`, `cover_disk`, `cover_color`, `series_case` |
 | Janela do livro: abrir, fechar, toques, o que redesenha | `book_details`; peças comuns em `book_kit` | `book_facts` (tudo o que se sabe do livro) |
@@ -186,7 +187,13 @@ que der.
   gêneros. Um modo muda o desenho; o tamanho é de "Capas por página": o Mural chega perto do que foi escolhido, com as colunas e
   linhas que enchem a página, e as Fichas têm tamanho próprio. O nome embaixo das capas não entra em nenhum dos dois. O Destaque (o primeiro
   livro bem maior que os outros) existiu só na 1.1.12 e saiu a pedido do dono do projeto: `Migrate.grid` devolve ao Normal a aba que o guardou.
+  O modo Linha do tempo é só das pastas: `my_books_files`, na Biblioteca, e `folders`, no Início. Em outra aba, ou com um valor que não
+  existe, `LuminaPrefs.gridLook` devolve o Normal. Os modos Trilha, Quadro e Mapa ficaram de lado: só a pedido.
   **Não propor de novo** o Destaque, o modo Vitrine (capas em carrossel ou sobrepostas), nem um modo que só mude o tamanho das capas.
+- **Datas da Linha do tempo:** só `Timeline`, em `lumina/data/timeline.lua`, decide. Livro lido: o dia em que foi marcado, depois o
+  Histórico do KOReader, a última mudança dos dados dele e, por fim, a data do arquivo. Começado ou em pausa: o Histórico primeiro. A
+  data do arquivo nunca passa por data de leitura: a tela diz que é ela. Quem nunca foi aberto fica depois dos meses, em "Por abrir", e
+  o que não tem data nenhuma, em "Sem data"; cada parte diz quantos tem. Uma pasta fica na data do último livro lido dentro dela.
 - **Menu de segurar:** um cartão pequeno ao lado do que foi segurado, sem escurecer a tela. Em cima o nome, que abre; depois
   o que ler; os ícones lado a lado, com uma palavra curta cada (Fixar é sempre o primeiro numa pasta); as outras linhas; e o
   que apaga por último, separado.

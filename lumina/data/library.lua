@@ -247,6 +247,7 @@ function LuminaLibrary.getDocInfo(file)
         status = type(summary) == "table" and summary.status or nil,
         rating = type(summary) == "table" and tonumber(summary.rating) or nil,
         marked_reading = type(summary) == "table" and summary.lumina_reading or nil,   -- (see Review.isRead)
+        modified = type(summary) == "table" and type(summary.modified) == "string" and summary.modified or nil,   -- the day it got its status
         title = type(props) == "table" and props.title or nil,
         authors = type(props) == "table" and props.authors or nil,
         series = type(props) == "table" and props.series or nil,
@@ -300,7 +301,7 @@ end
 -- The file is written a few seconds after the last new read (not on every one) and never read back
 -- by anything else. An entry whose book no longer exists is dropped the first time it is written.
 local DISK_NAME = "lumina_docinfo_cache.lua"
-local DISK_VERSION = 3       -- goes up when getDocInfo reads other things, so old files are ignored
+local DISK_VERSION = 4       -- goes up when getDocInfo reads other things, so old files are ignored
 local DISK_SAVE_DELAY = 10   -- seconds after the last new read
 
 local disk_store             -- the LuaSettings of the file, once opened

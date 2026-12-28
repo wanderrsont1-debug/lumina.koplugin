@@ -130,6 +130,8 @@ local function wholeWords(f, text, size, w, o)
     return size
 end
 
+function Frame:wholeWords(text, size, w, o) return wholeWords(self, text, size, w, o) end
+
 -- (o.least: how small the letters of a title may get so that no word is cut in two. A word that is cut even so, as a name
 -- without spaces, does not need them that small)
 function Frame:lines(text, size, w, most, o)

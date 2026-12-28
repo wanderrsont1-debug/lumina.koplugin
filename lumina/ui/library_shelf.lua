@@ -70,6 +70,7 @@ local CoverRow        = require("lumina.ui.cover_row")
 local Spine           = require("lumina.ui.spine")
 local CaseCard        = require("lumina.ui.case_card")
 local SeriesCase      = require("lumina.data.series_case")
+local Timeline        = require("lumina.data.timeline")
 local Pins            = require("lumina.data.pins")
 local PinMark         = require("lumina.ui.pin_mark")
 local GroupMenu       = require("lumina.ui.group_menu")
@@ -1391,6 +1392,7 @@ function LibraryShelf:openLayoutMenu(_anchor)
             },
             grid = {
                 selected = LuminaPrefs.gridLook(key), applies = function() return self:hasGridLooks() end,
+                timeline = LuminaPrefs.canHaveGridLook("timeline", key),
                 on_pick = function(id)
                     LuminaPrefs.setGridLooks({ [key] = id })
                     shelfOnly()
@@ -2159,6 +2161,14 @@ function LibraryShelf:buildLook(entries, avail)
     local m = GridLooks.measure(look, self.body_w, avail - top,
         { left = self.x, right = Screen:getWidth() - self.x - self.body_w, cols = cols, rows = rows })
     if not m then return nil end
+    local dates
+    if look == "timeline" then      -- the folders and the books together, by when they were read
+        local added = self:fileStamps()
+        entries, dates = Timeline.arrange(entries, function(e)
+            if e.kind == "card" then return nil, e.data.files end
+            return e.data
+        end, function(file) return added[file] end)
+    end
     self.total_pages = math.max(1, math.ceil(#entries / m.n))
     self.page = math.max(1, math.min(self.page, self.total_pages))
     self.page_items, self.page_kinds = {}, {}
@@ -2189,6 +2199,7 @@ function LibraryShelf:buildLook(entries, avail)
                 next = self:isNext(e.data), mark = selecting and self:selectIcon(Clipboard.isSelected(e.data)) or nil,
             }
         end
+        things[i].when = dates and dates[e]
     end
     local page, places = GridLooks.draw(m, self.body_w, avail - top, things, U(24))
     self.item_rects = places

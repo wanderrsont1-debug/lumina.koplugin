@@ -93,6 +93,7 @@ local CoverProgress   = require("lumina.ui.cover_progress")
 local CoverRow        = require("lumina.ui.cover_row")
 local CaseCard        = require("lumina.ui.case_card")
 local SeriesCase      = require("lumina.data.series_case")
+local Timeline        = require("lumina.data.timeline")
 local Spine           = require("lumina.ui.spine")
 local GroupProgress   = require("lumina.ui.group_progress")
 local GroupMenu       = require("lumina.ui.group_menu")
@@ -840,6 +841,25 @@ function LuminaMyBooks:gridLook()
     })
 end
 
+-- Files as a timeline (see grid_timeline.lua): the folders and the books together, by when they were read, and not in the order
+-- that is chosen for the other drawings. self.dates: the mark of each one, and how many each part has.
+function LuminaMyBooks:byDate(list)
+    self.dates = nil
+    local drawn = self.tab == "files" and self:gridLook()
+    if not drawn or drawn.look ~= "timeline" then return list end
+    local dirs, added = {}, {}
+    for _i, item in ipairs(list) do if item.is_dir then dirs[#dirs + 1] = item.path end end
+    for _i, book in ipairs(self.books) do added[book.file] = book.mtime end
+    for _i, item in ipairs(list) do if item.file then added[item.file] = item.mtime or added[item.file] end end
+    local inside = Timeline.under(dirs, self.books)
+    local sorted, marks, counts = Timeline.arrange(list, function(item)
+        if item.is_dir then return nil, inside[item.path] end
+        return item.file
+    end, function(file) return added[file] end)
+    self.dates = { of = marks, counts = counts }
+    return sorted
+end
+
 function LuminaMyBooks:perPage()
     self:followFew()
     local drawn = self:gridLook()
@@ -1037,10 +1057,11 @@ function LuminaMyBooks:applyList()
         and BookLen.unknown(self.books) > 40 then
         working = Toast.working(_("Working…"))
     end
+    self.dates = nil
     if self:showsIndex() then
-        self.list = self:indexList()
+        self.list = self:byDate(self:indexList())
     elseif self.tab == "files" then
-        self.list = self:arrangeFolder(self:listFolder(self:currentFolder()))
+        self.list = self:byDate(self:arrangeFolder(self:listFolder(self:currentFolder())))
     elseif self.tab == "books" then
         local list = LuminaMyBooksData.matching(self.books, self:filters())
         self.list = LuminaMyBooksData.arrange(list, self.sort, self.alpha)
@@ -1369,7 +1390,10 @@ function LuminaMyBooks:statusText()
         local by_volume = self.case ~= nil   -- (always, whatever the order of the list it is in)
         if self.sort and not by_volume then parts[#parts + 1] = ViewSheet.orderLabel(self.sort) end
         if self.alpha and not by_volume then parts[#parts + 1] = (self.alpha == "za") and _("Z-A") or _("A-Z") end
-        if #parts > 0 then
+        if self.dates then      -- what is not in any month is said from the first page on
+            local todo, none = self.dates.counts.todo, self.dates.counts.none
+            order = todo and string.format(_("%d not opened"), todo) or none and string.format(_("%d with no date"), none) or _("By date")
+        elseif #parts > 0 then
             order = table.concat(parts, ", ")
         elseif self.tab == "books" and not self.case then
             order = ViewSheet.orderLabel("added_newest")      -- nothing chosen: newest added first
@@ -2480,6 +2504,7 @@ function LuminaMyBooks:buildLook(m)
                 picture = item.case and function(w, h) return self:buildCaseTile(item, w, h) end or nil,
             } }
         end
+        things[i].when = self.dates and self.dates.of[item]
     end
     local page, places = GridLooks.draw(m, L.grid_w, L.grid_h, things, selectSize())
     self.grid_cards = places
@@ -2862,6 +2887,7 @@ function LuminaMyBooks:showViewDialog()
         },
         grid = {
             selected = LibraryViews.grid(self.tab), applies = function() return not self:showsGroups() end,
+            timeline = LibraryViews.canHave(self.tab, "timeline"),
             on_pick = function(id)
                 LibraryViews.setGrid(self.tab, id)
                 measureAgain()

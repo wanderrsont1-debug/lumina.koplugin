@@ -475,7 +475,7 @@ function LuminaSettings:gridPage(page_id)
     table.insert(page.items, 1, { kind = "note", text = landscape
         and _("Columns × rows. Fewer covers are bigger. This choice is for the screen held sideways.")
         or _("Columns × rows. Fewer covers are bigger. This choice is for the screen held upright.") })
-    page.items[#page.items + 1] = { kind = "note", text = _("Wall comes close to it. Cards have their own size.") }
+    page.items[#page.items + 1] = { kind = "note", text = _("Wall and Timeline come close to it. Cards have their own size.") }
     return page
 end
 

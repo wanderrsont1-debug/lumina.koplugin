@@ -1159,8 +1159,8 @@ msgstr "Columnas × filas. Con menos portadas, son más grandes. Esta opción es
 msgid "Columns × rows. Fewer covers are bigger. This choice is for the screen held upright."
 msgstr "Columnas × filas. Con menos portadas, son más grandes. Esta opción es para la pantalla en vertical."
 
-msgid "Wall comes close to it. Cards have their own size."
-msgstr "El Mural se acerca a esto. Las Fichas tienen su propio tamaño."
+msgid "Wall and Timeline come close to it. Cards have their own size."
+msgstr "El Mural y la Línea de tiempo se acercan a esto. Las Fichas tienen su propio tamaño."
 
 msgid "Next in the series: %s"
 msgstr "Siguiente de la serie: %s"
@@ -3817,3 +3817,30 @@ msgstr "Solo en los libros de una serie"
 
 msgid "Vol. %s"
 msgstr "Vol. %s"
+
+msgid "Timeline"
+msgstr "Línea de tiempo"
+
+msgid "The timeline is only for this tab"
+msgstr "La Línea de tiempo es solo de esta pestaña"
+
+msgid "By date"
+msgstr "Por fecha"
+
+msgid "Not opened"
+msgstr "Sin abrir"
+
+msgid "No date"
+msgstr "Sin fecha"
+
+msgid "Opened"
+msgstr "Abierto"
+
+msgid "file date"
+msgstr "fecha archivo"
+
+msgid "%d not opened"
+msgstr "%d sin abrir"
+
+msgid "%d with no date"
+msgstr "%d sin fecha"
