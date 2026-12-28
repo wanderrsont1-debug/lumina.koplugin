@@ -1,17 +1,24 @@
 -- lumina/ui/home_series.lua — Lumina
--- The "Series being read" card: a view of the top of Home (Settings > Home > Top of Home), off by default. The covers of the
--- series the reader is in, in order, each with how far it was read under it, and what is left of all of them
--- (data/home_picks.lua). A tap opens the volume that is being read or, between two of them, the one that comes next.
+-- The "Series and next book" card: a view of the top of Home (Settings > Home > Top of Home), off by default. One of two
+-- things about the series the reader is in (data/home_picks.lua), as chosen under its name in Settings (series_card):
 --
---   Foundation
---   [ ][ ][ ]
---   === =-- ---
---   Volume 2 of 3      14 h left
+--   "volumes"   the covers in order, each with how far it was read under it, and what is left of all of them
 --
--- With more volumes than fit, the ones around that one. With no series being read the view is left out (home.lua).
+--               Foundation
+--               [ ][ ][ ]
+--               === =-- ---
+--               Volume 2 of 3      14 h left
 --
---   HomeSeries.pick(lib)                  lib: HomePicks.open(). What HomePicks.running gives, with `seconds` (what is left)
---   HomeSeries.build{ w, h, pager_w, edge, pick }   the card
+--               With more volumes than fit, the ones around the one that is being read. A tap on a cover opens that book; anywhere
+--               else, the one that is being read or, between two of them, the one that comes next
+--   "next"      only the volume that comes next (home_next.lua), which a tap opens. In the last one there is none: the covers
+--
+-- With no series being read the view is left out (home.lua).
+--
+--   HomeSeries.pick(lib)                  lib: HomePicks.open(). What HomePicks.running gives, with `file` (the book of the card),
+--                                         `seconds` (what is left) and `only_next` (which of the two it is)
+--   HomeSeries.build{ w, h, clear, pager_w, edge, pick }
+--                                         -> the card, nil, where the covers are: { { file, x, y, w, h } } from its corner
 --   HomeSeries.line(pick, h, w)           the one of the top of Home in one line
 
 local HorizontalGroup = require("ui/widget/horizontalgroup")
@@ -20,8 +27,10 @@ local VerticalGroup   = require("ui/widget/verticalgroup")
 local logger          = require("logger")
 local _               = require("lumina.i18n")
 local HomePicks       = require("lumina.data.home_picks")
+local LuminaPrefs     = require("lumina.data.prefs")
 local ReadingTime     = require("lumina.data.reading_time")
 local GroupProgress   = require("lumina.ui.group_progress")
+local HomeNext        = require("lumina.ui.home_next")
 local Rounded         = require("lumina.ui.rounded")
 local Card            = require("lumina.ui.home_card")
 local Kit             = require("lumina.ui.home_kit")
@@ -38,7 +47,14 @@ function HomeSeries.signature() return "" end      -- (home.lua keeps the pick, 
 function HomeSeries.pick(lib)
     local ok, pick = pcall(function()
         local run = HomePicks.running(lib)
-        if run then run.seconds = HomePicks.toRead(lib, run, MEASURE) end
+        if not run then return nil end
+        run.only_next = LuminaPrefs.choice("series_card") == "next" and run.next ~= nil
+        if run.only_next then
+            HomePicks.time(lib, { run.next })
+            run.file, run.seconds = run.next.file, run.next.seconds
+        else
+            run.file, run.seconds = run.book.file, HomePicks.toRead(lib, run, MEASURE)
+        end
         return run
     end)
     if not ok then logger.warn("Lumina: the series of Home failed:", tostring(pick)) end
@@ -70,7 +86,8 @@ end
 
 local BAR, UNDER = 5, 6      -- dp: the bar under a cover, and the space over it
 
--- The covers in a box of `p` (a page or a sheet): the biggest ones with room for all of them, or for `most`.
+-- The covers in a box of `p` (a page or a sheet): the biggest ones with room for all of them, or for `most`. Returns where a
+-- finger finds each one: with its bar, and half of the space to the next.
 local function covers(p, pick, x, y, w, h, gap, most, right)
     local n, at = #pick.volumes, pick.at
     local least = min(most, max(3, n))
@@ -86,6 +103,7 @@ local function covers(p, pick, x, y, w, h, gap, most, right)
     if spread <= 2 * gap then gap = max(gap, spread) end
     if right then x = x + w - shown * cw - (shown - 1) * gap end
     y = y + max(0, floor((h - ch - under) / 2))
+    local spots = {}
     for i = first, first + shown - 1 do
         local b = pick.volumes[i]
         local cx, done, bar = x + (i - first) * (cw + gap), part(b), U(BAR)
@@ -94,7 +112,9 @@ local function covers(p, pick, x, y, w, h, gap, most, right)
             ink:rect(0, 0, ink.w, bar, Card.SOFT, bar / 2)
             if done > 0 then ink:rect(0, 0, max(bar, ink.w * done), bar, Card.BLACK, bar / 2) end
         end)
+        spots[#spots + 1] = { file = b.file, x = cx - floor(gap / 2), y = y, w = cw + gap, h = ch + under }
     end
+    return spots
 end
 
 -- Beside another card, and in one as tall as a big cover: the covers have the whole width.
@@ -105,15 +125,19 @@ local function half(o, pick)
     s:text(pick.name, 19, x, n(29), { title = true, max_w = right - x - (o.pager_w and o.pager_w + U(10) or 0), sizes = { 17, 16, 15 } })
     local foot = s.h - n(13)
     local top = n(41)
-    covers(s, pick, x, top, right - x, foot - n(18) - top, n(9), 4)
+    local spots = covers(s, pick, x, top, right - x, foot - n(18) - top, n(9), 4)
+    for _i, spot in ipairs(spots) do spot.x, spot.y = spot.x - s.edge.x, spot.y - s.edge.y end
     local left = s:text(place(pick), 14, x, foot, { bold = true, max_w = right - x, sizes = { 13 } })
     local room = right - x - left - n(8)
     if room > n(50) then s:text(rest(pick), 13, right, foot, { align = "right", max_w = room, sizes = { 12, 11 } }) end
-    return s:done()
+    return s:done(), nil, spots
 end
 
 function HomeSeries.build(o)
     local pick = o.pick
+    if pick.only_next then
+        return HomeNext.build{ w = o.w, h = o.h, clear = o.clear, edge = o.edge, file = pick.file, seconds = pick.seconds }
+    end
     if not Card.broad(o) or o.h > 0.5 * o.w then return half(o, pick) end
     local p = Card.page(o)
     local q = p:part(0, floor(o.w * 0.34))
@@ -125,11 +149,12 @@ function HomeSeries.build(o)
     local _w, th = q:put(title, 0, q.top)
     q:put(where, 0, q.top + th + U(2))
     local x, down = q.w + U(20), p.marks and U(20) or 0
-    covers(p, pick, x, down, o.w - x, o.h - down, U(10), 5, true)
-    return p:done()
+    local spots = covers(p, pick, x, down, o.w - x, o.h - down, U(10), 5, true)
+    return p:done(), nil, spots
 end
 
 function HomeSeries.line(pick, h, w)
+    if pick.only_next then return HomeNext.line(pick.file, h, w) end
     local ch = h - 2 * U(7)
     local row = HorizontalGroup:new{ align = "center", Rounded.cover(pick.book.file, floor(ch / 1.5), ch), HorizontalSpan:new{ width = U(12) } }
     row[3] = VerticalGroup:new{

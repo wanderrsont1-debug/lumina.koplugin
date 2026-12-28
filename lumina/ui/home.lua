@@ -84,13 +84,9 @@ end
 local TOP_CARDS = {
     goal = "lumina.ui.home_goal", week = "lumina.ui.home_week",
     calendar = "lumina.ui.home_calendar", quote = "lumina.ui.home_quote",
-    finish = "lumina.ui.home_finish", year = "lumina.ui.home_year", next = "lumina.ui.home_next",
+    finish = "lumina.ui.home_finish", year = "lumina.ui.home_year",
     series = "lumina.ui.home_series", month = "lumina.ui.home_month", streak = "lumina.ui.home_streak",
 }
-
--- The ones about books that are looked for in the whole library. Each has pick(lib), what it shows; with nothing, the view
--- is left out.
-local PICKED = { next = true, series = true }
 
 -- The highlight of the day, or nil when there is none to show.
 local function dailyHighlight()
@@ -107,8 +103,8 @@ function LuminaHome:activeTopModes()
         local has = true
         if id == "current" or id == "finish" then
             has = current and current.file
-        elseif PICKED[id] then
-            has = self:picked(id)
+        elseif id == "series" then
+            has = self:seriesPick()
         elseif id == "quote" then
             has = dailyHighlight()
         end
@@ -117,33 +113,29 @@ function LuminaHome:activeTopModes()
         end
     end
     if #modes == 0 then modes[1] = "goal" end   -- no book opened yet: the one that needs none
-    if self.picks then self.picks.lib = nil end   -- (the whole library: nothing else is asked of it now)
     return modes
 end
 
--- What one of PICKED shows (a book to read next, a series), or nil: worked out once, and again when a book or the queue
--- changes. The library is read once for all of them.
-function LuminaHome:picked(id)
-    local memo, revision = self.picks, Queue.revision()
-    if not memo or memo.revision ~= revision then
-        memo = { revision = revision }
-        self.picks = memo
-    end
-    if memo[id] == nil then
+-- What the card of the series shows (see home_series.lua), or nil: worked out once, for it reads the whole library, and again
+-- when a book or what the card shows changes.
+function LuminaHome:seriesPick()
+    if self.series_pick == nil then
         local ok, pick = pcall(function()
-            memo.lib = memo.lib or require("lumina.data.home_picks").open()
-            return require(TOP_CARDS[id]).pick(memo.lib)
+            return require(TOP_CARDS.series).pick(require("lumina.data.home_picks").open())
         end)
-        if not ok then logger.warn("Lumina: what the", id, "card of Home shows failed:", tostring(pick)) end
-        memo[id] = ok and pick or false
+        if not ok then logger.warn("Lumina: the series of Home failed:", tostring(pick)) end
+        self.series_pick = ok and pick or false
     end
-    return memo[id] or nil
+    return self.series_pick or nil
 end
 
--- The book that a tap on one of them opens and that holding it is about.
-function LuminaHome:pickedFile(id)
-    local pick = PICKED[id] and self:picked(id)
-    return pick and (pick.file or pick.book.file) or nil
+-- The book of that card under `pos`, and where its cover is (nil when it is the one of the whole card).
+function LuminaHome:seriesBook(pos)
+    local pick = self:seriesPick()
+    for _i, spot in ipairs(pick and self.series_spots or {}) do
+        if pos and pos:intersectWith(spot.rect) then return spot.file, spot.rect end
+    end
+    return pick and pick.file or nil
 end
 
 -- What the top of Home is: "none" (turned off), a "pair" of views side by side, a "strip" (one line) or,
@@ -232,7 +224,7 @@ local function bookTitles()
 end
 
 function LuminaHome:loadData()
-    self.picks = nil
+    self.series_pick = nil
     self.data = LuminaHomeData.getHomeData()
     self.read_stamp = self:readStamp()
     self.titles = bookTitles()
@@ -287,7 +279,7 @@ function LuminaHome:paintTo(bb, x, y)
     end
     -- Settings > Home > Top of Home: ordered toggles (first enabled is the default).
     if self.top_sig ~= nil and LuminaPrefs.homeTopSignature() ~= self.top_sig then
-        self.top_index = 1
+        self.top_index, self.series_pick = 1, nil
         self:build()
     end
     -- Settings > Bars and fonts > Status bar and Bottom bar.
@@ -501,7 +493,7 @@ function LuminaHome:build()
     self.shelf_sig = LuminaPrefs.shelfSignature()
     self.queue_rev = Queue.revision()
     self.grid_sig = tostring(LuminaPrefs.homeGrid(LuminaMetrics.isLandscape()))
-    self.card_hits, self.card_file = nil, nil
+    self.card_hits, self.card_file, self.series_spots = nil, nil, nil
     -- Whatever the clock card had (and its minute tick) goes: it is made again below if it is on.
     self:cancelClock()
     self.clock_holder, self.clock_args, self.clock_sig = nil, nil, nil
@@ -632,13 +624,14 @@ function LuminaHome:build()
             local file = mode == "current" and self.card_file
                 or mode == "quote" and self.top_highlight and self.top_highlight.file
                 or mode == "finish" and current and current.file
-                or self:pickedFile(mode)
+            local cover
+            if mode == "series" then file, cover = self:seriesBook(ges.pos) end
             if not file then return end
             local x, w = 0, content_w
             for _i, z in ipairs(zones) do
                 if z.mode == mode then x, w = z.x, z.w end
             end
-            self:openBookMenu(file, Geom:new{ x = margin + x, y = y_read, w = w, h = read_h }, ges.pos.x)
+            self:openBookMenu(file, cover or Geom:new{ x = margin + x, y = y_read, w = w, h = read_h }, ges.pos.x)
         end)
     else
         LuminaTaps.add(self, "LuminaTopRow", 0, 0, 0, 0, function() end)
@@ -696,8 +689,8 @@ function LuminaHome:topTapped(mode, pos)
     elseif mode == "finish" then
         local current = self.data.reading and self.data.reading[1]
         if current then self:openCardDetails(current.file) end
-    elseif PICKED[mode] then
-        local file = self:pickedFile(mode)
+    elseif mode == "series" then
+        local file = self:seriesBook(pos)
         if file then LuminaReader.tapOpen(self, file) end
     elseif TOP_CARDS[mode] then
         -- the screen of the statistics it is taken from
@@ -803,12 +796,10 @@ function LuminaHome:buildStrip(item, modes, L)
     local o = { w = L.w, h = L.h, modes = modes, now = os.time() }
     for _i, mode in ipairs(modes) do
         if mode == "current" then o.book = self:currentBook(item) end
+        if mode == "series" then o.series = self:seriesPick() end
         if TOP_CARDS[mode] then self:rememberCard(mode) end
     end
     o.highlight, o.file = self.top_highlight, item and item.file
-    for _i, mode in ipairs(modes) do
-        if PICKED[mode] then o[mode] = self:picked(mode) end
-    end
     local strip, zones, clock = require("lumina.ui.home_strip").build(o)
     self.card_hits = { whole = true }
     if clock then
@@ -857,15 +848,21 @@ function LuminaHome:buildTopCard(mode, L)
     local Card = require(TOP_CARDS[mode])
     self:rememberCard(mode)
     local current = self.data.reading and self.data.reading[1]
-    local ok, card, pending = pcall(Card.build, {
+    local ok, card, pending, spots = pcall(Card.build, {
         w = L.w, h = L.h, clear = L.clear, pager_w = L.pager_w, edge = L.edge, highlight = self.top_highlight,
-        file = current and current.file, pick = PICKED[mode] and self:picked(mode) or nil,
+        file = current and current.file, pick = mode == "series" and self:seriesPick() or nil,
     })
     if not ok or not card then
         logger.warn("Lumina: the", mode, "card of Home failed:", tostring(card))
         card = VerticalSpan:new{ width = 0 }
     elseif pending then
         self:loadTopCard(mode)
+    end
+    if ok and spots then      -- (where the covers of the series are on the screen, for the taps)
+        self.series_spots = {}
+        for i, spot in ipairs(spots) do
+            self.series_spots[i] = { file = spot.file, rect = Geom:new{ x = L.x + spot.x, y = L.y + spot.y, w = spot.w, h = spot.h } }
+        end
     end
     return LuminaWidgets.fixed(L.w, L.h, card)
 end

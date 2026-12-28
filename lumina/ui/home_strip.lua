@@ -6,10 +6,10 @@
 --           [==---]
 --
 -- Each view has its own short form, line(), in its file. The book and the highlight take the width the others
--- leave (and the one to read next and the series too); two views that are neither are each in the middle of their half. The
+-- leave (and the series too); two views that are neither are each in the middle of their half. The
 -- play button is there with the book.
 --
--- HomeStrip.build{ w, h, modes, book, highlight, file, next, series, now } returns the widget (w x h), the zones for home.lua's taps
+-- HomeStrip.build{ w, h, modes, book, highlight, file, series, now } returns the widget (w x h), the zones for home.lua's taps
 -- ({ mode, x, w }, from the left edge of the strip) and, when the clock is there, { x, w, holder }: where it is
 -- and the widget whose only child home.lua changes every minute.
 
@@ -23,7 +23,7 @@ local LuminaWidgets   = require("lumina.ui.widgets")
 local Kit             = require("lumina.ui.home_kit")
 
 local U = Kit.U
-local FILLS = { current = true, quote = true, next = true, series = true }   -- as wide as it can
+local FILLS = { current = true, quote = true, series = true }   -- as wide as it can
 
 local HomeStrip = {}
 
@@ -31,7 +31,7 @@ local function short(mode, o, w)
     if mode == "current" then return require("lumina.ui.home_book").line(o.book, w, o.h, #o.modes == 1) end
     if mode == "quote" then return require("lumina.ui.home_quote").line(w, o.h, o.highlight) end
     if mode == "clock" then return require("lumina.ui.home_clock").line(o.now, w) end
-    if mode == "next" or mode == "series" then return require("lumina.ui.home_" .. mode).line(o[mode], o.h, w) end
+    if mode == "series" then return require("lumina.ui.home_series").line(o.series, o.h, w) end
     if mode == "finish" then return require("lumina.ui.home_finish").line(o) end
     return require("lumina.ui.home_" .. mode).line(o.h)
 end

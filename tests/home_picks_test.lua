@@ -27,8 +27,8 @@ package.preload["lumina.data.chips"] = function()
     local function name() return "to be read" end
     return { collectionKey = name, ensureTbr = name }
 end
-local look, card = "queue", false
-package.preload["lumina.data.prefs"] = function() return { choice = function() return look end, homeTopHas = function(id) return id == "next" and card end } end
+local look = "queue"
+package.preload["lumina.data.prefs"] = function() return { choice = function() return look end } end
 package.preload["lumina.data.mybooks"] = function()
     return {
         getBooks = function() return books end, resolve = function(list) return list end,
@@ -52,7 +52,7 @@ end
 for _i, f in ipairs({ "a", "b", "c", "d" }) do book(f) end
 book("begun", { status = "reading", percent = 0.3 })
 check(true, Queue.on())
-look = "folders" check(false, Queue.on()) look = "picks" check(true, Queue.on()) look = "volumes" check(false, Queue.on()) card = true check(true, Queue.on()) look, card = "queue", false
+look = "folders" check(false, Queue.on()) look = "picks" check(true, Queue.on()) look = "volumes" check(false, Queue.on()) look = "queue"
 local rev = Queue.revision()
 for _i, f in ipairs({ "a", "b", "c", "d" }) do assert(Queue.takes(f) and Queue.add(f) and not Queue.takes(f)) end
 check("a b c d", table.concat(Queue.waiting(), " "))
@@ -85,28 +85,9 @@ book("t1", { series = "Tower", n = 1 }) book("t2", { series = "Tower", n = 2 })
 book("one", { title = "One", mtime = NOW - 2 * DAY, time = 3600 }) book("old", { title = "Old", mtime = NOW - 400 * DAY })
 book("read.epub", { title = "Read", status = "finished" }) book("read.pdf", { title = "Read" })
 
-local lib = HomePicks.open()
-local list, total = HomePicks.queue(lib, 9)
-check("f2:next one:new t1:unread old:unread d2:later", names(list, "why")) check(0, total)
-assert(not list[1].place and list[1].seconds == 7200)
-list = HomePicks.queue(lib, 3, 1)      -- (the card of Home: two more covers behind, and nobody measures those books)
-check("f2 one t1", names(list)) assert(list[1].seconds == 7200 and not list[2].seconds)
 Queue.add("old") Queue.add("t2")
-list, total = HomePicks.queue(HomePicks.open(), 4)
-check("old:1 t2:2 f2 one", names(list, "place")) check(2, total)      -- (nothing else of Tower: one of it is there)
-check("later", list[2].why)
-list, total = HomePicks.queue(HomePicks.open(), 1)
-check("old", names(list)) check(2, total)
-
 rc:addItem("far", "to be read")      -- a book of another folder: the menu and Home count it alike
-list, total = HomePicks.queue(HomePicks.open(), 4)
-check("old:1 t2:2 far:3 f2", names(list, "place")) check(3, total) check(3, Queue.place("far"))
-
-books[#books].status, byFile("read.epub").status = "unread", "unread"      -- (the same book in two files, one of them in the queue)
-Queue.add("read.epub")
-assert(not names((HomePicks.queue(HomePicks.open(), 9))):find("read.pdf", 1, true), "it is not offered again as its other file")
-byFile("read.epub").status = "finished"
-
+check(3, Queue.place("far"))
 check("old t2 far", names(HomePicks.waiting(HomePicks.open())))      -- (all of it, and nothing else)
 
 -- ── The next volumes ──
@@ -169,6 +150,21 @@ hist[1].time = 100 check("b1 1/2 read 0 at 0.1", (running()))      -- two of the
 byFile("b2").status, byFile("b2").percent = "reading", nil hist[3] = { file = "b2", time = 900 }
 check("b2 2/2 read 0 at 0", (running()))                      -- and of two volumes at the same time too
 hist[1], hist[2], hist[3] = nil, nil, nil
+
+-- The one to read after it: the next volume that was not read, whatever is in the queue.
+local function nextOne(...)
+    books = {}
+    for i, status in ipairs({ ... }) do book("n" .. i, { series = "N", n = i, status = status, percent = status == "reading" and 0.5 or nil }) end
+    local run = HomePicks.running(HomePicks.open())
+    return run and (run.next and run.next.file or "nothing after") or "none"
+end
+check("n3", nextOne("finished", "reading", "unread", "unread"))
+check("n3", nextOne("finished", "finished", "unread", "unread"))      -- between two volumes: the one that waits
+check("n4", nextOne("reading", "finished", "finished", "unread"))     -- (what was read already is not offered again)
+check("n3", nextOne("unread", "reading", "onhold", "unread"))         -- one that was put down can be the next; one that was skipped is not
+check("nothing after", nextOne("finished", "finished", "reading"))    -- the last volume
+check("nothing after", nextOne("unread", "reading", "finished"))
+check("none", nextOne("finished", "finished")) check("none", nextOne("unread", "unread"))
 
 -- ── The draw ──
 books, rc.coll["to be read"] = {}, {}

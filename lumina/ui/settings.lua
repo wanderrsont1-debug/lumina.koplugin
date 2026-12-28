@@ -92,12 +92,12 @@ local BATTERY_LABELS = { fill = _("Fill"), percent = _("Percentage") }
 local HOME_TOP_LABELS = {
     current = _("Current book"), goal = _("Daily goal"), quote = _("Highlight of the day"),
     week = _("Your week"), calendar = _("Reading calendar"), clock = _("Clock"),
-    finish = _("End of the book"), year = _("Books of the year"), next = _("Read next"),
-    series = _("Series being read"), month = _("This month"), streak = _("Streak and records"),
+    finish = _("End of the book"), year = _("Books of the year"),
+    series = _("Series and next book"), month = _("This month"), streak = _("Streak and records"),
 }
 local HOME_TOP_ICONS = {
     current = "book-open-text", goal = "target", quote = "quote", week = "stats", calendar = "calendar-days", clock = "clock",
-    finish = "flag", year = "trophy", next = "list-ordered", series = "library-big", month = "chart-line", streak = "flame",
+    finish = "flag", year = "trophy", series = "library-big", month = "chart-line", streak = "flame",
 }
 -- The choices of how the top of Home and the two bars look: { setting, what it is called, its explanation, { id, name, under it } }
 -- (card: their drawings are a card, not a whole Home)
@@ -1530,6 +1530,18 @@ function LuminaSettings:getPageDefinition(page_id)
                 enabled = entry.enabled, has_page = false,
                 can_up = (i > 1), can_down = (i < #list),
             }
+            if entry.id == "series" and entry.enabled then
+                for _j, o in ipairs({ { "volumes", _("Other books in the series"), "book-copy" }, { "next", _("Next volume"), "arrow-right" } }) do
+                    items[#items + 1] = {
+                        text = o[2], icon = o[3] .. ".svg", kind = "toggle", under = true,
+                        get = function() return LuminaPrefs.choice("series_card") == o[1] end,
+                        set = function(yes)
+                            LuminaPrefs.setSeriesCard(o[1], yes)
+                            broadcastChange()
+                        end,
+                    }
+                end
+            end
         end
         -- (what needs saying about a view, only while it is on)
         if on.quote then
@@ -1538,10 +1550,10 @@ function LuminaSettings:getPageDefinition(page_id)
                 text = _("The highlight of the day shows when a book you have opened has a highlighted sentence."),
             }
         end
-        if on.next then
+        if on.series then
             items[#items + 1] = {
                 kind = "note", lines = 3,
-                text = _("Read next is the first book of your To be read collection that you have not begun. When there is none, a suggestion: the next volume of a series, or a new book."),
+                text = _("Series and next book shows while you are reading a series with more than one volume in your library. In the last volume there is no next one: it shows the covers of the series."),
             }
         end
         if on.clock then
@@ -1786,7 +1798,8 @@ local function itemHeight(item)
     return rowHeight()
 end
 
--- First item of every page. A section heading never ends a page.
+-- First item of every page. A section heading never ends a page, and the rows that belong to the one over them (under) are in
+-- the same one.
 local function paginate(items, max_h)
     local starts = { 1 }
     local used, i = 0, 1
@@ -1794,6 +1807,10 @@ local function paginate(items, max_h)
         local h = itemHeight(items[i])
         local need = h
         if items[i].section and items[i + 1] then need = need + itemHeight(items[i + 1]) end
+        local j = i + 1
+        while not items[i].under and items[j] and items[j].under do
+            need, j = need + itemHeight(items[j]), j + 1
+        end
         if used > 0 and used + need > max_h then
             starts[#starts + 1] = i
             used = 0
@@ -1969,6 +1986,10 @@ local function buildRow(item, w)
     -- stay aligned; radio rows have no icon) and the label.
     local left = HorizontalGroup:new{}
     local lead_w = 0
+    if item.under then      -- (a choice of the chip row over it: in from its name)
+        lead_w = chipGeometry(w) + scale(36)
+        left[1] = HorizontalSpan:new{ width = lead_w }
+    end
     if item.font_role then
         -- A font row: "Aa" written in that font instead of an icon.
         local aa = TextWidget:new{ text = "Aa", face = LuminaFonts.face(item.font_role, 19), fgcolor = color }
@@ -1979,7 +2000,7 @@ local function buildRow(item, w)
     elseif item.kind ~= "radio" and not item.no_icon then
         left[#left + 1] = loadSvg(item.icon, icon_sz, color) or HorizontalSpan:new{ width = icon_sz }
         left[#left + 1] = HorizontalSpan:new{ width = icon_gap }
-        lead_w = icon_sz + icon_gap
+        lead_w = lead_w + icon_sz + icon_gap
     end
     if item.thumb then
         -- a drawing of what the row stands for (the grids of Covers per page, the sleep screens)
@@ -2135,7 +2156,7 @@ function LuminaSettings:build()
             if item.kind == "chip" then
                 item.dragging = self:isDragged(item)
                 list[#list + 1] = buildChipRow(item, list_w)
-                chip_rows[#chip_rows + 1] = { item = item, y = cy }
+                chip_rows[#chip_rows + 1] = { item = item, y = cy, h = itemHeight(item) }
                 local z = chipZones(list_w)
                 for zone_name, zr in pairs(z) do
                     hits[#hits + 1] = {
@@ -2145,6 +2166,8 @@ function LuminaSettings:build()
                 end
             else
                 list[#list + 1] = buildRow(item, list_w)
+                local over = item.under and chip_rows[#chip_rows]
+                if over then over.h = over.h + itemHeight(item) end
             end
             if item.kind ~= "chip" and not item.disabled then
                 hits[#hits + 1] = {
@@ -2420,6 +2443,14 @@ function LuminaSettings:dragWatchEdge(dir)
     UIManager:scheduleIn(DRAG_EDGE_DELAY, tick)
 end
 
+-- Is the row of `item` on the page that is shown?
+function LuminaSettings:hasChip(item)
+    for _i, r in ipairs(self.chip_rows or {}) do
+        if sameChip(r.item, item) then return true end
+    end
+    return false
+end
+
 -- The row crosses to the neighbouring page (one place earlier / later in the list),
 -- and then goes to the row that is under the finger, on that page.
 function LuminaSettings:dragTurnPage(dir)
@@ -2427,10 +2458,20 @@ function LuminaSettings:dragTurnPage(dir)
     if not drag then return end
     local target = (self.page or 1) + dir
     if target < 1 or target > (self.pages or 1) then return end
-    if not self:moveChip(drag.item, dir) then return end   -- its list ends on this page
-    drag.moved = true
-    self.page = target
-    self:refreshList()
+    -- (one that has others under it may need more than one place to be on that page: they all go together)
+    local moved, there = false, false
+    while not there do
+        if not self:moveChip(drag.item, dir) then break end   -- its list ends on this page
+        moved, drag.moved = true, true
+        self.page = target
+        self:refreshList()
+        there = self:hasChip(drag.item)
+    end
+    if not moved then return end
+    if not there then      -- (no room for all of them on that page: it is the first or the last of the list, on this one)
+        self.page = target - dir
+        self:refreshList()
+    end
     if drag.last_pos then self:dragTo(drag.last_pos.y) end
 end
 
@@ -2448,9 +2489,13 @@ function LuminaSettings:dragTo(y)
         if sameChip(r.item, drag.item) then from = i break end
     end
     if not from or #rows == 0 then return end
-    local to = 1
-    for i, r in ipairs(rows) do
-        if y >= r.y then to = i end
+    -- (a row may have others under it that go with it: it changes place when its own line would be where the finger is)
+    local to, line = from, itemHeight(drag.item)
+    for i = from + 1, #rows do
+        if y >= rows[i].y + rows[i].h - rows[from].h then to = i end
+    end
+    for i = from - 1, 1, -1 do
+        if y < rows[i].y + line then to = i end
     end
     if to ~= from then
         local dir = (to > from) and 1 or -1
@@ -2487,6 +2532,17 @@ function LuminaSettings:dragEnd()
     self.drag = nil
     if drag.moved and drag.item.source == "home_top" then broadcastChange() end
     self:refreshList()
+    -- (its new place may have left it on the page before or after: that is the one to show)
+    local page = self.page
+    for _i, other in ipairs({ page - 1, page + 1 }) do
+        if self:hasChip(drag.item) then break end
+        self.page = other
+        self:refreshList()
+    end
+    if not self:hasChip(drag.item) then
+        self.page = page
+        self:refreshList()
+    end
     return true
 end
 

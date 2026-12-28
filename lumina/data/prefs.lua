@@ -42,6 +42,7 @@ local DEFAULTS = {
     calendar_look      = "squares",      -- the Reading calendar card: "squares", this "month" or a bar for each of the "weeks"
     quote_look         = "marks",        -- the Highlight card: with quotation "marks", the cover "beside" it, or "black"
     clock_look         = "digital",      -- the Clock card: "digital" or "analog"
+    series_card        = "volumes",      -- the Series and next book card: the "volumes" of the series, or only the "next" one
     -- The two bars (Settings > Bars and fonts):
     clock_place        = "left",         -- the clock of the status bar: at the "left" or in the "center"
     bar_icons          = "each",         -- brightness, Wi-Fi and search: "each" with its icon, or one "button" for the three
@@ -110,6 +111,7 @@ local CHOICES = {
     calendar_look   = { squares = true, month = true, weeks = true },
     quote_look      = { marks = true, beside = true, black = true },
     clock_look      = { digital = true, analog = true },
+    series_card     = { volumes = true, next = true },
     clock_place     = { left = true, center = true },
     bar_icons       = { each = true, button = true },
     nav_look        = { icons = true, names = true, pill = true },
@@ -229,7 +231,7 @@ end
 -- Top of Home views: ordered list of { id = one of HOME_TOP_ORDER, enabled = bool }.
 -- A view that is not in the saved list yet (a new one) is added at the end, turned off.
 -- (There was a "recent" view, the row of recent books: it is the Recent chip of the shelf now.)
-local HOME_TOP_ORDER = { "current", "goal", "quote", "week", "calendar", "clock", "finish", "year", "next", "series", "month", "streak" }
+local HOME_TOP_ORDER = { "current", "goal", "quote", "week", "calendar", "clock", "finish", "year", "series", "month", "streak" }
 local HOME_TOP_VALID = {}
 for _i, id in ipairs(HOME_TOP_ORDER) do HOME_TOP_VALID[id] = true end
 
@@ -279,15 +281,6 @@ function LuminaPrefs.homeTopEnabled()
         if e.enabled then out[#out + 1] = e.id end
     end
     return out
-end
-
--- Is this view on, and the top of Home shown?
-function LuminaPrefs.homeTopHas(id)
-    if LuminaPrefs.get("home_top_show") == false then return false end
-    for _i, e in ipairs(LuminaPrefs.homeTopList()) do
-        if e.id == id then return e.enabled end
-    end
-    return false
 end
 
 local function saveHomeTopList(list)
@@ -348,6 +341,12 @@ function LuminaPrefs.moveHomeTop(id, dir)
     return true
 end
 
+-- What the Series and next book card shows: "volumes" or "next", turned on or off. One of the two is always on, so turning one
+-- off turns the other on.
+function LuminaPrefs.setSeriesCard(what, on)
+    LuminaPrefs.set("series_card", (what == "next") == on and "next" or "volumes")
+end
+
 function LuminaPrefs.homeTopSignature()
     local parts = {}
     for _i, e in ipairs(LuminaPrefs.homeTopList()) do
@@ -356,7 +355,7 @@ function LuminaPrefs.homeTopSignature()
     parts[#parts + 1] = tostring(LuminaPrefs.get("home_top_show"))
     for _i, name in ipairs({
         "home_top_layout", "top_look", "current_layout", "current_buttons",
-        "goal_look", "week_look", "calendar_look", "quote_look", "clock_look",
+        "goal_look", "week_look", "calendar_look", "quote_look", "clock_look", "series_card",
     }) do
         parts[#parts + 1] = LuminaPrefs.choice(name)
     end

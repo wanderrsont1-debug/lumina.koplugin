@@ -59,7 +59,7 @@ package.preload["ui/widget/horizontalspan"] = function() return { new = function
 package.preload["ui/widget/verticalspan"] = function() return { new = function(_, o) return box(0, o.width) end } end
 package.preload["ui/widget/widget"] = function() return class end
 package.preload["device"] = function() return { screen = setmetatable({ scaleBySize = function(_, n) return U(n) end }, { __index = function(_, k) return k == "night_mode" and night or nil end }) } end
-package.preload["lumina.ui.widgets"] = function() local function face(n) return n end return { face = face, secondaryFace = face, titleFace = face, subtitleColor = function() return 0x44 end } end
+package.preload["lumina.ui.widgets"] = function() local function face(n) return n end return { face = face, secondaryFace = face, titleFace = face, subtitleColor = function() return 0x44 end, coverBox = function(_, w, h) return w, h end } end
 package.preload["lumina.ui.rounded"] = function() return { cover = function(file, w, h) assert(file and w > 0 and h > w, "a cover with no room") return box(w, h, { cover = file }) end } end
 package.preload["lumina.ui.canvas"] = function() return { of = function(w, h)
     local c = box(w, h, { page = true })
@@ -103,7 +103,14 @@ end
 package.preload["lumina.ui.home_clock"] = function() return { dateText = function(pattern, ts) return (Dates.format(pattern, ts):gsub("%s+", " "):gsub(" de (%u)", function(c) return " de " .. c:lower() end)) end } end
 package.preload["lumina.ui.group_progress"] = function() return { words = function(p, n) return string.format(_("%d of %d read"), p.read, n) end } end
 package.preload["lumina.data.reading_time"] = function() return { text = function(s) return s and Dates.duration(s) end } end
-package.preload["lumina.data.home_picks"] = function() return { running = function(lib) return lib.run end, toRead = function(lib) return lib.left end } end
+package.preload["lumina.data.home_picks"] = function() return {
+    running = function(lib) return lib.run end, toRead = function(lib) return lib.left end,
+    time = function(lib, books) for _i, b in ipairs(books) do b.seconds = lib.next_left end end,
+} end
+local metas = {}
+package.preload["lumina.ui.library_shelf"] = function() return { bookMeta = function(file) return metas[file] end } end
+local series_card = "volumes"
+package.preload["lumina.data.prefs"] = function() return { choice = function(name) assert(name == "series_card") return series_card end } end
 
 local stats = {}
 package.preload["lumina.data.stats"] = function() return {
@@ -132,13 +139,14 @@ local function build(Card, size, pick)
     card, seen = {}, {}
     for k, v in pairs(SIZES[size]) do card[k] = v end
     card.pick = pick
-    local widget = assert(Card.build(card), "no card")
+    local widget, _pending, spots = Card.build(card)
+    assert(widget, "no card")
     said = {}
     for _i, p in ipairs(seen) do
         local str = p.item.text
         if str then
             said[#said + 1] = str
-            for _j, bad in ipairs({ "nan", "inf", "nil", "%%", "%-%d", "  " }) do assert(not str:lower():find(bad) or str:find("infin"), size .. ": " .. str) end
+            for _j, bad in ipairs({ "nan", "inf", "nil", "%%", "%-%d", "  " }) do assert(not str:lower():find(bad) or str:find("infin") or bad == "  " and str:find("  ·  ", 1, true), size .. ": " .. str) end
             assert(not p.item.cut or pick and str == pick.name or size == "narrow", size .. ", " .. language .. ": cut: " .. str)
             -- (dark letters on the light grey of the card: at night the whole screen is turned round, and it is as much)
             assert((p.item.color or 0) <= 0x55, "letters too light: " .. str)
@@ -155,7 +163,7 @@ local function build(Card, size, pick)
             end
         end
     end
-    return widget
+    return widget, spots
 end
 local function has(...)
     local all = "|" .. table.concat(said, "|") .. "|"
@@ -236,7 +244,8 @@ local function series(n, at, o)
     o = o or {}
     local v = {}
     for i = 1, n do v[i] = { file = "v" .. i, status = i < at and "finished" or i == at and not o.next and "reading" or "unread", percent = i == at and 0.35 or nil, series_index = o.index and o.index(i) or i } end
-    return Series.pick({ run = { name = o.name or "Foundation", volumes = v, at = at, read = at - 1, book = v[at], percent = not o.next and 0.35 or nil }, left = o.left })
+    return Series.pick({ run = { name = o.name or "Foundation", volumes = v, at = at, read = at - 1, book = v[at], percent = not o.next and 0.35 or nil,
+        next = v[o.next and at or at + 1] }, left = o.left, next_left = o.next_left })
 end
 local pick = series(3, 2, { left = 21600 })
 everywhere(function(size) build(Series, size, pick) end)
@@ -262,6 +271,45 @@ hasnt(" of 3|")
 pick = series(4, 2, { name = "The Chronicles of the Slayer of Kings and Other Stories of the Four Corners of Civilization", left = 360000 })
 everywhere(function(size) build(Series, size, pick) end)
 assert(Series.pick({}) == nil, "with no series there is no card")
+
+-- Each cover is a place of its own for the finger, over that cover and nothing of another one; the rest is of the whole card.
+for n = 2, 9 do
+    for size in pairs(SIZES) do
+        local p = series(n, math.ceil(n / 2))
+        local _card, spots = build(Series, size, p)
+        assert(p.file == p.book.file and p.only_next == false)
+        local drawn = {}
+        for _i, s in ipairs(seen) do if s.item.cover then drawn[#drawn + 1] = s end end
+        assert(#spots == #drawn, size .. ": a place for each cover")
+        for i, spot in ipairs(spots) do
+            local c = drawn[i]
+            assert(spot.file == c.item.cover and spot.x <= c.x and spot.y <= c.y and spot.x + spot.w >= c.x + c.w and spot.y + spot.h >= c.y + c.h, size .. ": the place of " .. spot.file)
+            assert(i == 1 or spots[i - 1].x + spots[i - 1].w <= spot.x + 1, size .. ": one over the other")
+        end
+    end
+end
+
+-- ── The other switch: only the volume that comes next ──
+series_card = "next"
+metas.v3 = { title = "Second Foundation", authors = { "Isaac Asimov" }, series = "Foundation", series_index = 3 }
+pick = series(4, 2, { left = 21600, next_left = 7200 })
+assert(pick.only_next and pick.file == "v3" and pick.seconds == 7200, "the one after the one that is being read, and its own time")
+everywhere(function(size)
+    local _card, spots = build(Series, size, pick)
+    assert(spots == nil and covers() == "v3", size .. ": its cover alone, and not " .. covers())
+end)
+build(Series, "half", pick) has("Read next", "Second Foundation", "volume 3", "2 h") hasnt("1 of")
+build(Series, "wide", pick) has("Read next", "Second Foundation")
+language = "pt_BR" build(Series, "half", pick) has("A seguir", "volume 3") language = "es" build(Series, "half", pick) has("A continuación") language = "en"
+build(Series, "half", series(4, 2)) hasnt("min") has("Second Foundation")      -- nobody knows how long it takes
+pick = series(3, 3, { next = true }) assert(pick.only_next and pick.file == "v3")      -- between two volumes: the one that waits
+pick = series(3, 3, { left = 600 }) assert(not pick.only_next and pick.file == "v3" and pick.next == nil)      -- the last one: the covers
+build(Series, "half", pick) has("Volume 3 of 3") assert(covers() == "v1 v2 v3")
+pick = series(3, 1) assert(pick.file == "v2")      -- (a file that says nothing about itself: its name)
+build(Series, "half", pick) has("Read next")
+assert(Series.pick({}) == nil, "with no series there is no card")
+seen = {} assert(Series.line(series(4, 2), U(58), U(300)):getSize().w <= U(300) + 1)
+series_card, pick = "volumes", series(4, 2)
 
 -- ── In one line ──
 for _i, lang in ipairs({ "en", "pt_BR", "es" }) do

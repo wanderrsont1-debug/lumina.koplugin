@@ -49,7 +49,7 @@ for _i, c in ipairs({
     { "top_look", "classic" }, { "current_layout", "compact" }, { "current_layout", "showcase" }, { "current_buttons", "read" }, { "current_buttons", "none" },
     { "goal_look", "bar" }, { "goal_look", "number" }, { "week_look", "circles" }, { "week_look", "line" },
     { "calendar_look", "month" }, { "calendar_look", "weeks" },
-    { "quote_look", "beside" }, { "quote_look", "black" }, { "clock_look", "analog" },
+    { "quote_look", "beside" }, { "quote_look", "black" }, { "clock_look", "analog" }, { "series_card", "next" },
 }) do
     saved(nil)
     Prefs.set(c[1], c[2])

@@ -168,9 +168,13 @@ que der.
 - **Fim do livro:** o mini gráfico fica, de uma borda à outra do cartão.
 - O estilo Clássico continua existindo ao lado do Novo.
 - **Cartão novo no topo:** desligado de fábrica e no fim da lista (`HOME_TOP_ORDER`). `tests/home_top_test.lua` recusa um sem nome, ícone
-  próprio, ou sem `build`, `line` e `signature`. O que sai da biblioteca inteira (`PICKED`, em `home.lua`: A seguir e Série em andamento) é
-  lido uma vez só, para os dois. Sem dado, o cartão diz isso ou sai da tela: nunca um número inventado. Este mês só compara quando há
+  próprio, ou sem `build`, `line` e `signature`. O que sai da biblioteca inteira (o cartão da série) é lido uma vez só por visita
+  (`seriesPick`, em `home.lua`). Sem dado, o cartão diz isso ou sai da tela: nunca um número inventado. Este mês só compara quando há
   leitura nos dois meses; Sequência não conta livros lidos, porque isso percorre a biblioteca.
+- **Série e próximo livro:** um bloco só, com dois interruptores logo abaixo dele, em que ligar um desliga o outro (`setSeriesCard`).
+  "Outros livros da série" mostra as capas, e cada uma abre o seu livro; "Próximo volume" mostra só o que vem depois do que está sendo
+  lido, sem outras capas. No último volume não há próximo: ficam as capas. Sem série em andamento, o bloco sai do topo. Até a 1.1.15
+  eram dois cartões, e o topo mostrava a fila "Para ler": não separar de novo. Quem os tinha é convertido por `Migrate.top`.
 - **Estatísticas:** toda aba segue a mesma ordem (resumo, desenho, livros), com os mesmos quatro números no resumo e sem caixa
   dentro de caixa. O Total não tem gráfico de horas nem de dias da semana: tem os recordes.
 - **Pastas** (autor, série, coleção, gênero, pasta de arquivos): tocar abre, segurar mostra o menu, igual no Início e na

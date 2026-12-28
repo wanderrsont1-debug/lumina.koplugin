@@ -8,6 +8,7 @@
 --   Migrate.home()       the Home tab had something over the folders, and now it has one thing at a time (data/prefs.lua); once
 --   Migrate.grid()       1.1.12 had other drawings for every grid ("wall", "feature", "cards"): a tab that kept one of them goes
 --                        back to the usual one. Only the timeline of the folders stays
+--   Migrate.top()        up to 1.1.15 the top of Home had a "Read next" card (next) beside the one of the series: now they are one
 --   Migrate.book(ds)     the settings kept with one book (its sidecar); once per book
 --   Migrate.read(ds, key)   one of those, without writing anything to the book
 
@@ -87,6 +88,35 @@ function Migrate.grid()
     end
     if not gone then return end
     saved.grid_look, saved.grid_looks = nil, next(keep) and keep or nil
+    settings:saveSetting("lumina_settings", saved)
+end
+
+-- The one card is on when one of the two was, and goes where that one was. Who had only "Read next" goes on seeing the next
+-- volume; the others, the volumes of the series.
+function Migrate.top()
+    local settings = G_reader_settings
+    local saved = settings and settings:readSetting("lumina_settings")
+    local list = type(saved) == "table" and saved.home_top_items
+    if type(list) ~= "table" then return end
+    local found = {}
+    for i, e in ipairs(list) do
+        if type(e) == "table" and (e.id == "next" or e.id == "series") then found[e.id] = found[e.id] or { at = i, on = e.enabled == true } end
+    end
+    local old, series = found.next, found.series
+    if not old then return end
+    local at = series and (series.on and not old.on or series.on == old.on and series.at < old.at) and series.at or old.at
+    local on = old.on or series ~= nil and series.on
+    if old.on and not (series and series.on) and saved.series_card == nil then saved.series_card = "next" end
+    local out = {}
+    for i, e in ipairs(list) do
+        if i == at then
+            out[#out + 1] = { id = "series", enabled = on }
+        elseif not (type(e) == "table" and (e.id == "next" or e.id == "series")) then
+            out[#out + 1] = e
+        end
+    end
+    saved.home_top_items = out
+    if saved.home_top == "next" then saved.home_top = "series" end
     settings:saveSetting("lumina_settings", saved)
 end
 

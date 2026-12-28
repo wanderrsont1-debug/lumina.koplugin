@@ -3055,8 +3055,8 @@ msgstr "Livros do ano"
 msgid "Read next"
 msgstr "A seguir"
 
-msgid "Read next is the first book of your To be read collection that you have not begun. When there is none, a suggestion: the next volume of a series, or a new book."
-msgstr "A seguir mostra o primeiro livro da sua coleção Para ler que você ainda não começou. Quando não há nenhum, uma sugestão: o próximo volume de uma série ou um livro novo."
+msgid "Series and next book shows while you are reading a series with more than one volume in your library. In the last volume there is no next one: it shows the covers of the series."
+msgstr "Série e próximo livro aparece enquanto você lê uma série com mais de um volume na sua biblioteca. No último volume não há próximo: o cartão mostra as capas da série."
 
 msgid "Today's goal"
 msgstr "Meta de hoje"
@@ -3909,6 +3909,15 @@ msgstr "Voltar"
 
 msgid "Beta of Lumina: %s"
 msgstr "Beta do Lumina: %s"
+
+msgid "Series and next book"
+msgstr "Série e próximo livro"
+
+msgid "Other books in the series"
+msgstr "Outros livros da série"
+
+msgid "Next volume"
+msgstr "Próximo volume"
 
 msgid "Series being read"
 msgstr "Série em andamento"

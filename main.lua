@@ -144,6 +144,7 @@ function Lumina:init()
         Migrate.settings()
         Migrate.home()
         Migrate.grid()
+        Migrate.top()
         if self.ui and self.ui.document then Migrate.book(self.ui.doc_settings) end
     end)
     patchStartWithMenu()
