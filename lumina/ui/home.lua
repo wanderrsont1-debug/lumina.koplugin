@@ -29,6 +29,7 @@ local LuminaReader    = require("lumina.ui.reader")
 local LuminaTaps      = require("lumina.ui.taps")
 local LuminaWidgets   = require("lumina.ui.widgets")
 local LibraryShelf    = require("lumina.ui.library_shelf")
+local HomeSlots       = require("lumina.ui.home_slots")
 local Fresh           = require("lumina.ui.home_fresh")
 local _               = require("lumina.i18n")
 local logger          = require("logger")
@@ -138,12 +139,12 @@ function LuminaHome:seriesBook(pos)
     return pick and pick.file or nil
 end
 
--- What the top of Home is: "none" (turned off), a "pair" of views side by side, a "strip" (one line) or,
--- with one view at a time, the shape of the Current book card: "cover", "compact" or "showcase". The others
+-- What the top of Home is: "none" (turned off), a Format with more than one view at a time ("pair", "lead", "trio", "quad",
+-- "strip": see home_slots.lua) or, with one, the shape of the Current book card: "cover", "compact" or "showcase". The others
 -- are then as tall as that one, so the shelves do not move from one view to the next.
 local function topShape()
     if LuminaPrefs.get("home_top_show") == false then return "none" end
-    local layout = LuminaPrefs.choice("home_top_layout")
+    local layout = LuminaPrefs.topLayout()
     if layout ~= "one" then return layout end
     for _i, id in ipairs(LuminaPrefs.homeTopEnabled()) do
         if id == "current" then return LuminaPrefs.choice("current_layout") end
@@ -152,17 +153,10 @@ local function topShape()
 end
 
 -- The views, as they are shown together: { { "current" }, { "goal" } }, or with a pair
--- { { "current", "goal" }, { "clock" } }. The strip has only the first two.
+-- { { "current", "goal" }, { "clock" } }.
 function LuminaHome:topPages()
-    local shape = topShape()
-    if shape == "none" then return {} end
-    local modes = self:activeTopModes()
-    if shape == "strip" then return { { modes[1], modes[2] } } end
-    local each, pages = shape == "pair" and 2 or 1, {}
-    for i = 1, #modes, each do
-        pages[#pages + 1] = { modes[i], each == 2 and modes[i + 1] or nil }
-    end
-    return pages
+    if topShape() == "none" then return {} end
+    return HomeSlots.pages(self:activeTopModes(), LuminaPrefs.topLayout())
 end
 
 function LuminaHome:setTopIndex(idx)
@@ -507,36 +501,40 @@ function LuminaHome:build()
     -- how far down the marks of the views come, inside a card
     local clear = pager and not marks_under and math.max(0, hdr_top + math.floor((hdr_h + pager_h) / 2) - pad_y) or 0
 
-    -- One view on a grey block of its own, `w` wide and `x` from the margin. `marks`: the pager is on it.
-    local zones = {}      -- where each view is, for the taps: { mode, x, w } from the margin
-    local function block(mode, x, w, shape, marks)
+    -- One view on a grey block of its own, at `slot` (see home_slots.lua) of the top. `marks`: the pager is on it.
+    local zones = {}      -- where each view is, for the taps: { mode, x, y, w, h } from the corner of the top
+    local function block(mode, slot, shape, marks)
+        local x, y, w, h = slot.x, slot.y, slot.w, slot.h
+        local pad_y = slot.size == "small" and math.min(pad_y, Screen:scaleBySize(8)) or pad_y
         -- where the inside of the block starts, and its size (the clock keeps its own space above and below)
         local L = {
-            x = margin + x + pad, w = w - 2 * pad, y = y_read + pad_y, h = read_h - 2 * pad_y,
+            x = margin + x + pad, w = w - 2 * pad, y = y_read + y + pad_y, h = h - 2 * pad_y, size = slot.size,
             clear = marks and clear or 0, pager_w = marks and not marks_under and pager_w or nil,
             -- (a card may draw up to them, see Card.sheet)
-            edge = { x = pad, y = pad_y, w = w, h = read_h },
+            edge = { x = pad, y = pad_y, w = w, h = h },
         }
         local card
         if mode == "clock" then
-            L.y, L.h, L.pad = y_read, read_h, pad_y
+            L.y, L.h, L.pad, L.edge.y = y_read + y, h, pad_y, 0
             card = self:buildClockCard(L)
         elseif TOP_CARDS[mode] then
             card = self:buildTopCard(mode, L)
         else
             card = self:buildCurrentCard(current, L, shape)
         end
-        card.overlap_offset = { pad, L.y - y_read }
-        local inside = OverlapGroup:new{ dimen = Geom:new{ w = w, h = read_h }, card }
+        card.overlap_offset = { pad, L.y - y_read - y }
+        local inside = OverlapGroup:new{ dimen = Geom:new{ w = w, h = h }, card }
         if marks and not marks_under then
             pager.overlap_offset = { w - pad - pager_w, pager_y }
             inside[2] = pager
         end
-        zones[#zones + 1] = { mode = mode, x = x, w = w }
-        return Panel:new{
-            width = w, height = read_h, child = inside,
+        zones[#zones + 1] = { mode = mode, x = x, y = y, w = w, h = h }
+        local panel = Panel:new{
+            width = w, height = h, child = inside,
             dark = mode == "quote" and LuminaPrefs.choice("quote_look") == "black" and not Fresh.on(),
         }
+        panel.overlap_offset = { x, y }
+        return panel
     end
 
     local top_widget
@@ -544,17 +542,13 @@ function LuminaHome:build()
         local strip
         strip, zones = self:buildStrip(current, modes, { x = margin, y = y_read, w = content_w, h = read_h })
         top_widget = Panel:new{ width = content_w, height = read_h, child = strip }
-    elseif #modes == 2 then
-        local gap = Screen:scaleBySize(10)
-        local w = math.floor((content_w - gap) / 2)
-        top_widget = OverlapGroup:new{
-            dimen = Geom:new{ w = content_w, h = read_h },
-            block(modes[1], 0, w, "half"), block(modes[2], content_w - w, w, "half", pager ~= nil),
-        }
-        top_widget[2].overlap_offset = { content_w - w, 0 }
-    elseif #modes == 1 then
-        -- (the last one of an odd number of views has the whole width)
-        top_widget = block(modes[1], 0, content_w, G.shape == "pair" and "cover" or G.shape, pager ~= nil)
+    elseif #modes > 0 then
+        -- (one alone in a Format with more has the whole width)
+        local shape = #modes > 1 and "half" or LuminaPrefs.TOP_EACH[G.shape] and "cover" or G.shape
+        top_widget = OverlapGroup:new{ dimen = Geom:new{ w = content_w, h = read_h } }
+        for i, slot in ipairs(HomeSlots.of(#modes, G.shape, content_w, read_h, Screen:scaleBySize(10))) do
+            top_widget[i] = block(modes[i], slot, shape, pager ~= nil and i == #modes)
+        end
     end
 
     -- Under the cards: the space to the shelf, with the marks in it.
@@ -610,28 +604,22 @@ function LuminaHome:build()
 
     if #modes > 0 then
         local function viewAt(ges)
-            local x = ges.pos.x - margin
-            for _i, z in ipairs(zones) do
-                if x >= z.x and x < z.x + z.w then return z.mode end
-            end
+            local z = HomeSlots.at(zones, ges.pos.x - margin, ges.pos.y - y_read)
+            return z and z.mode, z
         end
         LuminaTaps.add(self, "LuminaTopRow", margin, y_read, content_w, read_h, function(ges)
             if not pagerTap(ges) then self:topTapped(viewAt(ges), ges.pos) end
         end)
         LuminaTaps.hold(self, "LuminaTopRowHold", margin, y_read, content_w, read_h, function(ges)
             if inPager(ges) then return end
-            local mode = viewAt(ges)
+            local mode, z = viewAt(ges)
             local file = mode == "current" and self.card_file
                 or mode == "quote" and self.top_highlight and self.top_highlight.file
                 or mode == "finish" and current and current.file
             local cover
             if mode == "series" then file, cover = self:seriesBook(ges.pos) end
             if not file then return end
-            local x, w = 0, content_w
-            for _i, z in ipairs(zones) do
-                if z.mode == mode then x, w = z.x, z.w end
-            end
-            self:openBookMenu(file, cover or Geom:new{ x = margin + x, y = y_read, w = w, h = read_h }, ges.pos.x)
+            self:openBookMenu(file, cover or Geom:new{ x = margin + z.x, y = y_read + (z.y or 0), w = z.w, h = z.h or read_h }, ges.pos.x)
         end)
     else
         LuminaTaps.add(self, "LuminaTopRow", 0, 0, 0, 0, function() end)
@@ -813,8 +801,9 @@ end
 -- only child is swapped, so a new minute does not build the whole of Home.
 function LuminaHome:buildClockCard(L)
     local now = os.time()
-    local holder = LuminaWidgets.fixed(L.w, L.h, require("lumina.ui.home_clock").build{ w = L.w, h = L.h, now = now, pad = L.pad })
-    self:keepClock(holder, { x = L.x, y = L.y, w = L.w, h = L.h, pad = L.pad }, now)
+    local o = { x = L.x, y = L.y, w = L.w, h = L.h, pad = L.pad, size = L.size, edge = L.edge, now = now }
+    local holder = LuminaWidgets.fixed(L.w, L.h, require("lumina.ui.home_clock").build(o))
+    self:keepClock(holder, o, now)
     return holder
 end
 
@@ -849,7 +838,7 @@ function LuminaHome:buildTopCard(mode, L)
     self:rememberCard(mode)
     local current = self.data.reading and self.data.reading[1]
     local ok, card, pending, spots = pcall(Card.build, {
-        w = L.w, h = L.h, clear = L.clear, pager_w = L.pager_w, edge = L.edge, highlight = self.top_highlight,
+        w = L.w, h = L.h, clear = L.clear, pager_w = L.pager_w, edge = L.edge, size = L.size, highlight = self.top_highlight,
         file = current and current.file, pick = mode == "series" and self:seriesPick() or nil,
     })
     if not ok or not card then
@@ -904,7 +893,7 @@ function LuminaHome:refreshClockCard()
     if a.line then
         ok, card = pcall(HomeClock.line, now, a.w)
     else
-        ok, card = pcall(HomeClock.build, { w = a.w, h = a.h, now = now, pad = a.pad })
+        ok, card = pcall(HomeClock.build, { w = a.w, h = a.h, now = now, pad = a.pad, size = a.size, edge = a.edge })
     end
     if not ok or not card then return false end
     local old = self.clock_holder[1]

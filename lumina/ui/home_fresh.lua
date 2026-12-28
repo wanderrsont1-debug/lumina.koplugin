@@ -11,7 +11,8 @@
 --   Fresh.clock(o)           o.now, o.pad
 --   Fresh.book(o)            the current book beside another card; `o` is the one of home_book.lua. Returns the card and its
 --                            places for the taps
--- o: { w, h, pager_w, edge }. Beside another card they are drawn on the whole grey block (Card.sheet)
+-- o: { w, h, pager_w, edge, size }. Beside another card they are drawn on the whole grey block (Card.sheet); size: "small" or
+-- "tall", when they share it with more than one (home_slots.lua): a drawing of its own for each, with less in it
 
 local Geom            = require("ui/geometry")
 local HorizontalGroup = require("ui/widget/horizontalgroup")
@@ -44,6 +45,62 @@ local function flame(days)
     }
 end
 
+local function tick(s, x, y)
+    local n = s.n
+    s:picture(x, y, n(28), n(22), function(ink)
+        ink:line(n(3), n(10), n(9), n(16), n(1.9), Card.BLACK)
+        ink:line(n(9), n(16), n(23), n(3), n(1.9), Card.BLACK)
+    end)
+end
+
+-- What is left, or what was read over the goal (nil: the goal and nothing else), and what that is.
+local function toGoal(g)
+    if g.seconds < g.goal then return Kit.duration(g.goal - g.seconds), _("Still to go") end
+    local more = floor((g.seconds - g.goal) / 60 + 0.5)
+    return more > 0 and "+" .. Kit.duration(more * 60) or nil, _("Goal reached")
+end
+
+local function goalSmall(o, g)
+    local s = Card.sheet(o)
+    local n, y = s.n, s.y
+    local size = n(82)
+    s:put(Charts.dial(size, g.seconds, g.goal), n(10), floor((s.h - size) / 2))
+    local x = n(108)
+    local w = s.w - x - n(10)
+    local value, label = toGoal(g)
+    local down = (g.streak or 0) > 0 and 0 or 11
+    s:text(label, 13, x, y(29 + down), { max_w = w, sizes = { 12, 11 } })
+    if value then
+        s:text(value, 27, x, y(57 + down), { title = true, max_w = w, sizes = { 25, 23, 21, 19, 17 } })
+    else
+        tick(s, x, y(36 + down))
+    end
+    if down == 0 then s:text(Kit.days(g.streak), 14, x + s:icon("flame", x, y(84)), y(84), { bold = true, max_w = w - n(19), sizes = { 13, 12 } }) end
+    return s:done()
+end
+
+local function goalTall(o, g)
+    local s = Card.sheet(o)
+    local n = s.n
+    local size, foot = n(126), s.h - n(15)
+    s:put(Charts.dial(size, g.seconds, g.goal), floor((s.w - size) / 2), floor((s.h - n(56) - size) / 2) + n(6))
+    local right = s.w - n(13)
+    local room = right - n(13)
+    if (g.streak or 0) > 0 then      -- (only the number: the days have no room beside the flame)
+        local taken = s:text(tostring(g.streak), 15, right, foot, { bold = true, align = "right" })
+        s:icon("flame", right - taken - n(19), foot)
+        room = room - taken - n(27)
+    end
+    local value, label = toGoal(g)
+    s:text(label, 13, n(13), foot - n(23), { max_w = s.w - n(26), sizes = { 12, 11 } })
+    if value then
+        s:text(value, 21, n(13), foot, { title = true, max_w = room, sizes = { 19, 17, 15, 14 } })
+    else
+        tick(s, n(13), foot - n(17))
+    end
+    return s:done()
+end
+
 -- Beside another card: the marks of the minutes at the left; at the right today, what is left and the days in a row.
 local function goalHalf(o, g)
     local s = Card.sheet(o)
@@ -58,11 +115,7 @@ local function goalHalf(o, g)
         s:text(_("Still to go"), 13, x, mid - n(5), { max_w = w })
         s:text(Kit.duration(g.goal - g.seconds), 23, x, mid + n(21), { title = true, max_w = w, sizes = { 21, 19, 17, 15, 14, 13 } })
     else
-        local tick = n(28)
-        s:picture(x, mid - n(21), tick, n(22), function(ink)
-            ink:line(n(3), n(10), n(9), n(16), n(1.9), Card.BLACK)
-            ink:line(n(9), n(16), n(23), n(3), n(1.9), Card.BLACK)
-        end)
+        tick(s, x, mid - n(21))
         if more > 0 then
             s:text("+" .. Kit.duration(more * 60), 23, x, mid + n(24), { title = true, max_w = w, sizes = { 21, 19, 17, 15, 14, 13 } })
         end
@@ -76,6 +129,7 @@ local function goalHalf(o, g)
 end
 
 function Fresh.goal(o, g)
+    if o.size then return (o.size == "small" and goalSmall or goalTall)(o, g) end
     if not Card.wide(o) then return goalHalf(o, g) end
     local p = Card.page(o)
     local reached = g.seconds >= g.goal
@@ -121,11 +175,8 @@ end
 
 -- ── Your week ──
 
-function Fresh.week(o, wk, goal)
-    local s = Card.sheet(o)
-    local n, left = s.n, U(13)
-    local right = s.w - left
-    -- what changed since the 7 days before; the pages, when there is nothing to compare with
+-- What changed since the 7 days before; the pages, when there is nothing to compare with.
+local function weekDetail(wk)
     local change = (tonumber(wk.prev_seconds) or 0) > 0 and wk.seconds - wk.prev_seconds or nil
     local detail
     if change and math.abs(change) >= 30 then
@@ -133,13 +184,39 @@ function Fresh.week(o, wk, goal)
     elseif not change and wk.pages then
         detail = string.format(wk.pages == 1 and _("%d page") or _("%d pages"), wk.pages)
     end
+    return detail
+end
+
+-- The bars are at the right on a small card and under the numbers on a tall one.
+local function weekLittle(o, wk, goal, items)
+    local s = Card.sheet(o)
+    local n, y, small = s.n, s.y, o.size == "small"
+    local x, detail = n(13), weekDetail(wk)
+    local w = small and n(104) or s.w - 2 * x
+    local function down(v) return small and y(v + 1) or n(v) end
+    s:text(_("Last 7 days"), 12, x, down(24), { max_w = w, sizes = { 11 } })
+    s:figures(Kit.duration(wk.seconds), small and 27 or 28, x, down(54), w)
+    if detail then s:text(detail, 13, x, down(small and 79 or 74), { bold = true, max_w = w, sizes = { 12, 11 } }) end
+    local from = small and x + w + n(6) or n(9)
+    local top = small and n(9) or n(82)
+    s:put(Charts.bars(s.w - from - n(9), s.h - top - n(8), { items = items, goal = goal, numbers = not small }), from, top)
+    return s:done()
+end
+
+function Fresh.week(o, wk, goal)
+    local items = {}
+    for i, d in ipairs(wk.buckets) do items[i] = { seconds = d.seconds, label = d.label, strong = d.current } end
+    if o.size then return weekLittle(o, wk, goal, items) end
+    local s = Card.sheet(o)
+    local n, left = s.n, U(13)
+    local right = s.w - left
+    local detail = weekDetail(wk)
     local half = (right - left) / 2
     local taken = s:text(_("Last 7 days"), 13, right, n(27), { align = "right", max_w = half })
     if detail then taken = max(taken, s:text(detail, 14, right, n(45), { bold = true, align = "right", max_w = half })) end
     s:figures(Kit.duration(wk.seconds), 34, left, n(45), right - left - taken - n(10))
 
-    local items, top = {}, n(62)
-    for i, d in ipairs(wk.buckets) do items[i] = { seconds = d.seconds, label = d.label, strong = d.current } end
+    local top = n(62)
     s:put(Charts.bars(right - left, s.h - U(11) - top, { items = items, goal = goal }), left, top)
     return s:done()
 end
@@ -169,6 +246,53 @@ local function letter(month, i)
     return LuminaDates.format("%a", ts):match("^[%z\1-\127\194-\244][\128-\191]*"):upper()
 end
 
+-- "in December". (The names of the months come with a capital letter.)
+local function inMonth(month)
+    return (LuminaClock.expand(_("in %B"), os.time(month.first)):gsub("^(e[mn] )(%u)", function(a, b) return a .. b:lower() end))
+end
+
+local function letters(s, month, x, y, col)
+    for i = 0, 6 do s:text(letter(month, i), 11, x + (i + 0.5) * col, y, { align = "middle" }) end
+end
+
+-- This week and the one before, whatever month they are in, for Charts.days.
+local function twoWeeks(by_day, goal, month)
+    local t, today = os.date("*t"), os.date("%Y-%m-%d")
+    local out = { days = {}, shift = 0, goal = goal }
+    local first = t.day - (month.shift + t.day - 1) % 7 - 7
+    for i = 1, 14 do
+        local d = os.date("*t", os.time{ year = t.year, month = t.month, day = first + i - 1, hour = 12 })
+        local key = string.format("%04d-%02d-%02d", d.year, d.month, d.day)
+        out.days[i] = { number = d.day, seconds = by_day[key] or 0, future = key > today, today = key == today }
+    end
+    return out
+end
+
+local function calendarSmall(o, month, by_day)
+    local s = Card.sheet(o)
+    local n, y = s.n, s.y
+    local x, right = n(105), s.w - n(10)
+    local col, room = (right - x) / 7, x - n(18)
+    s:text(tostring(month.read), 44, n(12), y(52), { title = true, max_w = room })
+    s:text(month.read == 1 and _("day read") or _("days read"), 12, n(13), y(70), { max_w = room, sizes = { 11, 10 } })
+    s:text(inMonth(month), 12, n(13), y(85), { max_w = room, sizes = { 11, 10, 9 } })
+    letters(s, month, x, y(20), col)
+    s:put(Charts.days(right - x, n(66), twoWeeks(by_day, month.goal, month)), x, y(26))
+    return s:done()
+end
+
+local function calendarTall(o, month)
+    local s = Card.sheet(o)
+    local n = s.n
+    local x, w = n(8), s.w - 2 * n(8)
+    local taken = s:text(Kit.days(month.read), 12, s.w - n(13), n(25), { align = "right" })
+    local name = LuminaDates.format("%B", os.time(month.first)):gsub("^%l", string.upper)
+    s:text(name, 14, n(13), n(25), { bold = true, max_w = s.w - n(32) - taken, sizes = { 13, 12, 11 } })
+    letters(s, month, x, n(45), w / 7)
+    s:put(Charts.days(w, s.h - n(51) - n(8), month), x, n(51))
+    return s:done()
+end
+
 -- Beside another card: how many days at the left, the month at the right.
 local function calendarHalf(o, month)
     local s = Card.sheet(o)
@@ -177,13 +301,11 @@ local function calendarHalf(o, month)
     local col, room = (right - x) / 7, x - n(20)
     s:text(tostring(month.read), 54, n(12), n(66), { title = true, max_w = room })
     s:text(month.read == 1 and _("day read") or _("days read"), 12, n(14), n(85), { max_w = room, sizes = { 11, 10 } })
-    -- (the names of the months come with a capital letter)
-    local name = LuminaClock.expand(_("in %B"), os.time(month.first)):gsub("^(e[mn] )(%u)", function(a, b) return a .. b:lower() end)
-    s:text(name, 12, n(14), n(101), { max_w = room, sizes = { 11, 10 } })
+    s:text(inMonth(month), 12, n(14), n(101), { max_w = room, sizes = { 11, 10 } })
     local y = s.h - n(26)
     s:picture(n(13), y - n(5), n(10), n(10), function(ink) ink:disc(ink.w / 2, ink.h / 2, ink.w / 2 - 0.5, Card.BLACK) end)
     s:text(string.format(_("%d at goal"), month.full), 12, n(27), y + n(4.3), { bold = true, max_w = x - n(33), sizes = { 11, 10 } })
-    for i = 0, 6 do s:text(letter(month, i), 11, x + (i + 0.5) * col, n(28), { align = "middle" }) end
+    letters(s, month, x, n(28), col)
     local top = n(34.5)
     s:put(Charts.days(right - x, s.h - top - n(18), month), x, top)
     return s:done()
@@ -212,6 +334,8 @@ function Fresh.calendar(o, goal)
         local first = os.time{ year = now.year, month = now.month - back, day = 1, hour = 12 }
         return monthOf(by_day, goal, first), LuminaDates.format("%B", first)
     end
+    if o.size == "small" then return calendarSmall(o, (at(0)), by_day) end
+    if o.size then return calendarTall(o, (at(0))) end
     if not Card.wide(o) then return calendarHalf(o, (at(0))) end
     local p = Card.page(o)
     if o.w < U(420) then
@@ -244,14 +368,37 @@ local function sentence(text, w, h, sizes, whole)
     end
 end
 
+-- No cover: the sentence, and its book in one line (a tall card: two).
+local function quoteLittle(o, text, title, author)
+    local s = Card.sheet(o)
+    local n, y = s.n, s.y
+    local x = n(13)
+    local w = s.w - 2 * x
+    if o.size == "tall" then
+        local low = s.h - n(author ~= "" and 45 or 29)
+        s:put(sentence(text, w, low - n(8), { s:size(18), s:size(17), s:size(16), s:size(15), s:size(14), s:size(13) }), x, n(6))
+        s:text(title, 13, x, s.h - n(author ~= "" and 29 or 13), { bold = true, max_w = w, sizes = { 12 } })
+        if author ~= "" then s:text(author, 12, x, s.h - n(13), { max_w = w, sizes = { 11 } }) end
+        return s:done()
+    end
+    local foot = s.h - n(11)
+    local top, room = n(4), foot - n(14) - n(4)
+    local box = sentence(text, w, room, { s:size(18), s:size(17), s:size(16), s:size(15), s:size(14), s:size(13), s:size(12) })
+    s:put(box, x, top + max(0, floor((room - box:getSize().h) / 2)))
+    local taken = s:text(title, 12, x, foot, { bold = true, max_w = author ~= "" and floor(w * 0.66) or w, sizes = { 11 } })
+    if author ~= "" and w - taken > n(60) then s:text("  ·  " .. author, 12, x + taken, foot, { max_w = w - taken, sizes = { 11 } }) end
+    return s:done()
+end
+
 function Fresh.quote(o)
-    local p = Card.page(o)
     local file, text = o.highlight.file, o.highlight.text
     if not OPENS[text:match("^[%z\1-\127\194-\244][\128-\191]*")] then text = "\u{201C}" .. text .. "\u{201D}" end
     local ok, meta = pcall(function() return require("lumina.ui.library_shelf").bookMeta(file) end)
     meta = ok and type(meta) == "table" and meta or {}
     local title = meta.title or file:match("([^/]+)%.[^%.]+$") or ""
     local author = type(meta.authors) == "table" and table.concat(meta.authors, ", ") or ""
+    if o.size then return quoteLittle(o, text, title, author) end
+    local p = Card.page(o)
     local beside = Card.wide(o)
 
     local want = beside and floor(min(o.h / 1.5, o.w * (o.h > U(230) and 0.4 or 0.3))) or U(32)
@@ -286,6 +433,20 @@ end
 function Fresh.clock(o)
     local now, pad = o.now or os.time(), o.pad or U(13)
     local dateText = require("lumina.ui.home_clock").dateText
+    if o.size then
+        local s = Card.sheet(o)
+        local y, mid, w = s.y, s.w / 2, s.w - s.n(18)
+        local time = { title = true, align = "middle", max_w = w, sizes = { 46, 42, 38, 34, 30, 26 } }
+        if o.size == "small" then
+            s:text(LuminaClock.timeText(now), 50, mid, y(59), time)
+            s:text(dateText(_("%A, %B %e"), now), 14, mid, y(84), { align = "middle", max_w = w, sizes = { 13, 12, 11 } })
+        else
+            s:text(LuminaClock.expand("%A", now), 15, mid, y(52), { bold = true, align = "middle", max_w = w, sizes = { 14, 13 } })
+            s:text(LuminaClock.timeText(now), 50, mid, y(123), time)
+            s:text(dateText(_("%B %e"), now), 13, mid, y(165), { align = "middle", max_w = w, sizes = { 12, 11 } })
+        end
+        return s:done()
+    end
     local p = Card.page{ w = o.w, h = o.h }
     local q = Card.page{ w = o.w, h = o.h - 2 * pad }
     q:head(LuminaClock.expand("%A", now), Card.wide(o) and Card.quiet(dateText(_("%B %e"), now)) or nil)
@@ -306,15 +467,58 @@ end
 
 -- ── Current book ──
 
+-- How much was read, big, or the word that says how the book is.
+local function stateAt(s, state, reading, size, x, y, w)
+    if reading and state:match("^%d") then return s:figures(state, size, x, y, w) end
+    return s:text(state, size * 0.6, x, y, { title = true, max_w = w, sizes = { size * 0.55, size * 0.5, size * 0.45 } })
+end
+
+local function bookSmall(o, state, part, reading, right)
+    local s = Card.sheet(o)
+    local n, y = s.n, s.y
+    local cw = floor(min(s.h * 0.65, s.w * 0.4))
+    s:cover(o.file, cw)
+    local x = cw + n(13)
+    local w = s.w - x - n(12)
+    s:title(o.title or "", { 18, 17, 16, 15, 14 }, x, y(7), w, n(45))
+    local taken = stateAt(s, state, reading, 28, x, y(74), w)
+    if o.next_title then
+        s:text(string.format(_("Next: %s"), o.next_title), 13, x, y(91), { bold = true, max_w = w, sizes = { 12, 11 } })
+        return s:done(), cw, s.h
+    end
+    if right then s:text(right, 12, x + w, y(74), { align = "right", max_w = w - taken - n(9), sizes = { 11, 10 }, whole = true }) end
+    s:bar(x, y(83), w, part)
+    return s:done(), cw, s.h
+end
+
+local function bookTall(o, state, part, reading, right)
+    local s = Card.sheet(o)
+    local n = s.n
+    local x = n(13)
+    local w, foot = s.w - 2 * x, s.h - n(13)
+    local cw = floor(min((foot - n(53) - x) / 1.5, s.w * 0.52))
+    local ch = floor(cw * 1.5)
+    s:put(Rounded.cover(o.file, cw, ch, { fill = true }), x, x)
+    local number = reading and state:match("^%d")
+    if number then s:figures(state, 27, x + cw + n(9), x + ch - n(1), s.w - x - cw - n(17)) end
+    s:title(o.title or "", { 16, 15, 14 }, x, x + ch + n(4), w, n(25))
+    if o.next_title then
+        s:text(state, 12, x, foot - n(17), { max_w = w })
+        s:text(string.format(_("Next: %s"), o.next_title), 13, x, foot, { bold = true, max_w = w, sizes = { 12, 11 } })
+    else
+        s:bar(x, foot - n(20), w, part)
+        s:text(number and right or state, 12, x, foot, { bold = not number, max_w = w, sizes = { 11 } })
+    end
+    return s:done(), cw, ch, x
+end
+
 -- Beside another card: the cover fills the left of the block; how much was read, big.
 local function bookHalf(o, part, reading, right)
     local HomeCurrent = require("lumina.ui.home_current")
     local s = Card.sheet(o)
     local n = s.n
     local cw = floor(min(s.h * 0.615, s.w * 0.48))
-    s:put(LuminaWidgets.makeCover(o.file, cw, s.h, { fill = true, outline = false }), 0, 0)
-    local line = LuminaWidgets.outlineWidth()
-    if line > 0 then s:put(Kit.edge(line, s.h), cw - line, 0) end
+    s:cover(o.file, cw)
     local x = cw + n(14)
     local w = s.w - x - n(12)
     local low = s.h - n(50)      -- where the big text stands
@@ -335,10 +539,7 @@ local function bookHalf(o, part, reading, right)
         s:text(_("Up next"), 12, x, s.h - n(33), { max_w = w })
         s:text(o.next_title, 14, x, s.h - n(16), { bold = true, max_w = w, sizes = { 13, 12 } })
     else
-        s:picture(x, s.h - n(39), w, n(4), function(ink)
-            ink:rect(0, 0, ink.w, ink.h, Card.TRACK, ink.h / 2)
-            if part > 0 then ink:rect(0, 0, max(ink.h, ink.w * part), ink.h, Card.BLACK, ink.h / 2) end
-        end)
+        s:bar(x, s.h - n(39), w, part)
         if right then s:text(right, 13, x, s.h - n(16), { max_w = w, sizes = { 12, 11 } }) end
     end
     return s:done(), { cover = Geom:new{ x = o.x - s.edge.x, y = o.y - s.edge.y, w = cw, h = s.h }, whole = true }
@@ -350,6 +551,11 @@ function Fresh.book(o)
     local reading = not (o.done or o.onhold)
     local right = reading and o.seconds_left and string.format(_("%s left"), Kit.duration(o.seconds_left))
         or HomeCurrent.pageText(o, _("page %d of %d"))
+    if o.size then
+        local card, cw, ch, at = (o.size == "small" and bookSmall or bookTall)(o, HomeCurrent.state(o, part), part, reading, right)
+        at = at or 0
+        return card, { cover = Geom:new{ x = o.x - o.edge.x + at, y = o.y - o.edge.y + at, w = cw, h = ch }, whole = true }
+    end
     if not Card.wide(o) then return bookHalf(o, part, reading, right) end
     local label, value
     local minutes = reading and tonumber(o.minutes_left)

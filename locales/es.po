@@ -2525,8 +2525,47 @@ msgstr "El bloque gris sobre los estantes. Desactivado: los estantes ocupan toda
 msgid "The shelves take the whole screen."
 msgstr "Los estantes ocupan toda la pantalla."
 
-msgid "One view at a time, two side by side, or everything in one line."
-msgstr "Una tarjeta por vez, dos lado a lado o todo en una línea."
+msgid "How many views are shown at a time, and how they share the top."
+msgstr "Cuántas tarjetas se ven por vez y cómo se reparten la parte de arriba."
+
+msgid "One large and two small"
+msgstr "Una grande y dos pequeñas"
+
+msgid "1 large, 2 small"
+msgstr "1 grande, 2 pequeñas"
+
+msgid "The first one large, and the next two beside it"
+msgstr "La primera tarjeta grande, y las dos siguientes al lado"
+
+msgid "Three in a row"
+msgstr "Tres en fila"
+
+msgid "Three at once, narrow and as tall as the top"
+msgstr "Tres a la vez, angostas y de la altura de la parte de arriba"
+
+msgid "Four small ones"
+msgstr "Cuatro pequeñas"
+
+msgid "Four at once, all the same size"
+msgstr "Cuatro a la vez, todas del mismo tamaño"
+
+msgid "Turn on the views you want and put them in order: they are shown three by three, and the first of each three is the large one."
+msgstr "Activá las vistas que quieras y ponelas en orden: se muestran de tres en tres, y la primera de cada tres es la grande."
+
+msgid "Turn on the views you want and put them in order: they are shown three by three."
+msgstr "Activá las vistas que quieras y ponelas en orden: se muestran de tres en tres."
+
+msgid "Turn on the views you want and put them in order: they are shown four by four."
+msgstr "Activá las vistas que quieras y ponelas en orden: se muestran de cuatro en cuatro."
+
+msgid "With three or four views at a time the cards need their new design: choose it in Card design."
+msgstr "Con tres o cuatro tarjetas por vez, hace falta el diseño nuevo: elegilo en Diseño de las tarjetas."
+
+msgid "in %d days"
+msgstr "dentro de %d días"
+
+msgid "You finish on"
+msgstr "Terminas el"
 
 msgid "One view at a time"
 msgstr "Una tarjeta por vez"

@@ -1,7 +1,8 @@
 -- Run from the plugin folder: luajit tests/home_reading_cards_test.lua
 -- The cards "Series being read", "This month" and "Streak and records" of the top of Home: with all their numbers, with none
 -- and with a part of them, in the three languages, at every size and at night. Nothing is drawn out of the card, no two texts
--- are over each other, only the name of a series can be cut, and what is not known is not written.
+-- are over each other, only the name of a series can be cut, and what is not known is not written. The other cards of the top,
+-- the same, in the sizes they have with two or three beside them.
 package.path = "./?.lua;" .. package.path
 local function U(n) return math.ceil(n * 2) end
 local class = { extend = function(self, o) o.__index = o return setmetatable(o, { __index = self }) end, new = function(self, o) return setmetatable(o or {}, { __index = self }) end }
@@ -37,7 +38,7 @@ end
 package.preload["ui/widget/textwidget"] = function() return { new = function(_, o) return text(o.text, o.face, { max_width = o.max_width, color = o.fgcolor }) end } end
 package.preload["ui/widget/textboxwidget"] = function() return { new = function(_, o)
     local lines = math.max(1, math.ceil(letters(o.text) * o.face * 1.05 / o.width))
-    return box(o.width, lines * o.face * 2.6, { text = o.text, vertical_string_list = {}, has_split_inside_word = false, getLineHeight = function() return o.face * 2.6 end, size = o.face })
+    return box(o.width, o.height or lines * o.face * 2.6, { text = o.text, vertical_string_list = {}, has_split_inside_word = false, getLineHeight = function() return o.face * 2.6 end, size = o.face })
 end } end
 local function group(across)
     return { new = function(_, o)
@@ -59,7 +60,8 @@ package.preload["ui/widget/horizontalspan"] = function() return { new = function
 package.preload["ui/widget/verticalspan"] = function() return { new = function(_, o) return box(0, o.width) end } end
 package.preload["ui/widget/widget"] = function() return class end
 package.preload["device"] = function() return { screen = setmetatable({ scaleBySize = function(_, n) return U(n) end }, { __index = function(_, k) return k == "night_mode" and night or nil end }) } end
-package.preload["lumina.ui.widgets"] = function() local function face(n) return n end return { face = face, secondaryFace = face, titleFace = face, subtitleColor = function() return 0x44 end, coverBox = function(_, w, h) return w, h end } end
+package.preload["lumina.ui.widgets"] = function() local function face(n) return n end return { face = face, secondaryFace = face, titleFace = face, subtitleColor = function() return 0x44 end, coverBox = function(_, w, h) return w, h end,
+    makeCover = function(file, w, h) assert(file and w > 0 and h > 0, "a cover with no room") return box(w, h, { cover = file }) end, outlineWidth = function() return 2 end } end
 package.preload["lumina.ui.rounded"] = function() return { cover = function(file, w, h) assert(file and w > 0 and h > w, "a cover with no room") return box(w, h, { cover = file }) end } end
 package.preload["lumina.ui.canvas"] = function() return { of = function(w, h)
     local c = box(w, h, { page = true })
@@ -98,6 +100,7 @@ package.preload["lumina.ui.home_kit"] = function()
     function Kit.days(n) return string.format(n == 1 and _("%d day") or _("%d days"), n) end
     function Kit.message(w, h, message) seen[#seen + 1] = { item = text(message, 14), x = 0, y = 0, w = 0, h = 0 } return box(w, h, { message = message }) end
     function Kit.edge(w, h) return box(w, h) end
+    function Kit.icon(_name, size) return box(size, size) end
     return Kit
 end
 package.preload["lumina.ui.home_clock"] = function() return { dateText = function(pattern, ts) return (Dates.format(pattern, ts):gsub("%s+", " "):gsub(" de (%u)", function(c) return " de " .. c:lower() end)) end } end
@@ -110,7 +113,7 @@ package.preload["lumina.data.home_picks"] = function() return {
 local metas = {}
 package.preload["lumina.ui.library_shelf"] = function() return { bookMeta = function(file) return metas[file] end } end
 local series_card = "volumes"
-package.preload["lumina.data.prefs"] = function() return { choice = function(name) assert(name == "series_card") return series_card end } end
+package.preload["lumina.data.prefs"] = function() return { choice = function(name) assert(name == "series_card") return series_card end, cornerLook = function() return "small" end } end
 
 local stats = {}
 package.preload["lumina.data.stats"] = function() return {
@@ -132,7 +135,10 @@ local function shape(w, h, more)
     return o
 end
 local SIZES = { half = shape(265, 198), wide = shape(544, 198), low = shape(544, 128), tall = shape(544, 390), lying = shape(388, 206),
-    small = shape(222, 168), marks = shape(265, 198, { pager_w = U(45) }), marks_wide = shape(544, 198, { pager_w = U(45) }), narrow = shape(400, 128) }
+    small = shape(222, 168), marks = shape(265, 198, { pager_w = U(45) }), marks_wide = shape(544, 198, { pager_w = U(45) }), narrow = shape(400, 128),
+    -- (with two or three other cards beside it, standing and lying down, on a large and on a small screen)
+    quarter = shape(265, 94, { size = "small" }), quarter_marks = shape(265, 100, { size = "small" }), quarter_lying = shape(388, 98, { size = "small" }), quarter_low = shape(222, 80, { size = "small" }),
+    third = shape(173, 198, { size = "tall" }), third_marks = shape(173, 211, { size = "tall" }), third_lying = shape(254, 206, { size = "tall" }), third_low = shape(145, 168, { size = "tall" }) }
 
 local said
 local function build(Card, size, pick)
@@ -146,8 +152,8 @@ local function build(Card, size, pick)
         local str = p.item.text
         if str then
             said[#said + 1] = str
-            for _j, bad in ipairs({ "nan", "inf", "nil", "%%", "%-%d", "  " }) do assert(not str:lower():find(bad) or str:find("infin") or bad == "  " and str:find("  ·  ", 1, true), size .. ": " .. str) end
-            assert(not p.item.cut or pick and str == pick.name or size == "narrow", size .. ", " .. language .. ": cut: " .. str)
+            for _j, bad in ipairs(str == "%" and {} or { "nan", "inf", "nil", "%%", "%-%d", "  " }) do assert(not str:lower():find(bad) or str:find("infin") or bad == "  " and str:find("  ·  ", 1, true), size .. ": " .. str) end
+            assert(not p.item.cut or pick and str:find(pick.name, 1, true) or size == "narrow", size .. ", " .. language .. ": cut: " .. str)
             -- (dark letters on the light grey of the card: at night the whole screen is turned round, and it is as much)
             assert((p.item.color or 0) <= 0x55, "letters too light: " .. str)
         end
@@ -310,6 +316,91 @@ build(Series, "half", pick) has("Read next")
 assert(Series.pick({}) == nil, "with no series there is no card")
 seen = {} assert(Series.line(series(4, 2), U(58), U(300)):getSize().w <= U(300) + 1)
 series_card, pick = "volumes", series(4, 2)
+
+-- ── The other cards, with two or three beside them ──
+local days
+package.preload["lumina.ui.charts"] = function() return {
+    dial = function(size) return box(size, size) end, bars = function(w, h) return box(w, h) end,
+    days = function(w, h, m) days = m return box(w, h) end,
+} end
+local plan, year, how
+package.preload["lumina.data.clock"] = function() return { expand = Dates.format, timeText = function() return "20:34" end } end
+package.preload["lumina.data.current_book"] = function() return { get = function() return {} end } end
+package.preload["lumina.data.book_end"] = function() return { plan = function() return plan end } end
+package.preload["lumina.ui.home_goal"] = function() return { booksThisYear = function() return year end } end
+package.preload["lumina.ui.home_current"] = function() return { state = function() return how end, pageText = function(_o, words) return string.format(words, 764, 1234) end } end
+local Fresh, Finish, Year = require("lumina.ui.home_fresh"), require("lumina.ui.home_finish"), require("lumina.ui.home_year")
+local LITTLE = { "quarter", "quarter_marks", "quarter_lying", "quarter_low", "third", "third_marks", "third_lying", "third_low" }
+-- (a book has a name as long as it wants: that one can be cut, and so can what goes with it on a line)
+local LONG = "The Strange Case of Doctor Jekyll and Mister Hyde and Other Extraordinary Stories"
+local function little(what, more)
+    for _i, lang in ipairs({ "es", "pt_BR", "en" }) do
+        language = lang
+        for _j, size in ipairs(LITTLE) do build({ build = function(o) o.x, o.y = o.edge.x, o.edge.y for k, v in pairs(more or {}) do o[k] = v end return what(o) end }, size, { name = LONG }) end
+    end
+end
+local function goal(seconds, run) return function(o) return Fresh.goal(o, { seconds = seconds, goal = 3600, streak = run }) end end
+little(goal(0, 8)) has("Still to go", "1 h", "8")
+little(goal(2280, 0)) has("22 min") hasnt("0 days")      -- no days in a row: nothing about them
+little(goal(3600, 1234)) has("Goal reached", "1234") hasnt("+")
+little(goal(9000, 8)) has("Goal reached", "+1 h 30 min")
+local function week(seconds, before)
+    local wk = { seconds = seconds, prev_seconds = before, buckets = {} }
+    for i = 1, 7 do wk.buckets[i] = { seconds = seconds / 7, label = "M", current = i == 7 } end
+    return function(o) return Fresh.week(o, wk, 3600) end
+end
+little(week(13620, 10680)) has("Last 7 days", "3", "h", "47", "min")
+little(week(0, 0)) little(week(3600 * 140, 60))
+local function calendar(o) return Fresh.calendar(o, 1800) end
+month(1800, 1200) little(calendar) has("28 days")
+build({ build = calendar }, "quarter") has("28", "days read", "in December", "S", "M")
+-- (two weeks, the last one with today in it, and the days of the month after it when they are over)
+assert(#days.days == 14 and days.days[1].number == 20 and days.days[9].today and days.days[9].number == 28 and days.days[14].number == 2
+    and days.days[10].future and not days.days[9].future and days.days[1].seconds == 1800 and days.shift == 0, "this week and the one before")
+stats = {} little(calendar) stats = { by_day = { ["2026-12-01"] = 60 } } build({ build = calendar }, "quarter") has("1", "day read")
+metas.q = { title = "Dom Casmurro", authors = { "Machado de Assis" } }
+local function quote(words) return function(o) o.highlight = { file = "q", text = words } return Fresh.quote(o) end end
+little(quote("Eyes like the tide.")) has("Dom Casmurro", "Machado de Assis")
+metas.q = { title = LONG } little(quote("One word.")) metas.q = { title = "Dom Casmurro" } little(quote("One word.")) has("Dom Casmurro")
+little(Fresh.clock) has("20:34", "Monday", "December 28") build({ build = Fresh.clock }, "quarter") has("20:34", "Monday, December 28")
+local function going(n, title) return { state = "going", days = n, date = NOW + n * 86400, left = 18960, title = title or "Dracula", pace = 2280,
+    points = { { day = 0, part = 0 }, { day = 5, part = 0.2 }, { day = 9, part = 0.62 } }, total = 9 + math.max(n, 1) } end
+for _i, n in ipairs({ 0, 1, 8, 330 }) do
+    for _j, title in ipairs({ "Dracula", LONG }) do
+        plan = going(n, title)
+        little(Finish.build) has("5 h 16 min left", n == 0 and "today" or n == 1 and "tomorrow" or n == 8 and "January 5" or "November 23 2027")
+        language = "es" build(Finish, "third_low") if n == 330 then has("dentro de 330 días") end language = "en"      -- (the day of the week has no room)
+        build(Finish, "third")
+        if title == LONG then hasnt(LONG) end      -- (it has no room for it: "You finish on")
+        build(Finish, "quarter") if n > 1 then has(("in %d days"):format(n)) end
+    end
+end
+plan = { state = "done", date = NOW - 9 * 86400, spent = 32400, days = 14, title = "Dracula" }
+little(Finish.build) has("December 19", "Saturday", "9 h of reading") build(Finish, "quarter") has("You finished Dracula on", "December 19", "Saturday")
+plan = { state = "onhold", date = NOW - 9 * 86400, left = 18960, title = LONG } little(Finish.build) has("On hold", "Last read on December 19", "5 h 16 min left")
+plan = { state = "done", spent = 0, days = 1, title = "Dracula" } little(Finish.build) has("Finished", "Dracula")      -- (nobody knows when)
+for _i, c in ipairs({ { 0, 12, "12 books to go" }, { 11, 12, "1 book to go" }, { 12, 12, "Goal reached" }, { 115, 100, "Goal reached" }, { 3, 4, "1 book to go" } }) do
+    year = { year = 2026, goal = c[2], list = {} }
+    for i = 1, c[1] do year.list[i] = { file = "b" .. i, last = NOW } end
+    little(Year.build) build(Year, "quarter") has(c[3], "books in 2026", tostring(c[2]))
+    assert(covers() == (c[1] == 0 and "" or c[1] == 1 and "b1" or "b2 b1"), "the last two: " .. covers())
+    build(Year, "third") has("books in 2026") assert(select(2, covers():gsub("b", "")) == math.min(6, c[1]), covers())
+end
+for _i, c in ipairs({ { "62%", { pct = 0.62, seconds_left = 18960 } }, { "62%", { pct = 0.62 } }, { "Not read", { pct = 0 } }, { "On hold", { pct = 0.62, onhold = true } },
+    { "Read", { pct = 1, done = true } }, { "Read", { pct = 1, done = true, next_title = LONG } } }) do
+    how = c[1]
+    for _j, title in ipairs({ "Dracula", LONG }) do
+        c[2].file, c[2].title = "v1", title
+        little(Fresh.book, c[2])
+        assert(covers() == "v1")
+        for _k, size in ipairs(LITTLE) do      -- the finger on the cover finds it where it is drawn
+            build({ build = function(o) o.x, o.y = o.edge.x, o.edge.y for k, v in pairs(c[2]) do o[k] = v end local w, at = Fresh.book(o) o.at = at return w end }, size, { name = LONG })
+            local cover for _l, s in ipairs(seen) do if s.item.cover then cover = s end end
+            local at = card.at.cover
+            assert(card.at.whole and at.x == card.x + cover.x and at.y == card.y + cover.y and at.w == cover.w and at.h == cover.h, size .. ": the cover for the finger")
+        end
+    end
+end
 
 -- ── In one line ──
 for _i, lang in ipairs({ "en", "pt_BR", "es" }) do

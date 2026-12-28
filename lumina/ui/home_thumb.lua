@@ -27,6 +27,9 @@ local PALE, WHITE = Blitbuffer.Color8(0xBB), Blitbuffer.COLOR_WHITE
 local DRAWINGS = {
     one      = { { 8, 6, 84, 34, PANEL }, { 13, 11, 18, 24, MID }, { 37, 13, 48, 5, BLACK }, { 37, 27, 48, 6, BLACK, true }, shelf = 47, across = 4 },
     pair     = { { 8, 6, 40, 34, PANEL }, { 52, 6, 40, 34, PANEL }, { 12, 11, 15, 24, MID }, { 31, 16, 13, 5, BLACK }, { 31, 27, 13, 3, MID }, { 57, 14, 24, 18, BLACK, true }, { 62, 18, 14, 10, PANEL, true }, shelf = 47, across = 4 },
+    lead     = { { 8, 6, 40, 34, PANEL }, { 52, 6, 40, 15.5, PANEL }, { 52, 24.5, 40, 15.5, PANEL }, { 12, 11, 15, 24, MID }, { 31, 16, 13, 5, BLACK }, { 31, 27, 13, 3, MID }, { 56, 9, 12, 9.5, BLACK, true }, { 72, 12, 16, 3.5, MID }, { 56, 30.5, 32, 3.5, BLACK }, shelf = 47, across = 4 },
+    trio     = { { 8, 6, 26, 34, PANEL }, { 37, 6, 26, 34, PANEL }, { 66, 6, 26, 34, PANEL }, { 13, 10, 15, 18, MID }, { 13, 32, 16, 3, BLACK }, { 41, 11, 18, 15, BLACK, true }, { 45, 14, 10, 9, PANEL, true }, { 42, 32, 16, 3, MID }, { 70, 11, 18, 4, BLACK }, { 70, 26, 4, 9, MID }, { 77, 21, 4, 14, MID }, { 84, 18, 4, 17, BLACK }, shelf = 47, across = 4 },
+    quad     = { { 8, 6, 40, 15.5, PANEL }, { 52, 6, 40, 15.5, PANEL }, { 8, 24.5, 40, 15.5, PANEL }, { 52, 24.5, 40, 15.5, PANEL }, { 11, 8, 8, 11.5, MID }, { 23, 12, 20, 3.5, BLACK }, { 56, 9, 12, 9.5, BLACK, true }, { 72, 12, 16, 3.5, MID }, { 12, 30.5, 32, 3.5, BLACK }, { 56, 27.5, 14, 9.5, MID }, { 74, 30.5, 14, 3.5, BLACK }, shelf = 47, across = 4 },
     strip    = { { 8, 6, 84, 11, PANEL }, { 12, 8, 6, 7, MID }, { 22, 10, 40, 3, BLACK }, { 80, 8, 9, 7, BLACK, true }, shelf = 24, across = 5 },
     cover    = { { 8, 6, 84, 34, PANEL }, { 13, 11, 18, 24, MID }, { 37, 13, 48, 5, BLACK }, { 37, 27, 48, 6, BLACK, true }, shelf = 47, across = 4 },
     compact  = { { 8, 6, 84, 21, PANEL }, { 12, 9, 12, 15, MID }, { 29, 11, 40, 4, BLACK }, { 29, 20, 40, 2, MID }, { 77, 12, 11, 9, BLACK, true }, shelf = 34, across = 4 },

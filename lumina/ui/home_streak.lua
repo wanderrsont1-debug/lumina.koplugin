@@ -11,7 +11,7 @@
 --   30 days to your record
 --
 -- Nothing here counts the finished books: that goes over the whole library (LuminaStats.finished).
--- HomeStreak.build{ w, h, pager_w, edge } returns the widget; HomeStreak.line() is the one of the top of Home in one line.
+-- HomeStreak.build{ w, h, pager_w, edge, size } returns the widget; HomeStreak.line() is the one of the top of Home in one line.
 
 local HorizontalGroup = require("ui/widget/horizontalgroup")
 local HorizontalSpan  = require("ui/widget/horizontalspan")
@@ -89,6 +89,32 @@ local function half(o, run)
     return s:done()
 end
 
+-- With other two or three cards beside it.
+local function little(o, run)
+    local s = Card.sheet(o)
+    local n, y, x = s.n, s.y, U(13)
+    local right = s.w - x
+    local w = right - x
+    if o.size == "small" then
+        local record = s:text(Kit.days(run.longest), 17, right, y(54), { bold = true, align = "right", max_w = w / 2, sizes = { 15, 13 } })
+        s:text(_("Record"), 12, right, y(32), { align = "right", max_w = w / 2 })
+        local at = x + s:text(tostring(run.current), 46, x - n(1), y(55), { title = true, max_w = w - record - n(76), sizes = { 38, 32, 26 } }) + n(7)
+        local room = right - record - n(8) - at
+        local days = Kit.days(run.current):gsub("^%d+%s*", "")
+        s:text(days, 13, at, y(38), { max_w = room, sizes = { 12, 11 } })
+        s:text(_("in a row"), 13, at, y(54), { max_w = room, sizes = { 12, 11 } })
+        track(s, x, y(78), w, run)
+        return s:done()
+    end
+    s:text(_("Days in a row"), 13, x, n(24), { max_w = w, sizes = { 12, 11, 10 } })
+    s:text(tostring(run.current), 60, x - n(2), n(83), { title = true, max_w = w, sizes = { 50, 40, 30 } })
+    track(s, x, n(108), w, run)
+    s:text(_("Record"), 12, right, n(136), { align = "right", max_w = w })
+    s:text(Kit.days(run.longest), 17, right, n(155), { bold = true, align = "right", max_w = w, sizes = { 15, 13 } })
+    s:lines(about(run), 12, x, s.h - n(9), w, { bold = true, up = true })
+    return s:done()
+end
+
 -- The best of all the reading, a line for each: { what, how much }.
 local function records(run)
     local rows = { { _("Longest streak"), Kit.days(run.longest) } }
@@ -103,6 +129,7 @@ end
 function HomeStreak.build(o)
     local run = streaks()
     if not run then return Kit.message(o.w, o.h, _("Nothing to show yet.")) end
+    if o.size then return little(o, run) end
     if not Card.broad(o) then return half(o, run) end
     local p = Card.page(o)
     local q = p:part(0, floor(o.w * 0.46))

@@ -12,7 +12,8 @@
 --                                      before the 1st; o.goal; o.sel: the day that was tapped; o.minutes = true: the minutes
 --                                      of each day in place of its number
 --   Charts.days(w, h, o)               the same days, each one in a circle of its own, darker the more was read: under half of the
---                                      goal, over it, and black when it was reached. o: days, shift, goal; the card of Home
+--                                      goal, over it, and black when it was reached. o: days, shift, goal; the card of Home.
+--                                      (a day of another month than the first has its `number`)
 --   Charts.bar(w, h, part)             how far something is
 -- They stand on the grey of the cards (see smooth.lua).
 
@@ -243,7 +244,7 @@ function Charts.days(w, h, o)
         local bold = full(day) or day.today
         local color = full(day) and Blitbuffer.COLOR_WHITE or (day.seconds > 0 or day.today) and Blitbuffer.COLOR_BLACK
             or Blitbuffer.Color8(day.future and 0x90 or 0x66)
-        middle(page, Kit.text(tostring(d), font, { bold = bold, secondary = not bold, color = color }), cx, cy)
+        middle(page, Kit.text(tostring(day.number or d), font, { bold = bold, secondary = not bold, color = color }), cx, cy)
     end
     return page
 end

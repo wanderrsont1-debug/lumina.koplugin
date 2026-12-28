@@ -24,7 +24,7 @@ quando você pede.
 
 - **Cartões no topo, à sua escolha:** livro atual, meta diária, trecho do dia, sua semana, calendário de
   leitura, relógio, fim do livro, livros do ano, a série que você está lendo ou só o próximo volume dela, este mês e a
-  sua sequência com os recordes. Um por vez, dois lado a lado ou numa linha só.
+  sua sequência com os recordes. Um por vez, de dois a quatro ao mesmo tempo, ou numa linha só.
 - **Quando você termina o livro:** a data prevista, calculada pelo seu ritmo.
 - **Abas para o que você usa:** recentes, biblioteca, séries, autores, coleções, favoritos, para ler, gêneros e
   as suas ações. Você liga, desliga e muda a ordem.

@@ -33,7 +33,8 @@ local DEFAULTS = {
     home_top           = "current",
     -- How it looks (the same page of Settings; see CHOICES below for what each one can be):
     home_top_show      = true,           -- off: no top, the shelves take the whole screen
-    home_top_layout    = "one",          -- one view at a time, a "pair" side by side, or a "strip" of one line
+    home_top_layout    = "one",          -- one view at a time, a "pair" side by side, a large one and two small ones ("lead"),
+                                         -- "trio", "quad", or a "strip" of one line (see TOP_EACH)
     top_look           = "fresh",        -- how the cards of the views are drawn: "fresh", or the "classic" ones with the looks below
     current_layout     = "cover",        -- the Current book card: "cover" beside the text, "compact" or "showcase"
     current_buttons    = "all",          -- its buttons: "all" three, "read" (only Read now) or "none"
@@ -102,7 +103,7 @@ local DEFAULTS = {
 -- Lumina wrote it) counts as the default.
 local CHOICES = {
     update_channel  = { stable = true, beta = true },
-    home_top_layout = { one = true, pair = true, strip = true },
+    home_top_layout = { one = true, pair = true, lead = true, trio = true, quad = true, strip = true },
     top_look        = { fresh = true, classic = true },
     current_layout  = { cover = true, compact = true, showcase = true },
     current_buttons = { all = true, read = true, none = true },
@@ -317,14 +318,27 @@ function LuminaPrefs.setHomeTopEnabled(id, on)
     return false
 end
 
--- How the top of Home shows its views. Two at a time need two: with only one on, another is turned on
--- with it (the daily goal, or the current book). Returns the one that was, or nil.
+-- How many views each Format of the top of Home shows at a time (where each goes: ui/home_slots.lua).
+LuminaPrefs.TOP_EACH = { one = 1, pair = 2, lead = 3, trio = 3, quad = 4, strip = 2 }
+
+-- The Format in use. Only the new cards have a drawing for the small and the narrow places: the classic ones go two by two.
+function LuminaPrefs.topLayout()
+    local layout = LuminaPrefs.choice("home_top_layout")
+    if LuminaPrefs.TOP_EACH[layout] > 2 and LuminaPrefs.choice("top_look") ~= "fresh" then return "pair" end
+    return layout
+end
+
+-- Chooses it. A Format needs as many views as it shows: the ones that are missing are turned on with it. Returns their list,
+-- or nil when there were enough.
 function LuminaPrefs.setHomeTopLayout(layout)
     LuminaPrefs.set("home_top_layout", layout)
-    local on = LuminaPrefs.homeTopEnabled()
-    if layout == "one" or #on > 1 then return nil end
-    local other = on[1] == "goal" and "current" or "goal"
-    return LuminaPrefs.setHomeTopEnabled(other, true) and other or nil
+    local on, count, added = {}, 0, {}
+    for _i, id in ipairs(LuminaPrefs.homeTopEnabled()) do on[id], count = true, count + 1 end
+    for _i, id in ipairs({ "goal", "current", "week", "calendar" }) do
+        if count >= LuminaPrefs.TOP_EACH[LuminaPrefs.choice("home_top_layout")] then break end
+        if not on[id] and LuminaPrefs.setHomeTopEnabled(id, true) then added[#added + 1], count = id, count + 1 end
+    end
+    return #added > 0 and added or nil
 end
 
 function LuminaPrefs.moveHomeTop(id, dir)

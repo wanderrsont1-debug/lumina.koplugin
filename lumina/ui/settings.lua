@@ -99,14 +99,18 @@ local HOME_TOP_ICONS = {
     current = "book-open-text", goal = "target", quote = "quote", week = "stats", calendar = "calendar-days", clock = "clock",
     finish = "flag", year = "trophy", series = "library-big", month = "chart-line", streak = "flame",
 }
--- The choices of how the top of Home and the two bars look: { setting, what it is called, its explanation, { id, name, under it } }
+-- The choices of how the top of Home and the two bars look: { setting, what it is called, its explanation, { id, name, under it,
+-- a shorter name for the row that opens the page } }
 -- (card: their drawings are a card, not a whole Home)
 local LOOKS = {
     home_top_layout = {
         title = _("Format"), icon = "adjust.svg",
-        desc = _("One view at a time, two side by side, or everything in one line."),
+        desc = _("How many views are shown at a time, and how they share the top."),
         { "one", _("One view at a time"), _("Swipe it or tap its arrows to see the others") },
         { "pair", _("Two views side by side"), _("The views you turned on, two by two") },
+        { "lead", _("One large and two small"), _("The first one large, and the next two beside it"), _("1 large, 2 small") },
+        { "trio", _("Three in a row"), _("Three at once, narrow and as tall as the top") },
+        { "quad", _("Four small ones"), _("Four at once, all the same size") },
         { "strip", _("In one line"), _("The first two views, short; more room for the shelves") },
     },
     top_look = {
@@ -547,6 +551,7 @@ end
 -- These have a switch of their own (they are two settings): off is one of the choices of the page.
 local SWITCHES = { outline_look = "cover_outline", corner_look = "rounded_corners", progress_look = "progress_show", cover_name = "cover_name_show", nav_look = "nav_show" }
 local function lookNow(name)
+    if name == "home_top_layout" then return LuminaPrefs.topLayout() end
     return SWITCHES[name] and LuminaPrefs.get(SWITCHES[name]) == false and "off" or LuminaPrefs.choice(name)
 end
 
@@ -555,7 +560,7 @@ end
 local function lookRow(name, text)
     local look, value = LOOKS[name], nil
     for _i, o in ipairs(look) do
-        if o[1] == lookNow(name) then value = o[2] end
+        if o[1] == lookNow(name) then value = o[4] or o[2] end
     end
     return { text = text or look.title, icon = look.icon, kind = "submenu", target = "look:" .. name, value = value, desc = look.desc }
 end
@@ -1482,7 +1487,7 @@ function LuminaSettings:getPageDefinition(page_id)
         return { title = _("Stable pages"), items = items }
     elseif page_id == "home_top" then
         local list = LuminaPrefs.homeTopList()
-        local layout = LuminaPrefs.choice("home_top_layout")
+        local layout = LuminaPrefs.topLayout()
         local items = {
             {
                 text = _("Show the top of Home"), icon = "home.svg", kind = "toggle", setting = "home_top_show", default = true,
@@ -1521,6 +1526,9 @@ function LuminaSettings:getPageDefinition(page_id)
             kind = "note",
             text = layout == "one" and _("Turn on the views you want and put them in order. The first one is shown when Home opens; swipe it or tap its arrows to switch.")
                 or layout == "pair" and _("Turn on the views you want and put them in order: they are shown two by two.")
+                or layout == "lead" and _("Turn on the views you want and put them in order: they are shown three by three, and the first of each three is the large one.")
+                or layout == "trio" and _("Turn on the views you want and put them in order: they are shown three by three.")
+                or layout == "quad" and _("Turn on the views you want and put them in order: they are shown four by four.")
                 or _("Turn on the views you want and put them in order: the line shows the first two."),
         }
         for i, entry in ipairs(list) do
@@ -1570,6 +1578,12 @@ function LuminaSettings:getPageDefinition(page_id)
     elseif page_id:sub(1, 5) == "look:" then
         local name = page_id:sub(6)
         local look, items = LOOKS[name], {}
+        local note = look.note
+        if name == "home_top_layout" and LuminaPrefs.choice("top_look") ~= "fresh" then      -- (see LuminaPrefs.topLayout)
+            local fits = { title = look.title }
+            for _i, o in ipairs(look) do if LuminaPrefs.TOP_EACH[o[1]] <= 2 then fits[#fits + 1] = o end end
+            look, note = fits, _("With three or four views at a time the cards need their new design: choose it in Card design.")
+        end
         for _i, o in ipairs(look) do
             local id = o[1]
             items[#items + 1] = {
@@ -1579,7 +1593,10 @@ function LuminaSettings:getPageDefinition(page_id)
                 on_pick = function()
                     if name == "home_top_layout" then
                         local also = LuminaPrefs.setHomeTopLayout(id)
-                        if also then Toast.show(string.format(_("Also turned on: %s"), HOME_TOP_LABELS[also])) end
+                        if also then
+                            for i, view in ipairs(also) do also[i] = HOME_TOP_LABELS[view] end
+                            Toast.show(string.format(_("Also turned on: %s"), table.concat(also, ", ")))
+                        end
                     elseif name == "library_folders" then
                         if LuminaTabs.setFolders(id) then
                             Toast.show(string.format(_("Also turned on: %s"), _("Folders")))
@@ -1597,7 +1614,7 @@ function LuminaSettings:getPageDefinition(page_id)
                 end,
             }
         end
-        if look.note then items[#items + 1] = { kind = "note", text = look.note } end
+        if note then items[#items + 1] = { kind = "note", text = note } end
         return { title = look.title, items = items }
     elseif page_id == "sleep_screen" then
         local items = {}

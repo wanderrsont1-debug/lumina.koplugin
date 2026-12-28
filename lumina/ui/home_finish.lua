@@ -10,7 +10,7 @@
 --   4 h 30 min left      27 min / day
 --
 -- Beside another card the drawing goes from one edge of the grey block to the other.
--- HomeFinish.build{ w, h, pager_w, edge, file } returns the widget; file: the current book. HomeFinish.line(o) is the one of the
+-- HomeFinish.build{ w, h, pager_w, edge, size, file } returns the widget; file: the current book. HomeFinish.line(o) is the one of the
 -- top of Home in one line.
 
 local HorizontalGroup = require("ui/widget/horizontalgroup")
@@ -122,9 +122,64 @@ local function half(o, plan)
     return s:done()
 end
 
+-- With other two or three cards beside it.
+local function little(o, plan)
+    local s = Card.sheet(o)
+    local n, x = s.n, U(13)
+    local w, small = s.w - 2 * x, o.size == "small"
+    local soon = plan.days < 2
+    -- (the day of the week is only on the tall one; the other says in how many days, at the end of the first line)
+    local days = small and not soon and s:text(string.format(_("in %d days"), plan.days), 12, s.w - x, n(20), { align = "right", sizes = { 11 } }) + n(10) or 0
+    local over = heading(w - days, soon and _("You finish %s") or _("You finish %s on"), plan.title, soon and _("You finish this book") or _("You finish on"))
+    if small then way(s, 0, n(48), s.w, s.h - n(48) - n(7), plan, x) end
+    s:text(over, 13, x, n(small and 20 or 24), { max_w = w - days, sizes = { 12, 11 } })
+    s:text(when(plan), 23, x - n(1), n(small and 45 or 51), { title = true, max_w = w, sizes = { 21, 19, 18, 17, 16, 15, 14, 13, 12 } })
+    if small then return s:done() end
+    local _over, under = texts(plan, w)
+    if s:text(soon and dateOf(plan.date) or under, 12, x, n(70), { max_w = w, sizes = { 11, 10 }, whole = true }) == 0 then
+        s:text(string.format(_("in %d days"), plan.days), 12, x, n(70), { max_w = w, sizes = { 11, 10 } })      -- (no room for the day of the week)
+    end
+    local top, foot = n(80), s.h - n(13)
+    way(s, 0, top, s.w, foot - n(17) - top, plan, x)
+    s:text(string.format(_("%s left"), Kit.duration(plan.left)), 12, x, foot, { max_w = w, sizes = { 11 } })
+    return s:done()
+end
+
+-- The same for a book that is finished or on hold: there is no way to draw.
+local function littleStill(o, plan)
+    local s = Card.sheet(o)
+    local n, x = s.n, s.n(13)
+    local w, small, ended = s.w - 2 * x, o.size == "small", plan.state == "done" and plan.date
+    local over = ended and heading(w, _("You finished %s on"), plan.title, _("You finished this book on")) or plan.title
+    local under
+    if ended then under = LuminaClock.expand("%A", plan.date)
+    elseif plan.date then under = string.format(_("Last read on %s"), dateOf(plan.date)) end
+    local big = ended and dateOf(plan.date) or plan.state == "onhold" and _("On hold") or _("Finished")
+    local y = small and s.y(54) or 0
+    if small then
+        s:text(over, 13, x, s.y(24), { max_w = w, sizes = { 12, 11 } })
+    else
+        y = n(12) + s:lines(over, 13, x, n(12), w) + n(29)
+    end
+    s:text(big, 26, x - n(1), y, { title = true, max_w = w, sizes = { 24, 22, 20, 18, 16, 14 } })
+    if under and small then s:text(under, 13, x, s.y(79), { max_w = w, sizes = { 12, 11 } }) end
+    if small then return s:done() end
+    if under then s:lines(under, 13, x, y + n(8), w) end
+    local foot = s.h - n(13)
+    if ended then
+        local taken = s:text(string.format(_("%s of reading"), Kit.duration(plan.spent)), 12, x, foot, { max_w = w, sizes = { 11 } })
+        s:text(Kit.days(plan.days), 12, x + w, foot, { align = "right", max_w = w - taken - n(8), sizes = { 11 }, whole = true })
+    elseif plan.left then
+        s:text(string.format(_("%s left"), Kit.duration(plan.left)), 12, x, foot, { max_w = w, sizes = { 11 } })
+    end
+    return s:done()
+end
+
 function HomeFinish.build(o)
     local book = CurrentBook.get(o.file)
     local plan = BookEnd.plan(book)
+    if o.size and plan.state == "going" then return little(o, plan) end
+    if o.size and (plan.state == "done" or plan.state == "onhold") then return littleStill(o, plan) end
     if plan.state == "going" and not Card.wide(o) then return half(o, plan) end
     local p = Card.page(o)
     local function room(q) return q.w - (q.marks and q.marks + U(10) or 0) end

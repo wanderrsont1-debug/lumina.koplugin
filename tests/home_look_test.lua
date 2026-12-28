@@ -28,24 +28,50 @@ saved({ home_top_layout = "circle", current_layout = 7, current_buttons = false 
 assert(Prefs.choice("home_top_layout") == "one" and Prefs.choice("current_layout") == "cover"
     and Prefs.choice("current_buttons") == "all", "unknown words count as the default")
 
--- Two views need two: the second one is turned on with the choice, and only when it is missing.
+-- A format with more than one view needs them: the ones missing are turned on with the choice, in this order, and only then.
+local function turnedOn(layout) local ids = Prefs.setHomeTopLayout(layout) return ids and table.concat(ids, ",") end
 for _i, layout in ipairs({ "pair", "strip" }) do
     saved(nil)
-    assert(Prefs.setHomeTopLayout(layout) == "goal" and on() == "current,goal", layout .. ": the goal comes with it")
-    assert(Prefs.setHomeTopLayout(layout) == nil and on() == "current,goal", layout .. ": and only once")
+    assert(turnedOn(layout) == "goal" and on() == "current,goal", layout .. ": the goal comes with it")
+    assert(turnedOn(layout) == nil and on() == "current,goal", layout .. ": and only once")
     saved({ home_top_items = { { id = "goal", enabled = true } } })
-    assert(Prefs.setHomeTopLayout(layout) == "current" and on() == "goal,current", layout .. ": the goal was alone: the book")
+    assert(turnedOn(layout) == "current" and on() == "goal,current", layout .. ": the goal was alone: the book")
     saved({ home_top_items = { { id = "clock", enabled = true }, { id = "week", enabled = true } } })
-    assert(Prefs.setHomeTopLayout(layout) == nil and on() == "clock,week", layout .. ": two are on already")
+    assert(turnedOn(layout) == nil and on() == "clock,week", layout .. ": two are on already")
+end
+for _i, layout in ipairs({ "lead", "trio" }) do
+    saved(nil)
+    assert(turnedOn(layout) == "goal,week" and on() == "current,goal,week", layout .. ": the goal and the week come with it")
+    assert(turnedOn(layout) == nil, layout .. ": and only once")
+    saved({ home_top_items = { { id = "week", enabled = true }, { id = "clock", enabled = true } } })
+    assert(turnedOn(layout) == "goal" and on() == "week,clock,goal", layout .. ": only what is missing")
 end
 saved(nil)
-assert(Prefs.setHomeTopLayout("one") == nil and on() == "current", "one at a time turns nothing on")
+assert(turnedOn("quad") == "goal,week,calendar" and on() == "current,goal,week,calendar", "four: three come with the book")
+assert(turnedOn("quad") == nil and turnedOn("lead") == nil and #Prefs.homeTopEnabled() == 4, "and none goes away with a smaller format")
+saved({ home_top_items = { { id = "quote", enabled = true }, { id = "calendar", enabled = true } } })
+assert(turnedOn("quad") == "goal,current" and on() == "quote,calendar,current,goal", "four: the calendar was there")
+saved(nil)
+assert(turnedOn("one") == nil and on() == "current", "one at a time turns nothing on")
+
+-- Three or four at a time have drawings only in the new look: in the classic one they are two side by side, and what was chosen
+-- stays kept.
+for _i, layout in ipairs({ "one", "pair", "lead", "trio", "quad", "strip" }) do
+    saved({ home_top_layout = layout })
+    assert(Prefs.TOP_EACH[layout], layout .. ": how many at a time")
+    assert(Prefs.topLayout() == layout, layout .. " in the new look")
+    Prefs.set("top_look", "classic")
+    assert(Prefs.topLayout() == (Prefs.TOP_EACH[layout] > 2 and "pair" or layout), layout .. " in the classic look")
+    Prefs.set("top_look", "fresh")
+    assert(Prefs.topLayout() == layout, layout .. ": it is back with the new look")
+end
 
 -- Home is drawn again when any of them changes: its signature says so.
 saved(nil)
 local seen = { [Prefs.homeTopSignature()] = true }
 for _i, c in ipairs({
     { "home_top_show", false }, { "home_top_layout", "pair" }, { "home_top_layout", "strip" },
+    { "home_top_layout", "lead" }, { "home_top_layout", "trio" }, { "home_top_layout", "quad" },
     { "top_look", "classic" }, { "current_layout", "compact" }, { "current_layout", "showcase" }, { "current_buttons", "read" }, { "current_buttons", "none" },
     { "goal_look", "bar" }, { "goal_look", "number" }, { "week_look", "circles" }, { "week_look", "line" },
     { "calendar_look", "month" }, { "calendar_look", "weeks" },
@@ -188,7 +214,7 @@ for setting, block in source:match("local LOOKS = (%b{})"):gmatch("([%w_]+) = (%
         ::continue::
     end
     local count = { top_look = 2, clock_look = 2, clock_place = 2, bar_icons = 2, group_look = 8, cover_look = 2,
-        home_folders = 4, library_folders = 2, cover_name = 4, outline_look = 2 }
+        home_folders = 4, library_folders = 2, cover_name = 4, outline_look = 2, home_top_layout = 6 }
     assert(n == (count[setting] or 3), setting .. " has all its choices")
 end
 

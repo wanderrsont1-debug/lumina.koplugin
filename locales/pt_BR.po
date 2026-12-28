@@ -2527,8 +2527,47 @@ msgstr "O bloco cinza acima das estantes. Desativado: as estantes ocupam a tela 
 msgid "The shelves take the whole screen."
 msgstr "As estantes ocupam a tela toda."
 
-msgid "One view at a time, two side by side, or everything in one line."
-msgstr "Um cartão por vez, dois lado a lado ou tudo em uma linha."
+msgid "How many views are shown at a time, and how they share the top."
+msgstr "Quantos cartões aparecem por vez e como eles dividem o topo."
+
+msgid "One large and two small"
+msgstr "Um grande e dois pequenos"
+
+msgid "1 large, 2 small"
+msgstr "1 grande, 2 pequenos"
+
+msgid "The first one large, and the next two beside it"
+msgstr "O primeiro cartão grande, e os dois seguintes ao lado"
+
+msgid "Three in a row"
+msgstr "Três em fila"
+
+msgid "Three at once, narrow and as tall as the top"
+msgstr "Três de uma vez, estreitos e da altura do topo"
+
+msgid "Four small ones"
+msgstr "Quatro pequenos"
+
+msgid "Four at once, all the same size"
+msgstr "Quatro de uma vez, todos do mesmo tamanho"
+
+msgid "Turn on the views you want and put them in order: they are shown three by three, and the first of each three is the large one."
+msgstr "Ative as visualizações que quiser e coloque-as em ordem: elas aparecem de três em três, e a primeira de cada três é a grande."
+
+msgid "Turn on the views you want and put them in order: they are shown three by three."
+msgstr "Ative as visualizações que quiser e coloque-as em ordem: elas aparecem de três em três."
+
+msgid "Turn on the views you want and put them in order: they are shown four by four."
+msgstr "Ative as visualizações que quiser e coloque-as em ordem: elas aparecem de quatro em quatro."
+
+msgid "With three or four views at a time the cards need their new design: choose it in Card design."
+msgstr "Com três ou quatro cartões por vez, eles precisam do desenho novo: escolha-o em Desenho dos cartões."
+
+msgid "in %d days"
+msgstr "daqui a %d dias"
+
+msgid "You finish on"
+msgstr "Você termina em"
 
 msgid "One view at a time"
 msgstr "Um cartão por vez"

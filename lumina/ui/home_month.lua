@@ -10,7 +10,7 @@
 --   All of November: 9 h 30 min
 --
 -- With nothing read the month before there are no dots and nothing is compared; with nothing in both, it is said.
--- HomeMonth.build{ w, h, pager_w, edge } returns the widget; HomeMonth.line() is the one of the top of Home in one line.
+-- HomeMonth.build{ w, h, pager_w, edge, size } returns the widget; HomeMonth.line() is the one of the top of Home in one line.
 
 local HorizontalGroup = require("ui/widget/horizontalgroup")
 local HorizontalSpan  = require("ui/widget/horizontalspan")
@@ -101,10 +101,33 @@ local function half(o, m)
     return s:done()
 end
 
+-- With other two or three cards beside it.
+local function little(o, m)
+    local s = Card.sheet(o)
+    local n, x = s.n, U(13)
+    local right, change = s.w - x, changed(m)
+    if o.size == "small" then
+        local half_w = (right - x) / 2
+        local taken = s:text(name(m.ts), 12, right, n(19), { align = "right", max_w = half_w })
+        if change then taken = max(taken, s:text(change, 13, right, n(36), { bold = true, align = "right", max_w = half_w, sizes = { 12, 11 } })) end
+        way(s, 0, n(42), s.w, s.h - n(42) - n(6), m, x)
+        s:figures(Kit.duration(m.seconds), 27, x, n(35), right - x - taken - n(8))
+        return s:done()
+    end
+    s:text(name(m.ts), 12, x, n(24), { max_w = right - x })
+    s:figures(Kit.duration(m.seconds), 28, x, n(54), right - x)
+    if change then s:text(change, 13, x, n(74), { bold = true, max_w = right - x, sizes = { 12, 11 } }) end
+    local foot, top = s.h - n(13), n(82)
+    way(s, 0, top, s.w, foot - n(15) - top, m, x)
+    s:text(about(m), 12, x, foot, { max_w = right - x, sizes = { 11, 10, 9 } })
+    return s:done()
+end
+
 function HomeMonth.build(o)
     local m = month()
     if not m then return Kit.message(o.w, o.h, _("Nothing to show yet.")) end
     if m.seconds <= 0 and m.whole <= 0 then return Kit.message(o.w, o.h, _("No reading in this month.")) end
+    if o.size then return little(o, m) end
     if not Card.broad(o) then return half(o, m) end
     local p = Card.page(o)
     local q = p:part(0, floor(o.w * 0.42))

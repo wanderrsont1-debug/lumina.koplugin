@@ -17,7 +17,7 @@
 --
 --   HomeSeries.pick(lib)                  lib: HomePicks.open(). What HomePicks.running gives, with `file` (the book of the card),
 --                                         `seconds` (what is left) and `only_next` (which of the two it is)
---   HomeSeries.build{ w, h, clear, pager_w, edge, pick }
+--   HomeSeries.build{ w, h, clear, pager_w, edge, size, pick }
 --                                         -> the card, nil, where the covers are: { { file, x, y, w, h } } from its corner
 --   HomeSeries.line(pick, h, w)           the one of the top of Home in one line
 
@@ -133,11 +133,32 @@ local function half(o, pick)
     return s:done(), nil, spots
 end
 
+-- With other two or three cards beside it: three covers, at the right on a small card and under the name on a tall one.
+local function little(o, pick)
+    local s = Card.sheet(o)
+    local n, y, small = s.n, s.y, o.size == "small"
+    local x = n(13)
+    local w = small and n(98) or s.w - 2 * x
+    local foot = s.h - n(13)
+    local spots
+    if small then
+        spots = covers(s, pick, x + w + n(9), n(9), s.w - x - w - n(9) - n(12), s.h - n(18), n(7), 3, true)
+    else
+        spots = covers(s, pick, x, n(48), w, foot - n(36) - n(48), n(7), 3)
+    end
+    for _i, spot in ipairs(spots) do spot.x, spot.y = spot.x - s.edge.x, spot.y - s.edge.y end
+    s:title(pick.name, { 18, 17, 16, 15, 14 }, x, small and y(7) or n(7), w, n(small and 45 or 41))
+    s:text(place(pick), 13, x, small and y(69) or foot - n(18), { bold = true, max_w = w, sizes = { 12, 11 } })
+    s:text(rest(pick), 12, x, small and y(87) or foot, { max_w = w, sizes = { 11, 10 } })
+    return s:done(), nil, spots
+end
+
 function HomeSeries.build(o)
     local pick = o.pick
     if pick.only_next then
-        return HomeNext.build{ w = o.w, h = o.h, clear = o.clear, edge = o.edge, file = pick.file, seconds = pick.seconds }
+        return HomeNext.build{ w = o.w, h = o.h, clear = o.clear, edge = o.edge, size = o.size, file = pick.file, seconds = pick.seconds }
     end
+    if o.size then return little(o, pick) end
     if not Card.broad(o) or o.h > 0.5 * o.w then return half(o, pick) end
     local p = Card.page(o)
     local q = p:part(0, floor(o.w * 0.34))

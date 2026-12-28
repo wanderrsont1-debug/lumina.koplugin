@@ -7,7 +7,7 @@
 --   [ ][ ][ ][:][:][:]
 --   3 books to go        1 in December
 --
--- HomeYear.build{ w, h, pager_w } returns the widget; HomeYear.line(o) is the one of the top of Home in one line.
+-- HomeYear.build{ w, h, pager_w, edge, size } returns the widget; HomeYear.line(o) is the one of the top of Home in one line.
 
 local HorizontalGroup = require("ui/widget/horizontalgroup")
 local HorizontalSpan  = require("ui/widget/horizontalspan")
@@ -63,14 +63,62 @@ local function monthName()
     return text:gsub("%d+", ""):gsub("^%s*de%s+", ""):match("^%s*(.-)%s*$")
 end
 
+-- A cover in `w` x `h` of `p` (a page or a sheet) or, with no file, the place of a book that is not read yet.
+local function put(p, file, x, y, w, h)
+    if file then
+        local cw, ch = LuminaWidgets.coverBox(file, w, h)
+        p:put(Rounded.cover(file, w, h), x + max(0, w - (cw or w)) / 2, y + max(0, h - (ch or h)))
+        return
+    end
+    p:picture(x, y, w, h, function(ink)
+        local line, r = max(2, U(1.5)), LuminaPrefs.cornerLook() == "off" and 0 or U(4)
+        ink:rect(0, 0, ink.w, ink.h, Card.BAR, r)
+        ink:rect(line, line, ink.w - 2 * line, ink.h - 2 * line, 0xEE, max(0, r - line))
+    end)
+end
+
+local function toGo(y)
+    local missing = y.goal - #y.files
+    return missing < 1 and _("Goal reached") or string.format(missing == 1 and _("%d book to go") or _("%d books to go"), missing)
+end
+
+-- With other two or three cards beside it: the last books, two at the right of a small card or six under the text of a tall one.
+local function little(o, y)
+    local s = Card.sheet(o)
+    local n, small, done = s.n, o.size == "small", #y.files
+    local x = n(13)
+    local gap = n(7)
+    local count, w = small and 2 or 6, s.w - 2 * x
+    local from = max(0, done - count)
+    local function book(i, cx, cy, cw, ch)
+        if from + i <= max(done, y.goal) then put(s, y.files[from + i], cx, cy, cw, ch) end
+    end
+    if small then
+        local ch = s.h - n(24)
+        local cw = floor(ch / 1.5)
+        for i = 1, count do book(i, s.w - n(12) - (count - i + 1) * cw - (count - i) * gap, floor((s.h - ch) / 2), cw, ch) end
+        w = w - count * (cw + gap)
+        s:text(toGo(y), 13, x, s.y(85), { bold = true, max_w = w, sizes = { 12, 11, 10 } })
+    else
+        local top = n(70)
+        local cw = floor(min((w - 2 * gap) / 3, (s.h - top - n(12) - gap) / 2 / 1.5))
+        local ch = floor(cw * 1.5)
+        for i = 0, count - 1 do book(i + 1, x + floor(i % 3 * (w - cw) / 2), top + floor(i / 3) * (ch + gap), cw, ch) end
+    end
+    s:figures(string.format(_("%d of %d"), done, y.goal), 28, x, small and s.y(44) or n(40), w)
+    s:text(string.format(_("books in %d"), y.year), 12, x, small and s.y(63) or n(59), { max_w = w, sizes = { 11 } })
+    return s:done()
+end
+
 function HomeYear.build(o)
     local y = year()
     if not y then return Kit.message(o.w, o.h, _("Nothing to show yet.")) end
+    if o.size then return little(o, y) end
     local done = #y.files
     local p = Card.page(o)
     p:head(string.format(_("Books in %d"), y.year), string.format(_("%d of %d"), done, y.goal))
     local missing = y.goal - done
-    p:foot(missing < 1 and _("Goal reached") or string.format(missing == 1 and _("%d book to go") or _("%d books to go"), missing),
+    p:foot(toGo(y),
         y.month > 0 and string.format(_("%d in %s"), y.month, monthName()) or nil)
     local top = p.top + U(3)
     local h = p.bottom - U(1) - top
@@ -93,17 +141,7 @@ function HomeYear.build(o)
     local y0 = top + (h - rows * grid.h - (rows - 1) * gap) / 2
     for i = 1, shown do
         local x, cy = (i - 1) % grid.across * (grid.w + gx), y0 + floor((i - 1) / grid.across) * (grid.h + gap)
-        local file = y.files[first + i - 1]
-        if file and i <= shown - empty then
-            local cw, ch = LuminaWidgets.coverBox(file, grid.w, grid.h)
-            p:put(Rounded.cover(file, grid.w, grid.h), x + max(0, grid.w - (cw or grid.w)) / 2, cy + max(0, grid.h - (ch or grid.h)))
-        else
-            p:picture(x, cy, grid.w, grid.h, function(ink)
-                local line, r = max(2, U(1.5)), LuminaPrefs.cornerLook() == "off" and 0 or U(4)
-                ink:rect(0, 0, ink.w, ink.h, Card.BAR, r)
-                ink:rect(line, line, ink.w - 2 * line, ink.h - 2 * line, 0xEE, max(0, r - line))
-            end)
-        end
+        put(p, i <= shown - empty and y.files[first + i - 1] or nil, x, cy, grid.w, grid.h)
     end
     return p:done()
 end

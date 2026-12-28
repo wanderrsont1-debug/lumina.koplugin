@@ -24,11 +24,18 @@
 -- A card beside another one is drawn on the whole of its grey block, up to the edges, each thing at its place:
 --   local s = Card.sheet(o)           o.edge: { x, y, w, h }, how far the edges of the block are from the inside, and its size
 --   s.w, s.h                          the size of the block; everything below is counted from its top left corner
---   s.n(v)                            a length of the drawing (made on a block of 265 x 198) in pixels of this one
+--   s.n(v)                            a length of the drawing in pixels of this one. A drawing is made on a block of 265 x 198 or,
+--                                     with o.size (see home_slots.lua), "small": 265 x 100, "tall": 173 x 211
+--   s.y(v)                            how far down that is, with what a taller block has to spare over and under the drawing
 --   s:text(text, size, x, y, o)       standing on the line y. o: bold, title (in the letters of the titles), color, max_w,
---                                     sizes (smaller ones, for when it is too wide), align ("right", "middle": x is there).
---                                     -> its width
+--                                     sizes (smaller ones, for when it is too wide), align ("right", "middle": x is there),
+--                                     whole (nothing in place of a text that would be cut). -> its width
+--   s:lines(text, size, x, y, w, o)   in as many lines as it takes, from y down (o.up: its foot is there); o.bold. -> its height
+--   s:title(text, sizes, x, y, w, h)  the title of a book in the first of `sizes` that fits; cut at the last one
 --   s:figures(text, size, x, y, max_w)    "3 h 6 min", "42%": the numbers big, what goes with them half as big. -> width
+--   s:bar(x, y, w, part)              how much was read, 0 to 1
+--   s:cover(file, w)                  the cover fills the left of the block
+--   s:icon(name, x, y)                before a text of 14 that stands on y. -> how far to its right the text goes
 --   s:put(widget, x, y), s:picture(x, y, w, h, draw), s:done()
 
 local Geom          = require("ui/geometry")
@@ -130,14 +137,20 @@ end
 local Sheet = {}
 Sheet.__index = Sheet
 
+local BLOCKS = { small = { 265, 100, 0.6 }, tall = { 173, 211, 0.6 } }      -- its width, its height and the least scale
+local BLOCK = { 265, 198, 0.7 }
+
 function Card.sheet(o)
     local edge = o.edge or { x = 0, y = 0, w = o.w, h = o.h }
+    local block = BLOCKS[o.size] or BLOCK
     -- (U() rounds up, so it is asked for the whole block and not for each length)
-    local scale = max(0.7, min(1.1, edge.w / U(265), edge.h / U(198)))
+    local scale = max(block[3], min(1.1, edge.w / U(block[1]), edge.h / U(block[2])))
     local unit = scale * U(1000) / 1000
+    local over = (edge.h - block[2] * unit) / 2
     return setmetatable({
         canvas = Canvas.of(o.w, o.h), edge = edge, w = edge.w, h = edge.h, scale = scale,
         n = function(v) return floor(v * unit + 0.5) end,
+        y = function(v) return floor(over + v * unit + 0.5) end,
     }, Sheet)
 end
 
@@ -146,6 +159,24 @@ function Sheet:done() return self.canvas end
 function Sheet:put(widget, x, y) return self.canvas:put(widget, x - self.edge.x, y - self.edge.y) end
 
 function Sheet:picture(x, y, w, h, draw) self:put(Smooth.picture(w, h, draw), x, y) end
+
+function Sheet:bar(x, y, w, part)
+    self:picture(x, y, w, self.n(4), function(ink)
+        ink:rect(0, 0, ink.w, ink.h, Card.TRACK, ink.h / 2)
+        if part > 0 then ink:rect(0, 0, max(ink.h, ink.w * min(1, part)), ink.h, Card.BLACK, ink.h / 2) end
+    end)
+end
+
+function Sheet:cover(file, w)
+    self:put(LuminaWidgets.makeCover(file, w, self.h, { fill = true, outline = false }), 0, 0)
+    local line = LuminaWidgets.outlineWidth()
+    if line > 0 then self:put(Kit.edge(line, self.h), w - line, 0) end
+end
+
+function Sheet:icon(name, x, y)
+    self:put(Kit.icon(name, self.n(18)), x - self.n(2), y - self.n(14))
+    return self.n(19)
+end
 
 function Sheet:size(size) return max(9, floor(size * self.scale + 0.5)) end
 
@@ -158,14 +189,26 @@ function Sheet:text(text, size, x, y, o)
         local last = i == #sizes
         t = TextWidget:new{
             text = text, face = LuminaWidgets[o.title and "titleFace" or o.bold and "face" or "secondaryFace"](s), bold = o.bold or o.title,
-            fgcolor = o.color or not (o.bold or o.title) and QUIET or nil, max_width = last and o.max_w or nil,
+            fgcolor = o.color or not (o.bold or o.title) and QUIET or nil, max_width = last and not o.whole and o.max_w or nil,
         }
-        if last or not o.max_w or t:getSize().w <= o.max_w then break end
-        t:free()
+        if not o.max_w or t:getSize().w <= o.max_w then break end
+        if last and o.whole then t:free() return 0 end
+        if not last then t:free() end
     end
     local w = t:getSize().w
     self:put(t, x - (o.align == "right" and w or o.align == "middle" and w / 2 or 0), y - t:getBaseline())
     return w
+end
+
+function Sheet:lines(text, size, x, y, w, o)
+    local bold = o and o.bold
+    local box = TextBoxWidget:new{
+        text = text, face = LuminaWidgets[bold and "face" or "secondaryFace"](self:size(size)), bold = bold, width = w,
+        fgcolor = not bold and QUIET or nil, bgcolor = Kit.PANEL, line_height = 0.1,
+    }
+    local h = box:getSize().h
+    self:put(box, x, o and o.up and y - h or y)
+    return h
 end
 
 function Sheet:figures(text, size, x, y, max_w)
@@ -232,6 +275,15 @@ local function anyTitle(text, w, h)
 end
 
 function Card.title(text, sizes, w, h, air) return title(text, sizes, w, h, air) or anyTitle(text, w, h) end
+
+function Sheet:title(text, sizes, x, y, w, h)
+    for i, size in ipairs(sizes) do sizes[i] = self:size(size) end
+    local box = title(text, sizes, w, h, 0.16) or TextBoxWidget:new{
+        text = text, face = LuminaWidgets.titleFace(sizes[#sizes]), bold = true, width = w, bgcolor = Kit.PANEL, line_height = 0.16,
+        height = h, height_overflow_show_ellipsis = true,
+    }
+    self:put(box, x, y)
+end
 
 -- o: w, h, pager_w; file, title, authors (a text);
 --    part (0 to 1): a bar with how much was read; left (in bold), right: under it;
