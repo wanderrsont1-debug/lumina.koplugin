@@ -1,14 +1,16 @@
 -- lumina/ui/cover_progress.lua — Lumina
 -- How far a book is, told on its cover instead of under it (Settings > Covers > Progress on the covers; under it
--- is progress_tag.lua): in a bar at the foot of the cover, or in a round seal in its corner.
+-- is progress_tag.lua): in the labels of the cover (cover_labels.lua), or in a round seal in its corner.
 --
---              being read           finished          on hold           next of its series
---   foot       a bar                a round mark in the corner, the same as the seal and a little smaller
---   seal       a ring and "62%"     black, a tick     white, a pause    white, an arrow
+--              being read                       finished          on hold           next of its series
+--   foot       the bar, "62%" and the pages     a round mark in the corner, the same as the seal and a little smaller
+--              (each has its switch)                              (and its "62%")
+--   seal       a ring and "62%"                 black, a tick     white, a pause    white, an arrow
 --
 --   CoverProgress.state(pct, done, onhold, next)   what there is to tell of a book, or nil: { pct, done, onhold, next }
---   CoverProgress.cover(file, w, h, state)         its cover (w x h, corners and all) and the round mark of its corner, or
---                                                  nil when it has none: it goes to CoverBadge.Overlay as its `more`
+--   CoverProgress.cover(file, w, h, state, book)   its cover (w x h, corners and all) and the round mark of its corner, or
+--                                                  nil when it has none: it goes to CoverBadge.Overlay as its `more`.
+--                                                  book: { volume, favorite, pages }, what its labels may tell besides
 --   CoverProgress.sealSize()                       (and this as its `more_size`)
 --   CoverProgress.number(n)                        a number in a black circle, for the same place, and its size
 --   CoverProgress.text(state)                      "62%"
@@ -20,6 +22,7 @@ local TextWidget    = require("ui/widget/textwidget")
 local Widget        = require("ui/widget/widget")
 local LuminaPrefs   = require("lumina.data.prefs")
 local LuminaWidgets = require("lumina.ui.widgets")
+local CoverLabels   = require("lumina.ui.cover_labels")
 local Marks         = require("lumina.ui.marks")
 local Pictures      = require("lumina.ui.pictures")
 local Rounded       = require("lumina.ui.rounded")
@@ -40,36 +43,6 @@ end
 
 function CoverProgress.text(state)
     return max(1, floor(state.pct * 100 + 0.5)) .. "%"
-end
-
--- ── The bar at the foot ──
--- White with a black line around it, and black as far as the book was read. The thin white edge outside the line tells it from
--- a dark cover. It keeps clear of the edges of the cover.
-local BAR_H, BAR_SIDE, BAR_FOOT = 7, 7, 6       -- dp
-
-local Bar = Widget:extend{ child = nil, pct = 0 }
-
-function Bar:getSize() return self.child:getSize() end
-
-function Bar:free()
-    if self.child.free then self.child:free() end
-end
-
-function Bar:paintTo(bb, x, y)
-    self.child:paintTo(bb, x, y)
-    local size, h, side = self.child:getSize(), U(BAR_H), U(BAR_SIDE)
-    local line = max(1, floor(U(10) / 10))
-    local w = size.w - 2 * side
-    local left, top = x + side, y + size.h - U(BAR_FOOT) - h
-    if w < 2 * h then return end
-    local function box(out, width, color)
-        local tall = h + 2 * out
-        bb:paintRoundedRect(left - out, top - out, width + 2 * out, tall, color, floor(tall / 2))
-    end
-    box(line, w, WHITE)
-    box(0, w, BLACK)
-    box(-line, w, WHITE)
-    box(-line, max(h, floor(w * self.pct)), BLACK)
 end
 
 -- ── The round marks ──
@@ -142,11 +115,21 @@ end
 function CoverProgress.number(n) return Number:new{ n = n }, U(NUMBER) end
 
 -- ── The cover ──
-function CoverProgress.cover(file, w, h, state)
+local function labels(look, state, book)
+    local shown = CoverLabels.shown
+    local o = { volume = shown("volume") and book.volume or nil, favorite = shown("favorite") and book.favorite or nil }
+    if look ~= "foot" or state.done or state.next then return o end
+    if shown("percent") and state.pct > 0 then o.percent = CoverProgress.text(state) end
+    if state.onhold then return o end
+    o.bar = shown("bar") and state.pct or nil
+    o.pages = shown("pages") and (tonumber(book.pages) or 0) > 1 and book.pages or nil
+    return o
+end
+
+function CoverProgress.cover(file, w, h, state, book)
     local look = state and LuminaPrefs.progressLook()
-    local cover = LuminaWidgets.makeCover(file, w, h, { fill = true })
+    local cover = CoverLabels.wrap(LuminaWidgets.makeCover(file, w, h, { fill = true }), labels(look, state, book or {}))
     local marked = state and (state.done or state.onhold or state.next)
-    if look == "foot" and not marked then cover = Bar:new{ child = cover, pct = state.pct } end
     return Rounded.wrap(cover, LuminaWidgets.outlineWidth(nil, w)),
         (look == "seal" or look == "foot" and marked) and Seal:new{ state = state } or nil
 end

@@ -2127,13 +2127,29 @@ function LibraryShelf:buildTimeline(entries, avail)
     return VerticalGroup:new{ align = "left", VerticalSpan:new{ width = top }, page }
 end
 
+-- What is open, for what is written under the covers: the books of a "series" or of an "author", or nil.
+function LibraryShelf:coverPlace()
+    local kind = self.drill and self.drill.kind
+    return kind == "series" and "series" or kind == "authors" and "author" or nil
+end
+
 -- What is written under the cover of a book, or nil (see cover_name.lua).
 function LibraryShelf:coverName(file, w)
-    local m, kind = readMeta(file), self.drill and self.drill.kind
+    local m = readMeta(file)
     return CoverName.make(w, {
-        title = m.title, author = m.authors[1], series = m.series, volume = m.series_index,
-        place = kind == "series" and "series" or kind == "authors" and "author" or nil,
+        title = m.title, author = m.authors[1], series = m.series, volume = m.series_index, place = self:coverPlace(),
     })
+end
+
+-- What the labels of its cover may tell (see cover_labels.lua). isFavorite: Review.favorites(), the same for a whole page.
+function LibraryShelf:coverBook(file, isFavorite)
+    local ok, info = pcall(LuminaLibrary.getDocInfoCached, file)
+    info = (ok and type(info) == "table") and info or {}
+    return {
+        volume = not CoverName.tellsVolume(self:coverPlace()) and readMeta(file).series_index or nil,
+        favorite = isFavorite(file),
+        pages = info.status ~= "abandoned" and info.pages or nil,      -- (only of what is being read)
+    }
 end
 
 -- Grid: covers and cards over boards, with how far each book is between the two. They flow left to right and a
@@ -2258,7 +2274,7 @@ function LibraryShelf:buildShelves(entries, avail)
         end
     end
 
-    local progress = LuminaPrefs.progressLook()
+    local progress, isFavorite = LuminaPrefs.progressLook(), Review.favorites()
     self.page_items, self.page_kinds, self.item_rects = {}, {}, {}
     local slot, y = 0, lead
     local rows_out = { VerticalSpan:new{ width = lead } }
@@ -2301,7 +2317,7 @@ function LibraryShelf:buildShelves(entries, avail)
                 local state = progress ~= "off" and CoverProgress.state(pct, done, onhold, is_next) or nil
                 -- (in selection mode the corner of the cover is for the square)
                 local on_cover = progress ~= "under" and not selecting and state or nil
-                local cover, seal = CoverProgress.cover(e.data, w, sh, on_cover)
+                local cover, seal = CoverProgress.cover(e.data, w, sh, on_cover, self:coverBook(e.data, isFavorite))
                 local tag
                 if progress == "under" then
                     tag = ProgressTag.make{

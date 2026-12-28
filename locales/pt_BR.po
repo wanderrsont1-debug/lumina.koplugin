@@ -2674,8 +2674,8 @@ msgstr "Uma barra e a porcentagem"
 msgid "On the cover"
 msgstr "Na capa"
 
-msgid "A bar at its foot, and a round mark on the ones you read"
-msgstr "Uma barra no pé, e uma marca redonda nos que você leu"
+msgid "The bar, the percentage and the pages you choose"
+msgstr "A barra, a porcentagem e as páginas que você escolher"
 
 msgid "Round seal"
 msgstr "Selo redondo"
@@ -3852,3 +3852,42 @@ msgstr "No navegador de arquivos do KOReader, segure a pasta dos seus livros e e
 
 msgid "Turn on KOReader's Reading statistics to see this card."
 msgstr "Ative as estatísticas de leitura do KOReader para ver este cartão."
+
+msgid "What the covers show"
+msgstr "O que as capas mostram"
+
+msgid "The bar, the percentage, the pages, the volume and the ribbon of the favorites: each one with its switch."
+msgstr "A barra, a porcentagem, as páginas, o volume e a fita de favorito: cada um com o seu interruptor."
+
+msgid "Progress"
+msgstr "Progresso"
+
+msgid "Progress bar"
+msgstr "Barra de progresso"
+
+msgid "At the foot of the books you are reading"
+msgstr "No pé dos livros que você está lendo"
+
+msgid "In the top right corner, also in the ones on hold"
+msgstr "No canto de cima, também nos que estão em pausa"
+
+msgid "Number of pages"
+msgstr "Número de páginas"
+
+msgid "Beside the bar, where the cover has room for both"
+msgstr "Ao lado da barra, quando a capa tem espaço para os dois"
+
+msgid "In the books of a series, if it is not under the cover already"
+msgstr "Nos livros de uma série, se já não estiver embaixo da capa"
+
+msgid "Favorite ribbon"
+msgstr "Fita de favorito"
+
+msgid "At the top of the books that are in Favorites"
+msgstr "No alto dos livros que estão em Favoritos"
+
+msgid "Only with the progress on the cover"
+msgstr "Só com o progresso na capa"
+
+msgid "%d p."
+msgstr "%d p."

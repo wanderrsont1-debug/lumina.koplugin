@@ -78,6 +78,7 @@ local LuminaTaps      = require("lumina.ui.taps")
 local LuminaWidgets   = require("lumina.ui.widgets")
 local TabPill         = require("lumina.ui.tab_pill")
 local Rounded         = require("lumina.ui.rounded")
+local Review          = require("lumina.data.review")
 local BookRow         = require("lumina.ui.book_row")
 local GridTimeline    = require("lumina.ui.grid_timeline")
 local GroupPage       = require("lumina.ui.group_page")
@@ -2370,12 +2371,16 @@ function LuminaMyBooks:buildCaseTile(item, w, h)
     return CaseCard.build({ name = item.name, members = members }, w, h)
 end
 
+-- What is open, for what is written under the covers: the books of a "series" or of an "author", or nil.
+function LuminaMyBooks:coverPlace()
+    return (self.case or self.group and self.tab == "series") and "series" or self.group and self.tab == "authors" and "author" or nil
+end
+
 -- What is written under the cover of a book, or nil (see cover_name.lua).
 function LuminaMyBooks:coverName(item, w)
     return CoverName.make(w, {
         title = item.title, author = item.author_list and item.author_list[1] or item.authors,
-        series = item.series, volume = item.series_index,
-        place = (self.case or self.group and self.tab == "series") and "series" or self.group and self.tab == "authors" and "author" or nil,
+        series = item.series, volume = item.series_index, place = self:coverPlace(),
     })
 end
 
@@ -2446,8 +2451,8 @@ function LuminaMyBooks:buildTimeline(m)
     return VerticalGroup:new{ align = "left", VerticalSpan:new{ width = L.grid_top }, page }
 end
 
--- Grid view: rows of covers. A book is its cover, with nothing on it, and how far
--- it is under it; an author, a series, a genre or a collection has its picture, and
+-- Grid view: rows of covers. A book is its cover, with its labels on it (see cover_labels.lua),
+-- or how far it is under it; an author, a series, a genre or a collection has its picture, and
 -- under it how much of it was read and its name, or is a card (see groupCards).
 -- Covers stand on a common bottom line. Exactly grid_h tall.
 function LuminaMyBooks:buildGrid()
@@ -2463,7 +2468,8 @@ function LuminaMyBooks:buildGrid()
     if few then return self:buildGroupPage(few) end
     local grid = VerticalGroup:new{ align = "left", VerticalSpan:new{ width = L.grid_lead } }
     local used = L.grid_lead
-    local progress = LuminaPrefs.progressLook()
+    local progress, isFavorite = LuminaPrefs.progressLook(), Review.favorites()
+    local volume_told = CoverName.tellsVolume(self:coverPlace())
     local group_cards = self:groupCards()
     self.grid_places = {}      -- by row, for the taps (see gridCellAt)
     for r = 1, L.grid_rows do
@@ -2493,9 +2499,11 @@ function LuminaMyBooks:buildGrid()
                         { icon = GroupCard.icon(self.tab, item.name), mosaic = self.tab ~= "collections", compact = true, fill = true }))
                 else
                     -- (in selection mode the corner of the cover is for the square)
+                    local begun = item.status == "reading" or item.status == "onhold"
                     local state = (progress == "foot" or progress == "seal") and not self:selecting() and CoverProgress.state(
-                        item.status == "reading" and item.percent or nil, item.read, item.status == "onhold") or nil
-                    cover, seal = CoverProgress.cover(file, cell_w, L.grid_cover_h, state)
+                        begun and item.percent or nil, item.read, item.status == "onhold") or nil
+                    cover, seal = CoverProgress.cover(file, cell_w, L.grid_cover_h, state,
+                        { volume = not volume_told and item.series_index or nil, favorite = isFavorite(file), pages = item.pages })
                     cover = LuminaWidgets.fixed(cell_w, L.grid_cover_h, cover)
                 end
                 if item.is_dir then

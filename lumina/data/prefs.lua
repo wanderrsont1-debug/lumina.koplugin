@@ -54,6 +54,13 @@ local DEFAULTS = {
     series_case        = false,          -- in grid view, the volumes of a series together in a case (see data/series_case.lua)
     progress_show      = true,           -- how far each book is, on the covers of the grids
     progress_look      = "foot",         -- where: at the "foot" of the cover, "under" it or in a round "seal"
+    -- What else is drawn on the covers of the grids, each with its switch (see ui/cover_labels.lua). The first three go with
+    -- the look "foot":
+    cover_bar          = true,           -- the bar of how far a book is
+    cover_percent      = true,           -- "62%"
+    cover_pages        = true,           -- how many pages it has, while it is being read
+    cover_volume       = true,           -- "Vol. 2", in the books of a series
+    cover_favorite     = true,           -- the ribbon of the favorites
     cover_name_show    = false,          -- something written under the covers of the grids (see ui/cover_name.lua)
     cover_name         = "by_place",     -- what: the most useful "by_place", the "title", the "author" or the "volume"
     group_look         = "auto",         -- the picture of an author, a series, a genre, a collection or a folder (see
@@ -394,6 +401,15 @@ function LuminaPrefs.nameLook()
     return LuminaPrefs.get("cover_name_show") == true and LuminaPrefs.choice("cover_name") or "off"
 end
 
+-- The switches of what is drawn on the covers, in the order of their page in Settings.
+LuminaPrefs.COVER_LABELS = { "cover_bar", "cover_percent", "cover_pages", "cover_volume", "cover_favorite" }
+
+local function labelsSignature()
+    local on = {}
+    for i, name in ipairs(LuminaPrefs.COVER_LABELS) do on[i] = LuminaPrefs.get(name) ~= false and 1 or 0 end
+    return table.concat(on)
+end
+
 -- The outline and the corners of the covers: one of their CHOICES, or "off".
 function LuminaPrefs.outlineLook()
     return LuminaPrefs.get("cover_outline") == false and "off" or LuminaPrefs.choice("outline_look")
@@ -424,7 +440,7 @@ function LuminaPrefs.shelfSignature()
     for where, look in pairs(ownLooks()) do looks[#looks + 1] = tostring(where) .. "=" .. tostring(look) end
     table.sort(looks)
     return table.concat({
-        LuminaPrefs.choice("cover_look"), LuminaPrefs.progressLook(), LuminaPrefs.nameLook(), LuminaPrefs.choice("group_look"),
+        LuminaPrefs.choice("cover_look"), LuminaPrefs.progressLook(), labelsSignature(), LuminaPrefs.nameLook(), LuminaPrefs.choice("group_look"),
         LuminaPrefs.choice("list_look"), LuminaPrefs.choice("state_look"), tostring(LuminaPrefs.get("group_show")),
         tostring(LuminaPrefs.get("series_case")), tostring(LuminaPrefs.timeline("folders")),
         LuminaPrefs.choice("home_folders"), table.concat(looks, ","),

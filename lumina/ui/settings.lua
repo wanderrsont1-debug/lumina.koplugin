@@ -45,6 +45,7 @@
 --               of Home shows, in what order) and the Action center, off by default ("center_items": what it shows
 --               and in what order; "center_action:<id>": shown on Home, shown in documents)
 --   "koreader_menus", "system" ("update_channel")
+-- "cover_labels" (in Covers) are the switches of what is drawn on the covers of the grids.
 -- "look:<setting>" is one choice of how the top of Home or one of the two bars looks (see LOOKS).
 -- "koreader_menus" lists the tabs of KOReader's menu and "kor:..." are their pages, drawn
 -- from KOReader's own rows (ui/koreader_pages.lua), so all its settings are here too.
@@ -198,7 +199,7 @@ local LOOKS = {
     progress_look = {
         title = _("Progress on the covers"), icon = "stats.svg", card = true,
         desc = _("At the foot of the cover, under it, or in a round seal in its corner."),
-        { "foot", _("On the cover"), _("A bar at its foot, and a round mark on the ones you read") },
+        { "foot", _("On the cover"), _("The bar, the percentage and the pages you choose") },
         { "under", _("Under the cover"), _("A bar and the percentage") },
         { "seal", _("Round seal"), _("The percentage in the corner") },
         { "off", _("Off"), _("Only the covers") },
@@ -578,6 +579,38 @@ function LuminaSettings:clockItems()
     }
 end
 
+-- The switches of what is drawn on the covers of the grids (see ui/cover_labels.lua). The ones of how far a book is go with the
+-- progress on the cover: with another place for it, or without it, they have nothing to do.
+local COVER_LABELS = {
+    cover_bar = { _("Progress bar"), "panel-bottom.svg", _("At the foot of the books you are reading"), progress = true },
+    cover_percent = { _("Percentage"), "percent.svg", _("In the top right corner, also in the ones on hold"), progress = true },
+    cover_pages = { _("Number of pages"), "files.svg", _("Beside the bar, where the cover has room for both"), progress = true },
+    cover_volume = { _("Volume"), "library-big.svg", _("In the books of a series, if it is not under the cover already") },
+    cover_favorite = { _("Favorite ribbon"), "bookmark.svg", _("At the top of the books that are in Favorites") },
+}
+
+local function coverLabels()
+    local on_cover, items = LuminaPrefs.progressLook() == "foot", { { section = _("Progress") } }
+    local on, total = 0, 0
+    for _i, name in ipairs(LuminaPrefs.COVER_LABELS) do
+        local o = COVER_LABELS[name]
+        local works = on_cover or not o.progress
+        if works then
+            total = total + 1
+            if LuminaPrefs.get(name) ~= false then on = on + 1 end
+        end
+        if not o.progress and not items.book then
+            items.book = true
+            items[#items + 1] = { section = _("Book") }
+        end
+        items[#items + 1] = {
+            text = o[1], icon = o[2], kind = "toggle", setting = name, default = true, disabled = not works,
+            sub = works and o[3] or _("Only with the progress on the cover"),
+        }
+    end
+    return items, string.format(_("%d of %d"), on, total)
+end
+
 -- The icon of a row for an action: its own icon (an svg or png file, or one of the
 -- plugin's own as "lumina:<name>", see action_icon.lua), else the bolt.
 local function actionRowIcon(c)
@@ -645,6 +678,10 @@ function LuminaSettings:getPageDefinition(page_id)
     if page_id == "covers" then
         return { title = _("Covers"), items = {
             lookRow("progress_look"),
+            {
+                text = _("What the covers show"), icon = "tags.svg", kind = "submenu", target = "cover_labels", value = select(2, coverLabels()),
+                desc = _("The bar, the percentage, the pages, the volume and the ribbon of the favorites: each one with its switch."),
+            },
             lookRow("cover_name"),
             lookRow("outline_look"),
             lookRow("corner_look"),
@@ -669,6 +706,8 @@ function LuminaSettings:getPageDefinition(page_id)
             },
         } }
     end
+
+    if page_id == "cover_labels" then return { title = _("What the covers show"), items = (coverLabels()) } end
 
     -- The lists of books, and what stands for a group of them.
     if page_id == "lists" then

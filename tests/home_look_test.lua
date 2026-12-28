@@ -104,10 +104,12 @@ saved(nil)
 assert(Prefs.choice("cover_look") == "same" and Prefs.progressLook() == "foot" and Prefs.choice("group_look") == "auto"
     and Prefs.groupLook() == "sheets" and Prefs.groupLook(true) == "mosaic" and Prefs.choice("list_look") == "rows" and Prefs.get("group_show") == true,
     "the shelves, with nothing chosen")
+for _i, name in ipairs(Prefs.COVER_LABELS) do assert(Prefs.get(name) == true, name .. " starts on") end
 seen = { [Prefs.shelfSignature()] = true }
 for _i, c in ipairs({
     { "cover_look", "even" }, { "progress_look", "under" }, { "progress_look", "seal" },
-    { "progress_show", false }, { "cover_name_show", true }, { "group_look", "sheets" }, { "group_look", "mosaic" },
+    { "progress_show", false }, { "cover_bar", false }, { "cover_percent", false }, { "cover_pages", false }, { "cover_volume", false },
+    { "cover_favorite", false }, { "cover_name_show", true }, { "group_look", "sheets" }, { "group_look", "mosaic" },
     { "group_look", "pile" }, { "group_look", "four" }, { "group_look", "fan" }, { "group_look", "box" }, { "group_look", "plain" },
     { "list_look", "dense" }, { "list_look", "roomy" }, { "group_show", false }, { "series_case", true },
     { "home_folders", "volumes" }, { "home_folders", "picks" }, { "home_folders", "queue" }, { "state_look", "signs" }, { "state_look", "words" },

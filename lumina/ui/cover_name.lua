@@ -13,6 +13,7 @@
 --                             lines (see LINES). nil when there is nothing to say. o: { title, author, series, volume,
 --                             place }; place: "series" or "author", whose books are open
 --   CoverName.make(w, o)      the widget, w x height(), or nil
+--   CoverName.tellsVolume(place)   whether the volume is in it
 --   CoverName.room(places, k, total, pitch)   how wide it can be under the cover k of a row (`places`: { x, w } for each):
 --                             the cover is smaller than its column, and the text goes on under the space beside it, up to
 --                             the next one or to the end of the row, `total`. pitch: from one column to the next
@@ -73,6 +74,12 @@ function CoverName.of(look, o)
     if o.place == "series" and volume then return volume, title and beyond(title, filled(o.series)) end
     if o.place then return title end
     return title or author, title and author
+end
+
+-- Whether it tells the volume of the books of that place already (the cover does not say it again, see cover_labels.lua).
+function CoverName.tellsVolume(place)
+    local look = LuminaPrefs.nameLook()
+    return look == "volume" or look == "by_place" and place == "series"
 end
 
 function CoverName.room(places, k, total, pitch)

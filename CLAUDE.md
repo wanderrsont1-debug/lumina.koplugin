@@ -67,7 +67,7 @@ Cada arquivo começa com um comentário que diz o que ele faz e como é usado. L
 | Cartões de escolher uma letra (o ABC da Biblioteca) ou um número (as metas) | `letter_card`, `number_card`; a base dos dois: `small_card` | `alphabet` |
 | A Linha do tempo, o modo que só as pastas têm | `grid_timeline` | `timeline` (a data de cada livro e a ordem), `prefs` (`TIMELINE_IN`: em que abas ela existe), `library_views` |
 | O que o menu de uma pasta tem, no Início e na Biblioteca | `group_menu`, `pin_mark` | `pins` (as fixadas), `genre_icons` |
-| Capas, selos, progresso e o nome embaixo delas | `rounded`, `cover_badge`, `cover_progress`, `progress_tag`, `cover_name`, `drawn_cover`, `spine`, `case_card` | `covers`, `cover_disk`, `cover_color`, `series_case` |
+| Capas, selos, progresso e o nome embaixo delas | `rounded`, `cover_labels` (os selos dentro da capa), `cover_badge`, `cover_progress`, `progress_tag`, `cover_name`, `drawn_cover`, `spine`, `case_card` | `covers`, `cover_disk`, `cover_color`, `series_case` |
 | Janela do livro: abrir, fechar, toques, o que redesenha | `book_details`; peças comuns em `book_kit` | `book_facts` (tudo o que se sabe do livro) |
 | Detalhes, sinopse inteira | `book_page` | `review`, `stats` |
 | Editar, Mais opções | `book_edit`, `book_fields` (os dados e como se gravam), `file_actions` | `metadata`, `epub_writer`, `stable_pages`, `file_dialog_buttons` |
@@ -207,13 +207,20 @@ que der.
 - **Ordenar e filtrar pastas** (autores, séries, coleções, gêneros): as mesmas ordens e situações no Início e na Biblioteca, por
   `GroupOrder.arrange`. A situação é a da pasta (por ler, em andamento, tudo lido); a dos livros só aparece dentro de uma, e cada
   uma fica guardada à parte. As fixadas vêm sempre primeiro, e "Autor desconhecido" e "Sem coleção", por último.
-- **Abas:** um desenho só, `TabPill`, no Início e na Biblioteca. A aberta é uma pílula preta com dois aros; as outras, cinza-escuro, sem traço
+- **Abas:** um desenho só, `TabPill`, no Início e na Biblioteca. A aberta é uma pílula preta, sem aros e com a letra do tamanho das outras (até a 1.1.21 tinha dois aros e letra maior); as outras, cinza-escuro, sem traço
   embaixo. A letra diminui antes de as abas se dividirem em páginas, e trocar de aba não muda o tamanho das outras.
-- **Capas, prateleiras e barra de baixo (1.1.21):** de fábrica, a capa tem sombra e, dentro dela, a barra do progresso ou uma marca redonda (lido, em
-  pausa, próximo), sem número. A prateleira, só no Início, passa um pouco das capas dos dois lados. A barra de baixo mostra a tela aberta num botão
+- **Capas, prateleiras e barra de baixo (1.1.21):** de fábrica, a capa tem sombra e, dentro dela, o progresso ou uma marca redonda (lido, em
+  pausa, próximo). A prateleira, só no Início, passa um pouco das capas dos dois lados. A barra de baixo mostra a tela aberta num botão
   preto com o nome. Os outros desenhos do progresso e da barra continuam em Configurações, menos a barra colada no pé da capa, que virou esta. As fileiras são contadas
   como se a linha do progresso estivesse embaixo das capas: sem ela, a página tem os mesmos livros, um pouco maiores. Quem tinha gravado o que
   vinha de fábrica passa para o novo uma vez só (`Migrate.look`). A última linha de uma lista do Início não tem traço quando a barra de baixo tem o seu.
+- **O que as capas mostram (1.1.22):** cinco interruptores em Configurações › Capas, ligados de fábrica, os mesmos no Início e na Biblioteca
+  (`LuminaPrefs.COVER_LABELS`): barra, porcentagem (canto de cima, à direita), páginas (na cápsula da barra), volume (canto de cima, à esquerda) e
+  fita de favorito (ao lado do volume). Só na grade de capas; as listas já dizem isso com palavras. Páginas, só do que está sendo lido: as de um
+  livro nunca aberto são uma estimativa que demora. Em pausa, a porcentagem e a marca, sem barra. Com o progresso embaixo da capa, no selo
+  redondo ou desligado, só o volume e a fita funcionam, e os outros três ficam cinza. O volume não se repete quando já está escrito embaixo.
+  Onde não cabe tudo, "Vol. 2" vira "2", e as páginas são as primeiras a sair. Numa capa sem contorno, o selo do volume tem o seu, ou pareceria um
+  buraco na capa.
 - **Nome embaixo das capas:** desligado de fábrica, e com "Nada" a grade fica igual ponto a ponto. Ligado, as colunas não mudam: a
   capa encolhe e o texto segue pelo vão ao lado dela (`CoverName.room`), onde o toque também vale. O que se escreve sai só de
   `CoverName.of`, igual no Início e na Biblioteca.

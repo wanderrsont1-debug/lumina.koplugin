@@ -87,6 +87,13 @@ w = Name.make(100, book{})
 assert(#w == 1 and not w.box, "one line")
 freed = 0 w:free() check(1, freed)
 
+-- When it tells the volume, the label on the cover does not (see cover_labels.lua).
+assert(Name.tellsVolume("series") and Name.tellsVolume(nil), "volume: everywhere")
+look = "by_place"
+assert(Name.tellsVolume("series") and not Name.tellsVolume("author") and not Name.tellsVolume(nil), "automatic: only in a series")
+look = "off"
+assert(not Name.tellsVolume("series"))
+
 -- ── Its room: up to the next cover, up to the end of the row, and no more than a column when it is alone ──
 local row = { { x = 0, w = 200 }, { x = 300, w = 200 }, { x = 600, w = 200 } }
 check(280, Name.room(row, 1, 850, 300))

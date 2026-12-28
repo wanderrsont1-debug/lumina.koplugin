@@ -252,6 +252,7 @@ local WORDS = [[
     school                  escola escuela colegio
     presentation            apresentacao quadro lousa presentacion pizarra
     calculator              calculadora conta cuentas
+    percent                 porcentagem por cento desconto porcentaje por ciento descuento
     ruler                   regua medida regla
     ruler-dimension-line    regua medida tamanho regla tamano
     signature               assinatura firma

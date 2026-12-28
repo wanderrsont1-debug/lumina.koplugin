@@ -39,6 +39,7 @@ quando você pede.
 - **Seus livros organizados sozinhos** por autor, série, coleção, gênero e pasta.
 - **Quanto falta de cada série, autor ou gênero:** "1 de 3 lidos", com uma barra dividida por livro.
 - **Do jeito que preferir ver:** em grade (nas pastas, também numa linha do tempo) ou em lista (normal, compacta, espaçosa ou só os nomes). Cada aba guarda a sua.
+- **Na capa, o que você escolher:** a barra, a porcentagem, as páginas, o volume e uma fita nos favoritos, cada um com o seu interruptor.
 - **Segure um livro ou uma pasta** para abrir o menu: detalhes, anotações, coleções, ler o próximo, fixar no começo.
 - **Selecione vários livros** para mover, copiar, excluir ou pôr numa coleção.
 

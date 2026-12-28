@@ -138,6 +138,20 @@ function Review.isFavorite(file)
     return type(coll) == "table" and coll[file] ~= nil
 end
 
+-- For a whole page of books: a function that says it of each one, with the collection looked up only once.
+function Review.favorites()
+    local RC = collections()
+    local name = RC and favoritesKey(RC)
+    local coll = name and RC.coll[name]
+    if type(coll) ~= "table" or next(coll) == nil then return function() return false end end
+    return function(file)
+        if coll[file] ~= nil then return true end
+        if not RC.isFileInCollection then return false end
+        local ok, inside = pcall(RC.isFileInCollection, RC, file, name)
+        return ok and inside and true or false
+    end
+end
+
 function Review.setFavorite(file, on)
     local RC = collections()
     if not RC then return false end

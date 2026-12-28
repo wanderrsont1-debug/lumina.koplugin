@@ -38,7 +38,8 @@ for n = 1, #NAMES do
                 for i = 1, n do
                     local tab = TabPill:new{ text = labels[i], selected = i == open, size = size, height = 82, pad_l = i > 1 and half or 0, pad_r = i < n and half or 0 }
                     assert(tab.label.fgcolor == (i == open and 255 or 0x55) and (tab.pill ~= nil) == (i == open), "only the open one is a pill")
-                    if tab.pill then assert(tab.pill.w == tab.width - tab.pad_l - tab.pad_r and tab.pill.h > 82, "the pill has its ring inside its width") end
+                    assert(tab.label.face.size == size, "the open one has letters as large as the others")
+                    if tab.pill then assert(tab.pill.w == tab.width - tab.pad_l - tab.pad_r and tab.pill.h < 82 and tab.pill.h > 2 * size, "the pill, around its name and lower than the row") end
                     total = total + tab.width
                     tab:free()
                 end

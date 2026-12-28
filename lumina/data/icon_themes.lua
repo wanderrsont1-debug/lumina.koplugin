@@ -41,7 +41,7 @@ local THEMES = {
         clock alarm-clock timer hourglass calendar calendar-days calendar-check calendar-clock
         circle-dashed circle-dot circle-pause loader sunrise sunset moon bed]] },
     { function() return _("Work and study") end, [[
-        briefcase school presentation calculator ruler ruler-dimension-line signature stamp glasses languages laptop wrench
+        briefcase school presentation calculator percent ruler ruler-dimension-line signature stamp glasses languages laptop wrench
         tool-case]] },
     { function() return _("Device") end, [[
         brightness sun-dim sun-medium sun-moon lightbulb-off lamp lamp-desk contrast
