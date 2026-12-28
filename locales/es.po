@@ -817,9 +817,6 @@ msgstr "Vaciar portapapeles"
 msgid "% read"
 msgstr "% leído"
 
-msgid "No books found in your home folder."
-msgstr "No se encontraron libros en tu carpeta de inicio."
-
 msgid "No books match this filter."
 msgstr "Ningún libro coincide con este filtro."
 
@@ -4000,3 +3997,24 @@ msgstr "Día con más lectura"
 
 msgid "Most in one month"
 msgstr "Mes con más lectura"
+
+msgid "Where are your books?"
+msgstr "¿Dónde están tus libros?"
+
+msgid "Open %s in the Library, hold the folder of your books and choose \"%s\"."
+msgstr "Abre %s, en la Biblioteca, mantén pulsada la carpeta de tus libros y elige \"%s\"."
+
+msgid "Put your books in this folder:"
+msgstr "Pon tus libros en esta carpeta:"
+
+msgid "To use another one, open %s in the Library, hold the folder and choose \"%s\"."
+msgstr "Para usar otra, abre %s, en la Biblioteca, mantén pulsada la carpeta y elige \"%s\"."
+
+msgid "No books yet"
+msgstr "Aún no hay libros"
+
+msgid "In KOReader's file browser, hold the folder of your books and choose \"%s\"."
+msgstr "En el explorador de archivos de KOReader, mantén pulsada la carpeta de tus libros y elige \"%s\"."
+
+msgid "Turn on KOReader's Reading statistics to see this card."
+msgstr "Activa las estadísticas de lectura de KOReader para ver esta tarjeta."

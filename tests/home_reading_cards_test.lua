@@ -98,6 +98,7 @@ package.preload["lumina.ui.home_kit"] = function()
     function Kit.titleLine(str, sizes, w) return Kit.fit(str, sizes, w) end
     function Kit.title(str, tries, w) return box(w, tries[1][2] * tries[1][1] * 2.6, { text = str, size = tries[1][1] }) end
     function Kit.days(n) return string.format(n == 1 and _("%d day") or _("%d days"), n) end
+    function Kit.nothing(w, h) return Kit.message(w, h, "Nothing to show yet.") end
     function Kit.message(w, h, message) seen[#seen + 1] = { item = text(message, 14), x = 0, y = 0, w = 0, h = 0 } return box(w, h, { message = message }) end
     function Kit.edge(w, h) return box(w, h) end
     function Kit.icon(_name, size) return box(size, size) end

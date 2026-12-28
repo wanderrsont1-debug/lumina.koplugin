@@ -112,7 +112,7 @@ end
 
 function HomeYear.build(o)
     local y = year()
-    if not y then return Kit.message(o.w, o.h, _("Nothing to show yet.")) end
+    if not y then return Kit.nothing(o.w, o.h) end
     if o.size then return little(o, y) end
     local done = #y.files
     local p = Card.page(o)

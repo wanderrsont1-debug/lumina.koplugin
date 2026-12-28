@@ -2852,11 +2852,7 @@ function LibraryShelf:rebuild()
         elseif customCollection(self.tab) then
             msg = _("No books in this collection yet. Add one from a book's menu in the file browser.")
         end
-        body = VerticalGroup:new{
-            align = "left",
-            VerticalSpan:new{ width = Screen:scaleBySize(24) },
-            TextWidget:new{ text = msg, face = LuminaWidgets.secondaryFace(16), max_width = self.body_w },
-        }
+        body = require("lumina.ui.empty_page").build(self.body_w, avail, msg)
     else
         local function draw(list, room)
             if layoutFor(self:layoutKey()) == "list" then

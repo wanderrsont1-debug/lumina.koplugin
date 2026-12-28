@@ -92,22 +92,32 @@ end
 
 local revision = 0   -- see LuminaLibrary.revision
 
+-- KOReader's home folder, where the books are looked for; nil when it was never chosen.
+-- (saved with a "/" at its end, it would give "books//Author/...", which is in none of the folders)
+local function homeDir()
+    local home = G_reader_settings and G_reader_settings:readSetting("home_dir")
+    if type(home) ~= "string" or home == "" then return nil end
+    return #home > 1 and home:gsub("(.)/+$", "%1") or home
+end
+
+-- The same when it is there, else nil: what a screen with no books says depends on it.
+function LuminaLibrary.homeDir()
+    local home = homeDir()
+    return home and lfs.attributes(home, "mode") == "directory" and home or nil
+end
+
 -- Walks the KOReader home directory (bounded by depth and file count) and
 -- returns books sorted by modification time, newest first:
--- { { file, mtime, size }, ... }. Cached until a walked folder changes.
+-- { { file, mtime, size }, ... }. Cached until a walked folder changes, or another one is the home.
 function LuminaLibrary.scan()
-    local now = os.time()
-    if library_cache and now - library_cache.time < SCAN_SAFETY_TTL
+    local now, home = os.time(), homeDir()
+    if library_cache and library_cache.home == home and now - library_cache.time < SCAN_SAFETY_TTL
         and not dirsChanged(library_cache.dirs) then
         return library_cache.books
     end
 
     local t = LuminaPerf.start()
     local books, dirs, sdr, dir_count = {}, {}, {}, 0
-    local home = G_reader_settings and G_reader_settings:readSetting("home_dir")
-    -- (saved with a "/" at its end, it would give "books//Author/...", which is in none of the folders)
-    if type(home) == "string" and #home > 1 then home = home:gsub("(.)/+$", "%1") end
-
     if home and lfs.attributes(home, "mode") == "directory" then
         local function walk(dir, depth)
             if depth > SCAN_MAX_DEPTH or #books >= SCAN_MAX_FILES then return end
@@ -142,7 +152,7 @@ function LuminaLibrary.scan()
     end
 
     table.sort(books, function(a, b) return a.mtime > b.mtime end)
-    library_cache = { time = now, books = books, dirs = dirs, sdr = sdr, sdr_by_name = sidecarsByName() }
+    library_cache = { time = now, home = home, books = books, dirs = dirs, sdr = sdr, sdr_by_name = sidecarsByName() }
     LuminaPerf.log("library scan", t, "books=%d dirs=%d", #books, dir_count)
     return books
 end
@@ -157,7 +167,7 @@ end
 -- A number that changes when the books or what is known of them may have changed: something here
 -- was forgotten, or a folder of the library is not as it was in the last scan. Cheap: it never scans.
 function LuminaLibrary.revision()
-    if library_cache and dirsChanged(library_cache.dirs) then LuminaLibrary.invalidate() end
+    if library_cache and (library_cache.home ~= homeDir() or dirsChanged(library_cache.dirs)) then LuminaLibrary.invalidate() end
     return revision
 end
 

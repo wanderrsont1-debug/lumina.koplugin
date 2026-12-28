@@ -125,7 +125,7 @@ end
 
 function HomeMonth.build(o)
     local m = month()
-    if not m then return Kit.message(o.w, o.h, _("Nothing to show yet.")) end
+    if not m then return Kit.nothing(o.w, o.h) end
     if m.seconds <= 0 and m.whole <= 0 then return Kit.message(o.w, o.h, _("No reading in this month.")) end
     if o.size then return little(o, m) end
     if not Card.broad(o) then return half(o, m) end

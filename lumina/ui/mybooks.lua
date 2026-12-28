@@ -2252,17 +2252,13 @@ function LuminaMyBooks:buildNameRow(item)
     return row
 end
 
--- Message shown when the current view has nothing to list.
+-- Message shown when the current view has nothing to list. (When it is the whole library, empty_page.lua has another)
 function LuminaMyBooks:emptyText()
     local filtering = LuminaMyBooksData.isFiltering(self:filters())
     if self.tab == "files" and not (filtering and self:showsIndex()) then return _("This folder is empty.") end
-    if self.tab == "books" then
-        if not filtering then return _("No books found in your home folder.") end
-        return _("No books match this filter.")
-    end
     if filtering then return _("No books match this filter.") end
     if self:showsGroups() and self.group_state then return _("Nothing matches this filter.") end
-    if self.group then return _("No books here.") end
+    if self.group or self.tab == "books" then return _("No books here.") end
     if self.tab == "authors" then return _("No authors found.") end
     if self.tab == "series" then return _("No series found.") end
     if self.tab == "genres" then return _("No genres found. They come from the keywords of your books.") end
@@ -2293,15 +2289,7 @@ function LuminaMyBooks:buildList()
     local L = self.L
     self.folder_info, self.folder_books = {}, nil   -- fresh data for the folder cards
     if #self.list == 0 then
-        return CenterContainer:new{
-            dimen = Geom:new{ w = L.list_w, h = L.list_h },
-            TextWidget:new{
-                text = self:emptyText(),
-                face = LuminaWidgets.secondaryFace(16),
-                fgcolor = LuminaWidgets.subtitleColor(),
-                max_width = L.list_w,
-            },
-        }
+        return require("lumina.ui.empty_page").build(L.list_w, L.list_h, self:emptyText())
     end
     local groups = self:showsGroups()
     self.striped = hasStripes()
@@ -2510,13 +2498,7 @@ function LuminaMyBooks:buildGrid()
     self.folder_info, self.folder_books = {}, nil
     self.grid_cards = nil      -- where the cards are, when they fill the page (see gridCellAt)
     if #self.list == 0 then
-        return CenterContainer:new{
-            dimen = Geom:new{ w = L.grid_w, h = L.grid_h },
-            TextWidget:new{
-                text = self:emptyText(), face = LuminaWidgets.secondaryFace(16),
-                fgcolor = LuminaWidgets.subtitleColor(), max_width = L.grid_w,
-            },
-        }
+        return require("lumina.ui.empty_page").build(L.grid_w, L.grid_h, self:emptyText())
     end
     local timeline = self:timeline()
     if timeline then return self:buildTimeline(timeline) end

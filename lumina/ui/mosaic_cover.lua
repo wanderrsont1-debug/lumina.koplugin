@@ -14,9 +14,10 @@
 --
 --   MosaicCover.build(look, files, w, h)   look: "mosaic", "pile" or "four"; files: 2 paths or more (a book's cover each)
 --
--- Every tile is a cover scaled and cropped from the middle to fill its slot
--- (a tile that has no cover yet is a light grey one, and the page redraws when
--- the cover is extracted). The box has the same outline and rounded corners as
+-- Every tile is a cover scaled and cropped from the middle to fill its slot.
+-- A book that has no picture (or none yet: the page redraws when it is
+-- extracted) has the drawn one, as everywhere else, made for that slot so that
+-- its title is not cut. The box has the same outline and rounded corners as
 -- a cover (Settings > Lists and groups), so it sits among them like one more cover.
 
 local Blitbuffer    = require("ffi/blitbuffer")
@@ -69,6 +70,16 @@ local function tileBitmap(file, tw, th)
     return nil
 end
 
+-- The drawn cover of a book without a picture, tw x th, or nil when it could not be drawn. (A copy: the one of drawn_cover.lua
+-- may be on show somewhere else)
+local function drawnTile(file, tw, th)
+    if not file or tw < 1 or th < 1 then return nil end
+    local ok, bm = pcall(function() return LuminaWidgets.titlePicture(file, tw, th):copy() end)
+    if not ok then return nil end
+    if Screen.night_mode then bm:invertRect(0, 0, tw, th) end
+    return bm
+end
+
 local MosaicCover = Widget:extend{ w = 0, h = 0, files = nil, line = 0, four = nil }
 
 function MosaicCover:init()
@@ -119,7 +130,7 @@ function MosaicCover:paintTo(bb, x, y)
     bb:paintRect(x, y, self.w, self.h, Blitbuffer.COLOR_WHITE)   -- the gaps between tiles
     if not self.freed then
         for _i, t in ipairs(self.tiles) do
-            local bm = tileBitmap(t.file, t.w, t.h)
+            local bm = tileBitmap(t.file, t.w, t.h) or drawnTile(t.file, t.w, t.h)
             if bm then
                 pcall(function() bb:blitFrom(bm, x + t.x, y + t.y, 0, 0, t.w, t.h) end)
                 pcall(function() bm:free() end)

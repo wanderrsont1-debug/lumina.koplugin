@@ -10,7 +10,7 @@ table.insert(package.loaders, 2, function(name)
 end)
 -- 1 dp is 1 px here, and a letter is 6 px wide.
 package.preload["device"] = function() return { screen = { scaleBySize = function(_, n) return math.floor(n) end } } end
-package.preload["ffi/blitbuffer"] = function() return { COLOR_BLACK = "black", Color8 = function() return "grey" end } end
+package.preload["ffi/blitbuffer"] = function() return { COLOR_BLACK = "black", Color8 = function(v) return v == 0x70 and "dark" or "grey" end } end
 package.preload["lumina.i18n"] = function() return function(s) return s end end
 local function class(proto)
     proto.extend = function(_, o) return class(o) end
@@ -34,6 +34,7 @@ package.preload["lumina.data.mybooks"] = function()
 end
 local shown = true
 package.preload["lumina.data.prefs"] = function() return { get = function(name) assert(name == "group_show") return shown end } end
+package.preload["lumina.ui.pictures"] = function() return { tone = function(v) return v end } end
 local GP = require("lumina.ui.group_progress")
 local function parts(p) return table.concat(p.parts, " ") end
 
@@ -61,9 +62,14 @@ local function paint(books, w)
     end }, 100, 0)
     return out
 end
-local drawn = paint({ "a", "b", "d" }, 100)
-assert(#drawn == 4 and drawn[1].color == "black" and drawn[2].color == "grey" and drawn[4].color == "black")
+local drawn = paint({ "a", "b", "d" }, 130)
+assert(#drawn == 4 and drawn[1].color == "black" and drawn[2].color == "grey" and drawn[3].color == "grey" and drawn[4].color == "black")
 assert(drawn[4].x == drawn[3].x and math.abs(drawn[4].w - drawn[3].w / 2) <= 1, "half a piece")
+-- on short pieces, what is being read is one whole dark piece: what was read of it was a dot
+drawn = paint({ "a", "d", "e", "b" }, 100)
+assert(#drawn == 4 and drawn[1].color == "black" and drawn[2].color == "dark" and drawn[3].color == "dark" and drawn[4].color == "grey",
+    "a loose dot in a short piece")
+for i = 2, 4 do assert(math.abs(drawn[i].w - drawn[1].w) <= 1, "all as wide") end
 local many = {}
 for i = 1, 40 do many[i] = i <= 10 and "a" or "b" end
 drawn = paint(many, 100)

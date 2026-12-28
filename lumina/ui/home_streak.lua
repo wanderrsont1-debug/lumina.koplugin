@@ -128,7 +128,7 @@ end
 
 function HomeStreak.build(o)
     local run = streaks()
-    if not run then return Kit.message(o.w, o.h, _("Nothing to show yet.")) end
+    if not run then return Kit.nothing(o.w, o.h) end
     if o.size then return little(o, run) end
     if not Card.broad(o) then return half(o, run) end
     local p = Card.page(o)

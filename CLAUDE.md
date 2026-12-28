@@ -60,6 +60,7 @@ Cada arquivo começa com um comentário que diz o que ele faz e como é usado. L
 | Cartões do topo, estilo Clássico | `home_current`, `home_book`, `home_goal`, `home_week`, `home_calendar`, `home_clock`, `home_strip` | `stats`, `literary` |
 | Biblioteca | `mybooks`, `mybooks_collections`, `mybooks_files`, `folder_index`, `group_page`, `group_card` | `mybooks`, `library`, `library_views` (a visão de cada aba), `group_order` (a ordem e o filtro das pastas), `tabs`, `genres`, `genre_icons`, `alphabet` |
 | As linhas das listas, as mesmas no Início e na Biblioteca | `usual_row` (formato Normal), `book_row` (densa e espaçosa), `volume_title` (o título cortado antes do número) | `reading_time` |
+| O que a estante e a Biblioteca dizem quando não têm nada, e a página de quem ainda não tem livros | `empty_page` | `library` (`homeDir`, a pasta dos livros) |
 | Menu de segurar: o cartão de livro, pasta e seleção, e os menus de poucas opções | `book_menu` | |
 | Cartões de escolher uma letra (o ABC da Biblioteca) ou um número (as metas) | `letter_card`, `number_card`; a base dos dois: `small_card` | `alphabet` |
 | A Linha do tempo, o modo que só as pastas têm | `grid_timeline` | `timeline` (a data de cada livro e a ordem), `prefs` (`TIMELINE_IN`: em que abas ela existe), `library_views` |
@@ -113,6 +114,7 @@ linhas: procure neles pela função, sem ler de ponta a ponta.
   arredonda para cima, então somar muitas medidas pequenas passa do total.
 - `pcall` em volta do que vem de fora: rede, arquivo de livro, partes internas do KOReader.
 - Quem cria um `TextWidget` ou `TextBoxWidget` só para medir chama `free()` depois.
+- `bb:viewport` não serve para recortar: um retângulo arredondado que passa da borda dele risca a tela de um lado ao outro.
 - Uma lista de tamanhos de letra precisa ter sempre ao menos um: um `for` que vai de um número menor
   para 9, descendo, não roda nenhuma vez. Foi um defeito da 1.1.0.
 
@@ -185,6 +187,10 @@ que der.
 - **Pastas** (autor, série, coleção, gênero, pasta de arquivos): tocar abre, segurar mostra o menu, igual no Início e na
   Biblioteca. Cada aba da Biblioteca guarda a sua visão; mudar uma não muda as outras. O que se diz de uma pasta ("1 de 3
   lidos", "3 livros", "Vazia") sai só de `GroupProgress.words` e `things`, em `lumina/ui/group_progress.lua`: nunca escrito à parte.
+  Na barra, cada livro é uma parte. Numa parte estreita, um livro em leitura é cinza-escuro: o pedaço preto dentro dela virava um ponto solto.
+- **Livro sem capa:** a capa desenhada (`LuminaWidgets.titlePicture`), também dentro do mosaico de uma pasta, nunca um quadrado cinza vazio.
+- **Biblioteca sem livros:** a página diz em que pasta o Lumina procura e como escolher outra. O Lumina não escolhe a pasta sozinho: no Kindle seria
+  a memória inteira.
 - **Listas:** a linha de um livro e a de uma pasta são as mesmas no Início e na Biblioteca: linha cinza embaixo, capa na borda,
   nome em negrito com serifa, e nada de botão “…” (segurar abre o menu). O que muda numa muda na outra, então o desenho fica
   em `usual_row` e `book_row`, nunca na tela. Um título comprido é cortado antes do número do volume (`VolumeTitle`).

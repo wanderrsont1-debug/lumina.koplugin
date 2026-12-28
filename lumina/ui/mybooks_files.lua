@@ -225,9 +225,10 @@ function Methods:moveToFolder()
     }
 end
 
--- The home folder set in KOReader (where the library lives).
+-- The home folder set in KOReader (where the library lives). When it was never chosen, the one KOReader's own file browser
+-- starts in, where the folder of the books can be found and chosen.
 function Methods:filesRoot()
-    local home = G_reader_settings and G_reader_settings:readSetting("home_dir")
+    local home = G_reader_settings and G_reader_settings:readSetting("home_dir") or require("device").home_dir
     if home and lfs.attributes(home, "mode") == "directory" then return (home:gsub("/+$", "")) end
     return "/"
 end
@@ -372,6 +373,7 @@ function Methods:setHomeFolder(dir)
     if not G_reader_settings then return end
     G_reader_settings:saveSetting("home_dir", dir)
     pcall(function() G_reader_settings:flush() end)
+    self:reload()          -- its books are the library now
     toast(string.format(_("%s is now your home folder."), dir:match("[^/]+$") or dir))
 end
 

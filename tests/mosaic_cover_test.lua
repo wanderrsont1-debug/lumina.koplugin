@@ -1,0 +1,59 @@
+-- Run from the plugin folder: luajit tests/mosaic_cover_test.lua
+-- In the picture of a group with several covers in it (ui/mosaic_cover.lua), a book without a picture has its drawn cover, made for
+-- its place, and not an empty grey square. At night it is inverted like the others, and the drawing that is kept is not touched.
+package.path = "./?.lua;" .. package.path
+local night, real, painted, kept, broken = false, {}, nil, {}, false
+local function bitmap(name, w, h)
+    local b = { name = name, w = w, h = h, inverted = false, freed = false }
+    function b:getWidth() return self.w end
+    function b:getHeight() return self.h end
+    function b:getType() return 1 end
+    function b:copy() return bitmap(self.name, self.w, self.h) end
+    function b:scale(tw, th) return bitmap(self.name, tw, th) end
+    function b:blitFrom(src) self.name = src.name end
+    function b:invertRect() self.inverted = not self.inverted end
+    function b:free() assert(not self.keep, "the drawing that is kept was let go") self.freed = true end
+    return b
+end
+package.preload["ffi/blitbuffer"] = function() return { Color8 = function(v) return v end, COLOR_WHITE = 255, new = function(w, h) return bitmap("", w, h) end } end
+package.preload["device"] = function() return { screen = setmetatable({ scaleBySize = function(_, n) return n * 2 end }, { __index = function(_, k) if k == "night_mode" then return night end end }) } end
+package.preload["ui/geometry"] = function() return { new = function(_, o) return o end } end
+package.preload["ui/widget/widget"] = function() return { extend = function(_, class) class.__index = class
+    class.new = function(_, o) setmetatable(o, class) if o.init then o:init() end return o end return class end } end
+package.preload["lumina.data.covers"] = function() return { get = function(file, w, h) return real[file] and bitmap(file, w, h) or nil end } end
+package.preload["lumina.data.prefs"] = function() return { outlineLook = function() return "thin" end } end
+package.preload["lumina.ui.pictures"] = function() return {} end
+package.preload["lumina.ui.rounded"] = function() return { enabled = function() return false end, radiusFor = function() return 0 end, shade = function() end } end
+package.preload["lumina.ui.widgets"] = function() return { outlineWidth = function() return 2 end, outlineColor = function() return 0x55 end,
+    titlePicture = function(file, w, h)
+        if broken then error("no memory") end
+        local b = bitmap("drawn " .. file, w, h)
+        b.keep = true kept[#kept + 1] = b
+        return b
+    end } end
+local Mosaic = require("lumina.ui.mosaic_cover")
+local function paint(look, files)
+    painted = {}
+    local grey = 0
+    Mosaic.build(look, files, 200, 300):paintTo({
+        paintRect = function(_, _x, _y, _w, _h, color) if color == 0xDD then grey = grey + 1 end end,
+        blitFrom = function(_, b, x, y, _sx, _sy, w, h)
+            assert(b.w == w and b.h == h and x >= 0 and y >= 0 and x + w <= 200 and y + h <= 300, "in its place, whole")
+            painted[#painted + 1] = b.name .. (b.inverted and "*" or "")
+        end }, 0, 0)
+    return table.concat(painted, ", "), grey
+end
+
+real = { a = true, b = true }
+local got, grey = paint("mosaic", { "a", "b", "c" })
+assert(got == "a, b, drawn c" and grey == 0, got .. "; empty squares: " .. grey)
+assert(paint("mosaic", { "c", "a" }) == "drawn c, a", "the big one too")
+got, grey = paint("four", { "a", "c", "d", "b" })
+assert(got == "a, drawn c, drawn d, b" and grey == 0, got)
+night = true
+assert(paint("mosaic", { "a", "b", "c" }) == "a*, b*, drawn c*", "at night all of them alike")
+for _i, b in ipairs(kept) do assert(not b.inverted and not b.freed, "the one that is kept is as it was") end
+broken = true
+got, grey = paint("mosaic", { "a", "b", "c" })
+assert(got == "a*, b*" and grey == 1, "when it cannot be drawn, the grey square, and nothing breaks")
+print("ok")

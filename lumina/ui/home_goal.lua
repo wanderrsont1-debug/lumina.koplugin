@@ -49,8 +49,7 @@ local BLACK = Blitbuffer.COLOR_BLACK
 
 local HomeGoal = {}
 
-local U, grey, fitText, durationText, daysText, messageCard =
-    Kit.U, Kit.grey, Kit.fit, Kit.duration, Kit.days, Kit.message
+local U, grey, fitText, durationText, daysText = Kit.U, Kit.grey, Kit.fit, Kit.duration, Kit.days
 local function clamp(v, lo, hi) return math.max(lo, math.min(hi, v)) end
 
 -- ── The card ──
@@ -443,7 +442,7 @@ function HomeGoal.build(o)
     local ok, card = pcall(function()
         local wk = LuminaStats.exists() and LuminaStats.general("week", nil, 0) or nil
         if not wk or not wk.buckets or #wk.buckets == 0 then
-            return messageCard(W, H, _("Nothing to show yet."))
+            return Kit.nothing(W, H)
         end
         if Fresh.on() then
             local seconds, goal = today(wk)
@@ -456,7 +455,7 @@ function HomeGoal.build(o)
     end)
     if ok and card then return card end
     logger.warn("Lumina: the Daily goal card of Home failed:", tostring(card))
-    return messageCard(W, H, _("Nothing to show yet."))
+    return Kit.nothing(W, H)
 end
 
 return HomeGoal

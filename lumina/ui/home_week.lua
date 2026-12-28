@@ -179,7 +179,7 @@ end
 function HomeWeek.build(o)
     local wk = LuminaStats.exists() and LuminaStats.general("week", nil, 0) or nil
     if not (wk and wk.buckets and #wk.buckets > 0) then
-        return Kit.message(o.w, o.h, _("Nothing to show yet."))
+        return Kit.nothing(o.w, o.h)
     end
     local look, goal = LuminaPrefs.choice("week_look"), goalSeconds()
     if Fresh.on() then return Fresh.week(o, wk, goal), wk.pending end

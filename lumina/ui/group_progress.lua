@@ -1,6 +1,8 @@
 -- lumina/ui/group_progress.lua — Lumina
 -- How much of an author, a series, a collection, a genre or a folder was read: a bar with one piece for each
 -- book (black when read, filled as far as it goes when being read, grey when not) and "1 of 3 read".
+-- On a short piece how far it goes cannot be told, and its few black pixels were a loose dot: there a book being read
+-- is a dark grey piece.
 -- With more books than there is room for, one single bar.
 -- The words for a group are written only here, so that it says the same on every screen.
 --
@@ -32,7 +34,8 @@ local Pictures        = require("lumina.ui.pictures")
 
 local Screen = Device.screen
 local function U(n) return Screen:scaleBySize(n) end
-local BLACK, TRACK = Blitbuffer.COLOR_BLACK, 0xC4
+local BLACK, TRACK, READING = Blitbuffer.COLOR_BLACK, 0xC4, 0x70
+local SHORT = 40       -- dp: a piece narrower than this is short
 
 local GroupProgress = {}
 
@@ -63,11 +66,10 @@ function Bar:paintTo(bb, x, y)
     end
     for i, part in ipairs(p.parts) do
         local x0 = x + math.floor((i - 1) * (self.w + gap) / n)
-        local x1 = x + math.floor(i * (self.w + gap) / n) - gap
-        bb:paintRoundedRect(x0, y, x1 - x0, h, part >= 1 and BLACK or track, r)
-        if part > 0 and part < 1 then
-            bb:paintRoundedRect(x0, y, math.max(h, math.floor((x1 - x0) * part)), h, BLACK, r)
-        end
+        local w = x + math.floor(i * (self.w + gap) / n) - gap - x0
+        local reading, short = part > 0 and part < 1, w < U(SHORT)
+        bb:paintRoundedRect(x0, y, w, h, part >= 1 and BLACK or reading and short and Blitbuffer.Color8(Pictures.tone(READING)) or track, r)
+        if reading and not short then bb:paintRoundedRect(x0, y, math.max(h, math.floor(w * part)), h, BLACK, r) end
     end
 end
 

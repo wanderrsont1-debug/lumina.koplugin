@@ -268,7 +268,7 @@ end
 function HomeCalendar.build(o)
     if Fresh.on() then return Fresh.calendar(o, goalSeconds()) end
     if not (LuminaStats.exists() and LuminaStats.hasData()) then
-        return Kit.message(o.w, o.h, _("Nothing to show yet."))
+        return Kit.nothing(o.w, o.h)
     end
     local goal = goalSeconds()
     local look = LuminaPrefs.choice("calendar_look")

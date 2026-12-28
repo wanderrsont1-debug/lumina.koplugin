@@ -9,6 +9,7 @@
 --   Kit.big(str, max_w)            the number that matters, in bold
 --   Kit.duration(seconds), Kit.days(n)   "1 h 5 min", "3 days"
 --   Kit.message(w, h, message)     a card with only a message
+--   Kit.nothing(w, h)              the one of a card with no reading to show
 --   Kit.split(o, chart, rows)      a drawing at the left and a column of texts beside it (over it, on a
 --                                  card that is not wide)
 --   Kit.pill(w, h, color, child), Kit.bar(w, h, frac)   a rounded box; how far something is
@@ -107,6 +108,12 @@ function Kit.message(w, h, message)
         }
     end
     return CenterContainer:new{ dimen = Geom:new{ w = w, h = h }, t }
+end
+
+-- A card with no reading to show. There is no statistics file only when KOReader's plugin is turned off: then it says so.
+function Kit.nothing(w, h)
+    return Kit.message(w, h, require("lumina.data.stats").exists() and _("Nothing to show yet.")
+        or _("Turn on KOReader's Reading statistics to see this card."))
 end
 
 -- ── Small shapes ──

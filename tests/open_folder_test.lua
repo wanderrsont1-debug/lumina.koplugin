@@ -33,6 +33,19 @@ for _i, dir in ipairs({ "/b", "/b/", "/b//" }) do
     assert(table.concat(files, " ") == "/b/Ann/Case/Two.epub /b/One.epub", dir .. ": " .. table.concat(files, " "))
 end
 
+-- Another home folder: its books at once, not the ones of the folder before (they were kept for ten minutes).
+local function names() local t = {} for i, b in ipairs(Library.scan()) do t[i] = b.file end table.sort(t) return table.concat(t, " ") end
+home = nil
+assert(names() == "" and Library.homeDir() == nil, "never chosen")
+home = "/b/Ann/"
+local before = Library.revision()
+assert(names() == "/b/Ann/Case/Two.epub", "chosen: " .. names())
+home = "/b"
+assert(Library.revision() ~= before and names() == "/b/Ann/Case/Two.epub /b/One.epub", "changed: " .. names())
+assert(Library.homeDir() == "/b")
+home = "/b/One.epub"
+assert(Library.homeDir() == nil and names() == "", "a folder that is not there any more")
+
 -- The filters of the Home chip: taken from the shelf itself, with nothing else of it.
 local f = assert(io.open("lumina/ui/library_shelf.lua"))
 local source = f:read("*a")

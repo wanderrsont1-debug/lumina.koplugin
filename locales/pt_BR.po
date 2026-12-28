@@ -817,9 +817,6 @@ msgstr "Limpar área de transferência"
 msgid "% read"
 msgstr "% lido"
 
-msgid "No books found in your home folder."
-msgstr "Nenhum livro encontrado na sua pasta inicial."
-
 msgid "No books match this filter."
 msgstr "Nenhum livro corresponde a este filtro."
 
@@ -4005,3 +4002,24 @@ msgstr "Dia com mais leitura"
 
 msgid "Most in one month"
 msgstr "Mês com mais leitura"
+
+msgid "Where are your books?"
+msgstr "Onde estão os seus livros?"
+
+msgid "Open %s in the Library, hold the folder of your books and choose \"%s\"."
+msgstr "Abra %s, na Biblioteca, segure a pasta dos seus livros e escolha \"%s\"."
+
+msgid "Put your books in this folder:"
+msgstr "Coloque os seus livros nesta pasta:"
+
+msgid "To use another one, open %s in the Library, hold the folder and choose \"%s\"."
+msgstr "Para usar outra, abra %s, na Biblioteca, segure a pasta e escolha \"%s\"."
+
+msgid "No books yet"
+msgstr "Nenhum livro ainda"
+
+msgid "In KOReader's file browser, hold the folder of your books and choose \"%s\"."
+msgstr "No navegador de arquivos do KOReader, segure a pasta dos seus livros e escolha \"%s\"."
+
+msgid "Turn on KOReader's Reading statistics to see this card."
+msgstr "Ative as estatísticas de leitura do KOReader para ver este cartão."
