@@ -58,7 +58,7 @@ local LuminaFonts     = require("lumina.data.fonts")
 local LuminaWidgets   = require("lumina.ui.widgets")
 local OptionSheet     = require("lumina.ui.option_sheet")
 local FolderCard      = require("lumina.ui.folder_card")
-local GridLooks       = require("lumina.ui.grid_looks")
+local GridTimeline    = require("lumina.ui.grid_timeline")
 local GroupCard       = require("lumina.ui.group_card")
 local GroupProgress   = require("lumina.ui.group_progress")
 local BookRow         = require("lumina.ui.book_row")
@@ -156,23 +156,22 @@ local function bookChips()
     return ids
 end
 
--- The view of a chip put in all of them. look: the format of its list, grid: the drawing of its grid; nil when it has none to
--- give.
-local function allLike(value, look, grid)
+-- The view of a chip put in all of them. look: the format of its list, or nil when it has none to give. (The timeline is not
+-- given: it is only for the folders, which keep it.)
+local function allLike(value, look)
     for _i, id in ipairs(bookChips()) do
-        if layoutFor(id) ~= value or look and BookRow.look(id) ~= look or grid and LuminaPrefs.gridLook(id) ~= grid then return false end
+        if layoutFor(id) ~= value or look and BookRow.look(id) ~= look then return false end
     end
     return true
 end
 
-local function putInAll(value, look, grid)
-    local looks, grids, ids = {}, {}, bookChips()
+local function putInAll(value, look)
+    local looks, ids = {}, bookChips()
     for _i, id in ipairs(ids) do
         setLayout(id, value)
-        looks[id], grids[id] = look, grid
+        looks[id] = look
     end
     if look then LuminaPrefs.setListLooks(looks) end
-    if grid then LuminaPrefs.setGridLooks(grids) end
     return #ids
 end
 
@@ -1369,7 +1368,7 @@ function LibraryShelf:openLayoutMenu(_anchor)
     local function formats() return not self:onHomePage() or self:homePage() == "folders" end
     local function view()
         local value = layoutFor(key)
-        return value, value == "list" and formats() and BookRow.look(key) or nil, value == "grid" and self:hasGridLooks() and LuminaPrefs.gridLook(key) or nil
+        return value, value == "list" and formats() and BookRow.look(key) or nil
     end
     local before      -- how every chip was, for Undo
     local groups = self:showsGroups()
@@ -1390,14 +1389,13 @@ function LibraryShelf:openLayoutMenu(_anchor)
                     shelfOnly()
                 end,
             },
-            grid = {
-                selected = LuminaPrefs.gridLook(key), applies = function() return self:hasGridLooks() end,
-                timeline = LuminaPrefs.canHaveGridLook("timeline", key),
-                on_pick = function(id)
-                    LuminaPrefs.setGridLooks({ [key] = id })
+            timeline = LuminaPrefs.canHaveTimeline(key) and {
+                on = LuminaPrefs.timeline(key), applies = function() return self:showsFolder() end,
+                on_pick = function(on)
+                    LuminaPrefs.setTimeline(key, on)
                     shelfOnly()
                 end,
-            },
+            } or nil,
             case = has_cases and {
                 on = LuminaPrefs.get("series_case") == true,
                 on_pick = function(on)
@@ -1409,7 +1407,7 @@ function LibraryShelf:openLayoutMenu(_anchor)
             all = {
                 state = function() return allLike(view()) and "same" or "other" end,
                 apply = function()
-                    before = { layouts = {}, looks = LuminaPrefs.get("list_looks"), grids = LuminaPrefs.get("grid_looks") }
+                    before = { layouts = {}, looks = LuminaPrefs.get("list_looks") }
                     for _i, id in ipairs(bookChips()) do before.layouts[id] = layoutFor(id) end
                     local count = putInAll(view())
                     if self.home then self.home.shelf_sig = LuminaPrefs.shelfSignature() end
@@ -1418,7 +1416,6 @@ function LibraryShelf:openLayoutMenu(_anchor)
                 undo = function()
                     for id, value in pairs(before.layouts) do setLayout(id, value) end
                     LuminaPrefs.set("list_looks", before.looks)
-                    LuminaPrefs.set("grid_looks", before.grids)
                     shelfOnly()
                 end,
             },
@@ -2144,31 +2141,26 @@ function LibraryShelf:buildFewBooks(entries, avail)
     return self:buildList(entries, avail, "roomy", nil, "all")
 end
 
--- Can the books that are shown now have another drawing (see grid_looks.lua)? Not the groups, nor the pages of the Home tab,
--- nor Recent in parts, which has the name of each one over its covers.
-function LibraryShelf:hasGridLooks()
-    if self.tab == "recents" then return RecentParts.read(self.shown.recents) == nil end
+-- Is a folder open on the Home tab? Its first page is not one (it has what was chosen for it), but for who has no folders: there
+-- it has all the books.
+function LibraryShelf:showsFolder()
     if self:onHomePage() then return self:homePage() == "folders" and not self:hasFolders() end
-    return self.tab ~= "actions" and not self:showsGroups()
+    return self.tab == "folders"
 end
 
--- The books in the drawing this chip chose for its grid (see grid_looks.lua), or nil: the usual shelves.
-function LibraryShelf:buildLook(entries, avail)
-    local look = LuminaPrefs.gridLook(self:layoutKey())
-    if look == "covers" or not self:hasGridLooks() then return nil end
+-- The folder that is open as a timeline, when that is chosen (see grid_timeline.lua), or nil: the usual shelves. The folders and
+-- the books in it are together, by when they were read.
+function LibraryShelf:buildTimeline(entries, avail)
+    if not LuminaPrefs.timeline(self:layoutKey()) or not self:showsFolder() then return nil end
     local top = U(FolderCard.ABOVE_DP)
     local cols, rows = LuminaPrefs.gridParts(LuminaPrefs.homeGrid(LuminaMetrics.isLandscape()))
-    local m = GridLooks.measure(look, self.body_w, avail - top,
-        { left = self.x, right = Screen:getWidth() - self.x - self.body_w, cols = cols, rows = rows })
+    local m = GridTimeline.measure(self.body_w, avail - top, { cols = cols, rows = rows })
     if not m then return nil end
-    local dates
-    if look == "timeline" then      -- the folders and the books together, by when they were read
-        local added = self:fileStamps()
-        entries, dates = Timeline.arrange(entries, function(e)
-            if e.kind == "card" then return nil, e.data.files end
-            return e.data
-        end, function(file) return added[file] end)
-    end
+    local added, dates = self:fileStamps(), nil
+    entries, dates = Timeline.arrange(entries, function(e)
+        if e.kind == "card" then return nil, e.data.files end
+        return e.data
+    end, function(file) return added[file] end)
     self.total_pages = math.max(1, math.ceil(#entries / m.n))
     self.page = math.max(1, math.min(self.page, self.total_pages))
     self.page_items, self.page_kinds = {}, {}
@@ -2178,30 +2170,24 @@ function LibraryShelf:buildLook(entries, avail)
         if not e then break end
         self.page_items[i], self.page_kinds[i] = e.data, e.kind == "card" and "cards" or "books"
         if e.kind == "card" then
-            local files, pinned = e.data.files, self:isPinned(e.data)
+            local files = e.data.files
             local name = shownName(e.data.name, e.data.case and "series" or self.tab)
-            local icon, read = cardIcon(e.data, self.tab), cardProgress(e.data, self.tab)
-            local function case(w, h) return CaseCard.build({ name = name, members = caseMembers(files) }, w, h) end
-            things[i] = {
-                tile = function(w, h)
-                    local card = e.data.case and case(w, h) or GroupCard.build(name, #files, files, w, h,
-                        { icon = icon, mark = GroupCard.mark(self.tab, e.data.name), progress = read })
-                    return pinned and PinMark.over(card, card.pic_w or w) or card
-                end,
-                group = { name = name, count = #files, files = files, titles = {}, icon = icon, progress = read, pinned = pinned,
-                    picture = e.data.case and case or nil },
-            }
+            things[i] = { group = {
+                name = name, count = #files, files = files, icon = cardIcon(e.data, self.tab), progress = cardProgress(e.data, self.tab),
+                pinned = self:isPinned(e.data),
+                picture = e.data.case and function(w, h) return CaseCard.build({ name = name, members = caseMembers(files) }, w, h) end or nil,
+            } }
         else
             local meta, pct, done, onhold = readMeta(e.data), nil, nil, nil
             if progress ~= "off" then pct, done, onhold = entryState(e) end
             things[i] = {
-                file = e.data, title = meta.title, author = meta.authors[1], pct = pct, done = done, onhold = onhold,
+                file = e.data, title = meta.title, pct = pct, done = done, onhold = onhold,
                 next = self:isNext(e.data), mark = selecting and self:selectIcon(Clipboard.isSelected(e.data)) or nil,
             }
         end
-        things[i].when = dates and dates[e]
+        things[i].when = dates[e]
     end
-    local page, places = GridLooks.draw(m, self.body_w, avail - top, things, U(24))
+    local page, places = GridTimeline.draw(self.body_w, avail - top, things, m, U(24))
     self.item_rects = places
     for _i, p in ipairs(places) do p.y = p.y + top end
     return VerticalGroup:new{ align = "left", VerticalSpan:new{ width = top }, page }
@@ -2877,7 +2863,7 @@ function LibraryShelf:rebuild()
                 return self:buildList(list, room, kind ~= "actions" and BookRow.look(self:layoutKey()) or "rows", nil,
                     kind == "mixed" and "all" or kind ~= "actions" and "grow" or nil)
             end
-            return self:buildLook(list, room) or kind == "groups" and self:buildGroupPage(list, room) or kind == "books" and self:buildFewBooks(list, room)
+            return self:buildTimeline(list, room) or kind == "groups" and self:buildGroupPage(list, room) or kind == "books" and self:buildFewBooks(list, room)
                 or self:buildShelves(list, room)
         end
         if kind == "parts" and layoutFor(self:layoutKey()) == "list" then

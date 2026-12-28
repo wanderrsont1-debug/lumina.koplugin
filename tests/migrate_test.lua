@@ -52,17 +52,34 @@ G_reader_settings = store{}
 Migrate.home()
 assert(G_reader_settings.data.lumina_settings == nil)
 
--- The drawing of a grid that 1.1.12 had and is gone: its tabs go back to the usual one, and the others keep theirs.
+-- The drawings of the grids that 1.1.12 and the betas had and are gone: every tab goes back to the usual one, without a word.
+-- Only the timeline stays, and only for the folders.
 do
     local Prefs = require("lumina.data.prefs")
-    local function looks() return G_reader_settings.data.lumina_settings.grid_looks end
-    G_reader_settings = store{ lumina_settings = { cover_rows = 3, grid_look = "feature",
-        grid_looks = { my_books_files = "feature", home = "feature", my_books_books = "wall", recents = "cards" } } }
-    assert(Prefs.gridLook("my_books_files") == "covers" and Prefs.gridLook("tbr") == "covers", "the usual one, also before the cleaning")
+    local TABS = { "my_books_books", "my_books_authors", "my_books_series", "my_books_collections", "my_books_genres", "my_books_files",
+        "folders", "recents", "home", "series", "authors", "collections", "favorites", "tbr", "genres", "folder:/books" }
+    local function kept() return G_reader_settings.data.lumina_settings end
+    for _i, look in ipairs({ "wall", "cards", "feature", "covers", "mosaic", "", 7, true }) do
+        local looks = {}
+        for _j, tab in ipairs(TABS) do looks[tab] = look end
+        G_reader_settings = store{ lumina_settings = { cover_rows = 3, list_looks = { home = "dense" }, grid_look = look, grid_looks = looks } }
+        for _j, tab in ipairs(TABS) do assert(not Prefs.timeline(tab), "the usual one, also before the cleaning") end
+        Migrate.grid()
+        assert(kept().grid_look == nil and kept().grid_looks == nil, "nothing is left of " .. tostring(look))
+        assert(kept().cover_rows == 3 and kept().list_looks.home == "dense", "the rest stays")
+        for _j, tab in ipairs(TABS) do assert(not Prefs.timeline(tab), tab) end
+        Prefs.setTimeline("folders", true)
+        assert(Prefs.timeline("folders"), "it can be chosen afterwards")
+    end
+    -- a beta with the timeline in the folders and another drawing in the other tabs, or the timeline where it cannot be
+    G_reader_settings = store{ lumina_settings = { grid_look = "wall",
+        grid_looks = { my_books_files = "timeline", folders = "timeline", my_books_books = "wall", recents = "cards", home = "timeline" } } }
     Migrate.grid()
-    assert(looks().my_books_files == nil and looks().home == nil and G_reader_settings.data.lumina_settings.grid_look == nil, "nothing is left")
-    assert(Prefs.gridLook("my_books_files") == "covers" and Prefs.gridLook("home") == "covers")
-    assert(Prefs.gridLook("my_books_books") == "wall" and Prefs.gridLook("recents") == "cards" and Prefs.get("cover_rows") == 3, "the others stay")
+    assert(Prefs.timeline("my_books_files") and Prefs.timeline("folders") and not Prefs.timeline("home"))
+    local left = {}
+    for tab in pairs(kept().grid_looks) do left[#left + 1] = tab end
+    table.sort(left)
+    assert(table.concat(left, " ") == "folders my_books_files" and kept().grid_look == nil)
     local writes, save = 0, G_reader_settings.saveSetting
     G_reader_settings.saveSetting = function(...) writes = writes + 1 return save(...) end
     Migrate.grid()
@@ -70,7 +87,7 @@ do
     for _i, broken in ipairs({ { grid_looks = "broken" }, { grid_looks = {} }, {} }) do
         G_reader_settings = store{ lumina_settings = broken }
         Migrate.grid()
-        assert(Prefs.gridLook("home") == "covers")
+        assert(not Prefs.timeline("folders") and type(kept().grid_looks) ~= "string")
     end
     G_reader_settings = store{}
     Migrate.grid()

@@ -62,8 +62,7 @@ Cada arquivo começa com um comentário que diz o que ele faz e como é usado. L
 | As linhas das listas, as mesmas no Início e na Biblioteca | `usual_row` (formato Normal), `book_row` (densa e espaçosa), `volume_title` (o título cortado antes do número) | `reading_time` |
 | Menu de segurar: o cartão de livro, pasta e seleção, e os menus de poucas opções | `book_menu` | |
 | Cartões de escolher uma letra (o ABC da Biblioteca) ou um número (as metas) | `letter_card`, `number_card`; a base dos dois: `small_card` | `alphabet` |
-| Os modos da grade (Mural, Fichas), os mesmos no Início e na Biblioteca | `grid_looks` | `prefs` (`gridLook`: um por aba), `library_views` |
-| A Linha do tempo, o modo que só as pastas têm | `grid_timeline` | `timeline` (a data de cada livro e a ordem), `prefs` (`ONLY_IN`: em que abas ela existe) |
+| A Linha do tempo, o modo que só as pastas têm | `grid_timeline` | `timeline` (a data de cada livro e a ordem), `prefs` (`TIMELINE_IN`: em que abas ela existe), `library_views` |
 | O que o menu de uma pasta tem, no Início e na Biblioteca | `group_menu`, `pin_mark` | `pins` (as fixadas), `genre_icons` |
 | Capas, selos, progresso e o nome embaixo delas | `rounded`, `cover_badge`, `cover_progress`, `progress_tag`, `cover_name`, `drawn_cover`, `spine`, `case_card` | `covers`, `cover_disk`, `cover_color`, `series_case` |
 | Janela do livro: abrir, fechar, toques, o que redesenha | `book_details`; peças comuns em `book_kit` | `book_facts` (tudo o que se sabe do livro) |
@@ -182,14 +181,13 @@ que der.
 - **Nome embaixo das capas:** desligado de fábrica, e com "Nada" a grade fica igual ponto a ponto. Ligado, as colunas não mudam: a
   capa encolhe e o texto segue pelo vão ao lado dela (`CoverName.room`), onde o toque também vale. O que se escreve sai só de
   `CoverName.of`, igual no Início e na Biblioteca.
-- **Modos da grade:** Normal, Mural e Fichas, na segunda linha da folha de ajustes, um por aba. O Normal é a grade de
-  sempre, ponto a ponto. Só valem para livros (e as pastas e estojos entre eles), nunca para uma lista de autores, séries, coleções ou
-  gêneros. Um modo muda o desenho; o tamanho é de "Capas por página": o Mural chega perto do que foi escolhido, com as colunas e
-  linhas que enchem a página, e as Fichas têm tamanho próprio. O nome embaixo das capas não entra em nenhum dos dois. O Destaque (o primeiro
-  livro bem maior que os outros) existiu só na 1.1.12 e saiu a pedido do dono do projeto: `Migrate.grid` devolve ao Normal a aba que o guardou.
-  O modo Linha do tempo é só das pastas: `my_books_files`, na Biblioteca, e `folders`, no Início. Em outra aba, ou com um valor que não
-  existe, `LuminaPrefs.gridLook` devolve o Normal. Os modos Trilha, Quadro e Mapa ficaram de lado: só a pedido.
-  **Não propor de novo** o Destaque, o modo Vitrine (capas em carrossel ou sobrepostas), nem um modo que só mude o tamanho das capas.
+- **A grade tem um desenho só, o Normal,** igual em todas as abas do Início e da Biblioteca. A única exceção é a **Linha do tempo**, só das
+  pastas: `my_books_files`, a aba das pastas na Biblioteca, e `folders`, a aba Início da janela da casinha, com uma pasta aberta. Só nelas a
+  folha de ajustes mostra a escolha, e a Linha do tempo não vai para outras abas com "Usar em todas as abas". Quem decide é `LuminaPrefs.timeline`:
+  em outra aba, ou com qualquer outro valor gravado, é o Normal. O que ficou de versões antigas, `Migrate.grid` apaga ao abrir, sem avisar.
+  **Não propor de novo:** Mural, Fichas e Destaque (existiram na 1.1.12 e saíram a pedido do dono do projeto, porque eram modos demais e deixavam
+  as abas diferentes entre si), Vitrine (capas em carrossel ou sobrepostas), nem um modo que só mude o tamanho das capas. Trilha, Quadro e
+  Mapa, só a pedido.
 - **Datas da Linha do tempo:** só `Timeline`, em `lumina/data/timeline.lua`, decide. Livro lido: o dia em que foi marcado, depois o
   Histórico do KOReader, a última mudança dos dados dele e, por fim, a data do arquivo. Começado ou em pausa: o Histórico primeiro. A
   data do arquivo nunca passa por data de leitura: a tela diz que é ela. Quem nunca foi aberto fica depois dos meses, em "Por abrir", e
@@ -240,7 +238,8 @@ aparelho.
 O que ainda não foi aprovado no Kindle fica no branch `beta`, e o `main` espera. Enviar ao `beta` também precisa do OK do dono.
 
 1. No branch `beta`, faça o commit. A primeira linha dele é o que o aparelho mostra como novidade.
-2. `tools/release.sh --beta` confere, roda os testes e envia só esse branch: nem o `main` nem as versões publicadas mudam.
+2. `tools/release.sh --beta` confere, roda os testes e envia só esse branch: nem o `main` nem as versões publicadas mudam. O GitHub
+   guarda a resposta por até um minuto: nesse tempo, o aparelho ainda pode ver o commit anterior.
 3. Aprovado: `git switch main`, `git merge --ff-only beta` e `tools/release.sh novidades.md`. Assim a versão publicada é o mesmo commit
    que estava no beta, e quem já o tem não baixa nada de novo.
 

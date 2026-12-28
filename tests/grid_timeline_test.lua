@@ -37,9 +37,14 @@ package.preload["lumina.ui.volume_title"] = function() return { SPREAD = 0.1, bo
     local n = math.max(1, math.min(lines, ceil(letters(title) * face.size * 0.55 / w)))
     return widget("title", w, n * ceil(1.1 * face.size) + 1, { side = side, lines = lines })
 end } end
+local covers
+package.preload["lumina.ui.rounded"] = function() return { cover = function(file, w, h) covers[#covers + 1] = { file = file } return widget("cover", w, h, file) end } end
+package.preload["lumina.ui.cover_badge"] = function() return { Overlay = { new = function(_, o) return widget("mark", o.w, o.h, o) end } } end
+local frame
+package.preload["lumina.ui.home_pages"] = function() return { frame = function(w, h) return frame(w, h) end } end
 local GridTimeline = require("lumina.ui.grid_timeline")
 
-local function frame(w, h)
+function frame(w, h)
     local f = { w = w, h = h, page = {} }
     function f.page.put(_self, item, x, y)
         local s = item:getSize()
@@ -54,14 +59,13 @@ local function frame(w, h)
     end
     return f
 end
-local covers
-local function picture(f, t, x, y, w, h, o) covers[#covers + 1] = { t = t, plain = o.plain } note("cover", floor(x), floor(y), w, h, t.title) f = f end
 local function draw(w, h, things, o)
     local m = GridTimeline.measure(w, h, o or {})
     if not m then return nil end
     put, texts, covers, dots = {}, {}, {}, {}
     if type(things) == "function" then things = things(m.n) end
-    return m, GridTimeline.draw(frame(w, h), things, m, picture), things
+    local _page, places = GridTimeline.draw(w, h, things, m, 24)
+    return m, places, things
 end
 local function all(kind) local out = {} for _i, p in ipairs(put) do if p.kind == kind then out[#out + 1] = p end end return out end
 local function written(what) for _i, s in ipairs(texts) do if s == what then return true end end return false end
@@ -78,7 +82,7 @@ local function mixed(n)
     for i = 1, n do
         out[i] = { file = "b" .. i, title = i % 3 == 0 and "Emma" or LONG, done = i % 2 == 0, pct = i % 2 == 1 and 0.4 or nil,
             when = i <= n * 0.6 and when(12 - floor(i / 3), 28 - i, 3) or i < n and TODO or NONE }
-        if i % 4 == 0 then out[i] = { tile = true, when = out[i].when, group = { name = "A folder with a long name", count = i == n and "Empty" or 3, files = {}, pinned = i == 4 } } end
+        if i % 4 == 0 then out[i] = { when = out[i].when, group = { name = "A folder with a long name", count = i == n and "Empty" or 3, files = {}, pinned = i == 4 } } end
     end
     return out
 end
@@ -139,9 +143,9 @@ one{ title = "Emma", pct = 0.5, when = file } assert(written("50%, file date"), 
 one{ title = "Emma", when = TODO } assert(written("To read") and written("Not opened  \194\183  9")) check(0, #all("line")) check(1, #all("dashes"))
 one{ title = "Emma", next = true, when = TODO } assert(written("Up next"))
 one{ title = "Emma", pct = 0.7, when = NONE } assert(written("70%") and written("No date  \194\183  2"))
-one{ tile = true, group = { name = "King", count = 3, progress = { read = 1, total = 3 }, files = {} }, when = when(12, 8, 1) } assert(written("1 of 3 read, day 8") and written("King"))
-one{ tile = true, group = { name = "New", count = "Empty", files = {} }, when = NONE } assert(written("Empty") and written("No date  \194\183  2"))
-local cased = one{ tile = true, group = { name = "Case", count = 2, files = {}, pinned = true, picture = function(w, h) return widget("cover", w, h, "case") end }, when = TODO }
+one{ group = { name = "King", count = 3, progress = { read = 1, total = 3 }, files = {} }, when = when(12, 8, 1) } assert(written("1 of 3 read, day 8") and written("King"))
+one{ group = { name = "New", count = "Empty", files = {} }, when = NONE } assert(written("Empty") and written("No date  \194\183  2"))
+local cased = one{ group = { name = "Case", count = 2, files = {}, pinned = true, picture = function(w, h) return widget("cover", w, h, "case") end }, when = TODO }
 check("case", all("cover")[1].more) assert(cased and written("2 books"))
 -- in a narrow page the day goes under the rest, and is never lost
 draw(230, 420, { { title = "Emma", onhold = true, when = when(11, 28, 1) } }) assert(written("On hold") and written("day 28"))
@@ -151,7 +155,12 @@ draw(222, 420, { { title = "Emma", onhold = true, when = tight } }) assert(writt
 for _i, p in ipairs(all("words")) do assert(p.w <= GridTimeline.measure(222, 420, {}).text) end
 -- progress is not shown: neither here, nor by the dot
 progress = "off" one{ title = "Emma", done = true, when = when(12, 8, 1) } assert(written("Opened, day 8") and not written("Read, day 8")) check(false, all("dot")[1].more.full) progress = "under"
-assert(covers[1].plain, "how far a book is does not go on its cover too")
+
+-- ── The selection mode ──
+one{ file = "x", title = "Emma", when = when(12, 8, 1) } check("x", covers[1].file) check(0, #all("mark"))
+one{ file = "x", title = "Emma", mark = "a square", when = when(12, 8, 1) }
+local mark, on = all("mark")[1], all("cover")[1]
+check("a square", mark.more.more) check(24, mark.more.more_size) check(on.x, mark.x) check(on.y, mark.y) check(on.w, mark.w) check(on.h, mark.h)
 
 -- ── The months, the dots and the line ──
 draw(539, 540, { { title = "a", done = true, when = when(12, 9, 3) }, { title = "b", pct = 0.5, when = when(12, 8, 3) }, { title = "c", when = when(10, 2, 1) }, { title = "d", when = TODO }, { title = "e", when = TODO }, { title = "f", when = NONE } })
@@ -165,7 +174,7 @@ for i, p in ipairs(all("title")) do check(i % 2 == 1 and "right" or "left", p.mo
 local m = draw(539, 540, function(n) local out = {} for i = 1, n do out[i] = { title = "x" .. i, when = when(12, 9, 40) } end return out end)
 check(1, #all("month")) check(540, all("line")[1].h) assert(m.n > 3)
 -- things that come with no mark: they have no date, and the page is there all the same
-draw(539, 540, { { title = "a" }, { tile = true, group = { name = "King", count = 3, files = {} } } }) check(2, #all("cover")) assert(written("No date  \194\183  2"))
+draw(539, 540, { { title = "a" }, { group = { name = "King", count = 3, files = {} } } }) check(2, #all("cover")) assert(written("No date  \194\183  2"))
 -- none at all
 local _m, places = draw(539, 540, {}) check(0, #places) check(0, #all("cover"))
 print("grid timeline: ok")

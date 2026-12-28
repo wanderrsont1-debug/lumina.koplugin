@@ -1159,8 +1159,8 @@ msgstr "Colunas × linhas. Com menos capas, elas ficam maiores. Esta escolha val
 msgid "Columns × rows. Fewer covers are bigger. This choice is for the screen held upright."
 msgstr "Colunas × linhas. Com menos capas, elas ficam maiores. Esta escolha vale para o aparelho em pé."
 
-msgid "Wall and Timeline come close to it. Cards have their own size."
-msgstr "O Mural e a Linha do tempo chegam perto disso. As Fichas têm tamanho próprio."
+msgid "In Folders, the timeline comes close to it."
+msgstr "Nas pastas, a Linha do tempo chega perto disso."
 
 msgid "Next in the series: %s"
 msgstr "Próximo da série: %s"
@@ -2863,12 +2863,6 @@ msgstr "Compacta"
 msgid "Roomy list"
 msgstr "Espaçosa"
 
-msgid "Wall"
-msgstr "Mural"
-
-msgid "Cards"
-msgstr "Fichas"
-
 msgid "How much of each series, author, genre and collection you have read: the bar and \"1 of 3 read\". Off: only how many books it has."
 msgstr "Quanto você já leu de cada série, autor, gênero e coleção: a barra e \"1 de 3 lidos\". Desativado: só o número de livros."
 
@@ -3804,9 +3798,6 @@ msgstr "Nome embaixo das capas"
 
 msgid "What is written under each book in grid view, on Home and in the Library. The covers get a little smaller."
 msgstr "O que fica escrito embaixo de cada livro na grade, no Início e na Biblioteca. As capas ficam um pouco menores."
-
-msgid "Wall and Cards have no name under the covers."
-msgstr "O Mural e as Fichas não têm nome embaixo das capas."
 
 msgid "In a series, the volume and the title; elsewhere, the title and the author"
 msgstr "Na série, o volume e o título; no resto, o título e o autor"

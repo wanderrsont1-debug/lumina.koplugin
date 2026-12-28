@@ -18,7 +18,7 @@ local LuminaMeta = {
 
     -- Used by Lumina.
     NAME    = "Lumina",
-    VERSION = "1.1.13",
+    VERSION = "1.1.14",
     -- Where new versions come from (lumina/data/updater.lua): its releases on GitHub and, for who chose
     -- the Beta channel, what is in this branch.
     REPO    = "wanderrsont1-debug/lumina.koplugin",

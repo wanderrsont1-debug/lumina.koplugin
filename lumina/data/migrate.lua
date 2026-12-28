@@ -6,7 +6,8 @@
 --
 --   Migrate.settings()   KOReader's settings file; does its work once
 --   Migrate.home()       the Home tab had something over the folders, and now it has one thing at a time (data/prefs.lua); once
---   Migrate.grid()       1.1.12 had one more drawing for the grids ("feature"): a tab that kept it goes back to the usual one
+--   Migrate.grid()       1.1.12 had other drawings for every grid ("wall", "feature", "cards"): a tab that kept one of them goes
+--                        back to the usual one. Only the timeline of the folders stays
 --   Migrate.book(ds)     the settings kept with one book (its sidecar); once per book
 --   Migrate.read(ds, key)   one of those, without writing anything to the book
 
@@ -74,17 +75,19 @@ function Migrate.home()
     if page then require("lumina.data.tabs").setHome(page) end
 end
 
--- (LuminaPrefs.gridLook already takes a word it does not know for the usual grid: this only leaves nothing behind)
+-- (LuminaPrefs.timeline already takes anything else for the usual grid: this only leaves nothing behind)
 function Migrate.grid()
     local settings = G_reader_settings
     local saved = settings and settings:readSetting("lumina_settings")
-    if type(saved) ~= "table" then return end
-    local found = saved.grid_look == "feature"
-    if found then saved.grid_look = nil end
-    for where, look in pairs(type(saved.grid_looks) == "table" and saved.grid_looks or {}) do
-        if look == "feature" then saved.grid_looks[where], found = nil, true end
+    if type(saved) ~= "table" or saved.grid_look == nil and saved.grid_looks == nil then return end
+    local Prefs = require("lumina.data.prefs")
+    local looks, keep, gone = saved.grid_looks, {}, saved.grid_look ~= nil or type(saved.grid_looks) ~= "table"
+    for where, look in pairs(type(looks) == "table" and looks or {}) do
+        if Prefs.canHaveTimeline(where) and look == "timeline" then keep[where] = look else gone = true end
     end
-    if found then settings:saveSetting("lumina_settings", saved) end
+    if not gone then return end
+    saved.grid_look, saved.grid_looks = nil, next(keep) and keep or nil
+    settings:saveSetting("lumina_settings", saved)
 end
 
 local BOOK_KEYS = {

@@ -12,8 +12,7 @@
 --
 --   { title = "Library" }                   the name of the first page, with the button that closes the sheet
 --   { title = "Sort", back = true, link = "Clear", id = , run = }     and of the others: back, and an underlined button or none
---   { choices = { { id, label, icon } }, selected = id, pick = function(id) end, small = true }     one of a few, side by side;
---                                           more than three are in two lines
+--   { choices = { { id, label, icon } }, selected = id, pick = function(id) end, small = true }     one of a few, side by side
 --   { label = "Status", chips = { { id, label, icon } }, selected = id, pick = function(id or nil) end }  one or none, under a name
 --   { id = , name = , icon = , value = , to = "sort" }      a line that opens a page
 --   { id = , name = , checked = bool, run = , back = true } a line to choose; back: and the first page shows again
@@ -36,7 +35,7 @@ local OptionSheet    = require("lumina.ui.option_sheet")
 local Refresh        = require("lumina.ui.refresh")
 
 local Screen = Device.screen
-local floor, ceil, max, min = math.floor, math.ceil, math.max, math.min
+local floor, max, min = math.floor, math.max, math.min
 local function U(n) return Screen:scaleBySize(n) end
 
 local BLACK, WHITE = Blitbuffer.COLOR_BLACK, Blitbuffer.COLOR_WHITE
@@ -108,10 +107,11 @@ function draw.title(self, p, r, y)
     return h + U(4)
 end
 
-local function choicesLine(self, p, r, y, h, choices)
-    local inner, n = p.w - 2 * p.m, #choices
+function draw.choices(self, p, r, y)
+    local h = r.small and p.size.small or p.size.choice
+    local inner, n = p.w - 2 * p.m, #r.choices
     p.page:box(p.m, y, inner, h, IDLE, floor(h / 2))
-    for i, o in ipairs(choices) do
+    for i, o in ipairs(r.choices) do
         local x, on = p.m + floor((i - 1) * inner / n), r.selected == o.id
         local w = p.m + floor(i * inner / n) - x
         if on then p.page:box(x, y, w, h, 0, floor(h / 2)) end
@@ -122,18 +122,7 @@ local function choicesLine(self, p, r, y, h, choices)
         middle(p, t, from + side, y, h)
         self:zone(o.id, x, y, w, h, function() if not on then r.pick(o.id) end end, on)
     end
-end
-
-function draw.choices(self, p, r, y)
-    local h, n = r.small and p.size.small or p.size.choice, #r.choices
-    local each, tall = n > 3 and ceil(n / 2) or n, 0
-    for from = 1, n, each do
-        local some = {}
-        for i = from, min(n, from + each - 1) do some[#some + 1] = r.choices[i] end
-        choicesLine(self, p, r, y + tall, h, some)
-        tall = tall + h + (from + each <= n and floor(p.size.gap / 2) or p.size.gap)
-    end
-    return tall
+    return h + p.size.gap
 end
 
 function draw.chips(self, p, r, y)

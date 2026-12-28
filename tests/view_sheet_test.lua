@@ -55,27 +55,21 @@ check("grid list rows dense roomy sort filter all", ids("main"))      -- (the fo
 row("main", "dense").run() check("format dense nil", last()) check(true, row("main", "dense").on)
 applies = false check("grid list sort filter all", ids("main")) applies = true
 
--- how the books of a grid are drawn: only for a grid, and only where there are books
-local drawn = true
+-- the timeline: only where the screen has it, and only for a grid; the other grids have nothing to choose. It has its own order,
+-- which is said, and is not given to the other tabs
+local open = true
 local with = home()
-with.layout.grid = { selected = "covers", on_pick = note("drawing"), applies = function() return drawn end }
-check("grid list covers wall cards case sort filter all", ids("main")) check(true, row("main", "covers").on)
-row("main", "wall").run() check("drawing wall nil", last()) check(true, row("main", "wall").on)
-drawn = false check("grid list case sort filter all", ids("main")) drawn = true
-row("main", "list").run() check("grid list rows dense roomy sort filter all", ids("main"))
-
--- the timeline: only where the screen has it. It has its own order, which is said, and is not given to the other tabs
-with = home()
-with.layout.grid = { selected = "cards", timeline = true, on_pick = note("drawing") }
-check("grid list covers wall cards timeline case sort filter all", ids("main"))
-row("main", "timeline").run() check("drawing timeline nil", last()) check(true, row("main", "timeline").on)
-check("grid list covers wall cards timeline case filter", (ids("main"):gsub(" nil", "")))
+with.layout.timeline = { on = false, on_pick = note("timeline"), applies = function() return open end }
+check("grid list usual timeline case sort filter all", ids("main")) check(true, row("main", "usual").on)
+row("main", "timeline").run() check("timeline true nil", last()) check(true, row("main", "timeline").on)
+check("grid list usual timeline case filter", (ids("main"):gsub(" nil", "")))
 local said = {}
 for _i, r in ipairs(pages.main()) do if r.quiet then assert(not r.run and not r.to) said[#said + 1] = r.name .. "=" .. tostring(r.value) end end
 check("Sort=By date, The timeline is only for this tab=nil", table.concat(said, ", "))
-row("main", "wall").run() check("grid list covers wall cards timeline case sort filter all", ids("main"))
+open = false check("grid list case sort filter all", ids("main")) open = true      -- (no folder is open)
+row("main", "usual").run() check("timeline false nil", last()) check("grid list usual timeline case sort filter all", ids("main"))
 row("main", "timeline").run() row("main", "list").run() check("grid list sort filter all", (ids("main"):gsub("rows dense roomy ", "")))
-home()
+home() check("grid list case sort filter all", ids("main"))
 
 -- the orders are one list: one at a time
 check("usual recent oldest added_newest added_oldest az za", ids("sort"):gsub("^ ", ""))

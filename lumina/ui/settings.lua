@@ -201,7 +201,6 @@ local LOOKS = {
     cover_name = {
         title = _("Name under the covers"), icon = "type.svg", card = true,
         desc = _("What is written under each book in grid view, on Home and in the Library. The covers get a little smaller."),
-        note = _("Wall and Cards have no name under the covers."),
         { "off", _("Nothing"), _("Only the covers") },
         { "by_place", _("Automatic"), _("In a series, the volume and the title; elsewhere, the title and the author") },
         { "title", _("Title"), _("On up to two lines") },
@@ -475,7 +474,7 @@ function LuminaSettings:gridPage(page_id)
     table.insert(page.items, 1, { kind = "note", text = landscape
         and _("Columns × rows. Fewer covers are bigger. This choice is for the screen held sideways.")
         or _("Columns × rows. Fewer covers are bigger. This choice is for the screen held upright.") })
-    page.items[#page.items + 1] = { kind = "note", text = _("Wall and Timeline come close to it. Cards have their own size.") }
+    page.items[#page.items + 1] = { kind = "note", text = _("In Folders, the timeline comes close to it.") }
     return page
 end
 

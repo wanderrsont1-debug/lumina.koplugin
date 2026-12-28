@@ -85,27 +85,29 @@ _G.G_reader_settings = {
     isTrue = function(_s, k) return store[k] == true end, nilOrTrue = function(_s, k) return store[k] ~= false end, flush = function() end,
 }
 local Prefs, Views = require("lumina.data.prefs"), require("lumina.data.library_views")
-check("covers", Views.grid("files"), "of the factory") check(true, Views.canHave("files", "timeline")) check(false, Views.canHave("books", "timeline"))
-Views.setGrid("files", "timeline") Prefs.setGridLooks({ folders = "timeline" })
+check(false, Views.timeline("files"), "of the factory") check(true, Views.canHaveTimeline("files")) check(false, Views.canHaveTimeline("books"))
+Views.setTimeline("files", true) Prefs.setTimeline("folders", true)
 package.loaded["lumina.data.prefs"], package.loaded["lumina.data.library_views"] = nil, nil      -- (as after closing KOReader)
 Prefs, Views = require("lumina.data.prefs"), require("lumina.data.library_views")
-check("timeline", Views.grid("files"), "it is kept") check("timeline", Prefs.gridLook("folders"))
--- another tab cannot have it, and keeps the one it had
-Views.setGrid("books", "wall") Views.setGrid("books", "timeline") check("wall", Views.grid("books"))
-store.lumina_settings.grid_looks.my_books_genres = "timeline" check("covers", Views.grid("genres"), "not even written by hand")
--- "Use in all tabs", from it and from another one, and back
-Views.set("files", "grid")
-local was = Views.putInAll("files", { "files", "books", "genres" }, true)
-check("wall", Views.grid("books")) check("covers", Views.grid("genres")) check("timeline", Views.grid("files")) Views.putBack(was)
-Views.set("books", "grid")
-was = Views.putInAll("books", { "files", "books" }, true) check("wall", Views.grid("files")) check(true, Views.allLike("books", { "files", "books" }, true))
-Views.putBack(was) check("timeline", Views.grid("files"), "Undo")
--- the others still change, and what is not a drawing is the usual grid
-for _i, look in ipairs({ "wall", "cards", "covers" }) do Views.setGrid("files", look) check(look, Views.grid("files")) end
-for _i, junk in ipairs({ "feature", "time line", "", 7, true, {} }) do
-    store.lumina_settings.grid_looks = { my_books_files = junk, folders = junk }
-    check("covers", Views.grid("files")) check("covers", Prefs.gridLook("folders"))
+check(true, Views.timeline("files"), "it is kept") check(true, Prefs.timeline("folders"))
+-- no other tab can have it, not even written by hand
+for _i, tab in ipairs({ "books", "authors", "series", "collections", "genres" }) do
+    Views.setTimeline(tab, true) check(false, Views.timeline(tab), tab)
+    store.lumina_settings.grid_looks["my_books_" .. tab] = "timeline" check(false, Views.timeline(tab), tab)
 end
-store.lumina_settings.grid_looks = "broken" check("covers", Views.grid("files"))
-store.lumina_settings = { grid_look = "timeline" } check("covers", Views.grid("books"), "nor for every grid at once")
+-- "Use in all tabs", from it and from another one, and back: the folders keep it, and nobody else gets it
+Views.set("files", "grid") Views.set("books", "list")
+local was = Views.putInAll("files", { "files", "books", "genres" })
+check("grid", Views.of("books")) check(false, Views.timeline("books")) check(true, Views.timeline("files")) Views.putBack(was)
+was = Views.putInAll("books", { "files", "books" }) check("list", Views.of("files")) check(true, Views.timeline("files"), "for when the grid comes back")
+Views.putBack(was) check("grid", Views.of("files"), "Undo") check(true, Views.timeline("files"))
+-- one of the two is turned off, the other stays; and what is not the timeline is the usual grid
+Views.setTimeline("files", false) check(false, Views.timeline("files")) check(true, Prefs.timeline("folders")) Prefs.setTimeline("folders", false)
+check(nil, store.lumina_settings.grid_looks, "nothing is left of it")
+for _i, junk in ipairs({ "wall", "cards", "feature", "time line", "", 7, true, {} }) do
+    store.lumina_settings.grid_looks = { my_books_files = junk, folders = junk }
+    check(false, Views.timeline("files")) check(false, Prefs.timeline("folders"))
+end
+store.lumina_settings.grid_looks = "broken" check(false, Views.timeline("files"))
+store.lumina_settings = { grid_look = "timeline" } check(false, Views.timeline("files"), "nor for every grid at once") check(false, Views.timeline("books"))
 print("timeline: ok")

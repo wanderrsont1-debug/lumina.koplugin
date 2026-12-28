@@ -60,8 +60,6 @@ local DEFAULTS = {
     group_show         = true,           -- how much of each group of books was read
     list_look          = "rows",         -- the lists of books and of groups: the usual "rows", "dense" (twice as many) or "roomy" (with
                                          -- the synopsis), see ui/book_row.lua. A list can have its own: see listLook
-    grid_look          = "covers",       -- the books in grid view: the usual "covers", a "wall" of them or "cards" with the text
-                                         -- beside, see ui/grid_looks.lua. Each grid has its own: see gridLook
     state_look         = "tags",         -- in those lists, how a book is: the usual "tags" and bar, "signs" (only icons) or "words"
     night_stripes      = false,          -- the lists of the Library in night mode: every other row on grey, with no lines
     -- The covers everywhere (Settings > Covers). (Without a default here: "cover_outline" and
@@ -120,7 +118,6 @@ local CHOICES = {
     cover_name      = { by_place = true, title = true, author = true, volume = true },
     group_look      = { auto = true, sheets = true, mosaic = true, pile = true, four = true, fan = true, box = true, plain = true },
     list_look       = { rows = true, dense = true, roomy = true },
-    grid_look       = { covers = true, wall = true, cards = true },
     state_look      = { tags = true, signs = true, words = true },
     outline_look    = { thin = true, thick = true },
     corner_look     = { little = true, middle = true, much = true },
@@ -167,52 +164,45 @@ function LuminaPrefs.set(name, value)
     revision = revision + 1
 end
 
--- (kind: "list" or "grid")
-local function ownLooks(kind)
-    local own = LuminaPrefs.get(kind .. "_looks")
+local function ownLooks()
+    local own = LuminaPrefs.get("list_looks")
     return type(own) == "table" and own or {}
-end
-
-local function setLooks(kind, looks)
-    local out = {}
-    for where, look in pairs(ownLooks(kind)) do out[where] = look end
-    for where, look in pairs(looks) do out[where] = look end
-    LuminaPrefs.set(kind .. "_looks", out)
 end
 
 -- The format of one list: a tab of Home (its id) or one of the Library (see library_views.lua). The one chosen there with the
 -- adjust button, or else the one of `older` (another list, that it follows), or else the one of Settings.
 function LuminaPrefs.listLook(where, older)
-    local own = ownLooks("list")
+    local own = ownLooks()
     local look = where and own[where] or older and own[older]
     return look and CHOICES.list_look[look] and look or LuminaPrefs.choice("list_look")
 end
 
 -- looks: { [where] = format }, for some lists; the others stay as they are.
-function LuminaPrefs.setListLooks(looks) setLooks("list", looks) end
-
--- The drawings that only some grids can have: the timeline is for the folders, in the Library and on Home.
-local ONLY_IN = { timeline = { my_books_files = true, folders = true } }
-
-function LuminaPrefs.canHaveGridLook(look, where)
-    if look == nil or where == nil then return false end
-    return CHOICES.grid_look[look] == true or ONLY_IN[look] ~= nil and ONLY_IN[look][where] == true
+function LuminaPrefs.setListLooks(looks)
+    local out = {}
+    for where, look in pairs(ownLooks()) do out[where] = look end
+    for where, look in pairs(looks) do out[where] = look end
+    LuminaPrefs.set("list_looks", out)
 end
 
--- The same for how the books of one grid are drawn: one of CHOICES.grid_look, or of the ones only that grid has. Any other thing
--- that was saved (by another version, or for another grid) counts as the usual one.
-function LuminaPrefs.gridLook(where)
-    local look = ownLooks("grid")[where]
-    return LuminaPrefs.canHaveGridLook(look, where) and look or LuminaPrefs.choice("grid_look")
+-- The grids are all drawn in the usual way, but the ones of the folders can also be a timeline (see ui/grid_timeline.lua): the
+-- Folders tab of the Library and, on Home, the chip that has them. grid_looks: { [where] = "timeline" }. What another version
+-- saved there (1.1.12 had more drawings, for every grid) counts as the usual one.
+local TIMELINE_IN = { my_books_files = true, folders = true }
+
+function LuminaPrefs.canHaveTimeline(where) return TIMELINE_IN[where] == true end
+
+function LuminaPrefs.timeline(where)
+    local saved = LuminaPrefs.get("grid_looks")
+    return TIMELINE_IN[where] == true and type(saved) == "table" and saved[where] == "timeline"
 end
 
--- (a grid that cannot have the one it is given keeps its own)
-function LuminaPrefs.setGridLooks(looks)
-    local can = {}
-    for where, look in pairs(looks) do
-        if LuminaPrefs.canHaveGridLook(look, where) then can[where] = look end
-    end
-    setLooks("grid", can)
+function LuminaPrefs.setTimeline(where, on)
+    if not TIMELINE_IN[where] then return end
+    local out = {}
+    for id in pairs(TIMELINE_IN) do out[id] = LuminaPrefs.timeline(id) and "timeline" or nil end
+    out[where] = on and "timeline" or nil
+    LuminaPrefs.set("grid_looks", next(out) and out or nil)
 end
 
 -- Tells the open screens that something changed (the Library tabs, which are
@@ -418,14 +408,12 @@ end
 -- The same as homeTopSignature for the books and the groups of the shelves.
 function LuminaPrefs.shelfSignature()
     local looks = {}
-    for _i, kind in ipairs({ "list", "grid" }) do
-        for where, look in pairs(ownLooks(kind)) do looks[#looks + 1] = kind .. " " .. tostring(where) .. "=" .. tostring(look) end
-    end
+    for where, look in pairs(ownLooks()) do looks[#looks + 1] = tostring(where) .. "=" .. tostring(look) end
     table.sort(looks)
     return table.concat({
         LuminaPrefs.choice("cover_look"), LuminaPrefs.progressLook(), LuminaPrefs.nameLook(), LuminaPrefs.choice("group_look"),
         LuminaPrefs.choice("list_look"), LuminaPrefs.choice("state_look"), tostring(LuminaPrefs.get("group_show")),
-        tostring(LuminaPrefs.get("series_case")),
+        tostring(LuminaPrefs.get("series_case")), tostring(LuminaPrefs.timeline("folders")),
         LuminaPrefs.choice("home_folders"), table.concat(looks, ","),
         require("lumina.data.pins").signature(), require("lumina.data.genre_icons").signature(),
     }, "|")

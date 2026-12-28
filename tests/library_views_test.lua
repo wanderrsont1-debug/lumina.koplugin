@@ -24,13 +24,9 @@ package.loaded["lumina.data.prefs"] = {
         for k, v in pairs(looks) do out[k] = v end
         prefs.list_looks = out
     end,
-    gridLook = function(where) return (prefs.grid_looks or {})[where] or "covers" end,
-    setGridLooks = function(looks)
-        local out = {}
-        for k, v in pairs(prefs.grid_looks or {}) do out[k] = v end
-        for k, v in pairs(looks) do out[k] = v end
-        prefs.grid_looks = out
-    end,
+    canHaveTimeline = function(where) return where == "my_books_files" end,
+    timeline = function(where) return prefs.timeline == where end,
+    setTimeline = function(where, on) prefs.timeline = on and where or nil end,
 }
 local Views = dofile("lumina/data/library_views.lua")
 local TABS = { "books", "authors", "genres" }
@@ -60,20 +56,19 @@ before = Views.putInAll("books", TABS)
 assert(Views.of("authors") == "grid" and Views.look("authors") == "dense")
 Views.putBack(before)
 
--- each grid has its own drawing too, that goes to the others only when a grid is given
-Views.setGrid("books", "wall")
-assert(Views.grid("books") == "wall" and Views.grid("authors") == "covers" and not Views.allLike("books", { "books", "genres" }, true))
-assert(Views.allLike("genres", { "books", "genres" }, false), "a list of genres does not show the drawing")
-before = Views.putInAll("genres", TABS, false)
-assert(Views.grid("books") == "wall" and Views.grid("genres") == "covers", "nor takes away the one of the others")
+-- the timeline is only for the folders: the others neither get it nor take it away
+assert(Views.canHaveTimeline("files") and not Views.canHaveTimeline("books"))
+local ALL = { "books", "authors", "genres", "files" }
+Views.set("files", "grid")
+Views.setTimeline("files", true)
+assert(Views.timeline("files") and not Views.timeline("books") and Views.allLike("books", { "books", "files" }))
+before = Views.putInAll("books", ALL)
+assert(Views.timeline("files") and not Views.timeline("books") and Views.of("authors") == "grid")
 Views.putBack(before)
-before = Views.putInAll("books", TABS, true)
-assert(Views.grid("authors") == "wall" and Views.grid("genres") == "wall" and Views.allLike("books", TABS, true))
+before = Views.putInAll("authors", ALL)      -- (a list)
+assert(Views.of("files") == "list" and Views.timeline("files"), "it waits for the grid to come back")
 Views.putBack(before)
-assert(Views.grid("books") == "wall" and Views.grid("genres") == "covers")
-before = Views.putInAll("authors", TABS)      -- (a list)
-assert(Views.grid("books") == "wall" and Views.grid("genres") == "covers")
-Views.putBack(before)
+assert(Views.of("files") == "grid" and Views.timeline("files"))
 
 -- the format all the tabs had before, and values that are not one of the views
 prefs.list_looks = { my_books = "roomy" }

@@ -27,6 +27,7 @@ local RENAMED = {
     ["battery-classic"] = "battery", ["battery-empty"] = "battery",
     ["battery-classic-charging"] = "battery-charging", ["battery-lightning"] = "battery-charging",
     ["wifi-strong"] = "wifi",
+    ["brick-wall"] = "grid-3x3",
     ["boxicons--highlight"] = "highlight", ["boxicons--highlight-filled"] = "highlight",
 }
 

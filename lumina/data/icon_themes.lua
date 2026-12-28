@@ -34,7 +34,7 @@ local THEMES = {
         home home-filled like like-filled star img-folder-fav img-folder-fav-filled user users tag tags
         folder folders folder-open folder-heart folder-plus folder-search network archive archive-restore inbox package layers
         gallery-horizontal-end gallery-vertical-end shelving-unit store warehouse
-        grid grid-3x3 brick-wall list layout-list layout-dashboard timeline list-checks list-ordered list-filter funnel adjust
+        grid grid-3x3 list layout-list layout-dashboard timeline list-checks list-ordered list-filter funnel adjust
         arrow-down-a-z arrow-down-wide-narrow arrow-up-wide-narrow search history dices shuffle]] },
     { function() return _("Time and goals") end, [[
         stats chart-line chart-area chart-pie trending-up target goal flag flame award trophy medal graduation-cap

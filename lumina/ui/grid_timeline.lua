@@ -1,14 +1,20 @@
 -- lumina/ui/grid_timeline.lua — Lumina
--- The timeline: one of the drawings of a page of books (see grid_looks.lua), only for the folders. A line down the middle of the
+-- The folders as a timeline, in the place of their usual grid, on Home and in the Library: each of the two chooses it with its
+-- adjust button (LuminaPrefs.timeline). Nothing else is drawn like this. A line down the middle of the
 -- page with what was read on both sides of it, the last first. The months are on the line, each with how many things it has; then
 -- come the books that were never opened, on a line of dashes, and what has no date. The dates are of data/timeline.lua.
 --
 -- It is all black, white and two dark greys, and one page after the other: nothing scrolls. How many there are on a page comes
 -- close to the covers per page chosen in Settings, as far as the covers can still be told apart and touched.
 --
---   GridTimeline.measure(w, h, o)              as GridLooks.measure
---   GridTimeline.draw(f, things, m, picture)   as the ones of grid_looks.lua, which gives the picture of a book.
---                                              Each thing has `when`, its mark of Timeline.arrange
+--   GridTimeline.measure(w, h, o)      what fits in w x h, as a table for draw; m.n: how many on a page. nil: there is no room for
+--                                      it, and the usual grid is shown. o: { cols, rows }, the covers per page chosen in
+--                                      Settings, nil when it is automatic
+--   GridTimeline.draw(w, h, things, m, mark_size)   the page (a widget) and where each thing is in it ({ x, y, w, h })
+--       things: a book   { file, title, pct, done, onhold, next, mark }     mark: the square of the selection mode
+--               another  { group = { name, count, files, icon, progress, pinned, picture } }     a folder, or the case of a
+--                                      series, which is what has a picture(w, h) of its own
+--               when     of any of them: its mark of Timeline.arrange (the screen puts its list in that order)
 
 local Blitbuffer    = require("ffi/blitbuffer")
 local Device        = require("device")
@@ -18,11 +24,13 @@ local Widget        = require("ui/widget/widget")
 local _             = require("lumina.i18n")
 local LuminaDates   = require("lumina.data.dates")
 local LuminaPrefs   = require("lumina.data.prefs")
+local CoverBadge    = require("lumina.ui.cover_badge")
 local GroupCard     = require("lumina.ui.group_card")
 local GroupProgress = require("lumina.ui.group_progress")
 local LuminaWidgets = require("lumina.ui.widgets")
 local Marks         = require("lumina.ui.marks")
 local PinMark       = require("lumina.ui.pin_mark")
+local Rounded       = require("lumina.ui.rounded")
 local VolumeTitle   = require("lumina.ui.volume_title")
 
 local Screen = Device.screen
@@ -161,8 +169,19 @@ local function text(f, t, x, middle, room, m, side)
     end
 end
 
+-- The cover of a book. How far it is goes beside it, whatever was chosen in Settings.
+local function cover(f, t, x, y, w, h, mark_size)
+    f.page:put(Rounded.cover(t.file, w, h, { fill = true }), x, y)
+    if t.mark then
+        f.page:put(CoverBadge.Overlay:new{
+            w = w, h = h, rect = { x = 0, y = 0, w = w, h = h }, more = t.mark, more_size = mark_size,
+        }, x, y)
+    end
+end
+
 -- ── The page ──
-function GridTimeline.draw(f, things, m, picture)
+function GridTimeline.draw(w, h, things, m, mark_size)
+    local f = require("lumina.ui.home_pages").frame(w, h)
     local page, cx, places = f.page, m.half, {}
     local cover_h = floor(m.cover * RATIO)
     -- (one that comes with no mark has no date, rather than no page)
@@ -196,7 +215,7 @@ function GridTimeline.draw(f, things, m, picture)
                 { icon = g.icon, compact = true })
             page:put(g.pinned and PinMark.over(card, m.cover) or card, x, top)
         else
-            picture(f, t, x, top, m.cover, cover_h, { plain = true })
+            cover(f, t, x, top, m.cover, cover_h, mark_size)
         end
         -- The text can be taller than the cover, but not where the name of a month is over or under it.
         local room = 2 * m.step - (((i > 1 and starts(i - 1)) or starts(i + 1)) and U(PILL) + U(4) or U(8))
@@ -219,7 +238,7 @@ function GridTimeline.draw(f, things, m, picture)
         page:box(x, n.y - floor(h / 2), w, h, BLACK, floor(h / 2))
         page:put(label, x + pad, n.y - size.h / 2)
     end
-    return places
+    return page, places
 end
 
 return GridTimeline

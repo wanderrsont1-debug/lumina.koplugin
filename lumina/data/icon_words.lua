@@ -201,7 +201,6 @@ local WORDS = [[
     warehouse               deposito galpao armazem almacen
     grid                    grade cuadricula rejilla capas
     grid-3x3                grade cuadricula rejilla capas
-    brick-wall              muro parede tijolos mural pared ladrillos
     list                    lista
     layout-list             lista itens elementos
     layout-dashboard        painel panel blocos

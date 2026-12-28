@@ -80,7 +80,7 @@ local LuminaTaps      = require("lumina.ui.taps")
 local LuminaWidgets   = require("lumina.ui.widgets")
 local Rounded         = require("lumina.ui.rounded")
 local BookRow         = require("lumina.ui.book_row")
-local GridLooks       = require("lumina.ui.grid_looks")
+local GridTimeline    = require("lumina.ui.grid_timeline")
 local GroupPage       = require("lumina.ui.group_page")
 local BookState       = require("lumina.ui.book_state")
 local Pictures        = require("lumina.ui.pictures")
@@ -830,23 +830,18 @@ function LuminaMyBooks:fewGroups()
     return GroupPage.measure(L.grid_w, L.grid_h, #self.list)
 end
 
--- The measures of a page of books in the drawing this tab chose for its grid (see grid_looks.lua), or nil: the usual one.
--- The wall goes up to the edges of the screen, but not over the index of the Files tab.
-function LuminaMyBooks:gridLook()
-    if not self:isGrid() or self:showsGroups() then return nil end
+-- The measures of a page of the timeline, when the grid of the folders is one (see grid_timeline.lua), or nil: the usual grid.
+function LuminaMyBooks:timeline()
+    if not self:isGrid() or self:showsGroups() or not LibraryViews.timeline(self.tab) then return nil end
     local L = self.L
-    return GridLooks.measure(LibraryViews.grid(self.tab), L.grid_w, L.grid_h, {
-        left = not self:showsIndex() and L.list_x or 0, right = L.W - L.list_x - L.list_w,
-        cols = L.grid_chosen and L.grid_cols or nil, rows = L.grid_chosen and L.grid_books.rows or nil,
-    })
+    return GridTimeline.measure(L.grid_w, L.grid_h,
+        { cols = L.grid_chosen and L.grid_cols or nil, rows = L.grid_chosen and L.grid_books.rows or nil })
 end
 
--- Files as a timeline (see grid_timeline.lua): the folders and the books together, by when they were read, and not in the order
--- that is chosen for the other drawings. self.dates: the mark of each one, and how many each part has.
+-- The timeline: the folders and the books together, by when they were read, and not in the order that is chosen for the usual grid. self.dates: the mark of each one, and how many each part has.
 function LuminaMyBooks:byDate(list)
     self.dates = nil
-    local drawn = self.tab == "files" and self:gridLook()
-    if not drawn or drawn.look ~= "timeline" then return list end
+    if not self:timeline() then return list end
     local dirs, added = {}, {}
     for _i, item in ipairs(list) do if item.is_dir then dirs[#dirs + 1] = item.path end end
     for _i, book in ipairs(self.books) do added[book.file] = book.mtime end
@@ -862,8 +857,8 @@ end
 
 function LuminaMyBooks:perPage()
     self:followFew()
-    local drawn = self:gridLook()
-    if drawn then return drawn.n end
+    local timeline = self:timeline()
+    if timeline then return timeline.n end
     if self:isGrid() then
         self:useGridSet()
         local few = self:fewGroups()
@@ -2408,9 +2403,9 @@ end
 -- the background (grey when it has no book) with a folder icon on it holding
 -- the number of books inside (see folder_card.lua). The card follows Settings
 -- > Rounded corners and the cover outline.
-function LuminaMyBooks:buildFolderTile(item, w, h, above)
-    local info = self:folderInfo(item.path)
-    return GroupCard.build(item.name, info.count, info.files, w, h, { above = above, progress = info.progress })
+function LuminaMyBooks:buildFolderTile(item)
+    local L, info = self.L, self:folderInfo(item.path)
+    return GroupCard.build(item.name, info.count, info.files, L.grid_cell_w, L.grid_cover_h, { above = true, progress = info.progress })
 end
 
 -- A collection (or an author, a series, a genre) in grid view, when its picture
@@ -2480,33 +2475,28 @@ function LuminaMyBooks:buildGroupPage(m)
     return VerticalGroup:new{ align = "left", VerticalSpan:new{ width = L.grid_top }, page }
 end
 
--- A page of books in another drawing (see gridLook). As tall as buildGrid.
-function LuminaMyBooks:buildLook(m)
+-- A page of the timeline. As tall as buildGrid.
+function LuminaMyBooks:buildTimeline(m)
     local L, things = self.L, {}
     for i, item in ipairs(self.page_items) do
         if item.file and not (item.is_dir or item.case) then
             things[i] = {
-                file = item.file, title = item.title, author = item.author_list and item.author_list[1] or item.authors,
+                file = item.file, title = item.title,
                 pct = item.status == "reading" and item.percent or nil, done = item.read, onhold = item.status == "onhold",
                 mark = self:selecting() and self:selectIcon(Clipboard.isSelected(item.file)) or nil,
             }
         else
-            local pinned = self:isPinned(item)
-            local function tile(w, h)
-                local card = item.case and self:buildCaseTile(item, w, h) or self:buildFolderTile(item, w, h)
-                return pinned and PinMark.over(card, card.pic_w or card:getSize().w) or card
-            end
             local info = item.is_dir and self:folderInfo(item.path)
-            things[i] = { tile = tile, group = {
+            things[i] = { group = {
                 name = item.name, count = info and info.count or #item.books, files = info and info.files or firstFiles(item.books),
-                titles = {}, progress = info and info.progress or not info and self:progressOf(item) or nil, pinned = pinned,
+                progress = info and info.progress or not info and self:progressOf(item) or nil, pinned = self:isPinned(item),
                 icon = info and "folder" or nil,
                 picture = item.case and function(w, h) return self:buildCaseTile(item, w, h) end or nil,
             } }
         end
         things[i].when = self.dates and self.dates.of[item]
     end
-    local page, places = GridLooks.draw(m, L.grid_w, L.grid_h, things, selectSize())
+    local page, places = GridTimeline.draw(L.grid_w, L.grid_h, things, m, selectSize())
     self.grid_cards = places
     return VerticalGroup:new{ align = "left", VerticalSpan:new{ width = L.grid_top }, page }
 end
@@ -2528,8 +2518,8 @@ function LuminaMyBooks:buildGrid()
             },
         }
     end
-    local drawn = self:gridLook()
-    if drawn then return self:buildLook(drawn) end
+    local timeline = self:timeline()
+    if timeline then return self:buildTimeline(timeline) end
     local few = self:fewGroups()
     if few then return self:buildGroupPage(few) end
     local grid = VerticalGroup:new{ align = "left", VerticalSpan:new{ width = L.grid_lead } }
@@ -2570,7 +2560,7 @@ function LuminaMyBooks:buildGrid()
                     cover = LuminaWidgets.fixed(cell_w, L.grid_cover_h, cover)
                 end
                 if item.is_dir then
-                    row[#row + 1] = marked(self:buildFolderTile(item, L.grid_cell_w, L.grid_cover_h, true))
+                    row[#row + 1] = marked(self:buildFolderTile(item))
                 elseif item.case then
                     row[#row + 1] = marked(self:buildCaseTile(item, cell_w, L.grid_cover_h))
                 elseif is_group and group_cards then
@@ -2885,18 +2875,17 @@ function LuminaMyBooks:showViewDialog()
                 measureAgain()
             end,
         },
-        grid = {
-            selected = LibraryViews.grid(self.tab), applies = function() return not self:showsGroups() end,
-            timeline = LibraryViews.canHave(self.tab, "timeline"),
-            on_pick = function(id)
-                LibraryViews.setGrid(self.tab, id)
+        timeline = LibraryViews.canHaveTimeline(self.tab) and {
+            on = LibraryViews.timeline(self.tab),
+            on_pick = function(on)
+                LibraryViews.setTimeline(self.tab, on)
                 measureAgain()
             end,
-        },
+        } or nil,
         all = #tabs > 1 and {
-            state = function() return LibraryViews.allLike(self.tab, tabs, not self:showsGroups()) and "same" or "other" end,
+            state = function() return LibraryViews.allLike(self.tab, tabs) and "same" or "other" end,
             apply = function()
-                before = LibraryViews.putInAll(self.tab, tabs, not self:showsGroups())
+                before = LibraryViews.putInAll(self.tab, tabs)
                 return #tabs
             end,
             undo = function() LibraryViews.putBack(before) end,
