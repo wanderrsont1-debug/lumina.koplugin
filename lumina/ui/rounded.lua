@@ -12,7 +12,7 @@
 --   Rounded.shade(bb, x, y, w, h, r)   the shadow of a cover that is about to be
 --                                 painted there; nothing when it is off
 --   Rounded.shadow(w, h, foot)    the same as a widget, for a cover that fills the left of a block
---   Rounded.shadeSize(w, h)       how far it goes out of the cover; 0 when it is off
+--   Rounded.shadeSize(w, h)       how far it goes out of the cover, to the right and down; 0 when it is off
 --   Rounded.card(bb, picture, x, y, w, h, r, line)   a finished picture (a pile, a case),
 --                                 with its shadow and its corners cut
 --   Rounded.snapCorners(...)      }  the two halves of the corner clipping,
@@ -47,8 +47,6 @@ local LuminaWidgets = require("lumina.ui.widgets")
 
 local Screen = Device.screen
 local WHITE = Blitbuffer.COLOR_WHITE
--- The same grey makeCover's frame uses on the straight sides.
-local OUTLINE_COLOR = Blitbuffer.COLOR_DARK_GRAY
 
 local M = {}
 
@@ -215,8 +213,9 @@ local function finishCorners(bb, x, y, w, h, r, line, snap, fill)
         end
     end
     -- the outline's grey: a pixel of the cover's own frame, on the top side
-    local line_g = gray(OUTLINE_COLOR)
+    local line_g = 0
     if t > 0 then
+        line_g = gray(LuminaWidgets.outlineColor())
         local lc = getPx(bb, x + math.floor(w / 2), y)
         if lc then line_g = gray(lc) end
     end
@@ -274,7 +273,7 @@ local function finishHard(bb, x, y, w, h, r, line, snap, fill)
     -- The outline: what lies between the outer arc (radius r) and an inner
     -- arc (radius r - line) in each row of the corner.
     local t = math.min(line, r - 1)
-    local ri = r - t
+    local ri, color = r - t, LuminaWidgets.outlineColor()
     for j = 0, r - 1 do
         local o = outsideInset(j, r)
         local inner
@@ -287,10 +286,10 @@ local function finishHard(bb, x, y, w, h, r, line, snap, fill)
         end
         if inner <= o then inner = o + 1 end
         local span = inner - o
-        bb:paintRect(x + o, y + j, span, 1, OUTLINE_COLOR)
-        bb:paintRect(x + w - inner, y + j, span, 1, OUTLINE_COLOR)
-        bb:paintRect(x + o, y + h - 1 - j, span, 1, OUTLINE_COLOR)
-        bb:paintRect(x + w - inner, y + h - 1 - j, span, 1, OUTLINE_COLOR)
+        bb:paintRect(x + o, y + j, span, 1, color)
+        bb:paintRect(x + w - inner, y + j, span, 1, color)
+        bb:paintRect(x + o, y + h - 1 - j, span, 1, color)
+        bb:paintRect(x + w - inner, y + h - 1 - j, span, 1, color)
     end
 end
 
@@ -308,45 +307,67 @@ function M.finish(bb, x, y, w, h, r, line, snap, fill)
 end
 
 -- ── The shadow ──────────────────────────────────────────────────────────────
--- It is as dark as SHADE beside the cover and gone SPREAD dp away (less on a small cover: PART of its smaller side), at the
--- right and under it: the light comes from the top left. It darkens what is there already, so it has to be painted once, before the cover. Its three corners
--- are small pictures, the same for all the covers with that radius; between them there are only lines.
-local SPREAD, PART, SHADE, SHADE_NIGHT = 10, 0.08, 0.36, 0.24
+-- Two flat greys with sharp edges, and nothing blurred: a dark band beside the cover, as if it were how thick the book is, and
+-- a light one past it. It is the shape of the cover pulled to the right and down. It goes SPREAD dp to the right (less on a
+-- small cover: PART of its smaller side), and only DROP of that down: a book stands on its shelf, and a deeper shadow would
+-- fill the board up to its dark front, or touch the name written under the cover. NEAR is how much of it the dark band takes.
+-- It darkens what is there already, so it has to be painted once, before the cover. Its three corners are small pictures, the
+-- same for all the covers with that radius; between them there are only lines.
+local SPREAD, PART, DROP, NEAR = 6, 0.05, 0.6, 0.42
+local DARK, LIGHT, AT_NIGHT = 0.62, 0.27, 0.6
 local shade_corners = {}
 
+local function part(n, of) return math.max(1, math.floor(n * of + 0.5)) end
+
+-- How far it goes out of the cover: to the right, and down.
 function M.shadeSize(w, h)
-    if LuminaPrefs.get("cover_shadow") ~= true then return 0 end
-    return math.max(2, math.min(Screen:scaleBySize(SPREAD), math.floor(math.min(w, h) * PART)))
+    if LuminaPrefs.get("cover_shadow") ~= true then return 0, 0 end
+    local n = math.max(3, math.min(Screen:scaleBySize(SPREAD), math.floor(math.min(w, h) * PART)))
+    return n, math.max(2, part(n, DROP))
 end
 
--- How dark it is that far from the cover's edge: it goes away slowly at both ends, so there is no line where it begins or ends.
-local function fade(away, n, dark)
-    local t = math.max(0, math.min(1, away / n))
-    return dark * (1 - t * t * (3 - 2 * t))
+-- Whether a point is in the corner of a cover of radius r pulled by a, b. The point is told from the middle of the corner's
+-- arc. inSide: the corner at the top right (the one at the left of the foot is the same, with x and y changed over). inFoot: the one at the right of the foot.
+local function inSide(x, y, r, a, b)
+    if x <= a and y * a >= x * b or x <= a + r and y >= b then return true end
+    local t = math.max(0, math.min(1, (x * a + y * b) / (a * a + b * b)))
+    local dx, dy = x - t * a, y - t * b
+    return dx * dx + dy * dy <= r * r
 end
 
--- The corner of a shadow whose arc has its middle at cx, cy.
-local function shadeCorner(cx, cy, r, n, dark)
-    local side = r + n
-    local bb = Blitbuffer.new(side, side, Blitbuffer.TYPE_BB8A)
-    for py = 0, side - 1 do
-        for px = 0, side - 1 do
-            local dx, dy = px + 0.5 - cx, py + 0.5 - cy
-            bb:setPixel(px, py, Blitbuffer.Color8A(0, math.floor(255 * fade(math.sqrt(dx * dx + dy * dy) - r, n, dark) + 0.5)))
+local function inFoot(x, y, r, a, b)
+    local dx, dy = math.max(0, x - a), math.max(0, y - b)
+    return dx * dx + dy * dy <= r * r
+end
+
+-- The picture of a corner, (r + n) x (r + d); cx, cy: where the middle of its arc is.
+local function shadeCorner(cx, cy, r, n, d, dim, covers)
+    local GRID = 4
+    local a, b = part(n, NEAR), part(d, NEAR)
+    local bb = Blitbuffer.new(r + n, r + d, Blitbuffer.TYPE_BB8A)
+    for py = 0, r + d - 1 do
+        for px = 0, r + n - 1 do
+            local sum = 0
+            for j = 0, GRID - 1 do
+                for i = 0, GRID - 1 do
+                    local x, y = px + (i + 0.5) / GRID - cx, py + (j + 0.5) / GRID - cy
+                    if covers(x, y, r, a, b) then sum = sum + DARK elseif covers(x, y, r, n, d) then sum = sum + LIGHT end
+                end
+            end
+            bb:setPixel(px, py, Blitbuffer.Color8A(0, math.floor(255 * dim * sum / (GRID * GRID) + 0.5)))
         end
     end
     return bb
 end
 
-local function shadeCorners(r, n, dark)
-    local key = table.concat({ r, n, dark }, "|")
+local function shadeCorners(r, n, d, dim)
+    local key = table.concat({ r, n, d, dim }, "|")
     local c = shade_corners[key]
     if not c then
-        local s = r + n
-        c = {
-            tr = shadeCorner(0, s, r, n, dark),        -- (it goes under the cover too: there it does not show)
-            br = shadeCorner(0, 0, r, n, dark),
-            bl = shadeCorner(s, 0, r, n, dark),
+        c = {      -- (they go under the cover too: there they do not show)
+            tr = shadeCorner(0, r, r, n, d, dim, inSide),
+            br = shadeCorner(0, 0, r, n, d, dim, inFoot),
+            bl = shadeCorner(r, 0, r, n, d, dim, function(x, y, r_, a, b) return inSide(y, x, r_, b, a) end),
         }
         shade_corners[key] = c
     end
@@ -355,24 +376,21 @@ end
 
 -- (`foot`: how round the corner at the left of its foot is, when it is not like the others)
 function M.shade(bb, x, y, w, h, r, foot)
-    local n = M.shadeSize(w, h)
+    local n, d = M.shadeSize(w, h)
     if n == 0 then return end
     r = clampRadius(w, h, r)
-    local dark = Screen.night_mode and SHADE_NIGHT or SHADE
-    local s = r + n
-    if w < s + r or h < s + r then return end       -- (no cover is that small)
+    local left = foot or r
+    local dim = Screen.night_mode and AT_NIGHT or 1
+    if w < r + left + n or h < r + math.max(r, left) + d then return end       -- (no cover is that small)
     pcall(function()
-        local c = shadeCorners(r, n, dark)
+        local c = shadeCorners(r, n, d, dim)
         local function corner(pic, px, py) bb:alphablitFrom(pic, px, py, 0, 0, pic:getWidth(), pic:getHeight()) end
         corner(c.tr, x + w - r, y)
         corner(c.br, x + w - r, y + h - r)
-        local left = foot or r
-        corner(shadeCorners(left, n, dark).bl, x, y + h - left)
-        for i = 0, n - 1 do
-            local by = fade(i + 0.5, n, dark)
-            bb:darkenRect(x + w + i, y + s, 1, h - r - s, by)
-            bb:darkenRect(x + left + n, y + h + i, w - r - left - n, 1, by)
-        end
+        corner(shadeCorners(left, n, d, dim).bl, x, y + h - left)
+        local a, b = part(n, NEAR), part(d, NEAR)
+        for i = 0, n - 1 do bb:darkenRect(x + w + i, y + r + d, 1, h - 2 * r - d, (i < a and DARK or LIGHT) * dim) end
+        for i = 0, d - 1 do bb:darkenRect(x + left + n, y + h + i, w - r - left - n, 1, (i < b and DARK or LIGHT) * dim) end
     end)
 end
 

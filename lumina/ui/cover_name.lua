@@ -1,5 +1,5 @@
 -- lumina/ui/cover_name.lua — Lumina
--- What is written under a cover in the grids of Home and of the Library, between the cover and how far the book is
+-- What is written under a cover in the grids of Home and of the Library, the only thing that goes there
 -- (Settings > Covers > Name under the covers). It is off until one of these is chosen:
 --
 --   by_place   what tells the books of that place apart: in a series the volume and the title, with the books of an
@@ -36,7 +36,7 @@ local CoverName = {}
 
 local LINES = { by_place = 2, title = 2, author = 1, volume = 1 }
 local SIZE, LIGHT_SIZE = 13, 12
-local ABOVE = 3                    -- dp, between the cover and the text
+local ABOVE = 4                    -- dp, between the cover and the text (its shadow goes a little under it)
 local BESIDE = 10                  -- dp, between the text of a book and the one of the next
 
 local function strong() return LuminaWidgets.titleFace(SIZE) end

@@ -101,9 +101,9 @@ do
     G_reader_settings = store{ lumina_settings = { nav_look = "icons", progress_look = "under", cover_shadow = false, cover_rows = 3 } }
     Migrate.look()
     assert(Prefs.choice("nav_look") == "named" and Prefs.progressLook() == "foot" and Prefs.get("cover_shadow") == true and Prefs.get("cover_rows") == 3)
-    Prefs.set("nav_look", "icons") Prefs.set("progress_look", "under") Prefs.set("cover_shadow", false)
+    Prefs.set("nav_look", "icons") Prefs.set("progress_look", "seal") Prefs.set("cover_shadow", false)
     Migrate.look()
-    assert(Prefs.choice("nav_look") == "icons" and Prefs.progressLook() == "under" and Prefs.get("cover_shadow") == false, "what is chosen later stays")
+    assert(Prefs.choice("nav_look") == "icons" and Prefs.progressLook() == "seal" and Prefs.get("cover_shadow") == false, "what is chosen later stays")
     G_reader_settings = store{ lumina_settings = { nav_look = "pill", progress_look = "seal", progress_show = false } }
     Migrate.look()
     assert(Prefs.choice("nav_look") == "pill" and Prefs.choice("progress_look") == "seal" and Prefs.progressLook() == "off", "another choice stays")

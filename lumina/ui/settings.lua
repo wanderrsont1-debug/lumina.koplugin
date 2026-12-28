@@ -198,9 +198,8 @@ local LOOKS = {
     },
     progress_look = {
         title = _("Progress on the covers"), icon = "stats.svg", card = true,
-        desc = _("At the foot of the cover, under it, or in a round seal in its corner."),
+        desc = _("At the foot of the cover, or in a round seal in its corner."),
         { "foot", _("On the cover"), _("The bar, the percentage and the pages you choose") },
-        { "under", _("Under the cover"), _("A bar and the percentage") },
         { "seal", _("Round seal"), _("The percentage in the corner") },
         { "off", _("Off"), _("Only the covers") },
     },
@@ -242,7 +241,7 @@ local LOOKS = {
     outline_look = {
         title = _("Cover outline"), icon = "square.svg", card = true,
         desc = _("How the outline of the covers looks, on Home and in the Library."),
-        { "thin", _("Thin and grey"), _("The lightest one") },
+        { "thin", _("Thin"), _("A fine line, almost black") },
         { "thick", _("Thick and black"), _("In night mode it is grey, so that it does not weigh") },
         { "off", _("No outline"), _("The covers with nothing around them") },
     },
@@ -611,6 +610,16 @@ local function coverLabels()
     return items, string.format(_("%d of %d"), on, total)
 end
 
+-- Where the tabs of Home are (see LuminaPrefs.homeTabsAway): only the black button of the bottom bar can have them.
+local function tabsRow()
+    local works = LuminaPrefs.hasHomeButton()
+    return {
+        text = _("Show the tabs"), icon = "eye.svg", kind = "toggle", setting = "home_tabs_row", default = false, disabled = not works,
+        sub = not works and _("They hide only with the black button in the bottom bar")
+            or LuminaPrefs.homeTabsAway() and _("They are in the black button, and the covers are bigger") or _("In a row over the covers"),
+    }
+end
+
 -- The icon of a row for an action: its own icon (an svg or png file, or one of the
 -- plugin's own as "lumina:<name>", see action_icon.lua), else the bolt.
 local function actionRowIcon(c)
@@ -666,6 +675,7 @@ function LuminaSettings:getPageDefinition(page_id)
                 text = _("Tabs"), icon = "panel-top.svg", kind = "submenu", target = "shelves",
                 desc = _("The chips along the top of Home: their order, which are on, and folder chips."),
             },
+            tabsRow(),
             {
                 text = _("Covers per page"), icon = "grid.svg", kind = "submenu", target = "home_grid",
                 value = gridLabel(LuminaPrefs.homeGrid(isLandscape())),
@@ -686,9 +696,9 @@ function LuminaSettings:getPageDefinition(page_id)
             lookRow("outline_look"),
             lookRow("corner_look"),
             {
-                text = _("Light shadow"), icon = "layers.svg", kind = "toggle",
+                text = _("Shadow of the covers"), icon = "layers.svg", kind = "toggle",
                 setting = "cover_shadow", default = true,
-                desc = _("A soft shadow at the right of every cover and under it. In night mode it is a faint glow."),
+                desc = _("A firm shadow at the right of every cover and a little under it, as if the book had thickness. In night mode it is a faint glow."),
             },
             lookRow("cover_look"),
             {

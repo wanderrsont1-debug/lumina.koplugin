@@ -2660,15 +2660,6 @@ msgstr "Misma altura"
 msgid "Each cover as wide as it really is"
 msgstr "Cada portada con su ancho"
 
-msgid "At the foot of the cover, under it, or in a round seal in its corner."
-msgstr "Al pie de la portada, debajo de ella o en un sello redondo en la esquina."
-
-msgid "Under the cover"
-msgstr "Debajo de la portada"
-
-msgid "A bar and the percentage"
-msgstr "Una barra y el porcentaje"
-
 msgid "On the cover"
 msgstr "En la portada"
 
@@ -2819,11 +2810,11 @@ msgstr "El porcentaje, o Leído y En pausa"
 msgid "How the outline of the covers looks, on Home and in the Library."
 msgstr "Cómo es el contorno de las portadas, en el Inicio y en la Biblioteca."
 
-msgid "Thin and grey"
-msgstr "Fino y gris"
+msgid "Thin"
+msgstr "Fino"
 
-msgid "The lightest one"
-msgstr "El más ligero"
+msgid "A fine line, almost black"
+msgstr "Una línea fina, casi negra"
 
 msgid "Thick and black"
 msgstr "Grueso y negro"
@@ -2855,11 +2846,11 @@ msgstr "Franjas en el modo nocturno"
 msgid "In night mode, the lists of the Library have every other row on grey, with no lines between them. By day they stay the same."
 msgstr "En el modo nocturno, las listas de la Biblioteca tienen una fila sí y otra no en gris, sin líneas entre ellas. De día siguen iguales."
 
-msgid "Light shadow"
-msgstr "Sombra ligera"
+msgid "Shadow of the covers"
+msgstr "Sombra de las portadas"
 
-msgid "A soft shadow at the right of every cover and under it. In night mode it is a faint glow."
-msgstr "Una sombra suave a la derecha y debajo de cada portada. En el modo nocturno es un brillo tenue."
+msgid "A firm shadow at the right of every cover and a little under it, as if the book had thickness. In night mode it is a faint glow."
+msgstr "Una sombra firme a la derecha de cada portada y un poco debajo de ella, como si el libro tuviera grosor. En el modo nocturno es un brillo tenue."
 
 msgid "Home tab"
 msgstr "Pestaña Inicio"
@@ -3889,3 +3880,18 @@ msgstr "Solo con el progreso en la portada"
 
 msgid "%d p."
 msgstr "%d p."
+
+msgid "Show the tabs"
+msgstr "Mostrar las pestañas"
+
+msgid "They hide only with the black button in the bottom bar"
+msgstr "Solo se ocultan con el botón negro en la barra inferior"
+
+msgid "They are in the black button, and the covers are bigger"
+msgstr "Están en el botón negro, y las portadas son más grandes"
+
+msgid "In a row over the covers"
+msgstr "En una fila encima de las portadas"
+
+msgid "At the foot of the cover, or in a round seal in its corner."
+msgstr "Al pie de la portada o en un sello redondo en su esquina."

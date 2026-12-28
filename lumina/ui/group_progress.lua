@@ -16,7 +16,7 @@
 --   GroupProgress.bar(p, w, h)         the bar
 --   GroupProgress.line(p, total, w, short)
 --                                      bar and words in one line, no wider than w; only the words when p
---                                      is nil. short: for under a cover ("1 of 3"). total: how many books, or
+--                                      is nil. short: for a narrow place ("1 of 3"). total: how many books, or
 --                                      what to say in place of it (see things).
 
 local Blitbuffer      = require("ffi/blitbuffer")

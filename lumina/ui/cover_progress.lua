@@ -1,6 +1,6 @@
 -- lumina/ui/cover_progress.lua — Lumina
--- How far a book is, told on its cover instead of under it (Settings > Covers > Progress on the covers; under it
--- is progress_tag.lua): in the labels of the cover (cover_labels.lua), or in a round seal in its corner.
+-- How far a book is, told on its cover and never outside it (Settings > Covers > Progress on the covers): in the
+-- labels of the cover (cover_labels.lua), or in a round seal in its corner.
 --
 --              being read                       finished          on hold           next of its series
 --   foot       the bar, "62%" and the pages     a round mark in the corner, the same as the seal and a little smaller

@@ -63,6 +63,7 @@ function PagerSpot:getSize() return Geom:new{ w = 0, h = 0 } end
 function PagerSpot:paintTo(bb, x, y)
     local pager, spot = self.shelf.pager, self.shelf.pager_spot
     if pager then pager:paintTo(bb, x + spot.x, y + spot.y) end
+    self.shelf:paintButton(bb, x, y)
 end
 
 function Panel:paintTo(bb, x, y)
@@ -643,6 +644,7 @@ function LuminaHome:build()
             body,
             LuminaNav.attach(self, W, H, "home", {
                 middle = function(ges) return self.library_shelf:pagerTap(ges) end,
+                own = self.library_shelf.tabs_away and function(ges) self.library_shelf:buttonTap(ges) end or nil,
             }),
             PagerSpot:new{ shelf = self.library_shelf },
         },

@@ -64,8 +64,6 @@ local small = CoverProgress.sealSize()
 look = "seal"
 assert(CoverProgress.sealSize() > small, "the percentage goes in it")
 for _i, state in ipairs({ reading, read, hold, following }) do check(state, BOOK, "volume favorite", true, "in the seal") end
-for _i, other in ipairs({ "under", "off" }) do
-    look = other
-    check(reading, BOOK, "volume favorite", false, other)
-end
+look = "off"
+check(reading, BOOK, "volume favorite", false, "off")
 print("ok")

@@ -1,6 +1,6 @@
 -- lumina/ui/nav.lua — Lumina
 -- Bottom navigation bar shared by the Lumina screens: Home and Library.
--- Settings is not here; it opens from the button beside the shelf chips.
+-- Settings is not here; it opens from the menu of the three dots (more_menu.lua).
 -- Settings > Bars and fonts > Bottom bar has four looks for it ("nav_look"), all of the same height:
 --   named   the selected tab is a black button with its icon and its name, like the tabs of the Library and of Home's
 --           shelf; the other one is only its icon. A thin line over the bar tells it from the books
@@ -9,6 +9,13 @@
 --   pill    the tabs together in the middle, inside an outline; the selected one is black
 -- It can also be turned off ("nav_show"): the tabs go to the status bar (see statusIcons in widgets.lua).
 -- Between the two tabs there is room for the page of Home's shelf (see middleSpot and `opts.middle`).
+-- With the look "named" the black button of Home can be the shelf's own: it says which tab of the shelf is open and opens the
+-- card with the others (see `opts.own`, buttonSpot, and tabs_card.lua).
+--
+--   LuminaNav.button{ icon, text, w, most, up }   the black button, with the icon and the name in white. icon: a black one, U(20)
+--                                                 wide; w: how wide it is, or nil for as much as its name needs, up to `most`;
+--                                                 up: with an arrow at the end, for what it opens
+--   LuminaNav.buttonSpot()                        the middle of the one of Home (x), its top (y) and its height (h)
 -- The selected tab uses the filled version of its icon (home-filled.svg,
 -- my-books-filled.svg).
 
@@ -88,40 +95,63 @@ function LuminaNav.middleSpot()
     return Geom:new{ x = math.floor(W / 2) - U(80), y = H - nav_h + y, w = U(160), h = h }
 end
 
+-- ── The black button ──
+local BUTTON_TOP, BUTTON_H = 8, 37     -- from the top of the bar
+
+function LuminaNav.buttonSpot()
+    local y = Screen:getHeight() - LuminaNav.height() + U(BUTTON_TOP)
+    return { x = math.floor(Screen:getWidth() / #TABS / 2), y = y, h = U(BUTTON_H) }
+end
+
+function LuminaNav.button(o)
+    local h, side, gap = U(BUTTON_H), U(14), U(7)
+    local arrow = o.up and LuminaWidgets.customIcon("chevron-up", U(16), "chevron.up")
+    local inside = HorizontalGroup:new{
+        align = "center",
+        LuminaWidgets.inverted(o.icon),
+        HorizontalSpan:new{ width = gap },
+        LuminaWidgets.fitText(o.text, o.up and { 15, 14, 13 } or { 15 }, (o.w or o.most) - 2 * side - U(20) - gap - (arrow and U(4) + U(16) or 0),
+            { bold = true, fgcolor = WHITE, bgcolor = BLACK }),
+    }
+    if arrow then
+        inside[#inside + 1] = HorizontalSpan:new{ width = U(4) }
+        inside[#inside + 1] = LuminaWidgets.inverted(arrow)
+    end
+    local w = o.w or math.max(U(120), inside:getSize().w + 2 * side)
+    return OverlapGroup:new{
+        dimen = Geom:new{ w = w, h = h },
+        Smooth.picture(w, h, function(ink) ink:rect(0, 0, w, h, 0x00, h / 2) end, 0xFF),
+        CenterContainer:new{ dimen = Geom:new{ w = w, h = h }, inside },
+    }
+end
+
 -- ── The four looks: a widget W wide and as tall as the bar ──
 
 local LOOKS = {}
 
-function LOOKS.named(W, active)
-    local nav_h, tab_w, top, h = LuminaNav.height(), math.floor(W / #TABS), U(8), U(37)
-    local margin, line = LuminaMetrics.statusBar().margin, math.max(1, U(1))
-    local rule = LineWidget:new{ dimen = Geom:new{ w = W - 2 * margin, h = line }, background = Blitbuffer.Color8(0xCC) }
-    rule.overlap_offset = { margin, U(3) }
+-- (`own`: the button is drawn by the shelf. No line over the bar then: the books end right over it)
+function LOOKS.named(W, active, _middle, own)
+    local nav_h, tab_w, h = LuminaNav.height(), math.floor(W / #TABS), U(BUTTON_H)
     local row = HorizontalGroup:new{}
     for i, tab in ipairs(TABS) do
         local content
         if tab.id == active then
-            local inside = HorizontalGroup:new{
-                align = "center",
-                LuminaWidgets.inverted(tabIcon(tab, true, U(20))),
-                HorizontalSpan:new{ width = U(7) },
-                TextWidget:new{
-                    text = tab.text, face = LuminaWidgets.face(15), bold = true, fgcolor = WHITE, bgcolor = BLACK, max_width = tab_w - U(60),
-                },
-            }
-            local w = math.max(U(120), inside:getSize().w + 2 * U(14))
-            content = OverlapGroup:new{
-                dimen = Geom:new{ w = w, h = h },
-                Smooth.picture(w, h, function(ink) ink:rect(0, 0, w, h, 0x00, h / 2) end, 0xFF),
-                CenterContainer:new{ dimen = Geom:new{ w = w, h = h }, inside },
-            }
+            content = own and HorizontalSpan:new{ width = 0 }
+                or LuminaNav.button{ icon = tabIcon(tab, true, U(20)), text = tab.text, most = tab_w - U(5) }
         else
             content = tabIcon(tab, false, U(25))
         end
         row[i] = CenterContainer:new{ dimen = Geom:new{ w = tab_w, h = h }, content }
     end
-    row.overlap_offset = { 0, top }
-    return OverlapGroup:new{ dimen = Geom:new{ w = W, h = nav_h }, rule, row }
+    row.overlap_offset = { 0, U(BUTTON_TOP) }
+    local bar = OverlapGroup:new{ dimen = Geom:new{ w = W, h = nav_h }, row }
+    if not own then
+        local margin = LuminaMetrics.statusBar().margin
+        local rule = LineWidget:new{ dimen = Geom:new{ w = W - 2 * margin, h = math.max(1, U(1)) }, background = Blitbuffer.Color8(0xCC) }
+        rule.overlap_offset = { margin, U(3) }
+        table.insert(bar, 1, rule)
+    end
+    return bar
 end
 
 local function iconsOrNames(W, active, names)
@@ -192,16 +222,18 @@ end
 -- widget, pushed to the bottom edge. Use it inside an OverlapGroup.
 -- `opts.middle(ges)` is asked first about every tap on the bar: true when it took it
 -- (Home: the arrows that turn the page, between the two tabs).
+-- `opts.own(ges)`: what a tap on the tab that is already open does, when its button is the shelf's own.
 function LuminaNav.attach(screen, W, H, active, opts)
     local nav_h, on = LuminaNav.height(), shown()
     local tab_w = math.floor(W / #TABS)
     local nav_top = H - nav_h
-    local middle = opts and opts.middle
+    local middle, own = opts and opts.middle, opts and opts.own
 
     for i, tab in ipairs(TABS) do
         if on then
             LuminaTaps.add(screen, tab.event, (i - 1) * tab_w, nav_top, tab_w, nav_h, function(ges)
                 if middle and middle(ges) then return end
+                if own and tab.id == active then return own(ges) end
                 LuminaRouter.show(tab.id, screen)
             end)
         else
@@ -228,7 +260,7 @@ function LuminaNav.attach(screen, W, H, active, opts)
     sep.overlap_offset = { 0, nav_top - sep_h }
     stack[#stack + 1] = sep
     if on then
-        local bar = LOOKS[LuminaPrefs.choice("nav_look")](W, active, middle ~= nil)
+        local bar = LOOKS[LuminaPrefs.choice("nav_look")](W, active, middle ~= nil, own ~= nil)
         bar.overlap_offset = { 0, nav_top }
         stack[#stack + 1] = bar
     end

@@ -8,7 +8,8 @@
 --   plain    the cover of its first book
 --   box      a box with the spines of its books; with one book only, its cover
 --
--- All but the first have under them how much of the group was read (or how many books it has) and its name.
+-- All but the first have under them how many books the group has and its name. How much of it was read is told inside a
+-- picture, never under it: only the first has a place for it.
 --
 --   GroupCard.build(name, count, files, w, h, opts)   a w x h widget. files: its first books, in order (MOST of them
 --                                                     are enough). opts: the ones of FolderCard.build; with
@@ -214,7 +215,7 @@ function Card:init()
             self.mark_widget = OptionSheet.iconWidget(self.mark, U(13), Blitbuffer.COLOR_BLACK)
             self.mark_y = max(0, floor((ceil(1.08 * face.size) - U(13)) / 2)) + U(1)      -- beside the first line
         end
-        self.line = GroupProgress.line(self.progress, self.said, self.w, true)
+        self.line = GroupProgress.line(nil, self.said, self.w, true)
     end
     if #self.files < 2 or self.count < 2 then self.look = "plain" end
     if self.look ~= "box" and self.look ~= "fan" then
@@ -294,7 +295,7 @@ function GroupCard.build(name, count, files, w, h, opts)
     if look == "sheets" then return FolderCard.build(name, count, files[1], w, h, opts) end
     return Card:new{
         name = name, count = tonumber(count) or 0, said = count, files = files, w = w, h = h, look = look,
-        icon = opts.icon, mark = opts.mark, progress = opts.progress, compact = opts.compact, fill = opts.fill,
+        icon = opts.icon, mark = opts.mark, compact = opts.compact, fill = opts.fill,
     }
 end
 

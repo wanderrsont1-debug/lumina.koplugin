@@ -72,7 +72,6 @@ local Pins            = require("lumina.data.pins")
 local LuminaNav       = require("lumina.ui.nav")
 local LuminaMetrics   = require("lumina.ui.metrics")
 local CoverBadge      = require("lumina.ui.cover_badge")
-local ProgressTag     = require("lumina.ui.progress_tag")
 local LuminaReader    = require("lumina.ui.reader")
 local LuminaTaps      = require("lumina.ui.taps")
 local LuminaWidgets   = require("lumina.ui.widgets")
@@ -328,13 +327,12 @@ function LuminaMyBooks:layoutRows()
     if L.few_h then L.row_h, L.slot_h = L.few_h, L.few_h + L.line_h end
 
     -- Grid (Books tab, grid view): 4 covers a row, as many rows as fit down to
-    -- the nav bar. A book cell is its cover and, under it, how far
-    -- the book is (see progress_tag.lua). A series cell has under the cover how
-    -- much of it was read (see group_progress.lua) and its name.
+    -- the nav bar. A book cell is its cover, with how far the book is on it. A series
+    -- cell has under the cover how many books it has and its name.
     L.grid_gap_x  = Screen:scaleBySize(18)
-    -- (with the progress on the covers, or not shown, it is only what sets the rows apart)
-    local tag_line = Screen:scaleBySize(18)
-    L.grid_tag_h  = LuminaPrefs.progressLook() == "under" and tag_line or Screen:scaleBySize(9)
+    -- (what sets the rows apart, and what they are counted with: see bookSet)
+    local counted_h = Screen:scaleBySize(18)
+    L.grid_air_h  = Screen:scaleBySize(9)
     -- Room kept free under the grid, so it does not sit right on the nav bar.
     L.grid_bottom_gap = Screen:scaleBySize(10)
     -- ...and over it (taken from the room under it, see gridLead).
@@ -443,16 +441,16 @@ function LuminaMyBooks:layoutRows()
         return { cover_h = cover_h, cell_h = cell_h, rows = rows, per_page = L.grid_cols * rows, gap = gap }
     end
     -- (what is under a book's cover already sets the rows apart)
-    -- The columns and the rows are counted with the line of the progress, there or not, as on Home: without it a page has the
-    -- same books, and its height goes to the covers (`counted`: how tall they are with it) or else between the rows.
+    -- The columns and the rows are counted with a little more height than they take, as on Home (LibraryShelf:fitScale), and it
+    -- goes to the covers (`counted`: how tall they are without it) or else between the rows.
     local function bookSet()
         local gap = Screen:scaleBySize(5)
-        if chosen_rows or L.grid_tag_h == tag_line then return gridSet(L.grid_tag_h, gap) end
-        local set = gridSet(tag_line, gap)
+        if chosen_rows then return gridSet(L.grid_air_h, gap) end
+        local set = gridSet(counted_h, gap)
         set.counted = set.cover_h
-        set.cover_h = math.min(math.floor(L.grid_cell_w * COVER_RATIO), set.cover_h + tag_line - L.grid_tag_h)
-        set.gap = set.gap + set.cell_h - set.cover_h - L.grid_tag_h
-        set.cell_h = set.cover_h + L.grid_tag_h
+        set.cover_h = math.min(math.floor(L.grid_cell_w * COVER_RATIO), set.cover_h + counted_h - L.grid_air_h)
+        set.gap = set.gap + set.cell_h - set.cover_h - L.grid_air_h
+        set.cell_h = set.cover_h + L.grid_air_h
         return set
     end
     -- (its text is taller than a book's: the covers shrink a little more before a row is lost)
@@ -494,7 +492,7 @@ function LuminaMyBooks:layoutRows()
     L.grid_named = L.grid_books
     if L.grid_name_h > 0 then
         local least = math.max(0.70, Screen:scaleBySize(NAMED_COVER_DP) / L.grid_cell_w)
-        L.grid_named = gridSet(L.grid_name_h + L.grid_tag_h, Screen:scaleBySize(5), least)
+        L.grid_named = gridSet(L.grid_name_h + L.grid_air_h, Screen:scaleBySize(5), least)
     end
     for _i, set in ipairs({ L.grid_books, L.grid_groups, L.grid_named }) do
         set.cell_w, set.gap_x = L.grid_cell_w, L.grid_gap_x
@@ -2500,7 +2498,7 @@ function LuminaMyBooks:buildGrid()
                 else
                     -- (in selection mode the corner of the cover is for the square)
                     local begun = item.status == "reading" or item.status == "onhold"
-                    local state = (progress == "foot" or progress == "seal") and not self:selecting() and CoverProgress.state(
+                    local state = progress ~= "off" and not self:selecting() and CoverProgress.state(
                         begun and item.percent or nil, item.read, item.status == "onhold") or nil
                     cover, seal = CoverProgress.cover(file, cell_w, L.grid_cover_h, state,
                         { volume = not volume_told and item.series_index or nil, favorite = isFavorite(file), pages = item.pages })
@@ -2518,7 +2516,7 @@ function LuminaMyBooks:buildGrid()
                         HorizontalGroup:new{ cover, HorizontalSpan:new{ width = L.grid_cell_w - cw } },
                         LeftContainer:new{
                             dimen = Geom:new{ w = L.grid_cell_w, h = L.gcount_h },
-                            GroupProgress.line(self:progressOf(item), #item.books, cw, true),
+                            GroupProgress.line(nil, #item.books, cw, true),
                         },
                         GroupCard.named(GroupCard.mark(self.tab, item.name), 14, L.grid_cell_w, function(w)
                             -- (a word that is too long even in small letters is cut anyway: not small as well)
@@ -2541,18 +2539,10 @@ function LuminaMyBooks:buildGrid()
                             more_size = self:selecting() and selectSize() or CoverProgress.sealSize(),
                         },
                     }
-                    local tag = progress == "under" and ProgressTag.make{
-                        w = rect.w, h = L.grid_tag_h, pct = (item.status == "reading") and item.percent or nil,
-                        done = item.read, onhold = item.status == "onhold",
-                    }
                     local name = L.grid_name_h > 0 and self:coverName(item, CoverName.room(places, c, L.grid_w, L.grid_cell_w + L.grid_gap_x))
                     if name then
                         name.overlap_offset = { rect.x, L.grid_cover_h }
                         cell[#cell + 1] = name
-                    end
-                    if tag then
-                        tag.overlap_offset = { rect.x, L.grid_cover_h + L.grid_name_h }
-                        cell[#cell + 1] = tag
                     end
                     row[#row + 1] = cell
                 end

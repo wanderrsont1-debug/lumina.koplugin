@@ -33,6 +33,7 @@ local DEFAULTS = {
     home_top           = "current",
     -- How it looks (the same page of Settings; see CHOICES below for what each one can be):
     home_top_show      = true,           -- off: no top, the shelves take the whole screen
+    home_tabs_row      = false,          -- the tabs in a row over the shelf; off: in the black button of the bottom bar (see homeTabsAway)
     home_top_layout    = "one",          -- one view at a time, a "pair" side by side, a large one and two small ones ("lead"),
                                          -- "trio", "quad", or a "strip" of one line (see TOP_EACH)
     top_look           = "fresh",        -- how the cards of the views are drawn: "fresh", or the "classic" ones with the looks below
@@ -53,7 +54,7 @@ local DEFAULTS = {
     cover_look         = "same",         -- covers in grid view: all the "same" size, or "even" (one height, each its own width)
     series_case        = false,          -- in grid view, the volumes of a series together in a case (see data/series_case.lua)
     progress_show      = true,           -- how far each book is, on the covers of the grids
-    progress_look      = "foot",         -- where: at the "foot" of the cover, "under" it or in a round "seal"
+    progress_look      = "foot",         -- where: at the "foot" of the cover or in a round "seal". Never outside it
     -- What else is drawn on the covers of the grids, each with its switch (see ui/cover_labels.lua). The first three go with
     -- the look "foot":
     cover_bar          = true,           -- the bar of how far a book is
@@ -124,7 +125,7 @@ local CHOICES = {
     bar_icons       = { each = true, button = true },
     nav_look        = { named = true, icons = true, names = true, pill = true },
     cover_look      = { same = true, even = true },
-    progress_look   = { under = true, foot = true, seal = true },
+    progress_look   = { foot = true, seal = true },
     cover_name      = { by_place = true, title = true, author = true, volume = true },
     group_look      = { auto = true, sheets = true, mosaic = true, pile = true, four = true, fan = true, box = true, plain = true },
     list_look       = { rows = true, dense = true, roomy = true },
@@ -391,7 +392,17 @@ function LuminaPrefs.barsSignature()
     }, "|")
 end
 
--- Where the covers tell how far each book is: "under", "foot", "seal", or "off".
+-- Whether the tabs of Home are away from its shelf, in the card that the black button of the bottom bar opens (see
+-- ui/tabs_card.lua). Without that button, with another look of the bar or with no bar, they stay in their row.
+function LuminaPrefs.homeTabsAway()
+    return LuminaPrefs.hasHomeButton() and LuminaPrefs.get("home_tabs_row") ~= true
+end
+
+function LuminaPrefs.hasHomeButton()
+    return LuminaPrefs.get("nav_show") ~= false and LuminaPrefs.choice("nav_look") == "named"
+end
+
+-- Where the covers tell how far each book is: "foot", "seal", or "off".
 function LuminaPrefs.progressLook()
     return LuminaPrefs.get("progress_show") == false and "off" or LuminaPrefs.choice("progress_look")
 end
@@ -443,7 +454,7 @@ function LuminaPrefs.shelfSignature()
         LuminaPrefs.choice("cover_look"), LuminaPrefs.progressLook(), labelsSignature(), LuminaPrefs.nameLook(), LuminaPrefs.choice("group_look"),
         LuminaPrefs.choice("list_look"), LuminaPrefs.choice("state_look"), tostring(LuminaPrefs.get("group_show")),
         tostring(LuminaPrefs.get("series_case")), tostring(LuminaPrefs.timeline("folders")),
-        LuminaPrefs.choice("home_folders"), table.concat(looks, ","),
+        LuminaPrefs.choice("home_folders"), tostring(LuminaPrefs.homeTabsAway()), table.concat(looks, ","),
         require("lumina.data.pins").signature(), require("lumina.data.genre_icons").signature(),
     }, "|")
 end

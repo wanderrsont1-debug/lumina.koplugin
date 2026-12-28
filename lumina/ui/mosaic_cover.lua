@@ -25,7 +25,6 @@ local Device        = require("device")
 local Geom          = require("ui/geometry")
 local Widget        = require("ui/widget/widget")
 local LuminaCovers  = require("lumina.data.covers")
-local LuminaPrefs   = require("lumina.data.prefs")
 local Pictures      = require("lumina.ui.pictures")
 local LuminaWidgets = require("lumina.ui.widgets")
 local Rounded       = require("lumina.ui.rounded")
@@ -146,8 +145,7 @@ function MosaicCover:paintTo(bb, x, y)
             end
         end
     end
-    -- (with round corners the thin outline is only the white one between the covers)
-    if self.line > 0 and (not rounded or LuminaPrefs.outlineLook() == "thick") then
+    if self.line > 0 then
         local c, l = LuminaWidgets.outlineColor(), self.line
         bb:paintRect(x, y, self.w, l, c)
         bb:paintRect(x, y + self.h - l, self.w, l, c)

@@ -60,6 +60,7 @@ Cada arquivo começa com um comentário que diz o que ele faz e como é usado. L
 | Cartões do topo, estilo Clássico | `home_current`, `home_book`, `home_goal`, `home_week`, `home_calendar`, `home_clock`, `home_strip` | `stats`, `literary` |
 | Biblioteca | `mybooks`, `mybooks_collections`, `mybooks_files`, `folder_index`, `group_page`, `group_card` | `mybooks`, `library`, `library_views` (a visão de cada aba), `group_order` (a ordem e o filtro das pastas), `tabs`, `genres`, `genre_icons`, `alphabet` |
 | As abas, as mesmas no Início e na Biblioteca | `tab_pill` | |
+| As abas do Início no botão preto da barra de baixo | `tabs_card` (o cartão), `library_shelf` (`buildButton`, `openTabs`), `nav` (`button`) | `prefs` (`homeTabsAway`) |
 | As linhas das listas, as mesmas no Início, na Biblioteca e na busca | `usual_row` (formato Normal), `book_row` (densa e espaçosa), `volume_title` (o título cortado antes do número) | `reading_time` |
 | Buscar, criar uma coleção e pôr livros numa coleção ou pasta | `collection_editor` | `mybooks` |
 | O que a estante e a Biblioteca dizem quando não têm nada, e a página de quem ainda não tem livros | `empty_page` | `library` (`homeDir`, a pasta dos livros) |
@@ -67,7 +68,7 @@ Cada arquivo começa com um comentário que diz o que ele faz e como é usado. L
 | Cartões de escolher uma letra (o ABC da Biblioteca) ou um número (as metas) | `letter_card`, `number_card`; a base dos dois: `small_card` | `alphabet` |
 | A Linha do tempo, o modo que só as pastas têm | `grid_timeline` | `timeline` (a data de cada livro e a ordem), `prefs` (`TIMELINE_IN`: em que abas ela existe), `library_views` |
 | O que o menu de uma pasta tem, no Início e na Biblioteca | `group_menu`, `pin_mark` | `pins` (as fixadas), `genre_icons` |
-| Capas, selos, progresso e o nome embaixo delas | `rounded`, `cover_labels` (os selos dentro da capa), `cover_badge`, `cover_progress`, `progress_tag`, `cover_name`, `drawn_cover`, `spine`, `case_card` | `covers`, `cover_disk`, `cover_color`, `series_case` |
+| Capas, selos, progresso e o nome embaixo delas | `rounded`, `cover_labels` (os selos dentro da capa), `cover_badge`, `cover_progress`, `cover_name`, `drawn_cover`, `spine`, `case_card` | `covers`, `cover_disk`, `cover_color`, `series_case` |
 | Janela do livro: abrir, fechar, toques, o que redesenha | `book_details`; peças comuns em `book_kit` | `book_facts` (tudo o que se sabe do livro) |
 | Detalhes, sinopse inteira | `book_page` | `review`, `stats` |
 | Editar, Mais opções | `book_edit`, `book_fields` (os dados e como se gravam), `file_actions` | `metadata`, `epub_writer`, `stable_pages`, `file_dialog_buttons` |
@@ -191,6 +192,7 @@ que der.
 - **Pastas** (autor, série, coleção, gênero, pasta de arquivos): tocar abre, segurar mostra o menu, igual no Início e na
   Biblioteca. Cada aba da Biblioteca guarda a sua visão; mudar uma não muda as outras. O que se diz de uma pasta ("1 de 3
   lidos", "3 livros", "Vazia") sai só de `GroupProgress.words` e `things`, em `lumina/ui/group_progress.lua`: nunca escrito à parte.
+  Na grade, o que foi lido de uma pasta só aparece dentro de um cartão, nunca embaixo da figura dela: ali vai só "3 livros".
   Na barra, cada livro é uma parte. Numa parte estreita, um livro em leitura é cinza-escuro: o pedaço preto dentro dela virava um ponto solto.
 - **Livro sem capa:** a capa desenhada (`LuminaWidgets.titlePicture`), também no cartão de uma pasta, com uma capa ou em mosaico, nunca um
   quadrado cinza vazio. Só uma pasta sem nenhum livro mostra um ícone.
@@ -208,16 +210,27 @@ que der.
   `GroupOrder.arrange`. A situação é a da pasta (por ler, em andamento, tudo lido); a dos livros só aparece dentro de uma, e cada
   uma fica guardada à parte. As fixadas vêm sempre primeiro, e "Autor desconhecido" e "Sem coleção", por último.
 - **Abas:** um desenho só, `TabPill`, no Início e na Biblioteca. A aberta é uma pílula preta, sem aros e com a letra do tamanho das outras (até a 1.1.21 tinha dois aros e letra maior); as outras, cinza-escuro, sem traço
-  embaixo. A letra diminui antes de as abas se dividirem em páginas, e trocar de aba não muda o tamanho das outras.
+  embaixo. No Início, só aparecem em linha com "Mostrar as abas" ligado: veja o próximo item. A letra diminui antes de as abas se dividirem em páginas, e trocar de aba não muda o tamanho das outras.
+- **Abas do Início no botão preto (1.1.23):** de fábrica não há linha de abas acima dos livros: o botão preto diz a aba aberta e, tocado, abre um
+  cartão com todas, mais "Ordenar e filtrar" e "Mais opções". Quem quer a linha liga "Mostrar as abas", em Configurações › Início, e a tela
+  fica como a da 1.1.22, só com a sombra nova. Sem o botão preto (outro desenho da barra, ou sem barra), a linha fica. A Biblioteca tem sempre a linha.
+  Dentro de uma pasta, coleção ou série, o botão diz o nome dela, e um botão redondo ao lado volta; ao selecionar, ele é o X. Um filtro ligado põe um
+  ponto no botão: o que não se vê não pode valer. A altura que sobrou foi para as capas, nunca para os cartões do topo.
+- **Quantas capas por fileira, no automático e sem a linha das abas:** as que cabem com o maior tamanho que a altura deixa (`automaticGrid`): 3 em
+  pé, ou 4 com o nome embaixo, que as deixa mais baixas. Quem escolheu "Capas por página" fica com a sua escolha.
 - **Capas, prateleiras e barra de baixo (1.1.21):** de fábrica, a capa tem sombra e, dentro dela, o progresso ou uma marca redonda (lido, em
   pausa, próximo). A prateleira, só no Início, passa um pouco das capas dos dois lados. A barra de baixo mostra a tela aberta num botão
-  preto com o nome. Os outros desenhos do progresso e da barra continuam em Configurações, menos a barra colada no pé da capa, que virou esta. As fileiras são contadas
-  como se a linha do progresso estivesse embaixo das capas: sem ela, a página tem os mesmos livros, um pouco maiores. Quem tinha gravado o que
+  preto com o nome. Os outros desenhos da barra continuam em Configurações. **Nenhum progresso fica fora da capa** (1.1.23, a pedido do dono): na capa, no selo
+  redondo ou desligado. As fileiras são contadas com um pouco mais de altura do que ocupam (`SPARE_DP`), e ela vai para as capas. Quem tinha gravado o que
   vinha de fábrica passa para o novo uma vez só (`Migrate.look`). A última linha de uma lista do Início não tem traço quando a barra de baixo tem o seu.
+- **Sombra das capas (1.1.23):** dois cinzas lisos, com bordas nítidas e nada borrado: uma faixa escura junto da capa e uma clara por fora, em
+  `Rounded.shade`, a mesma em todas as telas. Embaixo ela é mais curta do que à direita (`DROP`), para não encher a prateleira até a frente escura nem
+  encostar no nome do livro: `tests/cover_shade_test.lua` mede isso. O contorno fino é quase preto de dia, para separar a capa da sombra, e
+  cinza à noite. Ideia vista no Bookshelf, de outro autor (AGPL-3.0): desenho e código são próprios, e nada de lá foi copiado.
 - **O que as capas mostram (1.1.22):** cinco interruptores em Configurações › Capas, ligados de fábrica, os mesmos no Início e na Biblioteca
   (`LuminaPrefs.COVER_LABELS`): barra, porcentagem (canto de cima, à direita), páginas (na cápsula da barra), volume (canto de cima, à esquerda) e
   fita de favorito (ao lado do volume). Só na grade de capas; as listas já dizem isso com palavras. Páginas, só do que está sendo lido: as de um
-  livro nunca aberto são uma estimativa que demora. Em pausa, a porcentagem e a marca, sem barra. Com o progresso embaixo da capa, no selo
+  livro nunca aberto são uma estimativa que demora. Em pausa, a porcentagem e a marca, sem barra. Com o progresso no selo
   redondo ou desligado, só o volume e a fita funcionam, e os outros três ficam cinza. O volume não se repete quando já está escrito embaixo.
   Onde não cabe tudo, "Vol. 2" vira "2", e as páginas são as primeiras a sair. Numa capa sem contorno, o selo do volume tem o seu, ou pareceria um
   buraco na capa.

@@ -2662,15 +2662,6 @@ msgstr "Mesma altura"
 msgid "Each cover as wide as it really is"
 msgstr "Cada capa com a sua largura"
 
-msgid "At the foot of the cover, under it, or in a round seal in its corner."
-msgstr "No pé da capa, embaixo dela ou em um selo redondo no canto."
-
-msgid "Under the cover"
-msgstr "Embaixo da capa"
-
-msgid "A bar and the percentage"
-msgstr "Uma barra e a porcentagem"
-
 msgid "On the cover"
 msgstr "Na capa"
 
@@ -2821,11 +2812,11 @@ msgstr "A porcentagem, ou Lido e Em pausa"
 msgid "How the outline of the covers looks, on Home and in the Library."
 msgstr "Como é o contorno das capas, no Início e na Biblioteca."
 
-msgid "Thin and grey"
-msgstr "Fino e cinza"
+msgid "Thin"
+msgstr "Fino"
 
-msgid "The lightest one"
-msgstr "O mais leve"
+msgid "A fine line, almost black"
+msgstr "Uma linha fina, quase preta"
 
 msgid "Thick and black"
 msgstr "Grosso e preto"
@@ -2857,11 +2848,11 @@ msgstr "Listras no modo noturno"
 msgid "In night mode, the lists of the Library have every other row on grey, with no lines between them. By day they stay the same."
 msgstr "No modo noturno, as listas da Biblioteca têm uma fileira sim, outra não, em cinza, sem linhas entre elas. De dia continuam iguais."
 
-msgid "Light shadow"
-msgstr "Sombra leve"
+msgid "Shadow of the covers"
+msgstr "Sombra das capas"
 
-msgid "A soft shadow at the right of every cover and under it. In night mode it is a faint glow."
-msgstr "Uma sombra suave à direita e embaixo de cada capa. No modo noturno, vira um brilho fraco."
+msgid "A firm shadow at the right of every cover and a little under it, as if the book had thickness. In night mode it is a faint glow."
+msgstr "Uma sombra firme à direita de cada capa e um pouco embaixo dela, como se o livro tivesse espessura. No modo noturno, vira um brilho fraco."
 
 msgid "Home tab"
 msgstr "Aba Início"
@@ -3891,3 +3882,18 @@ msgstr "Só com o progresso na capa"
 
 msgid "%d p."
 msgstr "%d p."
+
+msgid "Show the tabs"
+msgstr "Mostrar as abas"
+
+msgid "They hide only with the black button in the bottom bar"
+msgstr "Só podem sumir com o botão preto na barra de baixo"
+
+msgid "They are in the black button, and the covers are bigger"
+msgstr "Ficam no botão preto, e as capas são maiores"
+
+msgid "In a row over the covers"
+msgstr "Numa linha acima das capas"
+
+msgid "At the foot of the cover, or in a round seal in its corner."
+msgstr "No pé da capa ou num selo redondo no canto dela."

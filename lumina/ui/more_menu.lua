@@ -6,11 +6,12 @@
 -- "fast", which does not flash. The second update (Refresh.settle, in case the first is lost) has to be "fast" too: on a
 -- Kindle "ui" lets the panel choose, and for the grey edges of the letters it chooses a mode that makes the box blink.
 --
---   MoreMenu.show{ anchor = rect, items = { { text, icon, action, selected }, ... }, refresh = function() end, only = true }
+--   MoreMenu.show{ anchor = rect, items = { { text, icon, action, selected }, ... }, refresh = function() end, only = true, left = true }
 --
 -- items    what can be done on this page (none on most of them)
 -- refresh  runs from "Refresh library" (nil: no such row)
 -- only     just the items, to choose one of them: the one that is `selected` has a check (the status of a book)
+-- left     its left edge on the button's, for a button at the left of the screen (nil: the right ones)
 -- Under a line come the rows that are the same everywhere: Refresh library, Statistics, Settings.
 -- A tap anywhere else, a swipe or the Back key closes it.
 --
@@ -37,7 +38,7 @@ local BLACK, WHITE = Blitbuffer.COLOR_BLACK, Blitbuffer.COLOR_WHITE
 
 local MoreMenu = InputContainer:extend{
     modal = true, name = "lumina_more_menu",
-    anchor = nil, items = nil, refresh = nil, only = nil,
+    anchor = nil, items = nil, refresh = nil, only = nil, left = nil,
 }
 
 local function usualRows(refresh)
@@ -82,7 +83,7 @@ function MoreMenu:init()
 
     -- Under the button, its right edge on the button's; over it when there is no room below.
     local a = self.anchor
-    local x = max(edge, min(a.x + a.w, W - edge) - w)
+    local x = max(edge, self.left and min(a.x, W - edge - w) or min(a.x + a.w, W - edge) - w)
     local y = a.y + a.h
     if y + h > H - edge then y = max(edge, a.y - h) end
     self.box = Geom:new{ x = floor(x), y = floor(y), w = w, h = h }
@@ -141,7 +142,7 @@ function MoreMenu:onCloseWidget()
 end
 
 function MoreMenu.show(o)
-    local menu = MoreMenu:new{ anchor = o.anchor, items = o.items, refresh = o.refresh, only = o.only }
+    local menu = MoreMenu:new{ anchor = o.anchor, items = o.items, refresh = o.refresh, only = o.only, left = o.left }
     UIManager:show(menu, "fast", menu.box)
     Refresh.settle(menu, menu.box, "fast")
     return menu

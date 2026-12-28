@@ -107,7 +107,7 @@ assert(Prefs.choice("cover_look") == "same" and Prefs.progressLook() == "foot" a
 for _i, name in ipairs(Prefs.COVER_LABELS) do assert(Prefs.get(name) == true, name .. " starts on") end
 seen = { [Prefs.shelfSignature()] = true }
 for _i, c in ipairs({
-    { "cover_look", "even" }, { "progress_look", "under" }, { "progress_look", "seal" },
+    { "cover_look", "even" }, { "progress_look", "seal" }, { "home_tabs_row", true },
     { "progress_show", false }, { "cover_bar", false }, { "cover_percent", false }, { "cover_pages", false }, { "cover_volume", false },
     { "cover_favorite", false }, { "cover_name_show", true }, { "group_look", "sheets" }, { "group_look", "mosaic" },
     { "group_look", "pile" }, { "group_look", "four" }, { "group_look", "fan" }, { "group_look", "box" }, { "group_look", "plain" },
@@ -120,6 +120,19 @@ for _i, c in ipairs({
     assert(not seen[sig], c[1] .. " = " .. tostring(c[2]) .. " changes the signature")
     seen[sig] = true
 end
+-- The tabs of Home: in the black button of the bottom bar, unless their row is on or there is no such button.
+saved(nil)
+assert(Prefs.homeTabsAway(), "with nothing chosen, in the button")
+for _i, c in ipairs({ { home_tabs_row = true }, { nav_look = "icons" }, { nav_look = "names" }, { nav_look = "pill" }, { nav_show = false } }) do
+    saved(c)
+    assert(not Prefs.homeTabsAway(), next(c) .. ": the row stays")
+    assert(Prefs.hasHomeButton() == (c.home_tabs_row == true), next(c) .. ": the button")
+end
+saved({ nav_look = "unknown" })
+assert(Prefs.homeTabsAway(), "a word that is not known is the look with the button")
+-- The progress was once under the covers too: who has that saved sees it on them.
+saved({ progress_look = "under" })
+assert(Prefs.progressLook() == "foot", "never outside the cover")
 -- The format of each list: the one of Settings until one is chosen for it, and Settings again for all of them.
 saved(nil)
 Prefs.setListLooks({ home = "dense" })
@@ -215,7 +228,7 @@ for setting, block in source:match("local LOOKS = (%b{})"):gmatch("([%w_]+) = (%
             or drawings:find('bar("' .. id .. '"', 1, true), "no drawing for " .. id)
         ::continue::
     end
-    local count = { top_look = 2, clock_look = 2, clock_place = 2, bar_icons = 2, nav_look = 4, group_look = 8, cover_look = 2,
+    local count = { top_look = 2, clock_look = 2, clock_place = 2, bar_icons = 2, nav_look = 4, group_look = 8, cover_look = 2, progress_look = 2,
         home_folders = 4, library_folders = 2, cover_name = 4, outline_look = 2, home_top_layout = 6 }
     assert(n == (count[setting] or 3), setting .. " has all its choices")
 end

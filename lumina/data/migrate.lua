@@ -9,8 +9,9 @@
 --   Migrate.grid()       1.1.12 had other drawings for every grid ("wall", "feature", "cards"): a tab that kept one of them goes
 --                        back to the usual one. Only the timeline of the folders stays
 --   Migrate.top()        up to 1.1.15 the top of Home had a "Read next" card (next) beside the one of the series: now they are one
---   Migrate.look()       up to 1.1.20 the covers had no shadow and their progress under them, and the bottom bar a line under its
---                        icon. Who had one of those saved gets the new look, once: they are still in Settings
+--   Migrate.look()       up to 1.1.20 the covers had no shadow and the bottom bar a line under its icon. Who had one of those saved
+--                        gets the new look, once: they are still in Settings. (The progress under the covers, the usual one then and a
+--                        choice up to 1.1.22, is not there any more: LuminaPrefs.choice takes it for the one on the cover)
 --   Migrate.book(ds)     the settings kept with one book (its sidecar); once per book
 --   Migrate.read(ds, key)   one of those, without writing anything to the book
 
@@ -123,7 +124,7 @@ function Migrate.top()
 end
 
 local LOOK_DONE = "lumina_look_1121"
-local OLD_LOOK = { nav_look = "icons", progress_look = "under", cover_shadow = false }
+local OLD_LOOK = { nav_look = "icons", cover_shadow = false }
 
 function Migrate.look()
     local settings = G_reader_settings

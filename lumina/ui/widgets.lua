@@ -90,7 +90,8 @@ function LuminaWidgets.outlineWidth(opts, w)
     return Screen:scaleBySize(look == "thick" and not (w and w < Screen:scaleBySize(80)) and 2 or 1)
 end
 
--- Its grey: the thick one is black, but not white in night mode (a white frame around every cover is all one sees).
+-- Its grey: by day the thin one is almost black, to stand out from the shadow beside it, and the thick one is black. Neither is
+-- white in night mode (a white frame around every cover is all one sees).
 -- `kept`: for a picture that is inverted afterwards, to look the same in night mode as by day.
 function LuminaWidgets.outlineColor(kept)
     local night = Screen.night_mode
@@ -98,7 +99,7 @@ function LuminaWidgets.outlineColor(kept)
         if not night then return Blitbuffer.COLOR_BLACK end
         return Blitbuffer.Color8(kept and 0x99 or 0x66)
     end
-    return Blitbuffer.COLOR_DARK_GRAY
+    return night and Blitbuffer.COLOR_DARK_GRAY or Blitbuffer.Color8(0x22)
 end
 
 -- The outline of the box and of the case of a group, which are never without one: how wide it is, and drawing it
@@ -108,8 +109,8 @@ function LuminaWidgets.boxLine()
 end
 
 function LuminaWidgets.boxOutline(bb, w, h)
-    local thick = LuminaPrefs.outlineLook() == "thick"
-    bb:paintBorder(0, 0, w, h, LuminaWidgets.boxLine(), thick and LuminaWidgets.outlineColor(true) or Blitbuffer.Color8(0x66))
+    local soft = Screen.night_mode and LuminaPrefs.outlineLook() ~= "thick"
+    bb:paintBorder(0, 0, w, h, LuminaWidgets.boxLine(), soft and Blitbuffer.Color8(0x66) or LuminaWidgets.outlineColor(true))
 end
 
 -- Size makeCover really gives a cover asked for in w x h: the image is fitted
