@@ -94,6 +94,9 @@ Se você já usava o KiKome, suas configurações são copiadas na primeira aber
 Em **Configurações › Sistema › Buscar atualizações**. O Lumina procura a última versão aqui no GitHub, mostra o
 que mudou e, se você aceitar, baixa, instala e reinicia o KOReader. Suas configurações e seus livros não são tocados.
 
+Em **Canal de atualização**, na mesma página, dá para escolher o **Beta**: a próxima versão, antes de os testes terminarem. Ela pode ter
+defeitos. Para voltar, escolha **Estável** e toque em **Buscar atualizações**.
+
 <details>
 <summary>Voltar para a versão anterior</summary>
 

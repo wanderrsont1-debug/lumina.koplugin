@@ -1,4 +1,6 @@
 # The pictures of the README stay out of the package that goes to the device (tools/release.sh uses git archive).
 /docs export-ignore
+# The package says which commit it is (COMMIT, in _meta.lua): the Beta channel compares it.
+/_meta.lua export-subst
 /.gitattributes export-ignore
 /.gitignore export-ignore

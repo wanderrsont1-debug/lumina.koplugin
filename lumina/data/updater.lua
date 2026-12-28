@@ -1,18 +1,30 @@
 -- lumina/data/updater.lua — Lumina
--- New versions of Lumina, from its releases on GitHub (LuminaMeta.REPO). No UI: the screen
--- (lumina/ui/update.lua) asks what is out, and has it downloaded and put in.
+-- New versions of Lumina, from GitHub (LuminaMeta.REPO). No UI: the screen (lumina/ui/update.lua)
+-- asks what is out, and has it downloaded and put in. There are two channels:
 --
---   Updater.latest()          -> { version, url, size, sha256, notes }, or nil and a reason
+--   Updater.latest()          the stable one, its last release -> { version, url, size, sha256, notes, commit },
+--                             or nil and a reason
+--   Updater.beta()            the branch LuminaMeta.BETA as it is now -> { version, url, root, notes, commit,
+--                             beta = true }, or nil and a reason
+--   Updater.step(info, version, commit) -> what `info` is for who has this version, made from this commit:
+--                             "same"    it is what they have
+--                             "update"  it is newer; for a beta, also another one with the same number
+--                             "final"   the release of the version they have a beta of
+--                             "older"   they have a newer one: a beta before its release, or the beta was left behind
 --   Updater.isNewer(a, b)     -> whether version `a` came after `b`
 --   Updater.plain(notes, max, most) -> the notes as plain text, cut when they are long
 --   Updater.fetch(info)       -> the new folder, downloaded and checked, or nil and a reason
 --   Updater.install(folder)   -> true, or nil and a reason; KOReader has to restart after it
 --
--- Reasons: "offline", "unsafe" (the certificate), "busy" (GitHub's limit), "none" (no release),
--- "damaged" (what came is not the release), "disk".
+-- Reasons: "offline", "unsafe" (the certificate), "busy" (GitHub's limit), "none" (no release, or no
+-- beta branch), "damaged" (what came is not what was asked for), "disk".
 --
 -- A release has the tag vX.Y.Z and carries lumina.koplugin.zip (tools/release.sh makes both).
--- Nothing is touched until the whole package is here and checked: its size and SHA-256, the
+-- A beta is no release: GitHub makes the package out of the branch, and it has no sum to compare. What
+-- stands for it is the commit: it is asked for by its number, and the package has to say the same one
+-- (LuminaMeta.COMMIT). By that number a device also knows that it has the last beta, or that the release
+-- is the beta it has: what was just put in is never offered again.
+-- Nothing is touched until the whole package is here and checked: its size and SHA-256, or its commit, the
 -- certificate of every server on the way, the version inside and that every file loads. Then the
 -- folder is swapped; the one that was in use stays beside it, as lumina.koplugin.old.
 -- KOReader requires are lazy, so the pure helpers can run on their own.
@@ -23,7 +35,7 @@ local LuminaMeta = require("lumina.meta")
 local Updater = {}
 
 local PACKAGE  = "lumina.koplugin.zip"
-local ROOT     = "lumina.koplugin/"      -- the folder inside the package
+local ROOT     = "lumina.koplugin/"      -- the folder inside the package of a release
 local CA_FILE  = "data/ca-bundle.crt"    -- KOReader's own list, relative to its folder
 local MAX_JSON = 512 * 1024
 local MAX_ZIP  = 64 * 1024 * 1024
@@ -48,6 +60,21 @@ function Updater.isNewer(a, b)
         if m ~= n then return m > n end
     end
     return false
+end
+
+-- A commit written whole, in small letters, or nil.
+local function commitOf(text)
+    text = type(text) == "string" and text:lower() or ""
+    return #text == 40 and text:match("^%x+$") or nil
+end
+
+function Updater.step(info, version, commit)
+    if Updater.isNewer(version, info.version) then return "older" end
+    if Updater.isNewer(info.version, version) then return "update" end
+    if info.commit and info.commit == commit then return "same" end
+    if info.beta then return "update" end
+    -- the same number: another one only when both say which commit they are
+    return info.commit and commit and "final" or "same"
 end
 
 -- The notes of a release, written in Markdown, as plain text of about `max` bytes and at most `most`
@@ -83,10 +110,27 @@ function Updater.read(release)
             return {
                 version = version, url = asset.browser_download_url, size = tonumber(asset.size),
                 sha256 = digest:lower(), notes = type(release.body) == "string" and release.body or "",
+                commit = commitOf(release.target_commitish),
             }
         end
     end
     return nil, "none"
+end
+
+-- What the answers of GitHub say of the beta: the branch, and the _meta.lua that is in it. Or nil and a reason.
+function Updater.readBeta(branch, meta)
+    local head = type(branch) == "table" and type(branch.commit) == "table" and branch.commit or {}
+    local commit = commitOf(head.sha)
+    local version = type(meta) == "string" and meta:match('VERSION%s*=%s*"(%d+[%d%.]*)"')
+    if not commit or not version then return nil, "damaged" end
+    local message = type(head.commit) == "table" and head.commit.message
+    return {
+        beta = true, version = version, commit = commit,
+        url = "https://github.com/" .. LuminaMeta.REPO .. "/archive/" .. commit .. ".zip",
+        root = LuminaMeta.REPO:match("[^/]+$") .. "-" .. commit .. "/",
+        -- (the first line of the commit says what changed; the rest is for who writes the code)
+        notes = type(message) == "string" and message:match("^[^\r\n]*") or "",
+    }
 end
 
 -- ── The network ─────────────────────────────────────────────────────────────
@@ -169,16 +213,44 @@ local function limited(take, max, seconds)
     end
 end
 
-function Updater.latest()
+-- What GitHub answers about the repository, as text. Or nil and a reason.
+local function ask(path, accept)
     if not LuminaMeta.REPO then return failed("none", "no repository") end
     local chunks
-    local ok, why = get("https://api.github.com/repos/" .. LuminaMeta.REPO .. "/releases/latest", function()
+    local ok, why = get("https://api.github.com/repos/" .. LuminaMeta.REPO .. path, function()
         chunks = {}
         return limited(function(c) chunks[#chunks + 1] = c end, MAX_JSON, 15)
-    end, "application/vnd.github+json", 15)
+    end, accept or "application/vnd.github+json", 15)
     if not ok then return nil, why end
-    local ok_j, release = pcall(function() return require("rapidjson").decode(table.concat(chunks)) end)
-    if not ok_j or release == nil then return failed("offline", "answer: " .. tostring(release)) end
+    return table.concat(chunks)
+end
+
+local function askTable(path)
+    local text, why = ask(path)
+    if not text then return nil, why end
+    local ok, answer = pcall(function() return require("rapidjson").decode(text) end)
+    if not ok or answer == nil then return failed("offline", "answer: " .. tostring(answer)) end
+    return answer
+end
+
+function Updater.beta()
+    if not LuminaMeta.BETA then return failed("none", "no beta branch") end
+    local branch, why = askTable("/branches/" .. LuminaMeta.BETA)
+    if not branch then return nil, why end
+    local commit = type(branch) == "table" and type(branch.commit) == "table" and commitOf(branch.commit.sha)
+    if not commit then return failed("damaged", "a branch with no commit") end
+    -- (by its commit: the branch can move between one request and the next)
+    local meta, reason = ask("/contents/_meta.lua?ref=" .. commit, "application/vnd.github.raw+json")
+    if not meta then return nil, reason == "none" and "damaged" or reason end
+    local info
+    info, reason = Updater.readBeta(branch, meta)
+    if not info then return failed(reason, "beta " .. commit) end
+    return info
+end
+
+function Updater.latest()
+    local release, why = askTable("/releases/latest")
+    if not release then return nil, why end
     local info, reason = Updater.read(release)
     if not info then return failed(reason, "release " .. tostring(type(release) == "table" and release.tag_name)) end
     return info
@@ -210,29 +282,32 @@ local function download(info, path)
     if unwritten or ok and not closed then return failed("disk", unwritten or "could not write " .. path) end
     if not ok then return nil, why end
     if info.size and size ~= info.size then return failed("damaged", size .. " bytes and not " .. info.size) end
-    if sum() ~= info.sha256 then return failed("damaged", "SHA-256") end
+    if not info.beta and sum() ~= info.sha256 then return failed("damaged", "SHA-256") end
     return true
 end
 
 -- Where a file of the package goes, under the new folder: nil for a name that leads out of it.
-function Updater.inside(name)
-    if name:sub(1, #ROOT) ~= ROOT then return nil end
-    local rel = name:sub(#ROOT + 1)
+-- `root`: the folder that is in the package, when it is not the one of a release.
+function Updater.inside(name, root)
+    root = root or ROOT
+    if name:sub(1, #root) ~= root then return nil end
+    local rel = name:sub(#root + 1)
     if rel == "" or rel:find("\\", 1, true) or rel:sub(1, 1) == "/" then return nil end
     for part in rel:gmatch("[^/]+") do if part == ".." or part == "." then return nil end end
     return rel
 end
 
-local function unpackTo(path, folder, version)
+local function unpackTo(path, folder, info)
+    local version = info.version
     local reader = require("ffi/archiver").Reader:new()
     if not reader:open(path) then return failed("damaged", "not a zip") end
     local why
     for entry in reader:iterate() do
         if entry.mode ~= "directory" then
-            local rel = entry.mode == "file" and Updater.inside(entry.path)
+            local rel = entry.mode == "file" and Updater.inside(entry.path, info.root)
             local to = rel and (folder .. "/" .. rel)
             if not to then why = "name: " .. entry.path break end
-            if not reader:extractToPath(entry.path, to) then      -- (the zip is whole, its sum was right)
+            if not reader:extractToPath(entry.path, to) then      -- (what was asked of it is there: it is the device that has no room)
                 local err = reader.err
                 reader:close()
                 return failed("disk", "could not unpack " .. entry.path .. ": " .. tostring(err))
@@ -252,6 +327,12 @@ local function unpackTo(path, folder, version)
     if mode(folder .. "/main.lua") ~= "file" or text:match('VERSION%s*=%s*"([^"]+)"') ~= version then
         return failed("damaged", "it is not version " .. version)
     end
+    -- One that is told by its commit (a beta, or the release of the beta that is here) has to be that one:
+    -- otherwise it would be offered again as soon as it was in.
+    if info.by_commit or info.beta then
+        local commit = text:match('COMMIT%s*=%s*%("(%x+)"%)')
+        if commit ~= info.commit then return failed("damaged", "it is not commit " .. tostring(info.commit)) end
+    end
     return true
 end
 
@@ -264,7 +345,7 @@ function Updater.fetch(info)
     local done, ok, why = pcall(function()
         local got, reason = download(info, zip)
         if not got then return nil, reason end
-        return unpackTo(zip, folder, info.version)
+        return unpackTo(zip, folder, info)
     end)
     os.remove(zip)
     if done and ok then return folder end

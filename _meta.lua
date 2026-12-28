@@ -19,8 +19,13 @@ local LuminaMeta = {
     -- Used by Lumina.
     NAME    = "Lumina",
     VERSION = "1.1.13",
-    -- Where new versions come from (lumina/data/updater.lua): its releases on GitHub.
+    -- Where new versions come from (lumina/data/updater.lua): its releases on GitHub and, for who chose
+    -- the Beta channel, what is in this branch.
     REPO    = "wanderrsont1-debug/lumina.koplugin",
+    BETA    = "beta",
+    -- The commit this copy was made from. Git writes it when it makes a package (export-subst, in
+    -- .gitattributes); nil where the code is written.
+    COMMIT  = ("$Format:%H$"):match("^%x+$"),
     LICENSE = "GPL-3.0",
     -- Developer tools, default state. When on: long-press the clock in the
     -- status bar to save a screenshot (see LuminaWidgets.statusBarFrame).

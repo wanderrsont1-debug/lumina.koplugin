@@ -83,7 +83,7 @@ Cada arquivo começa com um comentário que diz o que ele faz e como é usado. L
 | O teclado e os acentos ao segurar uma letra | `keyboard`, `key_accents` | |
 | Abrir e fechar livros | `reader`, `park`, `session`, `transition`, `end_of_book` | `stable_pages`, `memory` |
 | Tela de descanso | `sleep_screen`, `koreader_hooks` | |
-| Atualização pelo GitHub | `update` | `updater` |
+| Atualização pelo GitHub e o canal (Estável ou Beta) | `update`, `settings` (a página `update_channel`) | `updater`, `prefs` (`update_channel`) |
 
 Os dois maiores arquivos (`library_shelf` e `mybooks`) têm 3 mil
 linhas: procure neles pela função, sem ler de ponta a ponta.
@@ -235,6 +235,15 @@ aparelho.
 
 `tools/release.sh --pack arquivo.zip` só monta o pacote.
 
+### O branch `beta`
+
+O que ainda não foi aprovado no Kindle fica no branch `beta`, e o `main` espera. Enviar ao `beta` também precisa do OK do dono.
+
+1. No branch `beta`, faça o commit. A primeira linha dele é o que o aparelho mostra como novidade.
+2. `tools/release.sh --beta` confere, roda os testes e envia só esse branch: nem o `main` nem as versões publicadas mudam.
+3. Aprovado: `git switch main`, `git merge --ff-only beta` e `tools/release.sh novidades.md`. Assim a versão publicada é o mesmo commit
+   que estava no beta, e quem já o tem não baixa nada de novo.
+
 O `README.md` mostra o que o Lumina faz, com imagens. Quando uma tela que está nele muda, refaça a imagem: biblioteca de
 exemplo com capas desenhadas para o projeto, nunca a de alguém nem uma capa de editora, em 720 de largura.
 
@@ -242,12 +251,21 @@ exemplo com capas desenhadas para o projeto, nunca a de alguém nem uma capa de 
 
 Em **Configurações › Sistema › Buscar atualizações**:
 
+O **Canal de atualização**, na mesma página, diz o que buscar: **Estável**, de fábrica, é a última versão publicada (nunca o que está no
+`main`); **Beta** é o que está no branch `BETA`, de `_meta.lua`. Escolher um canal não baixa nada.
+
 1. Pergunta ao GitHub qual é a última versão do repositório que está em `REPO`, em `_meta.lua`.
 2. Se for mais nova, mostra as novidades e pede confirmação.
 3. Baixa o pacote para o lado da pasta do plugin e confere tudo: certificado, tamanho, SHA-256, nomes
    dos arquivos, a versão de dentro e se cada `.lua` carrega.
 4. Só então troca as pastas e reinicia o KOReader. A anterior fica em `lumina.koplugin.old`. Se algo
    falhar, nada muda.
+
+Um beta não tem SHA-256 no GitHub. No lugar dele vale o commit: o pacote é pedido pelo número do commit e tem de dizer o mesmo por dentro
+(`COMMIT`, em `_meta.lua`, que o Git preenche ao montar o pacote; veja `export-subst` em `.gitattributes`). O que oferecer sai só de
+`Updater.step`, pela versão **e** pelo commit: é o que impede uma atualização que nunca acaba ao trocar de canal. No Estável, quem tem um
+beta mais novo que a versão publicada recebe a proposta de voltar a ela. Se o branch não existe ou o que veio não serve, nada muda, e a
+folha que avisa já oferece voltar ao Estável.
 
 Não mude o nome do pacote (`lumina.koplugin.zip`), o da pasta dentro dele nem o formato `vX.Y.Z`: as
 versões já instaladas procuram exatamente por eles.

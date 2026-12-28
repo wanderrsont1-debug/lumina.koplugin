@@ -44,7 +44,7 @@
 --   "actions"   your own actions ("actions_list", "action:<id>", and "actions_home": which ones the Actions chip
 --               of Home shows, in what order) and the Action center, off by default ("center_items": what it shows
 --               and in what order; "center_action:<id>": shown on Home, shown in documents)
---   "koreader_menus", "system"
+--   "koreader_menus", "system" ("update_channel")
 -- "look:<setting>" is one choice of how the top of Home or one of the two bars looks (see LOOKS).
 -- "koreader_menus" lists the tabs of KOReader's menu and "kor:..." are their pages, drawn
 -- from KOReader's own rows (ui/koreader_pages.lua), so all its settings are here too.
@@ -1145,7 +1145,11 @@ function LuminaSettings:getPageDefinition(page_id)
                     text = _("Check for updates"), icon = "cloud-download.svg", kind = "action",
                     value = LuminaMeta.VERSION,
                     desc = _("Looks on GitHub for a newer version of Lumina."),
-                    callback = function() require("lumina.ui.update").check() end,
+                    callback = function() require("lumina.ui.update").check(done) end,
+                },
+                {
+                    text = _("Update channel"), icon = "flask-conical.svg", kind = "submenu", target = "update_channel",
+                    value = LuminaPrefs.choice("update_channel") == "beta" and _("Beta") or _("Stable"),
                 },
                 {
                     text = _("Restart Lumina"), icon = "refresh-cw.svg", kind = "action",
@@ -1422,6 +1426,20 @@ function LuminaSettings:getPageDefinition(page_id)
             }
         end
         return { title = _("Custom pattern"), items = items }
+    elseif page_id == "update_channel" then
+        local Update = require("lumina.ui.update")
+        local items = {}
+        for _i, o in ipairs({
+            { "stable", _("Stable"), _("The published versions. The one for every day") },
+            { "beta", _("Beta"), _("The next version, still being tried out") },
+        }) do
+            items[#items + 1] = {
+                text = o[2], sub = o[3], kind = "radio", stay = true, checked = o[1] == Update.channel(),
+                on_pick = function() Update.choose(o[1], done) end,
+            }
+        end
+        items[#items + 1] = { kind = "note", text = string.format(_("You have version %s. Choosing a channel downloads nothing: that is done by Check for updates."), Update.version()) }
+        return { title = _("Update channel"), items = items }
     elseif page_id == "stable_pages" then
         local SP = require("lumina.data.stable_pages")
         local own, effective = SP.ownChoice(), SP.globalMode()

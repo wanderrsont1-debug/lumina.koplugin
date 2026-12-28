@@ -3844,3 +3844,72 @@ msgstr "%d sin abrir"
 
 msgid "%d with no date"
 msgstr "%d sin fecha"
+
+msgid "Update channel"
+msgstr "Canal de actualización"
+
+msgid "Stable"
+msgstr "Estable"
+
+msgid "Beta"
+msgstr "Beta"
+
+msgid "The published versions. The one for every day"
+msgstr "Las versiones publicadas. El canal del día a día"
+
+msgid "The next version, still being tried out"
+msgstr "La próxima versión, todavía en pruebas"
+
+msgid "You have version %s. Choosing a channel downloads nothing: that is done by Check for updates."
+msgstr "Tienes la versión %s. Elegir un canal no descarga nada: eso lo hace Buscar actualizaciones."
+
+msgid "Use the Beta channel?"
+msgstr "¿Usar el canal Beta?"
+
+msgid "A beta comes before the tests on the Kindle are done: it can have bugs, leave shadows on the screen, be slow or still change. Your settings and books stay as they are, and you can go back to Stable here whenever you like."
+msgstr "Una beta llega antes de terminar las pruebas en el Kindle: puede tener errores, dejar sombras en la pantalla, ir lenta o cambiar todavía. Tus ajustes y tus libros quedan como están, y puedes volver a Estable aquí cuando quieras."
+
+msgid "Use Beta"
+msgstr "Usar Beta"
+
+msgid "Beta channel on. To get the beta, tap Check for updates."
+msgstr "Canal Beta activado. Para recibir la beta, toca Buscar actualizaciones."
+
+msgid "Stable channel on. To go back to the published version now, tap Check for updates."
+msgstr "Canal Estable activado. Para volver ya a la versión publicada, toca Buscar actualizaciones."
+
+msgid "There is no beta now"
+msgstr "Ahora no hay una beta"
+
+msgid "The beta could not be used"
+msgstr "No se pudo usar la beta"
+
+msgid "Nothing was changed."
+msgstr "No se cambió nada."
+
+msgid "You can stay in the Beta channel and try later, or go back to Stable, the published versions."
+msgstr "Puedes quedarte en el canal Beta e intentarlo más tarde, o volver a Estable, el de las versiones publicadas."
+
+msgid "Go back to Stable"
+msgstr "Volver a Estable"
+
+msgid "Stay"
+msgstr "Quedarme"
+
+msgid "You have the latest beta, %s."
+msgstr "Tienes la beta más reciente, %s."
+
+msgid "There is no newer beta: it is still %s, and you have %s."
+msgstr "No hay una beta más nueva: todavía es la %s, y tienes la %s."
+
+msgid "Go back to Lumina %s?"
+msgstr "¿Volver a Lumina %s?"
+
+msgid "You have version %s, which is not published yet. This puts the last published version in its place. KOReader restarts at the end; your settings and books stay as they are."
+msgstr "Tienes la versión %s, que aún no se ha publicado. Esto pone en su lugar la última versión publicada. KOReader se reinicia al final; tus ajustes y tus libros quedan como están."
+
+msgid "Go back"
+msgstr "Volver"
+
+msgid "Beta of Lumina: %s"
+msgstr "Beta de Lumina: %s"

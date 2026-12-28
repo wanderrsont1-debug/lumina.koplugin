@@ -25,7 +25,7 @@ end
 -- ── What KOReader has ──
 local DIR = base .. "/plugins/lumina.koplugin"
 package.preload["logger"] = function() return { warn = function() end } end
-package.preload["lumina.meta"] = function() return { DIR = DIR, REPO = "x/lumina.koplugin", VERSION = "1.1.0" } end
+package.preload["lumina.meta"] = function() return { DIR = DIR, REPO = "x/lumina.koplugin", BETA = "beta", VERSION = "1.1.0" } end
 package.preload["libs/libkoreader-lfs"] = function()
     local function kind(path) return test("-d", path) and "directory" or test("-e", path) and "file" or nil end
     return {
@@ -76,6 +76,7 @@ package.preload["ssl.https"] = function() return { tcp = function(o)
 end } end
 package.preload["socket.http"] = function() return { request = function(r)
     asked[#asked + 1] = r.url
+    check("KOReader-Lumina", r.headers["User-Agent"])      -- (and nothing of who uses it)
     assert(r.redirect == false and r.create, "each stop checks its own certificate")
     local a = web[r.url]
     if not a then return nil, "timeout" end
@@ -147,6 +148,59 @@ why("none", latest(200, release{ tag = "beta" }))
 why("damaged", latest(200, release{ digest = "md5:1" }))
 web[LATEST] = nil
 why("offline", Updater.latest())
+-- its commit is told only when it is one: a release can also be made from the name of a branch
+local A, B = ("a1"):rep(20), ("b2"):rep(20)
+local told = release()
+told.target_commitish = A:upper()
+check(A, latest(200, told).commit)
+told.target_commitish = "main"
+check(nil, latest(200, told).commit)
+
+-- ── What the beta is ──
+local BRANCH = "https://api.github.com/repos/x/lumina.koplugin/branches/beta"
+local INSIDE = "https://api.github.com/repos/x/lumina.koplugin/contents/_meta.lua?ref=" .. A
+local function metaOf(version, commit)
+    return 'local M = {\n    VERSION = "' .. version .. '",\n    COMMIT  = ("' .. (commit or "$Format:%H$") .. '"):match("^%x+$"),\n}\nreturn M\n'
+end
+local function branch(sha, message) return { name = "beta", commit = { sha = sha, commit = { message = message } } } end
+local function beta(code, value, meta)
+    web[BRANCH], web[INSIDE] = { code, "json" }, meta and { 200, meta } or { 404 }
+    answer = value
+    return Updater.beta()
+end
+local b = assert(beta(200, branch(A, "The folders have a timeline\n\nCo-Authored-By: x"), metaOf("1.3.0")))
+check("1.3.0", b.version)
+check(A, b.commit)
+check(true, b.beta)
+check("The folders have a timeline", b.notes)
+check("https://github.com/x/lumina.koplugin/archive/" .. A .. ".zip", b.url)
+check("lumina.koplugin-" .. A .. "/", b.root)
+why("none", beta(404))                                          -- there is no such branch
+why("busy", beta(403))
+why("offline", beta(500))
+why("offline", beta(200, nil))                                  -- an answer that is not JSON
+for _i, bad in ipairs({ {}, { commit = "x" }, { commit = {} }, branch("a1b2"), branch(("zz"):rep(20)), branch(7), "text" }) do
+    why("damaged", beta(200, bad, metaOf("1.3.0")))
+end
+for _i, meta in ipairs({ "", "return {}", 'VERSION = "next"', 'VERSION = ""', "<html>404</html>" }) do
+    why("damaged", beta(200, branch(A), meta))
+end
+why("damaged", beta(200, branch(A)))                            -- a branch with no _meta.lua
+check("", beta(200, branch(A), metaOf("1.3.0")).notes)
+
+-- ── What each one is for who has a version ──
+local function stable(v, c) return { version = v, commit = c } end
+local function beta_(v, c) return { version = v, commit = c, beta = true } end
+for i, c in ipairs({
+    { "update", stable("1.2.0", A), "1.1.0" }, { "same", stable("1.2.0", A), "1.2.0", A }, { "older", stable("1.1.0", A), "1.2.0", B },
+    { "same", stable("1.2.0", A), "1.2.0" }, { "same", stable("1.2.0"), "1.2.0", B },   -- (one of them does not say its commit)
+    { "final", stable("1.2.0", A), "1.2.0", B },
+    { "update", beta_("1.3.0", A), "1.2.0", B }, { "same", beta_("1.3.0", A), "1.3.0", A }, { "update", beta_("1.3.0", A), "1.3.0", B },
+    { "update", beta_("1.3.0", A), "1.3.0" }, { "older", beta_("1.3.0", A), "1.3.1", B }, { "older", beta_("1.1.9", A), "1.1.10" },
+}) do
+    local got = Updater.step(c[2], c[3], c[4])
+    assert(got == c[1], "case " .. i .. ": " .. tostring(got))
+end
 
 -- ── The package ──
 local META = 'local M = {\n    VERSION = "1.2.0",\n}\nreturn M\n'
@@ -212,6 +266,53 @@ io.open = function(path, how)
 end
 refused("disk")
 io.open = open
+
+-- ── The package of a beta ──
+-- It has no sum and another folder inside, and it has to say the commit that was asked for.
+local CODELOAD = "https://codeload.github.com/x/lumina.koplugin/zip/" .. A
+local function goodBeta(version, commit)
+    local list = {}
+    for i, f in ipairs(good()) do list[i] = { f[1]:gsub("^lumina%.koplugin/", b.root), f[2], f[3] } end
+    list[2][2] = metaOf(version or "1.3.0", commit or A)
+    return list
+end
+local release_info = info
+info = b
+web[b.url], web[CODELOAD] = { 302, CODELOAD }, { 200, "any package" }
+package_files = goodBeta()
+folder = assert(Updater.fetch(info))
+check(metaOf("1.3.0", A), read(folder .. "/_meta.lua"))
+check("return 1", read(DIR .. "/main.lua"))
+package_files = goodBeta("1.3.0", B)            -- another commit
+refused("damaged")
+package_files = goodBeta()
+package_files[2][2] = metaOf("1.3.0")           -- none
+refused("damaged")
+package_files = goodBeta("1.2.9")               -- another version
+refused("damaged")
+package_files = good()                          -- the folder of a release
+refused("damaged")
+package_files = goodBeta()
+table.insert(package_files, 2, { b.root .. "../x.lua", "return 3" })
+refused("damaged")
+package_files = goodBeta()
+package_files[4][2] = "return ("
+refused("damaged")
+package_files, broken = goodBeta(), "truncated"
+refused("damaged")
+package_files, broken = goodBeta(), nil
+web[CODELOAD] = { 404 }
+refused("none")
+web[CODELOAD] = nil
+refused("offline")
+-- the release of the beta that is here: its sum, and also its commit
+info = { version = "1.2.0", url = FILE, size = #ZIP, sha256 = sumOf(ZIP), commit = A, by_commit = true }
+web[FILE], web[STORE] = { 302, STORE }, { 200, ZIP }
+package_files = good()
+refused("damaged")
+package_files[2][2] = metaOf("1.2.0", A)
+assert(Updater.fetch(info))
+info, package_files = release_info, good()
 
 -- ── The change of folder ──
 web[FILE], web[STORE] = { 302, STORE }, { 200, ZIP }

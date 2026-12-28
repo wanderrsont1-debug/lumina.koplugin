@@ -20,6 +20,7 @@ LuminaPrefs.COVER_ROWS_MAX = 8
 
 local DEFAULTS = {
     cover_rows = 5,
+    update_channel     = "stable",       -- "Check for updates": the "stable" releases, or the "beta" branch (see data/updater.lua)
     -- Goals in the statistics (see ui/general_stats.lua): minutes to read a day, books to finish in a year.
     goal_daily_min     = 30,
     goal_year_books    = 12,
@@ -101,6 +102,7 @@ local DEFAULTS = {
 -- The settings that are one of a few words. A saved word that is not one of them (an older or a newer
 -- Lumina wrote it) counts as the default.
 local CHOICES = {
+    update_channel  = { stable = true, beta = true },
     home_top_layout = { one = true, pair = true, strip = true },
     top_look        = { fresh = true, classic = true },
     current_layout  = { cover = true, compact = true, showcase = true },
