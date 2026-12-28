@@ -78,20 +78,6 @@ function LuminaWidgets.fitText(text, sizes, max_w, opts)
     end
 end
 
-function LuminaWidgets.bookTitle(file)
-    local t = file:match("([^/]+)%.[^%.]+$") or file
-    if #t > 40 then t = t:sub(1, 37) .. "..." end
-    return t
-end
-
--- Size of a real cover fitted inside w x h, keeping its aspect ratio.
--- Returns w, h unchanged when there is no cover (placeholder size).
-function LuminaWidgets.coverSize(file, w, h)
-    local sw, sh = LuminaCovers.fittedSize(file, w, h)
-    if not sw then return w, h end
-    return sw, sh
-end
-
 -- Thickness of the grey outline around a cover: 0 when the caller turns it off
 -- (opts.outline == false) or when the "cover_outline" setting is off. Every
 -- cover drawing and measuring goes through here, so a single setting removes
@@ -130,7 +116,7 @@ end
 
 -- Size makeCover really gives a cover asked for in w x h: the image is fitted
 -- inside the outline, so the whole thing can be a pixel or two smaller than
--- coverSize says. Anything laid over a cover (badges, buttons) must use this.
+-- the image alone. Anything laid over a cover (badges, buttons) must use this.
 -- With opts.fill it is always w x h (see fillImage).
 function LuminaWidgets.coverBox(file, w, h, opts)
     if opts and opts.fill then return w, h end
@@ -322,16 +308,6 @@ function LuminaWidgets.titleCover(file, w, h, opts)
     }
 end
 
--- Row of n covers taken from `files`, separated by `gap`.
-function LuminaWidgets.coverRow(files, n, w, h, gap)
-    local row = HorizontalGroup:new{}
-    for i = 1, n do
-        if i > 1 then row[#row + 1] = HorizontalSpan:new{ width = gap } end
-        row[#row + 1] = LuminaWidgets.makeCover(files[i], w, h)
-    end
-    return row
-end
-
 -- Folders IconWidget looks in for icons, user folder first.
 local icon_dirs = nil
 local function iconDirs()
@@ -411,79 +387,6 @@ function LuminaWidgets.icon(name, size, opts)
     return LuminaWidgets.iconPlaceholder(size)
 end
 
--- Path of an SVG icon file by name, or nil.
-local function iconSvgPath(name)
-    for _i, dir in ipairs(iconDirs()) do
-        local path = dir .. "/" .. name .. ".svg"
-        if lfs.attributes(path, "mode") == "file" then return path end
-    end
-    return nil
-end
-
--- Writes a copy of SVG icon `name` turned by `degrees` around its centre to
--- Lumina's cache folder and returns its path, or nil. Bitmaps can only be
--- turned in steps of 90 degrees, so the turn is done in the SVG itself by
--- wrapping its drawing in a rotate transform.
-local rotated_svgs = {}
-local function rotatedSvg(name, degrees, src_path)
-    local key = name .. "@" .. degrees
-    if rotated_svgs[key] ~= nil then return rotated_svgs[key] or nil end
-    rotated_svgs[key] = false
-    local src = src_path or iconSvgPath(name)
-    if not src then return nil end
-    local ok, out = pcall(function()
-        local f = assert(io.open(src, "rb"))
-        local svg = f:read("*a")
-        f:close()
-        local s_tag, e_tag = svg:find("<svg[^>]*>")
-        local close = svg:find("</svg>%s*$")
-        if not s_tag or not close then return nil end
-        local tag = svg:sub(s_tag, e_tag)
-        local vx, vy, vw, vh = (tag:match('viewBox%s*=%s*"([^"]+)"') or ""):match(
-            "([%-%d%.]+)[%s,]+([%-%d%.]+)[%s,]+([%-%d%.]+)[%s,]+([%-%d%.]+)")
-        if not vx then
-            vx, vy = 0, 0
-            vw = tonumber((tag:match('width%s*=%s*"([%d%.]+)')))
-            vh = tonumber((tag:match('height%s*=%s*"([%d%.]+)')))
-            if not vw or not vh then return nil end
-        end
-        local cx = tonumber(vx) + tonumber(vw) / 2
-        local cy = tonumber(vy) + tonumber(vh) / 2
-        local turned = svg:sub(1, e_tag)
-            .. string.format('<g transform="rotate(%s %s %s)">', degrees, cx, cy)
-            .. svg:sub(e_tag + 1, close - 1) .. "</g></svg>\n"
-        local DataStorage = require("datastorage")
-        local cache = DataStorage:getDataDir() .. "/cache"
-        local dir = cache .. "/lumina_icons"
-        if lfs.attributes(cache, "mode") ~= "directory" then lfs.mkdir(cache) end
-        if lfs.attributes(dir, "mode") ~= "directory" then lfs.mkdir(dir) end
-        local path = dir .. "/" .. name .. "_r" .. degrees .. ".svg"
-        local w = assert(io.open(path, "wb"))
-        w:write(turned)
-        w:close()
-        return path
-    end)
-    if ok and out then
-        rotated_svgs[key] = out
-        return out
-    end
-    return nil
-end
-
--- Plus sign for "add" buttons: KOReader's exit icon (an X) turned 45
--- degrees, which has heavier strokes than its plus icon. Falls back to the
--- plus icon when the exit icon cannot be turned.
-function LuminaWidgets.plusIcon(size)
-    local path = rotatedSvg("exit", 45)
-    if path then
-        local ok, widget = pcall(function()
-            return IconWidget:new{ file = path, width = size, height = size, alpha = true }
-        end)
-        if ok and widget then return widget end
-    end
-    return LuminaWidgets.icon("plus", size)
-end
-
 -- A black icon drawn white on a black fill: a white square is painted under
 -- the icon, the icon is drawn, and the square is inverted, so the black
 -- strokes come out white and the black fill around them stays black. Works
@@ -543,26 +446,7 @@ function LuminaWidgets.chevronLeft(size)
 end
 
 function LuminaWidgets.chevronRight(size)
-    if LuminaWidgets.luminaIcons() then
-        local right_path = LuminaMeta.icon("chevron-right.svg")
-        if right_path and lfs.attributes(right_path, "mode") == "file" then
-            return LuminaWidgets.customIcon("chevron-right", size, "chevron.right")
-        end
-        local left_path = LuminaMeta.icon("chevron-left.svg")
-        if left_path and lfs.attributes(left_path, "mode") == "file" then
-            local turned = rotatedSvg("lumina_chevron-left", 180, left_path)
-            if turned then
-                local ok, widget = pcall(function()
-                    return IconWidget:new{
-                        file = turned, width = size, height = size,
-                        alpha = true, original_in_nightmode = false,
-                    }
-                end)
-                if ok and widget then return widget end
-            end
-        end
-    end
-    return LuminaWidgets.icon("chevron.right", size)
+    return LuminaWidgets.customIcon("chevron-right", size, "chevron.right")
 end
 
 -- Room between an arrow and the track, so the track (and the thumb) never touch the
@@ -866,8 +750,6 @@ function Switch:paintTo(bb, x, y)
 end
 
 function Switch:free() end
-
-LuminaWidgets.Switch = Switch
 
 -- A switch of the standard size. dim: in grey, one that cannot be changed now. Returns the widget and its width.
 function LuminaWidgets.switch(on, dim)
@@ -1212,17 +1094,6 @@ local function registerIconZones(screen, margin, top, content_w, status_h)
     end
 end
 
--- True when the clock shows 24-hour time: KOReader's own clock setting.
-function LuminaWidgets.clock24()
-    return LuminaClock.clock24()
-end
-
--- What the clock of the status bar shows now (two lines are joined by a line
--- break). See data/clock.lua.
-function LuminaWidgets.clockText()
-    return table.concat(LuminaClock.lines(), "\n")
-end
-
 -- The clock's tap zone (popup with the time and the full date) and its
 -- long-press zone (debug screenshot): the left third of the bar, or all of the
 -- clock when its text is wider than that, and never over the icons or center dots. With the clock in the
@@ -1360,30 +1231,6 @@ function LuminaWidgets.refreshStatusBar(screen)
     registerClockZones(screen, s.dimen.x, s.dimen.y, s.dimen.w, s.dimen.h, dots_info)
     registerTopDotsZones(screen, s.dimen.x, s.dimen.y, s.dimen.w, s.dimen.h, dots_info)
     UIManager:setDirty(screen, function() return "ui", s.dimen end)
-end
-
--- KOReader's book menu for `file`: the dialog the file browser shows on a
--- long-press (book status, delete, book information, and so on), opened on
--- top of the Lumina screen. `on_change`, when given, runs once after the
--- menu changed something (the file browser refreshes its list then).
--- False when the file browser is not there to provide it.
-function LuminaWidgets.showBookMenu(file, on_change)
-    local fm = require("lumina.ui.park").fm()   -- made now when a book is parked
-    local fc = fm and fm.file_chooser
-    local show = fc and (fc.showFileDialog or fc.onFileHold)
-    if not show then return false end
-    if on_change and fc.refreshPath then
-        local own = rawget(fc, "refreshPath")
-        local orig = fc.refreshPath
-        fc.refreshPath = function(...)
-            fc.refreshPath = own  -- once only; nil restores the class method
-            local result = orig(...)
-            UIManager:nextTick(on_change)
-            return result
-        end
-    end
-    local item = { path = file, file = file, is_file = true, text = file:match("[^/]+$") }
-    return (pcall(show, fc, item))
 end
 
 -- Debug mode: saves the screen as it is, through KOReader's own

@@ -33,8 +33,6 @@ local Geom            = require("ui/geometry")
 local HorizontalGroup = require("ui/widget/horizontalgroup")
 local HorizontalSpan  = require("ui/widget/horizontalspan")
 local CenterContainer = require("ui/widget/container/centercontainer")
-local GestureRange    = require("ui/gesturerange")
-local InputContainer  = require("ui/widget/container/inputcontainer")
 local LeftContainer   = require("ui/widget/container/leftcontainer")
 local RightContainer  = require("ui/widget/container/rightcontainer")
 local OverlapGroup    = require("ui/widget/overlapgroup")
@@ -43,7 +41,6 @@ local VerticalGroup   = require("ui/widget/verticalgroup")
 local VerticalSpan    = require("ui/widget/verticalspan")
 local Widget          = require("ui/widget/widget")
 local ReadHistory     = require("readhistory")
-local ImageWidget     = require("ui/widget/imagewidget")
 local TextBoxWidget   = require("ui/widget/textboxwidget")
 local UIManager       = require("ui/uimanager")
 local LuminaLibrary   = require("lumina.data.library")
@@ -504,8 +501,6 @@ function LibraryShelf:init()
     self.tag_h      = tagHeight()
     self.name_h     = 0                      -- what is written under the covers (see buildShelves)
     self.top_min    = Screen:scaleBySize(TOP_DP)
-    self.cap_gap    = Screen:scaleBySize(4)
-    self.cap_name_h = Screen:scaleBySize(26)
     self.body_w      = self.width
     -- the buttons at the end of the chips go a little into the right margin of
     -- the screen
@@ -808,18 +803,6 @@ end
 
 function LibraryShelf:isNext(file)
     return self.tab == "recents" and self.next_file ~= nil and file == self.next_file
-end
-
--- Oldest: the whole library, least recently opened first (never opened = first).
-function LibraryShelf:oldestFiles()
-    local when, list = lastOpened(), {}
-    for _i, file in ipairs(self.files or {}) do list[#list + 1] = file end
-    table.sort(list, function(a, b)
-        local ta, tb = when[a] or 0, when[b] or 0
-        if ta ~= tb then return ta < tb end
-        return a < b
-    end)
-    return list
 end
 
 -- ── Sort / alphabetical / language ─────────────────────────────────────────
@@ -1832,17 +1815,6 @@ local function cardProgress(group, tab)
     return GroupProgress.of(group.files, tab == "series")
 end
 
-function LibraryShelf:makeCaption(name, cell_w)
-    return VerticalGroup:new{
-        align = "left",
-        VerticalSpan:new{ width = self.cap_gap },
-        LeftContainer:new{
-            dimen = Geom:new{ w = cell_w, h = self.cap_name_h },
-            TextWidget:new{ text = flipArticle(name), face = LuminaWidgets.face(16), max_width = cell_w },
-        },
-    }
-end
-
 local function emptySlot(w, h)
     return VerticalGroup:new{ HorizontalSpan:new{ width = w }, VerticalSpan:new{ width = h } }
 end
@@ -1880,8 +1852,7 @@ function LibraryShelf:shelfMetrics(scale)
     return {
         gap = gap,
         book_cols = nb, card_cols = nb,
-        -- no caption row: the name is on the card
-        card = { w = book.w, h = book.h, cap_h = 0 },
+        card = { w = book.w, h = book.h },
         book = book,
     }
 end
@@ -1959,7 +1930,7 @@ function LibraryShelf:fixedMetrics(grid, avail)
     return {
         gap = self.name_h > 0 and wide + self.gap - w or math.floor((self.body_w - cols * w) / (cols - 1)),
         book_cols = cols, card_cols = cols,
-        card = { w = book.w, h = book.h, cap_h = 0 },
+        card = { w = book.w, h = book.h },
         book = book,
     }, rows
 end
@@ -2264,8 +2235,7 @@ function LibraryShelf:buildShelves(entries, avail)
             if e.kind == "card" then has_card = true else has_book = true end
         end
         r.cell_h = math.max(has_card and m.card.h or 0, has_book and m.book.h or 0)
-        r.cap_h  = has_card and m.card.cap_h or 0
-        r.h      = self.top_min + r.cell_h + self.name_h + self.tag_h + self.board_h + r.cap_h
+        r.h      = self.top_min + r.cell_h + self.name_h + self.tag_h + self.board_h
     end
 
     -- Greedy page breaks
@@ -2299,11 +2269,11 @@ function LibraryShelf:buildShelves(entries, avail)
         for _i, e in ipairs(last.items) do if e.kind ~= "card" then only_cards = false end end
         local pad
         if only_cards then
-            pad = { items = {}, pad_n = m.card_cols, pad_w = m.card.w, cell_h = m.card.h, cap_h = m.card.cap_h }
+            pad = { items = {}, pad_n = m.card_cols, pad_w = m.card.w, cell_h = m.card.h }
         else
-            pad = { items = {}, pad_n = m.book_cols, pad_w = m.book.w, cell_h = m.book.h, cap_h = 0 }
+            pad = { items = {}, pad_n = m.book_cols, pad_w = m.book.w, cell_h = m.book.h }
         end
-        pad.h = self.top_min + pad.cell_h + self.name_h + self.tag_h + self.board_h + pad.cap_h
+        pad.h = self.top_min + pad.cell_h + self.name_h + self.tag_h + self.board_h
         while boards and avail - used >= pad.h and not (max_rows and #page_rows >= max_rows) do
             local copy = {}
             for k, v in pairs(pad) do copy[k] = v end
@@ -2350,7 +2320,7 @@ function LibraryShelf:buildShelves(entries, avail)
             end
         end
         local places = self:placeRow(slots, gap, m.book_cols)
-        local cells, caps = HorizontalGroup:new{}, HorizontalGroup:new{}
+        local cells = HorizontalGroup:new{}
         local tags = {}   -- how far each book of the row is, for the line over the board
         local names = {}  -- and what is written between that line and the cover
         for k, e in ipairs(slots) do
@@ -2416,7 +2386,6 @@ function LibraryShelf:buildShelves(entries, avail)
                         more_size = selecting and U(24) or CoverProgress.sealSize(),
                     },
                 }
-                if r.cap_h > 0 then caps[#caps + 1] = emptySlot(w, r.cap_h) end
             elseif e.kind == "tile" then
                 -- An action: the tile standing on the board, its name under it.
                 local item = e.data
@@ -2452,15 +2421,12 @@ function LibraryShelf:buildShelves(entries, avail)
                         LuminaWidgets.fixed(w, label_h, label),
                     },
                 }
-                if r.cap_h > 0 then caps[#caps + 1] = emptySlot(w, r.cap_h) end
             else
                 cells[#cells + 1] = emptySlot(w, r.cell_h)
-                if r.cap_h > 0 then caps[#caps + 1] = emptySlot(w, r.cap_h) end
             end
             if k < #slots then
                 local space = places[k + 1].x - x - w
                 cells[#cells + 1] = HorizontalSpan:new{ width = space }
-                if r.cap_h > 0 then caps[#caps + 1] = HorizontalSpan:new{ width = space } end
             end
         end
         rows_out[#rows_out + 1] = names_h > 0 and partNames(slots, places, self.body_w, top_gap, names_h) or VerticalSpan:new{ width = top_gap }
@@ -2474,8 +2440,7 @@ function LibraryShelf:buildShelves(entries, avail)
             rows_out[#rows_out + 1] = OverlapGroup:new(tags)
         end
         rows_out[#rows_out + 1] = ShelfBoard:new{ width = self.body_w, height = self.board_h, hidden = not boards }
-        if r.cap_h > 0 then rows_out[#rows_out + 1] = caps end
-        y = y + top_gap + r.cell_h + name_h + tag_h + self.board_h + r.cap_h
+        y = y + top_gap + r.cell_h + name_h + tag_h + self.board_h
     end
     rows_out.align = "left"
     self.top_min = top_min

@@ -9,7 +9,6 @@
 --   Tabs.setEnabled(id, on)   false, "last" when it would leave no tab on
 --   Tabs.move(id, dir)    dir = -1 (up) or 1 (down)
 --   Tabs.first()          id of the first tab that is on
---   Tabs.signature()      a string that changes when the tabs change
 --   Tabs.setFolders(look) how the Files tab shows the folders (library_folders in data/prefs.lua). With the index
 --                         it is called Folders, and it is turned on: true when it was off. Going back turns it
 --                         off again, when that is how it came on
@@ -152,14 +151,6 @@ function M.setHome(page)
     -- (from one page of books to another nothing changes: the reader may have turned the tab off since)
     if page ~= "folders" and before ~= "folders" then return false end
     return filesTab(page ~= "folders")
-end
-
-function M.signature()
-    local parts = {}
-    for _i, t in ipairs(M.list()) do
-        parts[#parts + 1] = t.id .. (t.enabled and "+" or "-")
-    end
-    return table.concat(parts, "|")
 end
 
 return M

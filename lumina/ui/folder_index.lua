@@ -30,6 +30,7 @@ local _                 = require("lumina.i18n")
 local Alphabet          = require("lumina.data.alphabet")
 local Canvas            = require("lumina.ui.canvas")
 local Folders           = require("lumina.data.folders")
+local LuminaPerf        = require("lumina.data.perf")
 local LuminaPrefs       = require("lumina.data.prefs")
 local Pins              = require("lumina.data.pins")
 local GroupProgress     = require("lumina.ui.group_progress")
@@ -63,6 +64,7 @@ function FolderIndex.bands(full)
 end
 
 function FolderIndex.read(books, root, dirs)
+    local start = LuminaPerf.start()
     local files, volume = {}, {}
     for i, b in ipairs(books) do files[i], volume[b.file] = b.file, b.series_index end
     local folders, loose = Folders.split(root == "/" and "" or root, files, function(file) return volume[file] end)
@@ -80,6 +82,7 @@ function FolderIndex.read(books, root, dirs)
     table.sort(loose, function(a, b) return Alphabet.key(a:match("[^/]+$")) < Alphabet.key(b:match("[^/]+$")) end)
     for _i, f in ipairs(folders) do for _j, file in ipairs(f.files) do all[#all + 1] = file end end
     for _i, file in ipairs(loose) do all[#all + 1] = file end
+    LuminaPerf.log("folder index", start, "folders=%d books=%d", #folders, #all)
     return { folders = folders, loose = loose, all = all }
 end
 

@@ -90,7 +90,6 @@ local function tokenize(s, base)
     flushWord()
     return items
 end
-Layout.tokenize = tokenize
 
 -- ---------------------------------------------------------------------------
 -- Measuring and wrapping
@@ -360,13 +359,6 @@ local function prepare(p)
     end
     p.min_size = p.min_size or 10
     p.max_size = math.max(p.min_size, p.max_size or 40)
-end
-
---- Does the quote fit a `p.width` x `height` box at `size` or larger?
-function Layout.fitsAt(p, size, height)
-    prepare(p)
-    local res = layoutAt(p, size)
-    return res.h <= height and not res.overflow
 end
 
 --- Builds the widget.

@@ -437,7 +437,6 @@ function LuminaHome:build()
     -- All of them stand on a grey block of that height (see Panel). What is inside
     -- keeps clear of its edges by `pad`.
     local pad     = Screen:scaleBySize(13)
-    local inner_w = content_w - 2 * pad
 
     -- The line at the top of the cards that have one, level with the marks of the modes.
     local hdr_h      = TextWidget:new{ text = "Ag", face = LuminaWidgets.face(18), bold = true }:getSize().h

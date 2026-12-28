@@ -763,7 +763,4 @@ function EpubWriter.rewrite(path, changes, opts)
     return true, backup
 end
 
--- for tests: edits an OPF text without touching any file
-EpubWriter._edit_opf = edit_opf
-
 return EpubWriter

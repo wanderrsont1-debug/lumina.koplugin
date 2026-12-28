@@ -10,42 +10,6 @@ msgstr ""
 msgid "Lumina"
 msgstr "Lumina"
 
-msgid "January"
-msgstr "Enero"
-
-msgid "February"
-msgstr "Febrero"
-
-msgid "March"
-msgstr "Marzo"
-
-msgid "April"
-msgstr "Abril"
-
-msgid "May"
-msgstr "Mayo"
-
-msgid "June"
-msgstr "Junio"
-
-msgid "July"
-msgstr "Julio"
-
-msgid "August"
-msgstr "Agosto"
-
-msgid "September"
-msgstr "Septiembre"
-
-msgid "October"
-msgstr "Octubre"
-
-msgid "November"
-msgstr "Noviembre"
-
-msgid "December"
-msgstr "Diciembre"
-
 msgid "Red"
 msgstr "Rojo"
 
@@ -322,9 +286,6 @@ msgstr "Leyendo"
 msgid "Metadata"
 msgstr "Metadatos"
 
-msgid "Refresh metadata"
-msgstr "Actualizar metadatos"
-
 msgid "Rename"
 msgstr "Renombrar"
 
@@ -373,9 +334,6 @@ msgstr "Portada"
 msgid "Write to book"
 msgstr "Escribir en el libro"
 
-msgid "Coming soon."
-msgstr "Próximamente."
-
 msgid "Series in your library"
 msgstr "Series de tu biblioteca"
 
@@ -403,9 +361,6 @@ msgstr "No se pudieron guardar los metadatos."
 msgid "The series number must be a number."
 msgstr "El número de serie debe ser un número."
 
-msgid "Write the series first: the number belongs to it."
-msgstr "Escribe primero la serie: el número pertenece a ella."
-
 msgid "Only EPUB books can be written to."
 msgstr "Solo se puede escribir en libros EPUB."
 
@@ -423,9 +378,6 @@ msgstr "El archivo del libro se reescribe, así que Calibre y otras aplicaciones
 
 msgid "What you corrected here is cleared from Lumina, since the book holds it now. Only a backup copy lets you undo this."
 msgstr "Lo que corregiste aquí se borra de Lumina, ya que ahora lo guarda el libro. Solo una copia de respaldo permite deshacerlo."
-
-msgid "The cover is not written."
-msgstr "La portada no se escribe."
 
 msgid "Keep a backup copy"
 msgstr "Guardar una copia de respaldo"
@@ -486,9 +438,6 @@ msgstr "Filtrar"
 
 msgid "Annotations"
 msgstr "Anotaciones"
-
-msgid "Show in book"
-msgstr "Mostrar en el libro"
 
 msgid "The Favorites collection could not be changed."
 msgstr "No se pudo modificar la colección Favoritos."
@@ -565,47 +514,23 @@ msgstr "Este libro está aquí"
 msgid "View Details"
 msgstr "Ver detalles"
 
-msgid "Edit book"
-msgstr "Editar libro"
-
 msgid "Remove from collection"
 msgstr "Quitar de la colección"
 
 msgid "Date"
 msgstr "Fecha"
 
-msgid "Title A–Z"
-msgstr "Título A–Z"
-
-msgid "Title Z–A"
-msgstr "Título Z–A"
-
 msgid "Recent"
 msgstr "Recientes"
 
-msgid "Newest"
-msgstr "Más nuevos"
-
-msgid "1 selected"
-msgstr "1 seleccionado"
-
 msgid "%d selected"
 msgstr "%d seleccionados"
-
-msgid "Filter: "
-msgstr "Filtro: "
-
-msgid "Sort: "
-msgstr "Orden: "
 
 msgid "No books match."
 msgstr "Ningún libro coincide."
 
 msgid "Every book is already in this collection."
 msgstr "Todos los libros ya están en esta colección."
-
-msgid "Add (%d)"
-msgstr "Añadir (%d)"
 
 msgid "Add"
 msgstr "Añadir"
@@ -633,9 +558,6 @@ msgstr "Aún no hay libros."
 
 msgid "Create"
 msgstr "Crear"
-
-msgid "Close"
-msgstr "Cerrar"
 
 msgid "Confirm"
 msgstr "Confirmar"
@@ -814,9 +736,6 @@ msgstr "Pegar aquí (%d)"
 msgid "Clear clipboard"
 msgstr "Vaciar portapapeles"
 
-msgid "% read"
-msgstr "% leído"
-
 msgid "No books match this filter."
 msgstr "Ningún libro coincide con este filtro."
 
@@ -840,9 +759,6 @@ msgstr "%d elementos"
 
 msgid "Empty"
 msgstr "Vacía"
-
-msgid "The book menu is not available."
-msgstr "El menú del libro no está disponible."
 
 msgid "New collection"
 msgstr "Nueva colección"
@@ -943,9 +859,6 @@ msgstr "Carpeta eliminada."
 msgid "The folder could not be deleted."
 msgstr "No se pudo eliminar la carpeta."
 
-msgid "Options"
-msgstr "Opciones"
-
 msgid "Closing"
 msgstr "Cerrando"
 
@@ -993,9 +906,6 @@ msgstr "Una franja al pie de la pantalla, con «Abriendo» o «Cerrando» y el n
 
 msgid "Instant exit from books"
 msgstr "Salida instantánea de los libros"
-
-msgid "Leaving a book shows Lumina at once; the book is really closed later, when you stop touching the device (or when KOReader's file browser is needed). Reopening the same book is instant too. Off: the book is closed first, as KOReader does."
-msgstr "Al salir de un libro se muestra Lumina de inmediato; el libro se cierra de verdad después, cuando dejas de tocar el dispositivo (o cuando hace falta el explorador de archivos de KOReader). Volver a abrir el mismo libro también es instantáneo. Desactivado: el libro se cierra primero, como hace KOReader."
 
 msgid "Rounded corners"
 msgstr "Esquinas redondeadas"
@@ -1435,9 +1345,6 @@ msgstr "%d+ imágenes"
 msgid "%d × %d · %d KB"
 msgstr "%d × %d · %d KB"
 
-msgid "More details"
-msgstr "Más detalles"
-
 msgid "Publisher"
 msgstr "Editorial"
 
@@ -1615,9 +1522,6 @@ msgstr "Libro actual"
 msgid "What Home shows above the shelves: turn on one or more views and put them in the order you like. The first one opens by default."
 msgstr "Lo que muestra el Inicio sobre los estantes: activá una o más vistas y ponelas en el orden que quieras. La primera es la que se abre por defecto."
 
-msgid "Recent books: the latest covers. Current book: only the last one, with shortcuts. Clock: the time, with a line from a book that mentions it."
-msgstr "Libros recientes: las últimas portadas. Libro actual: solo el último, con accesos directos. Reloj: la hora, con una frase de un libro que la menciona."
-
 msgid "page %d of %d"
 msgstr "página %d de %d"
 
@@ -1699,9 +1603,6 @@ msgstr "Acción actualizada."
 msgid "Delete this action?"
 msgstr "¿Eliminar esta acción?"
 
-msgid "It is taken out of Actions. What it runs is not changed."
-msgstr "Se saca de Acciones. Lo que ejecuta no se modifica."
-
 msgid "Change icon"
 msgstr "Cambiar ícono"
 
@@ -1741,9 +1642,6 @@ msgstr "Desactivar"
 msgid "Uncollected disabled."
 msgstr "No recopilado desactivado."
 
-msgid "The selected books are already in every collection."
-msgstr "Los libros seleccionados ya están en todas las colecciones."
-
 msgid "%s added to the collections."
 msgstr "Se añadió %s a las colecciones."
 
@@ -1761,15 +1659,6 @@ msgstr "Volverás a KOReader."
 
 msgid "Leave"
 msgstr "Salir"
-
-msgid "Clock card"
-msgstr "Tarjeta del reloj"
-
-msgid "Title and author"
-msgstr "Título y autor"
-
-msgid "The book and the author of the quote, under it."
-msgstr "El libro y el autor de la frase, debajo de ella."
 
 msgid "%d of %d already added"
 msgstr "%d de %d ya añadidos"
@@ -1789,9 +1678,6 @@ msgstr "Últimos 7 días"
 msgid "Last read"
 msgstr "Última lectura"
 
-msgid "About %s"
-msgstr "Unos %s"
-
 msgid "< 1 min"
 msgstr "< 1 min"
 
@@ -1803,9 +1689,6 @@ msgstr "%d h"
 
 msgid "%d h %d min"
 msgstr "%d h %d min"
-
-msgid "Your actions"
-msgstr "Tus acciones"
 
 msgid "The actions you made: a name, an icon and what they run. Make new ones, change or delete them."
 msgstr "Las acciones que creaste: un nombre, un ícono y lo que ejecutan. Creá nuevas, cambialas o eliminalas."
@@ -1860,12 +1743,6 @@ msgstr "Centro de acciones"
 
 msgid "On"
 msgstr "Activado"
-
-msgid "No actions here yet. Choose them in Settings > Actions Manager > Action center."
-msgstr "Todavía no hay acciones acá. Elegilas en Ajustes > Gestor de acciones > Centro de acciones."
-
-msgid "Open KOReader's menu to see it. Actions that switch something on or off show whether it is on."
-msgstr "Abrí el menú de KOReader para verlo. Las acciones que activan o desactivan algo muestran si está activado."
 
 msgid "Hide"
 msgstr "Ocultar"
@@ -1984,9 +1861,6 @@ msgstr "Configura tus estantes"
 msgid "Wi-Fi"
 msgstr "Wi-Fi"
 
-msgid "Bluetooth"
-msgstr "Bluetooth"
-
 msgid "Hide KOReader menu"
 msgstr "Ocultar el menú de KOReader"
 
@@ -2008,12 +1882,6 @@ msgstr "%d días"
 msgid "vs the previous 7 days"
 msgstr "frente a los 7 días anteriores"
 
-msgid "vs the previous 30 days"
-msgstr "frente a los 30 días anteriores"
-
-msgid "vs the previous 12 months"
-msgstr "frente a los 12 meses anteriores"
-
 msgid "Nothing to show yet."
 msgstr "Todavía no hay nada para mostrar."
 
@@ -2026,26 +1894,14 @@ msgstr "Tiempo de lectura"
 msgid "%s / day"
 msgstr "%s / día"
 
-msgid "Less"
-msgstr "Menos"
-
 msgid "More"
 msgstr "Más"
-
-msgid "Consistency"
-msgstr "Constancia"
 
 msgid "Current streak"
 msgstr "Racha actual"
 
 msgid "Longest streak"
 msgstr "Racha más larga"
-
-msgid "Most at %s"
-msgstr "Más a las %s"
-
-msgid "When you read"
-msgstr "Cuándo lees"
 
 msgid "Most read"
 msgstr "Más leídos"
@@ -2076,24 +1932,6 @@ msgstr "%d página"
 
 msgid "%d pages"
 msgstr "%d páginas"
-
-msgid "Morning reader"
-msgstr "Lector matutino"
-
-msgid "Lumina: Statistics"
-msgstr "Lumina: Estadísticas"
-
-msgid "Lumina: Home"
-msgstr "Lumina: Inicio"
-
-msgid "Lumina: Library"
-msgstr "Lumina: Biblioteca"
-
-msgid "Lumina: Book Details"
-msgstr "Lumina: Detalles del libro"
-
-msgid "Lumina: Settings"
-msgstr "Lumina: Ajustes"
 
 msgid "Goals"
 msgstr "Metas"
@@ -2145,9 +1983,6 @@ msgstr "Leídos en %d"
 
 msgid "No books finished in %d yet."
 msgstr "Todavía no leíste ningún libro en %d."
-
-msgid "%s today"
-msgstr "%s hoy"
 
 msgid "A calm home screen for KOReader: your recent books, your library, reading statistics and annotations."
 msgstr "Una pantalla de inicio tranquila para KOReader: tus libros recientes, tu biblioteca, estadísticas de lectura y anotaciones."
@@ -3091,9 +2926,6 @@ msgstr "Meta de hoy"
 
 msgid "Still to go"
 msgstr "Quedan"
-
-msgid "before: %s"
-msgstr "antes: %s"
 
 msgid "%d day read"
 msgstr "%d día leído"

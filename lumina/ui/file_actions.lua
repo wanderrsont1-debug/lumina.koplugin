@@ -218,7 +218,7 @@ end
 -- the book (the format of Page Scrubber's export). The name is asked for with
 -- the same prompt as Rename, with a free one already in it.
 function FileActions.exportNotes(file, title, on_done)
-    local text, count = require("lumina.data.annotations").toMarkdown(file, title)
+    local text = require("lumina.data.annotations").toMarkdown(file, title)
     if not text then
         Toast.show(_("This book has no annotations to export."))
         return

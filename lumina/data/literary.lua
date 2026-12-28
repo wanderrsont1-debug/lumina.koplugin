@@ -14,7 +14,6 @@
 -- styling: \1 ... \2 italic, \3 ... \4 the time phrase.
 --
 --   Literary.pick(now) -> quote, title, author
---   Literary.hasQuotes()               -> false when the data is missing
 
 local LuminaMeta = require("lumina.meta")
 
@@ -31,12 +30,6 @@ local function loadHour(hh)
     if not ok or type(data) ~= "table" then data = {} end
     cache_hour, cache_data = hh, data
     return data
-end
-
-function Literary.hasQuotes()
-    local f = io.open(string.format("%s/%s/12.lua", base_dir, LANG), "r")
-    if f then f:close(); return true end
-    return false
 end
 
 -- The quote for "HH:MM": { text, title, author }, or nil.

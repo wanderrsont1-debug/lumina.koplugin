@@ -432,12 +432,6 @@ function LuminaPrefs.shelfSignature()
     }, "|")
 end
 
--- Books per page on cover lists, kept inside the allowed range.
-function LuminaPrefs.coverRows()
-    local n = tonumber(LuminaPrefs.get("cover_rows")) or DEFAULTS.cover_rows
-    return math.max(LuminaPrefs.COVER_ROWS_MIN, math.min(LuminaPrefs.COVER_ROWS_MAX, math.floor(n)))
-end
-
 -- Covers on a page of Home's shelves (grid view), as columns x rows. Upright and
 -- sideways have their own list and their own choice: a page is far lower sideways.
 -- Only the ones that look right are offered: with more columns the covers and the

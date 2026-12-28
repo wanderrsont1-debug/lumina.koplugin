@@ -96,11 +96,6 @@ local function valueKindOf(def)
     return nil
 end
 
--- "choice", "number" or nil (a simple action, or one that is not offered).
-function LuminaActions.valueKind(id)
-    return valueKindOf((actionTable() or {})[id])
-end
-
 -- { { value, label }, ... } of a "choice" action.
 function LuminaActions.choices(id)
     return choicesOf((actionTable() or {})[id])

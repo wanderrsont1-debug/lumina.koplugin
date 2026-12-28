@@ -31,7 +31,6 @@
 -- can do) and mybooks_files.lua (the Files tab: folders, copy / move / delete).
 
 local Blitbuffer      = require("ffi/blitbuffer")
-local ButtonDialog    = require("ui/widget/buttondialog")
 local CenterContainer = require("ui/widget/container/centercontainer")
 local Device          = require("device")
 local FrameContainer  = require("ui/widget/container/framecontainer")
@@ -39,7 +38,6 @@ local Geom            = require("ui/geometry")
 local HorizontalGroup = require("ui/widget/horizontalgroup")
 local HorizontalSpan  = require("ui/widget/horizontalspan")
 local InputContainer  = require("ui/widget/container/inputcontainer")
-local InputDialog     = require("ui/widget/inputdialog")
 local LeftContainer   = require("ui/widget/container/leftcontainer")
 local LineWidget      = require("ui/widget/linewidget")
 local OverlapGroup    = require("ui/widget/overlapgroup")
@@ -141,8 +139,6 @@ local function visibleTabs()
     end
     return out
 end
-
-local fileChooser  -- defined with the book menu, used by the Files tab too
 
 local LuminaMyBooks = InputContainer:extend{
     -- Not modal: KOReader menus and dialogs (also non-modal) must be able to
@@ -1909,11 +1905,6 @@ function LuminaMyBooks:onListHold(pos)
     end
 end
 
--- The details page of a book (a tap on the details icon of a card; a hold opens the book menu now).
-function LuminaMyBooks:openBookDetails(file)
-    require("lumina.ui.book_details").show(file, self, function() self:scheduleReload() end)
-end
-
 -- Selection mode and the clipboard --------------------------------------
 -- Selection mode exists on the Files tab (copy / move / delete) and inside an
 -- open collection (remove from the collection). The clipboard itself is only
@@ -2926,22 +2917,13 @@ function LuminaMyBooks:showViewDialog()
     ViewSheet.show(o)
 end
 
--- `need`: the file browser is really needed (the book menu): with a book
--- parked it is made now. Hooking its refresh does not need it.
-fileChooser = function(need)
-    local fm
-    if need then
-        fm = require("lumina.ui.park").fm()
-    else
-        local FileManager = package.loaded["apps/filemanager/filemanager"]
-        fm = FileManager and FileManager.instance
-    end
+-- The list of KOReader's file browser, when there is one.
+local function fileChooser()
+    local FileManager = package.loaded["apps/filemanager/filemanager"]
+    local fm = FileManager and FileManager.instance
     return fm and fm.file_chooser
 end
 
--- KOReader's book menu for `file`: the dialog the file browser shows on a
--- long-press (book status, delete, book information, and so on). It opens on
--- top of this screen; changes it makes are picked up by hookFileManager.
 -- Lumina's book menu (Read now, View Details, KOReader Details), pointing
 -- at `anchor` (a Geom on screen). Changes made from it reload the list.
 -- `near` is the x of the finger: the row of a list is wider than the menu.
@@ -2984,21 +2966,8 @@ function LuminaMyBooks:rowRect(pos)
     return Geom:new{ x = L.list_x, y = L.y_list + i * slot_h, w = L.list_w, h = row_h }
 end
 
-function LuminaMyBooks:showBookMenu(file)
-    local fc = fileChooser(true)
-    local show = fc and (fc.showFileDialog or fc.onFileHold)
-    local ok = false
-    if show then
-        local item = { path = file, file = file, is_file = true, text = file:match("[^/]+$") }
-        ok = pcall(show, fc, item)
-    end
-    if not ok then
-        Toast.error(_("The book menu is not available."))
-    end
-end
-
--- The file browser refreshes its file list after every change made from the
--- book menu (status, delete, reset, ...). While this screen is open, that
+-- The file browser refreshes its file list after every change made from its
+-- own book menu (status, delete, reset, ...). While this screen is open, that
 -- refresh also reloads My Books. Undone in onCloseWidget.
 function LuminaMyBooks:hookFileManager()
     local fc = fileChooser()

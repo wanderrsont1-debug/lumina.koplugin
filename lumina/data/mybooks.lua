@@ -26,12 +26,6 @@ local NO_COLLECTION_KEY = "::no-collection::"
 -- Filter ids in menu order. "onhold" is KOReader's On hold status (abandoned).
 LuminaMyBooksData.FILTERS = { "all", "reading", "unread", "finished", "onhold" }
 
--- Sort ids in menu order. "added" is the file's modification time, the same
--- order the library scan uses.
--- "opened" is the last time the book was opened, from KOReader's history;
--- never opened books come last, newest added first.
-LuminaMyBooksData.SORTS = { "opened_desc", "added_desc", "added_asc", "title_asc", "title_desc" }
-
 -- { [file] = time } of every book in KOReader's history.
 function LuminaMyBooksData.openedTimes()
     local times = {}

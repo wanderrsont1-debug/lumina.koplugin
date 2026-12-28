@@ -17,7 +17,6 @@
 --                                       (for when it does not exist yet)
 --   KoreaderMenu.submenus(item)         the submenus inside a tab or a submenu:
 --                                       { { id, title, item }, ... }
---   KoreaderMenu.hasSubmenus(item)      whether it has any
 --   KoreaderMenu.leaves(item)           the settings inside a tab or a submenu that can be
 --                                       run on their own (a switch, a choice, an action):
 --                                       { { id, text, title, row }, ... }. Only the ones that
@@ -222,10 +221,6 @@ function KoreaderMenu.submenus(item)
     end
     cache[item] = out
     return out
-end
-
-function KoreaderMenu.hasSubmenus(item)
-    return #KoreaderMenu.submenus(item) > 0
 end
 
 -- ── Settings (rows that do something when tapped) ─────────────────────────

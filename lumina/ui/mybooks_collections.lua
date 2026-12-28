@@ -121,28 +121,6 @@ local function saveCollections(RC, names)
     pcall(function() RC:write(names) end)
 end
 
--- The default collection is the one KOReader suggests when adding books.
-function Methods:toggleDefaultCollection(name)
-    local RC = readCollection()
-    if not RC then return end
-    local settings = RC.coll_settings[name]
-    if not settings then return end
-    local updated = { [name] = true }
-    if RC.coll_default == name then
-        RC.coll_default = nil
-        settings.default = nil
-    else
-        local old = RC.coll_default
-        if old and RC.coll_settings[old] then
-            RC.coll_settings[old].default = nil
-            updated[old] = true
-        end
-        RC.coll_default = name
-        settings.default = true
-    end
-    saveCollections(RC, updated)
-end
-
 function Methods:renameCollection(group)
     local RC = readCollection()
     if not RC then return end

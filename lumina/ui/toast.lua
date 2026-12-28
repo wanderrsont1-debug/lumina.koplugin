@@ -14,7 +14,6 @@
 --   Toast.show("1 book ready to copy.")
 --   Toast.show("Left out: 2 already there", { timeout = 4 })
 --   Toast.error("The folder could not be renamed.")
---   Toast.clear()
 --
 -- For something that blocks while it runs (copying, deleting) the message
 -- stays until it is dismissed, and is painted before the work starts:
@@ -265,11 +264,6 @@ end
 
 function Toast.dismiss(entry)
     if entry then remove(entry) end
-end
-
--- Takes every message away at once.
-function Toast.clear()
-    while #entries > 0 do remove(entries[#entries]) end
 end
 
 return Toast

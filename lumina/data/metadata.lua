@@ -40,7 +40,6 @@
 --                                        Calibre does) and clears them from the sidecar:
 --                                        -> true, backup_path (nil with no backup)   |   false, "why"
 --                                        opts.backup = false: no copy of the old book is kept
---   Metadata.backupPath(file)            where that copy is kept
 --   Metadata.invalidate(file)            KOReader's cover browser forgets what it read
 --   Metadata.announce(file)              everything on screen shows the new data
 -- The writers return true when they saved.
@@ -529,11 +528,6 @@ end
 -- epub_writer keeps beside the book). If the sidecar cannot be brought up to
 -- date, the corrections stay: they say the same as the book.
 -- Returns true, backup_path   or   false, "why".
-function Metadata.backupPath(file)
-    local ok, EpubWriter = pcall(require, "lumina.data.epub_writer")
-    return ok and EpubWriter.backupPath(file) or nil
-end
-
 function Metadata.writeToBook(file, opts)
     if not Metadata.isEpub(file) then return false, _("Only EPUB books can be written.") end
     local changes = Metadata.bookChanges(file)

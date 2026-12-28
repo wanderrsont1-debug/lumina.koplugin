@@ -48,23 +48,6 @@ local function trim(s)
     return (s:match("^%s*(.-)%s*$"))
 end
 
--- Text with its first characters cut until it fits `max_w`, so the end of
--- what is typed (where the caret is) always shows.
-local function tail(text, face, max_w)
-    local function width(s)
-        local t = TextWidget:new{ text = s, face = face }
-        local w = t:getSize().w
-        t:free()
-        return w
-    end
-    local guard = 0
-    while text ~= "" and width(text) > max_w and guard < 200 do
-        text = (text:gsub("^[%z\1-\127\194-\244][\128-\191]*", "", 1))
-        guard = guard + 1
-    end
-    return text
-end
-
 -- A rounded pill of exactly h tall around a label. Returns it and its width.
 local function pill(text, h, bg, fg, bold)
     local t = TextWidget:new{ text = text, face = LuminaWidgets.face(16), bold = bold, fgcolor = fg, bgcolor = bg }

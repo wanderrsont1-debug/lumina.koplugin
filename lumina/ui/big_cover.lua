@@ -8,7 +8,6 @@
 --
 -- A book without a picture gets the cover Lumina draws.
 
-local Blitbuffer     = require("ffi/blitbuffer")
 local FrameContainer = require("ui/widget/container/framecontainer")
 local ImageWidget    = require("ui/widget/imagewidget")
 local lfs            = require("libs/libkoreader-lfs")

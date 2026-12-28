@@ -6,7 +6,6 @@
 -- network list. Tap outside the box to close it.
 
 local Blitbuffer      = require("ffi/blitbuffer")
-local CenterContainer = require("ui/widget/container/centercontainer")
 local Device          = require("device")
 local FrameContainer  = require("ui/widget/container/framecontainer")
 local Geom            = require("ui/geometry")
@@ -20,7 +19,6 @@ local TextBoxWidget   = require("ui/widget/textboxwidget")
 local TextWidget      = require("ui/widget/textwidget")
 local UIManager       = require("ui/uimanager")
 local VerticalGroup   = require("ui/widget/verticalgroup")
-local VerticalSpan    = require("ui/widget/verticalspan")
 local LuminaPopup     = require("lumina.ui.popup")
 local LuminaWidgets   = require("lumina.ui.widgets")
 local _               = require("lumina.i18n")

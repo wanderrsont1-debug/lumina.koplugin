@@ -116,6 +116,8 @@ linhas: procure neles pela função, sem ler de ponta a ponta.
 - `pcall` em volta do que vem de fora: rede, arquivo de livro, partes internas do KOReader.
 - Quem cria um `TextWidget` ou `TextBoxWidget` só para medir chama `free()` depois.
 - `bb:viewport` não serve para recortar: um retângulo arredondado que passa da borda dele risca a tela de um lado ao outro.
+- Antes de tirar uma função, procure o nome dela sozinho, sem o do módulo: ela pode ser chamada por `package.loaded["…"]` ou por um nome montado
+  na hora (`LuminaWidgets[a and "x" or "y"]`). `tests/modules_test.lua` recusa uma chamada a algo que não existe em outro arquivo.
 - Uma lista de tamanhos de letra precisa ter sempre ao menos um: um `for` que vai de um número menor
   para 9, descendo, não roda nenhuma vez. Foi um defeito da 1.1.0.
 
@@ -241,6 +243,9 @@ for t in tests/*.lua; do luajit "$t" || echo "FALHOU: $t"; done
 
 Cada teste troca o KOReader por peças falsas, pequenas, no próprio arquivo. Um defeito corrigido ganha
 um teste que falha sem a correção.
+
+`tests/locales_test.lua` recusa um texto da tela sem tradução e uma tradução que nada mais mostra. Tirou um texto do código, tire-o dos
+dois `.po`.
 
 Eles não veem a tela. Para uma mudança visual, abra o plugin no KOReader de computador e confira em
 pé, deitado, numa tela pequena, à noite e nos três idiomas. Cinzas e piscadas só dá para julgar no
