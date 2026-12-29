@@ -92,6 +92,7 @@ seen = { [Prefs.barsSignature()] = true }
 for _i, c in ipairs({
     { "nav_show", false }, { "nav_look", "icons" }, { "nav_look", "names" }, { "nav_look", "pill" }, { "clock_place", "center" }, { "bar_icons", "button" },
     { "bar_show_clock", false }, { "bar_show_brightness", false }, { "bar_show_wifi", false }, { "bar_show_battery", false }, { "bar_show_search", false },
+    { "bar_show_today", true }, { "bar_show_library", true }, { "bar_show_memory", true }, { "bar_show_storage", true }, { "bar_show_action", true }, { "bar_show_night", true },
 }) do
     saved(nil)
     Prefs.set(c[1], c[2])
@@ -113,7 +114,7 @@ for _i, c in ipairs({
     { "cover_favorite", false }, { "cover_name_show", true }, { "group_picture", "box" }, { "group_picture", "band" },
     { "group_picture", "frame" }, { "group_picture", "spines" }, { "group_picture", "sheets" }, { "group_picture", "four" }, { "group_picture", "plain" },
     { "list_look", "dense" }, { "list_look", "roomy" }, { "group_show", false }, { "series_case", true },
-    { "home_folders", "volumes" }, { "home_folders", "picks" }, { "home_folders", "queue" }, { "state_look", "signs" }, { "state_look", "words" },
+    { "home_folders", "volumes" }, { "home_folders", "picks" }, { "home_folders", "queue" }, { "state_look", "signs" }, { "state_look", "words" }, { "state_look", "on_cover" },
 }) do
     saved(nil)
     Prefs.set(c[1], c[2])
@@ -219,11 +220,11 @@ for setting, block in source:match("local LOOKS = (%b{})"):gmatch("([%w_]+) = (%
         ::continue::
     end
     local count = { top_look = 2, clock_look = 2, clock_place = 2, bar_icons = 2, nav_look = 4, group_picture = 8, cover_look = 2, progress_look = 2,
-        home_folders = 4, library_folders = 2, cover_name = 4, outline_look = 2, home_top_layout = 6 }
+        home_folders = 4, library_folders = 2, cover_name = 4, outline_look = 2, home_top_layout = 6, state_look = 4 }
     assert(n == (count[setting] or 3), setting .. " has all its choices")
 end
 
--- Settings: the main screen fits on one page (10 rows), and every row opens a page that is there, once.
+-- Settings: the main screen fits on one page (11 rows), and every row opens a page that is there, once.
 local root = assert(source:match('if page_id == "root" then(.-)\n    end\n'), "the main screen")
 local rows = 0
 for line in root:gmatch("\n            place(%b())") do
@@ -231,7 +232,7 @@ for line in root:gmatch("\n            place(%b())") do
     rows = rows + 1
     assert(source:find('page_id == "' .. tostring(target) .. '"', 1, true), "no page for " .. line)
 end
-assert(rows == 10, "10 rows, and not " .. rows)
+assert(rows == 11, "11 rows, and not " .. rows)
 for target in source:gmatch('target = "([%w_]+)"') do
     assert(source:find('page_id == "' .. target .. '"', 1, true) or source:find("\n    " .. target .. " = {", 1, true), "no page for " .. target)
 end

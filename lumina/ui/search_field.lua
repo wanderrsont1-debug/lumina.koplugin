@@ -1,6 +1,6 @@
 -- lumina/ui/search_field.lua — Lumina
 -- The search of a full-screen picker (icon_picker.lua, list_picker.lua): an outlined field with a magnifier, and
--- Lumina's keyboard, which comes up when the field is tapped. What is typed is searched at once, letter by letter.
+-- Lumina's keyboard, which comes up when the field is tapped. A letter shows at once, by itself; what it finds, when the typing pauses.
 --
 --   local search = SearchField.new{
 --       screen      = self,               -- the InputContainer it is on
@@ -77,13 +77,6 @@ function SearchField.new(o)
         on_hide = function() self:setOpen(false) end,
         is_empty = function() return self.query == nil end,
         on_move = function(delta) self.pos = Keyboard.moveCaret(self:text(), self:caret(), delta) end,
-        -- (a key that lets go is drawn again)
-        on_redraw = function(rects)
-            if not (self.open and self.kb_y) or self.freed then return end
-            self.build()
-            if not rects or #rects == 0 then rects = { self:keyboardRegion() } end
-            for _i, r in ipairs(rects) do self:refresh("ui", r) end
-        end,
         on_late = function(...) if not self.freed then self:typed(...) end end,
     }
     return self
@@ -122,35 +115,63 @@ function SearchField:delete()
     self:set(text:sub(1, from - 1) .. text:sub(pos + 1), from - 1)
 end
 
+-- Looks for what was typed, if that was still waiting for a pause (see typed). True when it was.
+function SearchField:settle()
+    if not self.waiting then return false end
+    UIManager:unschedule(self.waiting)
+    self.waiting = nil
+    self.on_change()
+    return true
+end
+
+function SearchField:stopWaiting()
+    if self.waiting then UIManager:unschedule(self.waiting) end
+    self.waiting = nil
+end
+
 function SearchField:reset()
+    self:stopWaiting()
     self.query, self.pos, self.open = nil, nil, false
 end
 
 function SearchField:setOpen(open)
+    self:settle()
     self.open, self.pos = open, nil
     self.kb:reset(false)
     self.build()
     UIManager:setDirty(self.screen, "ui")
 end
 
--- After a key: what is found, the field and what follows it are drawn again; else only the keys that changed.
-function SearchField:typed(text_changed, kb_changed, rects)
+-- After a key: the letter is drawn at once, only inside the field; what is found is looked for and drawn a moment after the
+-- last letter. And the keyboard, when the keys look different.
+function SearchField:typed(text_changed, kb_changed)
     if not self.open or not (text_changed or kb_changed) then return end
-    if text_changed then self.on_change() end
-    self.build()
-    if text_changed then
+    if kb_changed then
+        self.build()
+        self:refresh("ui", self:keyboardRegion())
+    end
+    if not text_changed then return end
+    local r, edge = self.rect, U(4)
+    self.slot[1] = self:draw(r.w, r.h)
+    Keyboard.drawField(self.screen, self.slot, r, Geom:new{ x = r.x + U(18), y = r.y + edge, w = r.w - 2 * U(18), h = r.h - 2 * edge })
+    self:stopWaiting()
+    self.waiting = function()
+        if self.freed or not self:settle() then return end
+        self.build()
         local top = math.max(0, self.results_top and self.results_top() or self.rect.y - U(2))
         self:refresh("ui", Geom:new{ x = 0, y = top, w = Screen:getWidth(), h = self.results_end() - top })
     end
-    if kb_changed then
-        self:refresh("ui", self:keyboardRegion())
-    else
-        for _i, r in ipairs(rects or {}) do self:refresh("ui", r) end
-    end
+    UIManager:scheduleIn(Keyboard.PAUSE, self.waiting)
 end
 
 -- ── Drawing ──
 function SearchField:box(x, y, w, h)
+    self.rect = Geom:new{ x = x, y = y, w = w, h = h }
+    self.slot = LuminaWidgets.fixed(w, h, self:draw(w, h))
+    return self.slot
+end
+
+function SearchField:draw(w, h)
     local pad, line, icon = U(18), U(2), U(20)
     local inner_w, inner_h = w - 2 * pad - 2 * line, h - 2 * line
     local face = LuminaWidgets.face(17)
@@ -186,7 +207,7 @@ function SearchField:box(x, y, w, h)
         row[#row + 1] = HorizontalSpan:new{ width = math.max(0, inner_w - used - icon) }
         row[#row + 1] = LuminaWidgets.icon("close", icon)
     end
-    self.rect = Geom:new{ x = x, y = y, w = w, h = h }
+    local x, y = self.rect.x, self.rect.y
     self.clear_rect = self.query and Geom:new{ x = x + w - pad - icon - U(14), y = y, w = pad + icon + U(14), h = h } or nil
     return FrameContainer:new{
         bordersize = line, color = C_OUTLINE, radius = math.floor(h / 2), background = Blitbuffer.COLOR_WHITE,
@@ -212,12 +233,13 @@ function SearchField:onKeys(pos) return self.open and self.kb_y ~= nil and pos.y
 
 function SearchField:tap(pos)
     if self:onKeys(pos) then
-        local handled, text_changed, kb_changed, rects = self.kb:tap(pos, self.kb_y)
-        if handled then self:typed(text_changed, kb_changed, rects) end
+        local handled, text_changed, kb_changed = self.kb:tap(pos, self.kb_y)
+        if handled then self:typed(text_changed, kb_changed) end
         return true
     end
     if inside(self.clear_rect, pos) then
         self:set("", nil)
+        self:stopWaiting()
         self.on_change()
         self.build()
         UIManager:setDirty(self.screen, "ui")
@@ -234,8 +256,8 @@ end
 function SearchField:swipe(ges)
     if self.kb:recentDrag() then return true end
     if not self:onKeys(ges.pos) then return false end
-    local handled, text_changed, kb_changed, rects = self.kb:swipe(ges, self.kb_y)
-    if handled then self:typed(text_changed, kb_changed, rects) end
+    local handled, text_changed, kb_changed = self.kb:swipe(ges, self.kb_y)
+    if handled then self:typed(text_changed, kb_changed) end
     return handled
 end
 
@@ -248,8 +270,8 @@ function SearchField:listen()
     end
     function screen.onSearch_hold(_screen, _args, ges)
         if not self:onKeys(ges.pos) then return false end
-        local _handled, text_changed, kb_changed, rects = self.kb:hold(ges.pos, self.kb_y)
-        self:typed(text_changed, kb_changed, rects)
+        local _handled, text_changed, kb_changed = self.kb:hold(ges.pos, self.kb_y)
+        self:typed(text_changed, kb_changed)
         return true
     end
     function screen.onSearch_pan(_screen, _args, ges)
@@ -278,6 +300,7 @@ end
 
 function SearchField:free()
     self.freed = true
+    self:stopWaiting()
     self.kb:free()
 end
 

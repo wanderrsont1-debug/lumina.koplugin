@@ -169,6 +169,9 @@ function LuminaBookDetails:openStatus()
             action = function() self:setStatus(id) end,
         }
     end
+    if self.rv.status ~= "unread" then
+        items[#items + 1] = { text = _("Reset the progress"), icon = "undo", action = function() self:runOption("reset") end }
+    end
     require("lumina.ui.more_menu").show{ anchor = self.status_rect, items = items, only = true }
 end
 
@@ -269,7 +272,7 @@ function LuminaBookDetails:runOption(id)
         self.changed, self.meta_changed = true, true      -- (Home and the Library show it)
         self.rv = Review.get(self.file)
         self:forgetFacts()
-        self:loadMeta()
+        if self.meta then self:loadMeta() end
         self:refresh()
     end
     if id == "reset" then FileActions.resetDocument(self.file, done) else FileActions.refreshMetadata(self.file, done) end

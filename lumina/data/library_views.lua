@@ -13,7 +13,6 @@
 --                                   counted: it is only for one of them, which keeps it)
 --   LibraryViews.putInAll(tab, tabs)   makes it so. Returns what they had, for putBack
 --   LibraryViews.putBack(before)
---   LibraryViews.anyRows(tabs)      is there one with the list whose number of rows is chosen in Settings?
 --
 -- Up to 1.1.3 there was one view and one format for all the tabs: a tab with nothing of its own follows them.
 
@@ -85,11 +84,6 @@ end
 function LibraryViews.putBack(before)
     save(before.views)
     LuminaPrefs.set("list_looks", before.looks)
-end
-
-function LibraryViews.anyRows(tabs)
-    for _i, id in ipairs(tabs) do if LibraryViews.look(id) == "rows" then return true end end
-    return false
 end
 
 return LibraryViews

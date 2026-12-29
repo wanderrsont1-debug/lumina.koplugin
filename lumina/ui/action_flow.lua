@@ -11,9 +11,9 @@
 --   Flow.changeIcon(c, on_change)
 --   Flow.changeTarget(c, on_change)     what it runs
 --   Flow.confirmDelete(c, on_change)
---   Flow.menu{ screen, anchor, action = c, on_change }
+--   Flow.menu{ screen, anchor, action = c, on_change, surface }
 --                                        the small menu of holding a tile (on the
---                                        Actions chip of Home)
+--                                        Actions chip of Home; surface = "top": on the card at its top)
 --
 -- `c` is an action as CustomActions.list() gives it.
 
@@ -703,10 +703,13 @@ end
 -- stays in Settings > Actions) and Delete.
 function Flow.menu(o)
     local c, on_change = o.action, o.on_change
+    local surface = o.surface or "actions"
     local idx, count = nil, 0
-    for i, a in ipairs(CustomActions.forChip("actions")) do
-        count = i
-        if a.id == c.id then idx = i end
+    for _i, e in ipairs(CustomActions.surfaceList(surface)) do
+        if e.enabled then
+            count = count + 1
+            if e.action.id == c.id then idx = count end
+        end
     end
     local items = {
         { text = _("Rename"), icon = "pencil", action = function() Flow.rename(c, on_change) end },
@@ -716,14 +719,14 @@ function Flow.menu(o)
     }
     if idx and idx > 1 then
         items[#items + 1] = { text = _("Move earlier"), icon = "chevron-left",
-            action = function() CustomActions.moveIn("actions", c.id, -1, true); call(on_change) end }
+            action = function() CustomActions.moveIn(surface, c.id, -1, true); call(on_change) end }
     end
     if idx and idx < count then
         items[#items + 1] = { text = _("Move later"), icon = "chevron-right",
-            action = function() CustomActions.moveIn("actions", c.id, 1, true); call(on_change) end }
+            action = function() CustomActions.moveIn(surface, c.id, 1, true); call(on_change) end }
     end
-    items[#items + 1] = { text = _("Hide from Home"), icon = { "square-minus", "minus" },
-        action = function() CustomActions.setShown("actions", c.id, false); call(on_change) end }
+    items[#items + 1] = { text = surface == "top" and _("Take off this card") or _("Hide from Home"), icon = { "square-minus", "minus" },
+        action = function() CustomActions.setShown(surface, c.id, false); call(on_change) end }
     items[#items + 1] = { text = _("Delete"), icon = "trash-2", danger = true,
         action = function() Flow.confirmDelete(c, on_change) end }
     require("lumina.ui.book_menu").show{

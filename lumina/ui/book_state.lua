@@ -1,11 +1,18 @@
 -- lumina/ui/book_state.lua — Lumina
--- How a book is (read, on hold, up next, how far it is) in the lists of Home and of the Library, when it is not the
--- usual tag or bar, which each list draws by itself (Settings > Lists and groups > State of the book):
+-- How a book is (read, on hold, up next, how far it is) in the lists of Home and of the Library (Settings > List view > Progress
+-- in the lists):
 --
---   signs   only icons: a ring that closes as the book is read, a check, a pause, an arrow
---   words   only text: the percentage, "Read", "On hold", "Up next"
+--   tags      the usual tag or bar, which each list draws by itself
+--   signs     only icons: a ring that closes as the book is read, a check, a pause, an arrow
+--   words     only text: the percentage, "Read", "On hold", "Up next"
+--   on_cover  on the cover, just as in grid view (see cover_progress.lua), and nothing of it beside the text. A cover of the
+--             dense list is too small for that, and with the progress off in grid view there is nothing to draw: the usual, then
 --
---   BookState.usual()              whether it is the usual tag or bar
+--   BookState.look(format)         the one a list of that format ("rows", "dense" or "roomy") has
+--   BookState.usual(format)        whether it is the usual tag or bar
+--   BookState.cover(file, w, h, format, o)
+--                                  the cover of a row, with what is told on it. o: state (see CoverProgress.state), pages,
+--                                  favorite
 --   BookState.widget(state, w, big)
 --                                  the widget of a state (see CoverProgress.state), or nil when it is nil. w: the most
 --                                  its words can take; big: it is alone at the end of its row, not under other lines
@@ -14,14 +21,17 @@
 local Blitbuffer    = require("ffi/blitbuffer")
 local Device        = require("device")
 local Geom          = require("ui/geometry")
+local OverlapGroup  = require("ui/widget/overlapgroup")
 local TextWidget    = require("ui/widget/textwidget")
 local Widget        = require("ui/widget/widget")
 local _             = require("lumina.i18n")
 local LuminaPrefs   = require("lumina.data.prefs")
 local LuminaWidgets = require("lumina.ui.widgets")
+local CoverBadge    = require("lumina.ui.cover_badge")
 local CoverProgress = require("lumina.ui.cover_progress")
 local Marks         = require("lumina.ui.marks")
 local Pictures      = require("lumina.ui.pictures")
+local Rounded       = require("lumina.ui.rounded")
 
 local Screen = Device.screen
 local floor, max = math.floor, math.max
@@ -30,7 +40,24 @@ local function U(n) return Screen:scaleBySize(n) end
 local ICONS = { reading = "book-open", unread = "book-dashed", onhold = "circle-pause", finished = "book-check" }
 local BookState = { ICONS = ICONS }
 
-function BookState.usual() return LuminaPrefs.choice("state_look") == "tags" end
+function BookState.look(format)
+    local look = LuminaPrefs.choice("state_look")
+    if look == "on_cover" and (format == "dense" or LuminaPrefs.progressLook() == "off") then return "tags" end
+    return look
+end
+
+function BookState.usual(format) return BookState.look(format) == "tags" end
+
+function BookState.cover(file, w, h, format, o)
+    if BookState.look(format) ~= "on_cover" then return Rounded.cover(file, w, h, { fill = true }) end
+    -- (the volume is in the text beside it)
+    local cover, seal = CoverProgress.cover(file, w, h, o.state, { pages = o.pages, favorite = o.favorite })
+    if not seal then return cover end
+    return OverlapGroup:new{
+        dimen = Geom:new{ w = w, h = h }, cover,
+        CoverBadge.Overlay:new{ w = w, h = h, rect = { x = 0, y = 0, w = w, h = h }, more = seal, more_size = CoverProgress.sealSize() },
+    }
+end
 
 local TRACK = 0xC4
 

@@ -61,9 +61,9 @@ package.preload["lumina.ui.widgets"] = function() return { face = face, titleFac
 package.preload["ffi/blitbuffer"] = function() return { Color8 = function(grey) return grey end, COLOR_BLACK = 0 } end
 package.preload["lumina.ui.pictures"] = function() return { paper = function() return 0xFF end, tone = function(n) return n end } end
 package.preload["lumina.i18n"] = function() return function(s) return s end end
-local usual = true
+local usual, on_cover = true, false
 package.preload["lumina.ui.book_state"] = function()
-    return { usual = function() return usual end, widget = function(st, w) return { state = st, text = "sign", getSize = function() return { w = math.min(w, 26 * scale), h = 26 * scale } end, free = function() end } end }
+    return { usual = function() return usual end, look = function() return on_cover and "on_cover" or usual and "tags" or "signs" end, widget = function(st, w) return { state = st, text = "sign", getSize = function() return { w = math.min(w, 26 * scale), h = 26 * scale } end, free = function() end } end }
 end
 local filled
 package.preload["lumina.data.reading_time"] = function()
@@ -128,6 +128,16 @@ check("Dune | x", said(build{ author = "x", series = false, facts = false }))   
 usual = false
 check("sign | 3 h left | Dune", said(build{ state = { pct = 0.4 }, left = 3 * 3600, author = false, series = false, facts = {} }))
 check("9 h | to read | Dune", said(build{ state = {}, time = 9 * 3600, author = false, series = false, facts = {} })) usual = true
+-- told on the cover: beside the text there is only the time
+on_cover = true
+check("3 h left | Dune", said(build{ state = { pct = 0.4 }, left = 3 * 3600, author = false, series = false, facts = {} }))
+check("Dune", said(build{ state = { pct = 1, done = true }, left = 60, author = false, series = false, facts = {} }))
+check("Dune", said(build{ state = { pct = 0.2, onhold = true }, left = 3600, author = false, series = false, facts = {} }))
+check("2 h | to read | Dune", said(build{ state = { next = true }, time = 7200, author = false, series = false, facts = {} }))
+check("9 h | to read | Dune", said(build{ state = {}, time = 9 * 3600, author = false, series = false, facts = {} }))
+check("Dune | x | 3 h left", said(build{ w = 200, beside = true, state = { pct = 0.4 }, left = 3 * 3600, author = "x", series = false }))
+check("Dune | x", said(build{ w = 200, beside = true, state = { pct = 1, done = true }, author = "x", series = false }))
+on_cover = false
 -- a low row: the series goes beside the author, then the pages go
 check("40% | Dune | Frank Herbert  \194\183  Dune \194\183 2", said(build{ h = 46, state = { pct = 0.4 }, facts = { "300 pages" } }):gsub(" | bar", ""))
 

@@ -46,8 +46,10 @@ local VerticalGroup   = require("ui/widget/verticalgroup")
 local VerticalSpan    = require("ui/widget/verticalspan")
 local _               = require("lumina.i18n")
 local BookLang        = require("lumina.data.booklang")
+local BookState       = require("lumina.ui.book_state")
 local BookType        = require("lumina.data.booktype")
 local Names           = require("lumina.data.names")
+local CoverProgress   = require("lumina.ui.cover_progress")
 local LuminaCovers    = require("lumina.data.covers")
 local Keyboard        = require("lumina.ui.keyboard")
 local LuminaMyBooksData = require("lumina.data.mybooks")
@@ -55,8 +57,8 @@ local LuminaStats     = require("lumina.data.stats")
 local OptionSheet     = require("lumina.ui.option_sheet")
 local ViewSheet       = require("lumina.ui.view_sheet")
 local LuminaReader    = require("lumina.ui.reader")
+local Review          = require("lumina.data.review")
 local LuminaWidgets   = require("lumina.ui.widgets")
-local Rounded         = require("lumina.ui.rounded")
 local UsualRow        = require("lumina.ui.usual_row")
 
 local Screen = Device.screen
@@ -134,18 +136,6 @@ function Editor:init()
         on_clear = function() self:clearField() end,
         on_hide = function() self:setFocus(nil) end,
         is_empty = function() return self:fieldIsEmpty() end,
-        -- a tapped key lets go: its black look is drawn away, refreshing only
-        -- that key
-        on_redraw = function(rects)
-            if not (self.focus and self.kb_y) then return end
-            self:build()
-            if not rects or #rects == 0 then
-                rects = { Geom:new{ x = 0, y = self.kb_y, w = Screen:getWidth(), h = Screen:getHeight() - self.kb_y } }
-            end
-            for _i, r in ipairs(rects) do
-                UIManager:setDirty(self, function() return "ui", r end)
-            end
-        end,
         on_late = function(...) if self.focus then self:redraw(...) end end,
         -- sliding over the space bar moves the caret
         on_move = function(delta)
@@ -288,8 +278,18 @@ function Editor:clearField()
     self.pos = 0
 end
 
+-- The books of what was typed, which wait for the typing to pause (see redraw). True when there were some to look for.
+function Editor:settle()
+    if not self.waiting then return false end
+    UIManager:unschedule(self.waiting)
+    self.waiting = nil
+    self:applyView()
+    return true
+end
+
 -- Focus moves to the name, the search, or nowhere (the keyboard goes down).
 function Editor:setFocus(f)
+    self:settle()
     self.focus = f
     self.pos = nil   -- the caret starts at the end of the field
     self.kb:reset(f == "name" and self.coll_name == "")
@@ -301,29 +301,27 @@ end
 -- (on e-ink every extra area refreshed is more flashing and ghosting):
 --   * typing in the name: just the name field (and the Create pill or the hint
 --     under it, only when they switch);
---   * typing in the search: the search field and the list under it, which
---     follows the query;
---   * a key: only its own pad (`rects`), or the whole keyboard when the keys
---     look different (shift, 123, accent).
-function Editor:redraw(text_changed, kb_changed, rects)
+--   * typing in the search: the letter at once, only inside the field; the list
+--     under it, which follows the query, when the typing pauses. (Drawn with every
+--     letter, it made the next ones wait for the panel);
+--   * the whole keyboard, when the keys look different (shift, 123, accent).
+function Editor:redraw(text_changed, kb_changed)
     local prev_can, prev_error = self.shown_can, self.shown_name_error
-    if text_changed then
-        if self.focus == "search" then
-            self:applyView()
-        else
-            self:validateName()
-        end
-    end
-    self:build()
+    local searching = text_changed and self.focus == "search"
+    if text_changed and not searching then self:validateName() end
+    if kb_changed or not searching then self:build() end
     local W, H = Screen:getWidth(), Screen:getHeight()
     local n = U(2)
+    if searching then
+        self:placeSearch()
+        local f, edge = self.search_box, U(4)
+        Keyboard.drawField(self, self.search_slot, f, Geom:new{ x = f.x + U(18), y = f.y + edge, w = f.w - 2 * U(18), h = f.h - 2 * edge })
+        self:searchLater()
+    end
     -- the name field in the fast mode, the keys and the rest in "ui"
     local fast, regions = {}, {}
     if text_changed then
-        if self.focus == "search" then
-            local top = math.max(0, self.search_rect.y - n)
-            regions[#regions + 1] = Geom:new{ x = 0, y = top, w = W, h = self.list_end - top }
-        elseif self.name_rect then
+        if not searching and self.name_rect then
             local f = self.name_rect
             fast[#fast + 1] = Geom:new{ x = f.x - n, y = f.y - n, w = f.w + 2 * n, h = f.h + 2 * n }
             if self.shown_can ~= prev_can and self.create_rect then
@@ -335,13 +333,7 @@ function Editor:redraw(text_changed, kb_changed, rects)
             end
         end
     end
-    if self.kb_y then
-        if kb_changed then
-            regions[#regions + 1] = Geom:new{ x = 0, y = self.kb_y, w = W, h = H - self.kb_y }
-        else
-            for _i, r in ipairs(rects or {}) do regions[#regions + 1] = r end
-        end
-    end
+    if self.kb_y and kb_changed then regions[#regions + 1] = Geom:new{ x = 0, y = self.kb_y, w = W, h = H - self.kb_y } end
     for _i, r in ipairs(regions) do
         UIManager:setDirty(self, function() return "ui", r end)
     end
@@ -350,7 +342,29 @@ function Editor:redraw(text_changed, kb_changed, rects)
     end
 end
 
+-- The books of the text, a moment after its last letter; the field is drawn once more with them, in its own greys.
+function Editor:searchLater()
+    if self.waiting then UIManager:unschedule(self.waiting) end
+    self.waiting = function()
+        if not self:settle() then return end
+        self:build()
+        local top = math.max(0, self.search_box.y - U(2))
+        UIManager:setDirty(self, function() return "ui", Geom:new{ x = 0, y = top, w = Screen:getWidth(), h = self.list_end - top } end)
+    end
+    UIManager:scheduleIn(Keyboard.PAUSE, self.waiting)
+end
+
 -- ── Drawing ────────────────────────────────────────────────────────────────
+-- What is in the search field now, put in its place on the page, and where a tap goes to it and to its X.
+function Editor:placeSearch()
+    local b = self.search_box
+    self.search_slot[1] = self:fieldBox(b.w, b.h, "search")
+    self.search_rect = Geom:new{ x = b.x, y = b.y, w = b.w - (self.query and (U(20) + U(28)) or 0), h = b.h }
+    self.clear_rect = self.query and Geom:new{
+        x = b.x + b.w - U(18) - U(20) - U(14), y = b.y, w = U(20) + U(14) + U(18), h = b.h,
+    } or nil
+end
+
 -- A rounded grey field with its text (or placeholder) and, while it has the
 -- keyboard, a caret. The search field has a magnifier and, once something is
 -- typed, an X to clear it.
@@ -458,7 +472,10 @@ function Editor:bookRow(book, row_w, row_h, last)
     local row = HorizontalGroup:new{
         align = "center",
         CenterContainer:new{
-            dimen = Geom:new{ w = thumb_w, h = row_h }, Rounded.cover(book.file, thumb_w, thumb_h, { fill = true }),
+            dimen = Geom:new{ w = thumb_w, h = row_h }, BookState.cover(book.file, thumb_w, thumb_h, "rows", {
+                state = CoverProgress.state(tonumber(book.percent), book.read, book.status == "onhold"),
+                pages = book.pages, favorite = BookState.look("rows") == "on_cover" and Review.isFavorite(book.file),
+            }),
         },
         HorizontalSpan:new{ width = gap },
         LeftContainer:new{ dimen = Geom:new{ w = text_w, h = row_h }, UsualRow.build{
@@ -573,16 +590,15 @@ function Editor:build()
     -- Search field and the adjust button.
     local adj_size = U(26)
     local search_w = content_w - adj_size - U(16)
+    self.search_box = Geom:new{ x = margin, y = y, w = search_w, h = field_h }
+    self.search_slot = LuminaWidgets.fixed(search_w, field_h, HorizontalSpan:new{ width = 0 })
+    self:placeSearch()
     body[#body + 1] = LuminaWidgets.fixed(content_w, field_h, HorizontalGroup:new{
         align = "center",
-        self:fieldBox(search_w, field_h, "search"),
+        self.search_slot,
         HorizontalSpan:new{ width = U(16) },
         OptionSheet.iconWidget("adjust", adj_size, BLACK),
     })
-    self.search_rect = Geom:new{ x = margin, y = y, w = search_w - (self.query and (U(20) + U(28)) or 0), h = field_h }
-    self.clear_rect = self.query and Geom:new{
-        x = margin + search_w - U(18) - U(20) - U(14), y = y, w = U(20) + U(14) + U(18), h = field_h,
-    } or nil
     self.adjust_rect = Geom:new{ x = margin + search_w, y = y, w = content_w - search_w, h = field_h }
     y = y + field_h
     body[#body + 1] = VerticalSpan:new{ width = gap }
@@ -684,6 +700,10 @@ function Editor:finish()
 end
 
 function Editor:goToPage(page)
+    if self:settle() then
+        self.page = 0      -- (another list: whatever the page, it is drawn)
+        self.pages = math.max(1, math.ceil(#self.books_shown / self.per_page))
+    end
     page = math.max(1, math.min(self.pages, page))
     if page == self.page then return end
     self.page = page
@@ -731,14 +751,15 @@ function Editor:onTapEditor(_ev, ges)
     end
     -- the keyboard
     if self.focus and self.kb_y and pos.y >= self.kb_y then
-        local handled, text_changed, kb_changed, rects = self.kb:tap(pos, self.kb_y)
+        local handled, text_changed, kb_changed = self.kb:tap(pos, self.kb_y)
         if handled and self.focus and (text_changed or kb_changed) then
-            self:redraw(text_changed, kb_changed, rects)
+            self:redraw(text_changed, kb_changed)
         end
         return true
     end
     if inside(self.clear_rect, pos) then
-        self.query = nil
+        self.query, self.pos = nil, nil
+        self:settle()
         self:applyView()
         self:build()
         UIManager:setDirty(self, "ui")
@@ -780,9 +801,9 @@ end
 -- Hold the keyboard's delete key: the field is cleared.
 function Editor:onHoldEditor(_ev, ges)
     if self.focus and self.kb_y and ges.pos.y >= self.kb_y then
-        local _handled, text_changed, kb_changed, rects = self.kb:hold(ges.pos, self.kb_y)
+        local _handled, text_changed, kb_changed = self.kb:hold(ges.pos, self.kb_y)
         if self.focus and (text_changed or kb_changed) then
-            self:redraw(text_changed, kb_changed, rects)
+            self:redraw(text_changed, kb_changed)
         end
     end
     return true
@@ -833,10 +854,10 @@ function Editor:onSwipeEditor(_ev, ges)
     -- the touch driver sometimes reads a tap as a short swipe. A real swipe
     -- over the keyboard still turns the page, as before.
     if self.focus and self.kb_y and ges.pos.y >= self.kb_y then
-        local handled, text_changed, kb_changed, rects = self.kb:swipe(ges, self.kb_y)
+        local handled, text_changed, kb_changed = self.kb:swipe(ges, self.kb_y)
         if handled then
             if self.focus and (text_changed or kb_changed) then
-                self:redraw(text_changed, kb_changed, rects)
+                self:redraw(text_changed, kb_changed)
             end
             return true
         end
@@ -872,6 +893,8 @@ function Editor:onShowingReader()
 end
 
 function Editor:onCloseWidget()
+    if self.waiting then UIManager:unschedule(self.waiting) end
+    self.waiting = nil
     self.kb:free()
 end
 

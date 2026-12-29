@@ -5,7 +5,7 @@
 --
 -- There is one library (list): every action exists once, here. The places
 -- that show actions (a "surface": the Actions chip of Home, "actions"; the
--- Action center, "center") keep no copies. Each only remembers an order of
+-- Action center, "center"; the card at the top of Home, "top") keep no copies. Each only remembers an order of
 -- ids and which of them are off there. An action made later is on by default.
 --
 --   CustomActions.list()          the library: every action, in the order they were made
@@ -15,6 +15,8 @@
 --   CustomActions.delete(id)      also takes it out of every surface
 --   CustomActions.run(id, ui)     runs it (ui: the reader, from inside a book); false when it could not run
 --   CustomActions.state(c)        true / false: what it toggles is on / off now; nil: no such state
+--   CustomActions.tap(c, surface, changed)   runs it for a button of that surface, which is black while what it toggles is on:
+--                                 `changed` is called when one of the buttons there has to be drawn again
 --   CustomActions.describe(c)     "KOReader action · Toggle night mode"
 --   CustomActions.kindLabel(c)    "KOReader action", "KOReader menu", "Plugin" or "Several actions"
 --
@@ -495,6 +497,34 @@ function CustomActions.run(id, ui)
             string.format(_("%s is not available. The plugin may be turned off."), c.name))
     end
     return ok
+end
+
+-- What is on and off among the actions of a surface, as one text.
+local function states(surface)
+    local parts = {}
+    for _i, e in ipairs(CustomActions.surfaceList(surface)) do
+        local on
+        if e.enabled then on = CustomActions.state(e.action) end
+        parts[#parts + 1] = e.action.id .. (on == nil and "-" or on and "1" or "0")
+    end
+    return table.concat(parts, ",")
+end
+
+-- After an action that switches something the buttons look again a few times: Wi-Fi takes seconds to come on.
+function CustomActions.tap(c, surface, changed)
+    local follow = CustomActions.state(c) ~= nil
+    local before = follow and states(surface)
+    CustomActions.run(c.id)
+    if not follow then return end
+    local function look()
+        local now = states(surface)
+        if now ~= before then
+            before = now
+            changed()
+        end
+    end
+    local UIManager = require("ui/uimanager")
+    for _i, seconds in ipairs({ 0.3, 1.5, 4 }) do UIManager:scheduleIn(seconds, look) end
 end
 
 -- What kind of thing an action runs, in a word or two.

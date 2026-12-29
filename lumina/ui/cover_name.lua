@@ -1,6 +1,6 @@
 -- lumina/ui/cover_name.lua — Lumina
 -- What is written under a cover in the grids of Home and of the Library, the only thing that goes there
--- (Settings > Covers > Name under the covers). It is off until one of these is chosen:
+-- (Settings > Grid view > Name under the covers). It is off until one of these is chosen:
 --
 --   by_place   what tells the books of that place apart: in a series the volume and the title, with the books of an
 --              author the title, anywhere else the title and the author

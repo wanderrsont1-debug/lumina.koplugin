@@ -262,7 +262,7 @@ function BookEdit.options(win)
     y = block(p, p.x, y, p.w, {
         { name = "again", icon = "refresh-cw", text = _("Read the data of the file again"), detail = _("For when you changed the book on the computer"),
           action = function() win:runOption("refresh") end },
-        { name = "reset", icon = "undo", text = _("Erase the progress and the annotations"), detail = _("The book is as new again. It asks first"),
+        { name = "reset", icon = "undo", text = _("Reset the progress"), detail = _("For a book opened by mistake, or to read it again. It asks first"),
           action = function() win:runOption("reset") end },
     }) + gap
 

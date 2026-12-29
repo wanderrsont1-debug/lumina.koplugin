@@ -182,33 +182,44 @@ function FileActions.renameBook(file, on_done)
     }
 end
 
--- Reset this document: erases the reading data of the book (progress,
--- bookmarks, highlights, notes, status, review, its settings), after asking.
--- The file, a custom cover and corrected metadata stay. `on_done` runs after.
+-- Puts the book back to the start, after asking: as if it had never been opened. When something was written in it (highlights,
+-- notes, a rating), a line that is ticked keeps that. The file, a custom cover and the corrected metadata always stay.
+-- `on_done` runs after.
 function FileActions.resetDocument(file, on_done)
     if not FileActions.releaseBook(file) then
         Toast.error(_("This book is open. Close it first."))
         return
     end
     local BookTools = require("lumina.data.book_tools")
-    if not BookTools.canReset() then
-        -- an older KOReader: its own Reset dialog does it
-        local ok = pcall(function()
-            local util = require("apps/filemanager/filemanagerutil")
-            util.genResetSettingsButton(file, function() if on_done then on_done() end end).callback()
-        end)
-        if not ok then Toast.error(_("The document could not be reset.")) end
-        return
-    end
+    local kept = BookTools.kept(file)
+    local written = kept and (kept.notes > 0 or kept.opinion)
     ConfirmSheet.show{
-        message = _("Reset this document? Its reading progress, highlights, notes, status and settings are erased. The book file, its custom cover and corrected metadata stay. This cannot be undone."),
-        confirm_text = _("Reset"),
-        on_confirm = function()
-            if not BookTools.reset(file) then
-                Toast.error(_("The document could not be reset."))
+        title = _("Reset the progress?"),
+        message = _("The book goes back to the start, as if it had never been opened, and leaves Recent. The time you read stays in the statistics. This cannot be undone."),
+        toggle = written and {
+            label = _("Keep the highlights, the notes and the rating"),
+            detail = kept.notes > 0 and string.format(kept.notes == 1 and _("This book has %d annotation") or _("This book has %d annotations"), kept.notes) or nil,
+            value = true,
+        } or nil,
+        confirm_text = _("Reset the progress"),
+        on_confirm = function(keep)
+            local all = not kept or written and not keep
+            if all and not BookTools.canReset() then
+                if written then      -- an older KOReader: its own Reset dialog does it
+                    local ok = pcall(function()
+                        local util = require("apps/filemanager/filemanagerutil")
+                        util.genResetSettingsButton(file, function() if on_done then on_done() end end).callback()
+                    end)
+                    if not ok then Toast.error(_("The progress could not be reset.")) end
+                    return
+                end
+                all = false
+            end
+            if not BookTools[all and "reset" or "resetProgress"](file) then
+                Toast.error(_("The progress could not be reset."))
                 return
             end
-            Toast.show(_("Document reset."))
+            Toast.show(_("Progress reset."))
             if on_done then on_done() end
         end,
     }

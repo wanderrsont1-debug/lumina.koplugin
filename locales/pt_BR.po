@@ -628,17 +628,8 @@ msgstr "Um arquivo ou pasta com esse nome já existe."
 msgid "The book could not be renamed."
 msgstr "O livro não pôde ser renomeado."
 
-msgid "The document could not be reset."
-msgstr "O documento não pôde ser redefinido."
-
-msgid "Reset this document? Its reading progress, highlights, notes, status and settings are erased. The book file, its custom cover and corrected metadata stay. This cannot be undone."
-msgstr "Redefinir este documento? Seu progresso de leitura, destaques, notas, status e configurações serão apagados. O arquivo do livro, sua capa personalizada e metadados corrigidos são mantidos. Isso não pode ser desfeito."
-
 msgid "Reset"
 msgstr "Redefinir"
-
-msgid "Document reset."
-msgstr "Documento redefinido."
 
 msgid "This book has no annotations to export."
 msgstr "Este livro não tem anotações para exportar."
@@ -924,18 +915,6 @@ msgstr "Abas"
 
 msgid "The tabs along the top of the Library: Books, Authors, Series, Collections, Genres and Files. Put them in the order you like and turn off the ones you do not use."
 msgstr "As abas na parte superior da Biblioteca: Livros, Autores, Séries, Coleções, Gêneros e Arquivos. Coloque-as na ordem de sua preferência e desative as que não usar."
-
-msgid "View: list"
-msgstr "Visualização: lista"
-
-msgid "Books per page"
-msgstr "Livros por página"
-
-msgid "Rows on lists with covers: Books, Series, Genres, and the books of an author, series, collection or genre. Automatic fits as many as the screen allows, as Home does."
-msgstr "Linhas em listas com capas: Livros, Séries, Gêneros e os livros de um autor, série, coleção ou gênero. Automático ajusta quantas a tela permitir, como no Início."
-
-msgid "View: grid"
-msgstr "Visualização: grade"
 
 msgid "Show in Collections"
 msgstr "Mostrar em Coleções"
@@ -2752,9 +2731,6 @@ msgstr "1 pasta"
 msgid "%d folders"
 msgstr "%d pastas"
 
-msgid "State of the book"
-msgstr "Estado do livro"
-
 msgid "How the lists of Home and of the Library tell what you read of each book."
 msgstr "Como as listas do Início e da Biblioteca mostram o quanto você leu de cada livro."
 
@@ -3004,12 +2980,6 @@ msgstr "Abas do Início"
 msgid "Library tabs"
 msgstr "Abas da Biblioteca"
 
-msgid "Lists and groups"
-msgstr "Listas e grupos"
-
-msgid "Lists"
-msgstr "Listas"
-
 msgid "Bars and fonts"
 msgstr "Barras e fontes"
 
@@ -3030,15 +3000,6 @@ msgstr "O que ela mostra"
 
 msgid "Its top, its tabs and the covers per page"
 msgstr "O topo, as abas e as capas por página"
-
-msgid "Its tabs, the folders and the books per page"
-msgstr "As abas, as pastas e os livros por página"
-
-msgid "Outline, corners, shadow and progress"
-msgstr "Progresso, contorno, cantos e sombra"
-
-msgid "The rows, and the picture of authors, series and folders"
-msgstr "Formato da lista, e o desenho de autores e séries"
 
 msgid "Stable pages, the end of the book, opening and closing"
 msgstr "Páginas estáveis, fim do livro, abrir e fechar"
@@ -3378,12 +3339,6 @@ msgstr "Escolher deste aparelho"
 
 msgid "Complete from the internet"
 msgstr "Completar com a internet"
-
-msgid "Erase the progress and the annotations"
-msgstr "Apagar o progresso e as anotações"
-
-msgid "The book is as new again. It asks first"
-msgstr "O livro volta a ser novo. Pergunta antes"
 
 msgid "File"
 msgstr "Arquivo"
@@ -3862,9 +3817,6 @@ msgstr "No pé da capa ou num selo redondo no canto dela."
 msgid "What the bar shows"
 msgstr "O que a barra mostra"
 
-msgid "The time, the brightness, the Wi-Fi, the battery and the search: each one with its switch."
-msgstr "A hora, o brilho, o Wi-Fi, a bateria e a busca: cada um com o seu interruptor."
-
 msgid "Brightness and Wi-Fi are also in the Action center. The search opens only from this bar."
 msgstr "O brilho e o Wi-Fi também estão na Central de ações. A busca só se abre por esta barra."
 
@@ -3918,3 +3870,153 @@ msgstr "Os livros de pé numa caixa aberta"
 
 msgid "Among the other books, a series is one thing only, with the same picture: tap it to open it. In grid view, on Home (not in Recent) and in the Library."
 msgstr "No meio dos outros livros, uma série aparece como uma coisa só, com o mesmo desenho: um toque a abre. Na visão em grade, no Início (menos em Recentes) e na Biblioteca."
+
+msgid "Its tabs, the folders and the covers per page"
+msgstr "Suas abas, as pastas e as capas por página"
+
+msgid "Grid view"
+msgstr "Modo grade"
+
+msgid "List view"
+msgstr "Modo lista"
+
+msgid "Covers and groups"
+msgstr "Capas e grupos"
+
+msgid "What the covers show, the name under them, how many per page"
+msgstr "O que as capas mostram, o nome e quantas por página"
+
+msgid "The format of the rows and how they tell the progress"
+msgstr "O formato das linhas e como elas mostram o progresso"
+
+msgid "Outline, corners, shadow, and the picture of series and folders"
+msgstr "Contorno, cantos, sombra e o desenho de séries e pastas"
+
+msgid "Only where the books are shown as covers, on Home and in the Library."
+msgstr "Só vale onde os livros aparecem como capas, no Início e na Biblioteca."
+
+msgid "Only where the books are shown in rows, on Home and in the Library."
+msgstr "Só vale onde os livros aparecem em linhas, no Início e na Biblioteca."
+
+msgid "Both in grid view and in list view."
+msgstr "Vale nos dois modos: grade e lista."
+
+msgid "Progress in the lists"
+msgstr "Progresso nas listas"
+
+msgid "As in grid view, with the same choices. Not in the compact list, whose covers are too small"
+msgstr "Como na grade, com as mesmas escolhas. Na lista compacta não, porque a capa é pequena demais"
+
+msgid "The progress on the covers is off, in Grid view: until it is on, the lists show the usual bar."
+msgstr "O progresso nas capas está desligado, em Modo grade: até ligar, as listas mostram a barra de sempre."
+
+msgid "Reset the progress"
+msgstr "Zerar o progresso"
+
+msgid "Reset the progress?"
+msgstr "Zerar o progresso?"
+
+msgid "The book goes back to the start, as if it had never been opened, and leaves Recent. The time you read stays in the statistics. This cannot be undone."
+msgstr "O livro volta ao começo, como se nunca tivesse sido aberto, e sai de Recentes. O tempo que você leu continua nas estatísticas. Não dá para desfazer."
+
+msgid "Keep the highlights, the notes and the rating"
+msgstr "Manter os destaques, as notas e a avaliação"
+
+msgid "This book has %d annotation"
+msgstr "Este livro tem %d anotação"
+
+msgid "This book has %d annotations"
+msgstr "Este livro tem %d anotações"
+
+msgid "The progress could not be reset."
+msgstr "Não foi possível zerar o progresso."
+
+msgid "Progress reset."
+msgstr "Progresso zerado."
+
+msgid "For a book opened by mistake, or to read it again. It asks first"
+msgstr "Para um livro aberto sem querer, ou para reler. Pergunta antes"
+
+msgid "%d MB"
+msgstr "%d MB"
+
+msgid "%d GB"
+msgstr "%d GB"
+
+msgid "Free memory"
+msgstr "Memória livre"
+
+msgid "Free storage"
+msgstr "Espaço livre"
+
+msgid "Free up memory"
+msgstr "Liberar memória"
+
+msgid "Free memory: %s"
+msgstr "Memória livre: %s"
+
+msgid "Read today"
+msgstr "Lido hoje"
+
+msgid "A tap opens the statistics"
+msgstr "Um toque abre as estatísticas"
+
+msgid "The RAM the device has left. A tap can free up some"
+msgstr "A RAM que sobra. Um toque libera mais"
+
+msgid "The space left for books"
+msgstr "O que sobra para os livros"
+
+msgid "A tap turns it on and off"
+msgstr "Um toque liga e desliga"
+
+msgid "One of your actions"
+msgstr "Uma das suas ações"
+
+msgid "Create one first, in Actions"
+msgstr "Crie uma antes, em Ações"
+
+msgid "Any shortcut you like, always at hand"
+msgstr "O atalho que você quiser, sempre à mão"
+
+msgid "Which action"
+msgstr "Qual ação"
+
+msgid "More for the bar"
+msgstr "Mais para a barra"
+
+msgid "Which actions"
+msgstr "Quais ações"
+
+msgid "Take off this card"
+msgstr "Tirar deste cartão"
+
+msgid "On the card at the top of Home"
+msgstr "No cartão do topo do Início"
+
+msgid "Which buttons the Actions card shows, and in what order."
+msgstr "Quais botões o cartão Ações mostra, e em que ordem."
+
+msgid "The buttons of the Actions card, in this order: the first 10 when it is alone, the first 6 when it is beside another one."
+msgstr "Os botões do cartão Ações, nesta ordem: os 10 primeiros quando ele está sozinho, os 6 primeiros quando está ao lado de outro."
+
+msgid "The Actions card is off. Turn it on in Home > Top of Home to see these buttons."
+msgstr "O cartão Ações está desligado. Ligue-o em Início › Topo do Início para ver estes botões."
+
+msgid "The Actions card does not show in one line: its buttons need the height of a card."
+msgstr "O cartão Ações não aparece em uma linha: os botões precisam da altura de um cartão."
+
+msgid "The Actions card shows alone or beside one other card. With three or four cards at a time, it has a page of its own."
+msgstr "O cartão Ações aparece sozinho ou ao lado de um só cartão. Com três ou quatro cartões por vez, ele tem uma página só dele."
+
+msgid "Books in the library"
+msgstr "Livros na biblioteca"
+
+msgid "Only how many there are"
+msgstr "Só a quantidade"
+
+msgid "If they do not all fit beside the clock, the storage leaves first, then the memory, the time read today and the number of books."
+msgstr "Se não couber tudo ao lado do relógio, sai primeiro o espaço livre, depois a memória, o tempo lido hoje e o número de livros."
+
+msgid "The time, the brightness, the Wi-Fi, the battery and the search, and also the time read today, how many books you have, the free memory or an action of yours: each one with its switch."
+msgstr "A hora, o brilho, o Wi-Fi, a bateria e a busca, e também o tempo lido hoje, quantos livros você tem, a memória livre ou uma ação sua: cada um com o seu interruptor."

@@ -1908,7 +1908,7 @@ end
 -- much taller: it stands on the board.)
 local function namesUnder() return LuminaPrefs.choice("group_picture") ~= "sheets" end
 function LibraryShelf:cardSize(book)
-    local more = self.name_h == 0 and self.under - self:underAir() or 0
+    local more = self.name_h == 0 and self.under - LibraryShelf.underAir(self) or 0
     return { w = book.w, h = book.h + more }
 end
 
@@ -2275,7 +2275,7 @@ function LibraryShelf:buildShelves(entries, avail)
     local names_h = entries[1] and entries[1].part and Canvas.headingHeight() or 0
     self.top_min = top_min + names_h
     self.board_h = boards and boardHeight() or U(NO_BOARD_DP)
-    -- What is written under the covers (Settings > Covers). A list of groups has none, but its rows are as tall (see cardSize).
+    -- What is written under the covers (Settings > Grid view). A list of groups has none, but its rows are as tall (see cardSize).
     self.name_h, self.air_h = 0, 0
     local under_h, under_air = underCovers()
     self.under = self.tab ~= "actions" and under_h + under_air or 0
@@ -2666,6 +2666,7 @@ function LibraryShelf:buildList(entries, avail, look, piece, fill)
         for _i, b in ipairs(ask) do seconds_left[b.file] = left[b.md5] end
     end)
 
+    local isFavorite = Review.favorites()
     local about = look == "rows" and self:aboutBooks(placed) or {}      -- what the usual rows tell of each book, by file
 
     local out = {}
@@ -2726,8 +2727,11 @@ function LibraryShelf:buildList(entries, avail, look, piece, fill)
             local m = readMeta(file)
             -- in selection mode the box on the right takes the room of the arrow
             local tw_text = selecting and card_text_w or text_w
-            thumb = Rounded.cover(file, book_w, thumb_h, { fill = true })
             local pct, done, onhold = entryState(e)
+            local book = self:coverBook(file, isFavorite)
+            thumb = BookState.cover(file, book_w, thumb_h, look, {
+                state = CoverProgress.state(pct, done, onhold, not pct and self:isNext(file)), pages = book.pages, favorite = book.favorite,
+            })
             local function tag(text)
                 return FrameContainer:new{
                     bordersize = 0, margin = 0, radius = U(7), background = C_TAG,
@@ -2739,10 +2743,10 @@ function LibraryShelf:buildList(entries, avail, look, piece, fill)
             -- a bar with its percentage; or an icon or words (see book_state.lua).
             local status
             local status_w = look == "dense" and U(BookRow.STATE_W) or tw_text
-            local usual = BookState.usual()
-            if look == "rows" then
+            local state_look = BookState.look(look)
+            if look == "rows" or state_look == "on_cover" then
                 -- (the usual row draws it in its own way)
-            elseif not usual then
+            elseif state_look ~= "tags" then
                 status = BookState.widget(CoverProgress.state(pct, done, onhold, not pct and self:isNext(file)), status_w, look == "dense")
             elseif onhold then
                 status = HorizontalGroup:new{ align = "center", tag(_("On hold")) }
@@ -2767,7 +2771,9 @@ function LibraryShelf:buildList(entries, avail, look, piece, fill)
                 status = tag(_("Up next"))
             end
             -- (a short row has no room for the time left: there the author shares this line)
-            if pct and status and not onhold and not done and seconds_left[file] and not compact then
+            if state_look == "on_cover" and look ~= "rows" and pct and not onhold and not done and seconds_left[file] then
+                status = grey(string.format(_("%s left"), LuminaDates.duration(seconds_left[file])), 13, tw_text, true)
+            elseif pct and status and not onhold and not done and seconds_left[file] and not compact then
                 local left = grey(string.format(_("%s left"), LuminaDates.duration(seconds_left[file])), 13, nil, true)
                 local left_gap = tw_text - status:getSize().w - left:getSize().w
                 if left_gap < U(12) then
@@ -3218,36 +3224,12 @@ end
 -- Home may have made a new shelf while a screen of the flow was open: the
 -- change is drawn on the one that is on Home now.
 function LibraryShelf:actionsChanged()
+    -- (the card at the top has the same actions: it is drawn again with them)
+    if self.home and self.home.action_spots then return self.home:topActionsChanged() end
     local shelf = (self.home and self.home.library_shelf) or self
     shelf:rebuild()
     -- Home has now seen this change: it need not build itself again for it.
     if self.home then self.home.actions_sig = CustomActions.signature() end
-end
-
--- The state (on / off / none) of every tile, as one string: it changes when a tile
--- has to be drawn again.
-local function actionStates()
-    local parts = {}
-    for _i, c in ipairs(CustomActions.forChip("actions")) do
-        local on = CustomActions.state(c)
-        parts[#parts + 1] = c.id .. (on == nil and "-" or (on and "1" or "0"))
-    end
-    return table.concat(parts, ",")
-end
-
--- After an action that switches something, the tiles look again a few times (Wi-Fi
--- takes seconds to come on) and the shelf is drawn again only if one changed.
-function LibraryShelf:followActionState(before)
-    local function look()
-        local now = actionStates()
-        if now ~= before then
-            before = now
-            self:actionsChanged()
-        end
-    end
-    UIManager:scheduleIn(0.3, look)
-    UIManager:scheduleIn(1.5, look)
-    UIManager:scheduleIn(4, look)
 end
 
 -- A tile was tapped: the "+" starts a new action, any other runs its action.
@@ -3255,9 +3237,7 @@ function LibraryShelf:tapAction(item)
     if item.add then
         require("lumina.ui.action_flow").add(function() self:actionsChanged() end)
     else
-        local before = actionStates()
-        CustomActions.run(item.id)
-        if CustomActions.state(item) ~= nil then self:followActionState(before) end
+        CustomActions.tap(item, "actions", function() self:actionsChanged() end)
     end
 end
 

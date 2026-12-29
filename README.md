@@ -23,8 +23,8 @@ quando você pede.
 | <img src="docs/telas/inicio-lista.png" width="240" alt="Início com a previsão de término do livro, a semana de leitura e os recentes em lista"> | <img src="docs/telas/inicio-trecho.png" width="240" alt="Início com um trecho destacado, o calendário do mês e os livros por autor"> | <img src="docs/telas/noite.png" width="240" alt="Início no modo noturno"> |
 
 - **Cartões no topo, à sua escolha:** livro atual, meta diária, trecho do dia, sua semana, calendário de
-  leitura, relógio, fim do livro, livros do ano, a série que você está lendo ou só o próximo volume dela, este mês e a
-  sua sequência com os recordes. Um por vez, de dois a quatro ao mesmo tempo, ou numa linha só.
+  leitura, relógio, fim do livro, livros do ano, a série que você está lendo ou só o próximo volume dela, este mês, a
+  sua sequência com os recordes e botões com as suas ações. Um por vez, de dois a quatro ao mesmo tempo, ou numa linha só.
 - **Quando você termina o livro:** a data prevista, calculada pelo seu ritmo.
 - **Abas para o que você usa:** recentes, biblioteca, séries, autores, coleções, favoritos, para ler, gêneros e
   as suas ações. Você liga, desliga e muda a ordem.
@@ -32,14 +32,15 @@ quando você pede.
 
 ### Biblioteca
 
-| Séries | Gêneros | Segurar abre o menu |
+| Autores | Gêneros | Segurar abre o menu |
 |:---:|:---:|:---:|
-| <img src="docs/telas/biblioteca-series.png" width="240" alt="Séries em cartões, com quantos volumes foram lidos"> | <img src="docs/telas/biblioteca-generos.png" width="240" alt="Gêneros em lista, cada um com o seu ícone e o progresso"> | <img src="docs/telas/menu-segurar.png" width="240" alt="Menu de uma série: ler o próximo, fixar e coleções"> |
+| <img src="docs/telas/biblioteca-autores.png" width="240" alt="Autores em grade, com as capas dos livros de cada um"> | <img src="docs/telas/biblioteca-generos.png" width="240" alt="Gêneros em lista, cada um com o seu ícone e o progresso"> | <img src="docs/telas/menu-segurar.png" width="240" alt="Menu de uma série: ler o próximo, fixar e coleções"> |
 
 - **Seus livros organizados sozinhos** por autor, série, coleção, gênero e pasta.
 - **Quanto falta de cada série, autor ou gênero:** "1 de 3 lidos", com uma barra dividida por livro.
 - **Do jeito que preferir ver:** em grade (nas pastas, também numa linha do tempo) ou em lista (normal, compacta, espaçosa ou só os nomes). Cada aba guarda a sua.
 - **Na capa, o que você escolher:** a barra, a porcentagem, as páginas, o volume e uma fita nos favoritos, cada um com o seu interruptor.
+- **Livro aberto sem querer?** Zere o progresso dele nos detalhes do livro, com ou sem as anotações.
 - **Segure um livro ou uma pasta** para abrir o menu: detalhes, anotações, coleções, ler o próximo, fixar no começo.
 - **Selecione vários livros** para mover, copiar, excluir ou pôr numa coleção.
 

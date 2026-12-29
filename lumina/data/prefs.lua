@@ -14,10 +14,6 @@ function LuminaPrefs.revision()
     return revision
 end
 
--- Books per page on lists with covers (Books, Series, a group's books).
-LuminaPrefs.COVER_ROWS_MIN = 3
-LuminaPrefs.COVER_ROWS_MAX = 8
-
 local DEFAULTS = {
     cover_rows = 5,
     update_channel     = "stable",       -- "Check for updates": the "stable" releases, or the "beta" branch (see data/updater.lua)
@@ -50,7 +46,7 @@ local DEFAULTS = {
     bar_icons          = "each",         -- brightness, Wi-Fi and search: "each" with its icon, or one "button" for the three
     nav_show           = true,           -- the bottom bar; off: its two tabs go to the status bar
     nav_look           = "named",        -- the bottom bar: a black button with the name of the screen ("named"), only "icons", with their "names", or a "pill"
-    -- The books and the groups on Home and in the Library (Settings > Lists and groups):
+    -- The books and the groups on Home and in the Library (Settings > List view, Covers and groups):
     cover_look         = "same",         -- covers in grid view: all the "same" size, or "even" (one height, each its own width)
     group_picture      = "mosaic",       -- the picture of every group of books: a series, an author, a genre, a collection, a folder.
                                          -- A case for its volumes: a "box" seen from its corner, a paper "band" round them, the
@@ -71,9 +67,10 @@ local DEFAULTS = {
     group_show         = true,           -- how much of each group of books was read
     list_look          = "rows",         -- the lists of books and of groups: the usual "rows", "dense" (twice as many) or "roomy" (with
                                          -- the synopsis), see ui/book_row.lua. A list can have its own: see listLook
-    state_look         = "tags",         -- in those lists, how a book is: the usual "tags" and bar, "signs" (only icons) or "words"
+    state_look         = "tags",         -- in those lists, how a book is: the usual "tags" and bar, "signs" (only icons), "words", or
+                                         -- told on its cover as in the grids ("on_cover")
     night_stripes      = false,          -- the lists of the Library in night mode: every other row on grey, with no lines
-    -- The covers everywhere (Settings > Covers). (Without a default here: "cover_outline" and
+    -- The covers everywhere (Settings > Grid view, Covers and groups). (Without a default here: "cover_outline" and
     -- "rounded_corners", both on unless they are false.)
     outline_look       = "thin",         -- the outline: "thin" and grey, or "thick"
     cover_shadow       = true,           -- a light shadow at the right of a cover and under it
@@ -90,6 +87,12 @@ local DEFAULTS = {
     bar_show_wifi       = true,
     bar_show_battery    = true,
     bar_show_search     = true,
+    bar_show_today      = false,         -- how long was read today
+    bar_show_library    = false,         -- how many books the library has
+    bar_show_memory     = false,         -- the memory that is free
+    bar_show_storage    = false,         -- the space that is free
+    bar_show_action     = false,         -- one of the reader's own actions ("bar_action": its id; the first one until it is chosen)
+    bar_show_night      = false,         -- night mode
     -- Its clock (see data/clock.lua).
     clock_layout       = "time",         -- "time", "day_time", "time_date", "date_time", "date", "two_lines" or "custom"
     clock_hour         = "auto",         -- as KOReader is set to show the time, or one of LuminaClock.HOURS
@@ -135,7 +138,7 @@ local CHOICES = {
     cover_name      = { by_place = true, title = true, author = true, volume = true },
     group_picture   = { box = true, band = true, frame = true, spines = true, sheets = true, mosaic = true, four = true, plain = true },
     list_look       = { rows = true, dense = true, roomy = true },
-    state_look      = { tags = true, signs = true, words = true },
+    state_look      = { tags = true, signs = true, words = true, on_cover = true },
     outline_look    = { thin = true, thick = true },
     corner_look     = { little = true, middle = true, much = true },
     home_folders    = { folders = true, volumes = true, picks = true, queue = true },
@@ -235,7 +238,7 @@ end
 -- Top of Home views: ordered list of { id = one of HOME_TOP_ORDER, enabled = bool }.
 -- A view that is not in the saved list yet (a new one) is added at the end, turned off.
 -- (There was a "recent" view, the row of recent books: it is the Recent chip of the shelf now.)
-local HOME_TOP_ORDER = { "current", "goal", "quote", "week", "calendar", "clock", "finish", "year", "series", "month", "streak" }
+local HOME_TOP_ORDER = { "current", "goal", "quote", "week", "calendar", "clock", "finish", "year", "series", "month", "streak", "actions" }
 local HOME_TOP_VALID = {}
 for _i, id in ipairs(HOME_TOP_ORDER) do HOME_TOP_VALID[id] = true end
 
@@ -336,7 +339,10 @@ end
 function LuminaPrefs.setHomeTopLayout(layout)
     LuminaPrefs.set("home_top_layout", layout)
     local on, count, added = {}, 0, {}
-    for _i, id in ipairs(LuminaPrefs.homeTopEnabled()) do on[id], count = true, count + 1 end
+    for _i, id in ipairs(LuminaPrefs.homeTopEnabled()) do
+        -- (the actions are only beside one other view: see HomeSlots.pages)
+        on[id], count = true, count + ((id ~= "actions" or layout == "one" or layout == "pair") and 1 or 0)
+    end
     for _i, id in ipairs({ "goal", "current", "week", "calendar" }) do
         if count >= LuminaPrefs.TOP_EACH[LuminaPrefs.choice("home_top_layout")] then break end
         if not on[id] and LuminaPrefs.setHomeTopEnabled(id, true) then added[#added + 1], count = id, count + 1 end
@@ -381,14 +387,17 @@ end
 
 -- What the status bar can have, in the order Settings lists it, and whether it has it.
 LuminaPrefs.BAR_ITEMS = { "clock", "brightness", "wifi", "battery", "search" }
+LuminaPrefs.BAR_EXTRAS = { "today", "library", "memory", "storage", "action", "night" }     -- (off until they are chosen)
 function LuminaPrefs.barShows(id) return LuminaPrefs.get("bar_show_" .. id) ~= false end
 
 -- The same for the status bar and the bottom bar.
 function LuminaPrefs.barsSignature()
     local bar = {}
-    for i, id in ipairs(LuminaPrefs.BAR_ITEMS) do bar[i] = LuminaPrefs.barShows(id) and "1" or "0" end
+    for _i, list in ipairs({ LuminaPrefs.BAR_ITEMS, LuminaPrefs.BAR_EXTRAS }) do
+        for _j, id in ipairs(list) do bar[#bar + 1] = LuminaPrefs.barShows(id) and "1" or "0" end
+    end
     return table.concat({
-        table.concat(bar),
+        table.concat(bar), tostring(LuminaPrefs.get("bar_action")),
         tostring(LuminaPrefs.get("nav_show")), LuminaPrefs.choice("nav_look"),
         LuminaPrefs.choice("clock_place"), LuminaPrefs.choice("bar_icons"),
     }, "|")

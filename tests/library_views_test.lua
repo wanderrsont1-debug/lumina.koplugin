@@ -45,11 +45,10 @@ assert(not Views.allLike("authors", TABS))
 -- in all of them, and back
 local before = Views.putInAll("authors", TABS)
 for _i, tab in ipairs(TABS) do assert(Views.of(tab) == "list" and Views.look(tab) == "dense", tab) end
-assert(Views.allLike("authors", TABS) and not Views.anyRows(TABS))
+assert(Views.allLike("authors", TABS))
 Views.putBack(before)
 assert(Views.of("books") == "grid" and Views.look("books") == "rows")
 assert(Views.of("authors") == "list" and Views.look("authors") == "dense")
-assert(Views.anyRows(TABS) and not Views.anyRows({ "authors" }))
 
 -- a grid put in all of them leaves the formats alone
 before = Views.putInAll("books", TABS)

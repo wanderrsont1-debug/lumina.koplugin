@@ -157,6 +157,15 @@ function LuminaLibrary.scan()
     return books
 end
 
+-- How many books there are, for the status bar, which is drawn every minute: as many as the last scan found, so that the
+-- folders are walked here only when nothing is known of them yet. nil when no folder of books was chosen.
+function LuminaLibrary.count()
+    local home = homeDir()
+    if not home then return nil end
+    if not library_cache or library_cache.home ~= home then LuminaLibrary.scan() end
+    return #library_cache.books
+end
+
 -- Forgets the cached scan, so the next scan() reads the disk again (after a
 -- book was deleted, for example).
 function LuminaLibrary.invalidate()

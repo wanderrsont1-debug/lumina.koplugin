@@ -402,14 +402,6 @@ function Editor:openEditor(opts)
         end,
         on_hide = function() self:setEditorKeyboard(false) end,
         is_empty = function() return st.focus ~= "number" and st.value == "" end,
-        -- a tapped key lets go: its darker look is drawn away, only that key refreshed
-        on_redraw = function(rects)
-            if self.view ~= "editor" or self.editor ~= st or not (st.kb_open and st.kb_y) then return end
-            self[1] = self:build()
-            for _i, r in ipairs(rects or {}) do
-                UIManager:setDirty(self, function() return "ui", r end)
-            end
-        end,
         on_late = function(...) if self.editor == st then self:afterKey(...) end end,
     }
     self.kb:reset(st.value == "")
@@ -493,7 +485,7 @@ end
 -- After a key: only what it changed is refreshed. A letter changes the box and the count (and the pill that saves, when it
 -- turns on or off, and the list to pick from when it is another one); a key changes its own pad, unless the keys look
 -- different (shift, 123, accent), when the keyboard is drawn again.
-function Editor:refreshEditorTyping(text_changed, kb_changed, rects, prev_can)
+function Editor:refreshEditorTyping(text_changed, kb_changed, prev_can)
     local st = self.editor
     if not (st and st.kb_open and st.kb_y) then return self:refresh(self:editorRegion()) end
     local function grow(r, n) return Geom:new{ x = r.x - n, y = r.y - n, w = r.w + 2 * n, h = r.h + 2 * n } end
@@ -512,8 +504,6 @@ function Editor:refreshEditorTyping(text_changed, kb_changed, rects, prev_can)
     end
     if kb_changed then
         regions[#regions + 1] = Geom:new{ x = 0, y = st.kb_y, w = Screen:getWidth(), h = Screen:getHeight() - st.kb_y }
-    else
-        for _i, r in ipairs(rects or {}) do regions[#regions + 1] = r end
     end
     for _i, r in ipairs(regions) do UIManager:setDirty(self, function() return "ui", r end) end
     for _i, r in ipairs(fast) do UIManager:setDirty(self, function() return Keyboard.REFRESH, r end) end
@@ -557,16 +547,16 @@ function Editor:onEditorTap(pos)
                 kb_changed = true
             end
             self[1] = self:build()
-            self:refreshEditorTyping(true, kb_changed, nil, prev_can)
+            self:refreshEditorTyping(true, kb_changed, prev_can)
             return
         end
     end
     if st.kb_open and st.kb_y and pos.y >= st.kb_y then
-        local handled, text_changed, kb_changed, rects = self.kb:tap(pos, st.kb_y)
+        local handled, text_changed, kb_changed = self.kb:tap(pos, st.kb_y)
         if handled and self.editor == st and st.kb_open and (text_changed or kb_changed) then
             local prev_can = st.shown_can
             self[1] = self:build()
-            self:refreshEditorTyping(text_changed, kb_changed, rects, prev_can)
+            self:refreshEditorTyping(text_changed, kb_changed, prev_can)
         end
         return
     end
@@ -622,7 +612,7 @@ function Editor:onEditorFieldTap(pos)
                 local prev_can = st.shown_can
                 table.remove(st.chips, c.index)
                 self[1] = self:build()
-                self:refreshEditorTyping(true, false, nil, prev_can)
+                self:refreshEditorTyping(true, false, prev_can)
                 return
             end
         end
@@ -639,21 +629,21 @@ function Editor:onEditorFieldTap(pos)
     end
 end
 
--- After a key: the text and what follows from it are drawn again, or only the keys that changed.
-function Editor:afterKey(text_changed, kb_changed, rects)
+-- After a key: the text and what follows from it are drawn again, and the keys when they look different.
+function Editor:afterKey(text_changed, kb_changed)
     local st = self.editor
     if not (st and st.kb_open and self.view == "editor") or not (text_changed or kb_changed) then return end
     local prev_can = st.shown_can
     self[1] = self:build()
-    self:refreshEditorTyping(text_changed, kb_changed, rects, prev_can)
+    self:refreshEditorTyping(text_changed, kb_changed, prev_can)
 end
 
 -- Holding a key: the accents of a letter, or on delete the whole text goes.
 function Editor:onEditorHold(pos)
     local st = self.editor
     if not (st and st.kb_open and st.kb_y and pos.y >= st.kb_y) then return end
-    local _handled, text_changed, kb_changed, rects = self.kb:hold(pos, st.kb_y)
-    if self.editor == st then self:afterKey(text_changed, kb_changed, rects) end
+    local _handled, text_changed, kb_changed = self.kb:hold(pos, st.kb_y)
+    if self.editor == st then self:afterKey(text_changed, kb_changed) end
 end
 
 -- Scrolls the text of the editor so that line `first` is the top one, without
@@ -731,11 +721,11 @@ function Editor:onEditorSwipe(ges)
     if self.kb:recentDrag() then return true end
     local st = self.editor
     if not (self.view == "editor" and st and st.kb_open and st.kb_y) then return false end
-    local handled, text_changed, kb_changed, rects = self.kb:swipe(ges, st.kb_y)
+    local handled, text_changed, kb_changed = self.kb:swipe(ges, st.kb_y)
     if handled and self.editor == st and st.kb_open and (text_changed or kb_changed) then
         local prev_can = st.shown_can
         self[1] = self:build()
-        self:refreshEditorTyping(text_changed, kb_changed, rects, prev_can)
+        self:refreshEditorTyping(text_changed, kb_changed, prev_can)
     end
     return handled
 end

@@ -30,7 +30,7 @@ assert(top(items("+recent", "-clock", "-goal", "-current")) == "current", "only 
 -- The views that came later are in the list, turned off, whatever was saved.
 data = { lumina_settings = items("+goal", "-current") }
 local list = Prefs.homeTopList()
-local LATER = { "finish", "year", "series", "month", "streak" }
+local LATER = { "finish", "year", "series", "month", "streak", "actions" }
 assert(#list == 6 + #LATER)
 for i, id in ipairs(LATER) do assert(list[6 + i].id == id and not list[6 + i].enabled, id .. ": at the end, and off") end
 assert(Prefs.setHomeTopEnabled("series", true) and table.concat(Prefs.homeTopEnabled(), ",") == "goal,series", "turned on")
@@ -78,6 +78,11 @@ for _i, broken in ipairs({ { home_top_items = "broken" }, { home_top_items = {} 
 end
 data = {} Migrate.top() assert(data.lumina_settings == nil)
 
+-- The card of the actions is not one of the three or four of a Format: the views it lacks are turned on all the same.
+data = { lumina_settings = items("+actions", "+current") } Prefs.setHomeTopLayout("lead")
+assert(table.concat(Prefs.homeTopEnabled(), ",") == "actions,current,goal,week", table.concat(Prefs.homeTopEnabled(), ","))
+data = { lumina_settings = items("+actions", "+current") } assert(Prefs.setHomeTopLayout("pair") == nil, "beside another it counts")
+
 top(items("+current"))
 assert(Prefs.setHomeTopEnabled("current", false) == false, "the last one cannot be turned off")
 
@@ -96,7 +101,8 @@ for _i, entry in ipairs(Prefs.homeTopList()) do
     seen[label], seen[icon] = true, true
     if id ~= "current" and id ~= "clock" then
         local source = read(assert(files:match("[%s{]" .. id .. ' = "([^"]+)"'), id .. " is not drawn"):gsub("%.", "/") .. ".lua")
-        for _j, what in ipairs({ "build", "line", "signature" }) do assert(source:find("%." .. what .. "%s*[=(]"), id .. " has no " .. what) end
+        -- (the actions are never in the top of one line)
+        for _j, what in ipairs({ "build", id ~= "actions" and "line" or nil, "signature" }) do assert(source:find("%." .. what .. "%s*[=(]"), id .. " has no " .. what) end
     end
 end
 

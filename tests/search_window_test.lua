@@ -11,6 +11,7 @@ G.__index = G
 function G:new(o) return setmetatable(o, self) end
 function G:copy() return G:new{ x = self.x, y = self.y, w = self.w, h = self.h } end
 local texts, icons, rows, lines, filled, asked, opened, closed, sheet = {}, {}, {}, 0, {}, 0, nil, false, nil
+local later, field, dirty = nil, 0, {}
 local function widget(size) return { new = function(_, o) o.getSize = size or function() return o.dimen or { w = 0, h = 0 } end o.free = function() end return o end } end
 local function box(w, h) return { getSize = function() return { w = w, h = h } end, free = function() end } end
 local kb
@@ -21,20 +22,22 @@ local fakes = {
     ["ui/widget/container/inputcontainer"] = { extend = function(_, class) class.new = function(self, o) setmetatable(o, { __index = self }) o:init() return o end return class end },
     ["ui/widget/linewidget"] = { new = function(_, o) if o.dimen.w > U(10) then lines = lines + 1 end return box(o.dimen.w, o.dimen.h) end },
     ["ui/widget/textwidget"] = { new = function(_, o) texts[#texts + 1] = o.text return box(#o.text * 16, 40) end },
-    ["ui/uimanager"] = { setDirty = function() end, show = function() end, close = function() closed = true end },
+    ["ui/uimanager"] = { setDirty = function(_, _w, how) dirty[#dirty + 1] = type(how) == "function" and { how() } or { how } end,
+        scheduleIn = function(_, _s, fn) assert(not later, "one at a time") later = fn end, unschedule = function(_, fn) if later == fn then later = nil end end, show = function() end, close = function() closed = true end },
     ["lumina.i18n"] = function(s) return s end,
     ["lumina.data.booklang"] = { languages = function() return {} end }, ["lumina.data.booktype"] = { available = function() return {} end },
     ["lumina.data.names"] = { lower = string.lower }, ["lumina.data.covers"] = { ensure = function() end },
     ["lumina.data.mybooks"] = {
-        matching = function(list) return list end, arrange = function(list) return list end, getBooks = function() return {} end,
+        matching = function(list) return list end,  arrange = function(list) return list end, getBooks = function() return {} end,
         resolve = function(list) for _i, b in ipairs(list) do b.status, b.md5, b.percent = "reading", "m" .. b.file, 0.4 end return list end,
     },
     ["lumina.data.stats"] = { secondsLeft = function(list) asked = asked + 1 local out = {} for _i, b in ipairs(list) do out[b.md5] = 3600 end return out end },
-    ["lumina.ui.keyboard"] = { new = function(o) kb = { on = o, reset = function() end, free = function() end, height = function() return 700 end, build = function() return box(W, 700) end } return kb end },
+    ["lumina.ui.keyboard"] = { PAUSE = 0.4, drawField = function(_, _slot, _box, region) assert(region.h < U(48)) field = field + 1 end, new = function(o) kb = { on = o, reset = function() end, free = function() end, height = function() return 700 end, build = function() return box(W, 700) end } return kb end },
     ["lumina.ui.option_sheet"] = { iconWidget = function(name, size) icons[#icons + 1] = name return box(size, size) end },
     ["lumina.ui.view_sheet"] = { show = function(o) sheet = o end },
     ["lumina.ui.reader"] = { tapOpen = function(_, file) opened = file end },
-    ["lumina.ui.rounded"] = { cover = function(_, w, h) return box(w, h) end },
+    ["lumina.ui.book_state"] = { look = function() return "tags" end, cover = function(_, w, h) return box(w, h) end }, ["lumina.ui.cover_progress"] = { state = function() end },
+    ["lumina.data.review"] = { isFavorite = function() return false end },
     ["lumina.ui.usual_row"] = { fill = function(list, books) filled[#filled + 1] = { n = #list, whole = books ~= nil } end,
         facts = function() return { "300 pages" } end, build = function(o) rows[#rows + 1] = o return box(o.w, o.h) end },
     ["lumina.ui.widgets"] = { face = function(n) return n end, titleFace = function(n) return n end, secondaryFace = function(n) return n end, subtitleColor = function() return 0 end,
@@ -67,10 +70,18 @@ assert(rows[1].title == "Book 1" and rows[1].author == "Author" and rows[1].seri
 assert(not has(icons, "square"), "nothing to tick")
 -- the keyboard is up: nothing is measured nor asked to the statistics
 assert(#filled == 1 and not filled[1].whole and asked == 0 and rows[1].left == nil, "a letter does not wait")
-filled = {} kb.on.on_insert("b") s:redraw(true, false)
-assert(filled[1].n > 0 and not filled[1].whole and asked == 0)
+-- a letter: only the field is drawn, and the books when the typing pauses
+filled, rows, dirty = {}, {}, {} kb.on.on_insert("b") s:redraw(true, false)
+assert(field == 1 and #filled == 0 and #rows == 0 and #dirty == 0 and later, "the letter, at once, and nothing else")
+kb.on.on_insert("o") s:redraw(true, false) assert(field == 2 and #rows == 0 and later)
+later = (function(fn) later = nil fn() return later end)(later)
+assert(filled[1].n > 0 and not filled[1].whole and asked == 0 and #rows > 0 and #dirty == 1 and dirty[1][1] == "ui" and not later)
+-- the books that were waiting are looked for before anything that needs them
+kb.on.on_insert("zz") s:redraw(true, false) assert(#s.books_shown > 0)
+s:goToPage(1) assert(not later and #s.books_shown == 0 and s.pages == 1, "a page of what was typed, and not of what was there")
+for _i = 1, 3 do kb.on.on_delete() end s:redraw(true, false) assert(later)
 -- it goes down: all of it is told, once for each book
-rows, filled = {}, {} s:setFocus(nil)
+rows, filled = {}, {} s:setFocus(nil) assert(not later and #s.books_shown == 14)
 assert(#filled == 1 and filled[1].whole and filled[1].n == #rows and asked == 1 and rows[1].left == 3600, "the time left, as in the Library")
 filled = {} s:build() assert(#filled == 0 and asked == 1, "read once")
 s:goToPage(2) assert(#filled == 1 and filled[1].whole and asked == 2, "and the books of the next page")

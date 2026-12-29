@@ -292,6 +292,7 @@ local WORDS = [[
     monitor                 monitor tela computador pantalla
     tv                      televisao televisor television
     keyboard                teclado
+    memory-stick            memoria ram chip
     hard-drive              disco memoria armazenamento almacenamiento
     printer                 impressora impresora imprimir
     headphones              fone ouvido audio auriculares musica

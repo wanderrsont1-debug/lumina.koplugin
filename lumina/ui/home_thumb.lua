@@ -145,8 +145,8 @@ do
     repeated("rows", rows)
     repeated("dense", dense)
     repeated("roomy", roomy)
-    -- how a book is, at the end of its row: a bar or a tag, a circle, a word
-    local tags, signs, words = {}, {}, {}
+    -- how a book is, at the end of its row: a bar or a tag, a circle, a word; or on its cover
+    local tags, signs, words, on_cover = {}, {}, {}, {}
     for i = 0, 2 do
         local y = 17 + i * 23.5
         for _i, list in ipairs({ tags, signs, words }) do
@@ -160,10 +160,14 @@ do
             add(signs, { 78, y + 2, 11, 16, BLACK, true })
         end
         add(words, { i == 1 and 76 or 71, y + 7, i == 1 and 13 or 18, 5, BLACK })
+        add(on_cover, { 10, y, 13, 20, MID }, { 28, y + 2, 44, 5, EDGE }, { 28, y + 12, 28, 4, PALE })
+        if i == 1 then add(on_cover, { 11, y + 13, 11, 5, BLACK, true }, { 12, y + 14.5, 5, 2, WHITE })
+        else add(on_cover, { 16, y + 10, 6, 8, BLACK, true }) end
     end
     repeated("tags", tags)
     repeated("signs", signs)
     repeated("words", words)
+    repeated("on_cover", on_cover)
     -- the Home tab: cards with a cover and how far the book before it is; folders with their covers; covers alone; and the
     -- first of the queue, large, with the others beside it
     local volumes, folders, picks, queue, index = {}, {}, {}, {}, {}

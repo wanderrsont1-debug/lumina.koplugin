@@ -13,7 +13,7 @@
 -- A book that has no picture (or none yet: the page redraws when it is
 -- extracted) has the drawn one, as everywhere else, made for that slot so that
 -- its title is not cut. The box has the same outline and rounded corners as
--- a cover (Settings > Covers), so it sits among them like one more cover.
+-- a cover (Settings > Covers and groups), so it sits among them like one more cover.
 
 local Blitbuffer    = require("ffi/blitbuffer")
 local Device        = require("device")

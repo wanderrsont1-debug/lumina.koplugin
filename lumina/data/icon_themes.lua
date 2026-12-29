@@ -57,7 +57,7 @@ local THEMES = {
         brightness sun-dim sun-medium sun-moon lightbulb-off lamp lamp-desk contrast
         wifi wifi-medium wifi-weak wifi-disconnected wifi-off wifi-cog bluetooth
         battery battery-low battery-medium battery-full battery-charging battery-warning plug zap power
-        smartphone tablet monitor tv keyboard hard-drive printer headphones volume-2 volume-x mic vibrate
+        smartphone tablet monitor tv keyboard memory-stick hard-drive printer headphones volume-2 volume-x mic vibrate
         touchpad mouse-off rotate-3d rectangle-vertical fullscreen scan-text
         bell bell-off lock key settings settings-2 sliders-vertical terminal bug
         blocks app-window panel-top panel-bottom koreader lumina

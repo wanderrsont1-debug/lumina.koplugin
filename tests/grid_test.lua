@@ -98,4 +98,12 @@ do
     for _i, z in ipairs(zones) do z.run() end
     check("6x2@100 6x3@100 5x1@100 5x2@95", table.concat(went, " "))
 end
+-- Settings measures a grid of Home on a table that is not a whole shelf (LibraryShelf.measureGrid): what it calls has no methods
+-- there. (Up to 1.1.25 the page of Home did not open with a chosen grid and nothing written under the covers.)
+local f = assert(io.open("lumina/ui/library_shelf.lua")) local shelf = f:read("*a") f:close()
+for _i, name in ipairs({ "fixedMetrics", "cardSize" }) do
+    local body = assert(shelf:match("\nfunction LibraryShelf[:.]" .. name .. "%b()(.-)\nend\n"), name)
+    assert(not body:find("self:"), name .. " calls a method of the shelf")
+end
+
 print("ok")

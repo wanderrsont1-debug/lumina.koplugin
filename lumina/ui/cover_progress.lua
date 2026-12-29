@@ -1,5 +1,5 @@
 -- lumina/ui/cover_progress.lua — Lumina
--- How far a book is, told on its cover and never outside it (Settings > Covers > Progress on the covers): in the
+-- How far a book is, told on its cover and never outside it (Settings > Grid view > Progress on the covers): in the
 -- labels of the cover (cover_labels.lua), or in a round seal in its corner.
 --
 --              being read                       finished          on hold           next of its series

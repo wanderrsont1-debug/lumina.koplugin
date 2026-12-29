@@ -1,5 +1,5 @@
 -- lumina/ui/cover_labels.lua — Lumina
--- The small labels inside a cover of the grids, on Home and in the Library. Each one has its switch in Settings > Covers >
+-- The small labels inside a cover of the grids, on Home and in the Library. Each one has its switch in Settings > Grid view >
 -- What the covers show:
 --
 --   volume      "Vol. 2", white, in the top left corner

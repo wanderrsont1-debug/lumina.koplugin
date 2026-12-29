@@ -139,7 +139,14 @@ local function column(o, w, most)
         add(small(o.note or time and _("to read") or nil))
         return out
     end
-    if not BookState.usual() then
+    local look = BookState.look("rows")
+    if look == "on_cover" then
+        -- (the cover tells it: here is only the time)
+        local time = st.next and ReadingTime.text(o.time)
+        if time then add(large(time)) end
+        add(small(under or time and _("to read") or nil))
+        return out
+    elseif look ~= "tags" then
         add(BookState.widget({ pct = pct or 0, done = st.done, onhold = st.onhold, next = st.next }, w, true))
         add(small(under), U(4))
         return out
@@ -181,7 +188,10 @@ local function stateLine(o, w)
     if not (st and (pct or st.done or st.onhold or st.next)) then
         add(time and figure(time))
         add(small(o.note or time and _("to read") or nil), U(5))
-    elseif not BookState.usual() then
+    elseif BookState.look("rows") == "on_cover" then
+        add(st.next and time and figure(time))
+        add(small(under), U(8))
+    elseif not BookState.usual("rows") then
         add(BookState.widget({ pct = pct or 0, done = st.done, onhold = st.onhold, next = st.next }, w))
         add(small(under), U(8))
     else

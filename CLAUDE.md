@@ -56,13 +56,13 @@ Cada arquivo começa com um comentário que diz o que ele faz e como é usado. L
 | O quê | Arquivos em `lumina/ui/` | Dados em `lumina/data/` |
 |---|---|---|
 | Início e suas abas | `home`, `library_shelf` (a estante), `home_pages`, `home_books`, `home_folders`, `recent_parts` | `home`, `home_picks`, `queue`, `folders` |
-| Cartões do topo, estilo Novo | `home_fresh`, `home_finish`, `home_next`, `home_year`, `home_quote`, `home_series`, `home_month`, `home_streak`; onde cada um fica em cada Formato: `home_slots`; peças comuns em `home_card`, `home_kit`, `charts`, `smooth`, `canvas` | `current_book`, `book_end`, `reading_time`, `daily_highlight`, `home_picks` (a série em andamento), `month_run` (o mês, dia a dia) |
+| Cartões do topo, estilo Novo | `home_fresh`, `home_finish`, `home_next`, `home_year`, `home_quote`, `home_series`, `home_month`, `home_streak`, `home_actions` (os botões das ações); onde cada um fica em cada Formato: `home_slots`; peças comuns em `home_card`, `home_kit`, `charts`, `smooth`, `canvas` | `current_book`, `book_end`, `reading_time`, `daily_highlight`, `home_picks` (a série em andamento), `month_run` (o mês, dia a dia), `custom_actions` |
 | Cartões do topo, estilo Clássico | `home_current`, `home_book`, `home_goal`, `home_week`, `home_calendar`, `home_clock`, `home_strip` | `stats`, `literary` |
 | Biblioteca | `mybooks`, `mybooks_collections`, `mybooks_files`, `folder_index`, `group_page`, `group_card` | `mybooks`, `library`, `library_views` (a visão de cada aba), `group_order` (a ordem e o filtro das pastas), `tabs`, `genres`, `genre_icons`, `alphabet` |
 | As abas, as mesmas no Início e na Biblioteca | `tab_pill` | |
 | Quantos filtros estão ligados: a bolinha sobre o ícone de ajustes e o botão preto | `filter_badge`, `library_shelf` e `mybooks` (`filterCount`) | |
 | As abas do Início no botão preto da barra de baixo | `tabs_card` (o cartão), `library_shelf` (`buildButton`, `openTabs`), `nav` (`button`) | `prefs` (`homeTabsAway`) |
-| As linhas das listas, as mesmas no Início, na Biblioteca e na busca | `usual_row` (formato Normal), `book_row` (densa e espaçosa), `volume_title` (o título cortado antes do número) | `reading_time` |
+| As linhas das listas, as mesmas no Início, na Biblioteca e na busca | `usual_row` (formato Normal), `book_row` (densa e espaçosa), `book_state` (como o progresso aparece numa lista), `volume_title` (o título cortado antes do número) | `reading_time` |
 | Buscar, criar uma coleção e pôr livros numa coleção ou pasta | `collection_editor` | `mybooks` |
 | O que a estante e a Biblioteca dizem quando não têm nada, e a página de quem ainda não tem livros | `empty_page` | `library` (`homeDir`, a pasta dos livros) |
 | Menu de segurar: o cartão de livro, pasta e seleção, e os menus de poucas opções | `book_menu` | |
@@ -72,13 +72,13 @@ Cada arquivo começa com um comentário que diz o que ele faz e como é usado. L
 | Capas, selos, progresso e o nome embaixo delas | `rounded`, `cover_labels` (os selos dentro da capa), `cover_badge`, `cover_progress`, `cover_name`, `drawn_cover`, `spine`, `group_card` (o desenho de um grupo de livros, um só para tudo), `case_card` e `case_art` (os quatro que são um estojo), `folder_card`, `mosaic_cover` | `covers`, `cover_disk`, `cover_color`, `series_case` |
 | Janela do livro: abrir, fechar, toques, o que redesenha | `book_details`; peças comuns em `book_kit` | `book_facts` (tudo o que se sabe do livro) |
 | Detalhes, sinopse inteira | `book_page` | `review`, `stats` |
-| Editar, Mais opções | `book_edit`, `book_fields` (os dados e como se gravam), `file_actions` | `metadata`, `epub_writer`, `stable_pages`, `file_dialog_buttons` |
+| Editar, Mais opções, zerar o progresso | `book_edit`, `book_fields` (os dados e como se gravam), `file_actions` | `book_tools`, `metadata`, `epub_writer`, `stable_pages`, `file_dialog_buttons` |
 | Escrever um campo ou a avaliação | `book_editor`, `editor_text` | |
 | Dados e capa da internet | `book_online`, `book_cover` | `online_meta`, `cover_online` |
 | Anotações do livro | `book_notes` | `annotations` |
 | Estatísticas | `general_stats` (a tela, as abas, os toques), `stats_cards` (o que cada aba mostra), `year_review`, `charts` | `stats`, `finished` |
 | Configurações | `settings`, `editors`, `grid_picker`, `home_thumb`, `koreader_pages`, `about` | `prefs` |
-| A barra de status: o que ela mostra, a hora e a data | `widgets` (`statusIcons`, `clockWidget`), `quick_popup` (o botão único), `clock_popup` | `clock` (os formatos), `prefs` (`BAR_ITEMS`, `barShows`) |
+| A barra de status: o que ela mostra, a hora e a data | `widgets` (`statusIcons`, `clockWidget`), `bar_items` (os que vêm desligados), `quick_popup` (o botão único), `clock_popup` | `clock` (os formatos), `device_info` (memória e espaço), `prefs` (`BAR_ITEMS`, `BAR_EXTRAS`, `barShows`) |
 | Barras, avisos e folhas | `widgets`, `nav`, `metrics`, `popup`, `toast`, `confirm_sheet`, `adjust_sheet`, `view_sheet`, `more_menu`, `refresh` | `fonts` |
 | Central de ações | `menu_tab`, `controls`, `actions`, `action_flow` | `center_items`, `custom_actions`, `koreader_menu`, `plugins` |
 | Desenhar um ícone (`OptionSheet.iconWidget`) | `option_sheet` | |
@@ -191,6 +191,9 @@ que der.
   "Outros livros da série" mostra as capas, e cada uma abre o seu livro; "Próximo volume" mostra só o que vem depois do que está sendo
   lido, sem outras capas. No último volume não há próximo: ficam as capas. Sem série em andamento, o bloco sai do topo. Até a 1.1.15
   eram dois cartões, e o topo mostrava a fila "Para ler": não separar de novo. Quem os tinha é convertido por `Migrate.top`.
+- **Cartão das ações (1.1.26):** só inteiro, com até 10 botões, ou ao lado de um cartão, com até 6: nunca menor, a pedido do dono. Nos Formatos de três ou
+  quatro cartões ele tem uma página só dele (`HomeSlots.pages`), e em uma linha não aparece. O "+" só ocupa um lugar que ficaria vazio. Um botão em preto
+  é o que está ligado. Quais ações e a ordem são dele (`"top"`, em `custom_actions`), à parte da aba Ações e da Central.
 - **Formatos do topo:** um por vez, dois lado a lado, um grande e dois pequenos, três em fila, quatro pequenos e em uma linha. Tirando a linha,
   todos têm a altura de sempre: mudar de formato não tira nenhuma fila da estante. O primeiro cartão da lista é o grande, e uma página
   que sobra com menos cartões se redivide (`HomeSlots.of`). Os três com mais de dois cartões são só do estilo Novo: no Clássico valem dois
@@ -242,9 +245,9 @@ que der.
   `Rounded.shade`, a mesma em todas as telas. Embaixo ela é mais curta do que à direita (`DROP`), para não encher a prateleira até a frente escura nem
   encostar no nome do livro: `tests/cover_shade_test.lua` mede isso. O contorno fino é quase preto de dia, para separar a capa da sombra, e
   cinza à noite. Ideia vista no Bookshelf, de outro autor (AGPL-3.0): desenho e código são próprios, e nada de lá foi copiado.
-- **O que as capas mostram (1.1.22):** cinco interruptores em Configurações › Capas, ligados de fábrica, os mesmos no Início e na Biblioteca
+- **O que as capas mostram (1.1.22):** cinco interruptores em Configurações › Modo grade, ligados de fábrica, os mesmos no Início e na Biblioteca
   (`LuminaPrefs.COVER_LABELS`): barra, porcentagem (canto de cima, à direita), páginas (na cápsula da barra), volume (canto de cima, à esquerda) e
-  fita de favorito (ao lado do volume). Só na grade de capas; as listas já dizem isso com palavras. Páginas, só do que está sendo lido: as de um
+  fita de favorito (ao lado do volume). Na grade e, com "Na capa" em Configurações › Modo lista, também nas listas, sem o volume, que a linha já diz. Páginas, só do que está sendo lido: as de um
   livro nunca aberto são uma estimativa que demora. Em pausa, a porcentagem e a marca, sem barra. Com o progresso no selo
   redondo ou desligado, só o volume e a fita funcionam, e os outros três ficam cinza. O volume não se repete quando já está escrito embaixo.
   Onde não cabe tudo, "Vol. 2" vira "2", e as páginas são as primeiras a sair. Numa capa sem contorno, o selo do volume tem o seu, ou pareceria um
@@ -263,8 +266,16 @@ que der.
   quando o livro tem volume. A ideia da caixa é do Bookshelf (AGPL-3.0); código e desenho são próprios. Cada desenho custa até 4 ms no
   computador: um novo não pode custar muito mais, porque uma página pode ter vários.
 - **Capa na proporção original:** recusada duas vezes (24 e 29/12/2026). "Capas na grade" tem só "Todas iguais" e "Mesma altura": não propor de novo.
+- **Configurações por modo (1.1.26):** o que só vale nas capas fica em Modo grade, o que só vale nas listas em Modo lista, e o que vale nos dois em Capas e
+  grupos. Uma opção nova entra numa dessas três, e nunca numa página que misture os modos. "Livros por página" das listas saiu, a pedido do dono: cabem as que cabem.
+- **Abas da Biblioteca, em grade, todas iguais (1.1.26):** os cartões grandes, de duas colunas, que apareciam com até oito grupos, saíram da Biblioteca: era por isso
+  que Séries parecia outra tela. Continuam só no Início. Não voltar com eles.
+- **Zerar o progresso (1.1.26):** na situação do livro e em Editar › Mais opções. O livro volta a "Não lido" e sai de Recentes; as anotações e a nota ficam, a não ser
+  que a pessoa desmarque; o tempo lido continua nas estatísticas.
 - **Barra de status (1.1.24):** hora, brilho, Wi-Fi, bateria e busca têm cada um o seu interruptor. Com menos de dois para listar, "Um botão só"
   mostra o próprio ícone. O interruptor de 24 horas do relógio muda o do KOReader e volta o formato para "Como no KOReader".
+  Lido hoje, livros na biblioteca (só o número: o toque não faz nada), memória livre, espaço livre, uma ação e modo noturno (1.1.26) vêm desligados. Quando não cabe tudo, são eles que saem primeiro. A memória é perguntada ao sistema no
+  máximo de tempos em tempos, nunca a cada desenho.
 - **A grade tem um desenho só, o Normal,** igual em todas as abas do Início e da Biblioteca. A única exceção é a **Linha do tempo**, só das
   pastas: `my_books_files`, a aba das pastas na Biblioteca, e `folders`, a aba Início da janela da casinha, com uma pasta aberta. Só nelas a
   folha de ajustes mostra a escolha, e a Linha do tempo não vai para outras abas com "Usar em todas as abas". Quem decide é `LuminaPrefs.timeline`:
@@ -286,6 +297,8 @@ que der.
   "Adicionar" no que falta. Cada pedaço da página diz qual é a sua parte (`zone`, com uma chave) e o que o toque faz (`spot`): o que
   muda com um toque tem de entrar na chave, senão não é redesenhado.
 - **Teclado:** ç no lugar do ñ quando o KOReader está em português. Segurar uma letra já a escreve e mostra os acentos dela.
+  A tecla não escurece ao toque (1.1.26): eram duas atualizações a mais por letra, e na tinta eletrônica cada uma espera a anterior. Só o campo é desenhado a cada letra
+  (`Keyboard.drawField`); o que ela muda na página, como os livros achados, espera uma pausa (`Keyboard.PAUSE`).
 - **Janela de escolher** com muitos itens tem campo de busca.
 - Mudança grande no visual: mostrar antes e depois e esperar a aprovação antes de programar.
 

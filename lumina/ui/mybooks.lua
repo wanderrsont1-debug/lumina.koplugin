@@ -80,7 +80,6 @@ local Rounded         = require("lumina.ui.rounded")
 local Review          = require("lumina.data.review")
 local BookRow         = require("lumina.ui.book_row")
 local GridTimeline    = require("lumina.ui.grid_timeline")
-local GroupPage       = require("lumina.ui.group_page")
 local BookState       = require("lumina.ui.book_state")
 local Pictures        = require("lumina.ui.pictures")
 local FilterBadge     = require("lumina.ui.filter_badge")
@@ -254,21 +253,14 @@ local function filesOf(books)
     return files
 end
 
--- Rows per page chosen in Settings > Library, or nil for Automatic.
-local function rowsPref(key, lo, hi)
-    local ok, v = pcall(LuminaPrefs.get, key)
-    v = ok and tonumber(v) or nil
-    if not v then return nil end
-    return math.max(lo, math.min(hi, math.floor(v)))
-end
+-- The least and the most of the usual rows on a page.
+local ROWS_MIN, ROWS_MAX = 3, 8
 
--- Book rows per page (View: list). Automatic works like Home's shelf (see
+-- Book rows per page (View: list), worked out like Home's shelf (see
 -- LibraryShelf:fitScale): a row has a natural height; one more row is fitted
 -- in by shrinking the rows up to 12%, otherwise the rows keep that height and
 -- the last one takes what is left over (the list always ends at the nav bar).
 function LuminaMyBooks:listRowsCount(L)
-    local n = rowsPref("library_list_rows", 1, 12)
-    if n then return math.min(n, self:maxListRows(L)) end
     -- (from the short side of the screen: a row is as tall held either way,
     -- and the width of a landscape screen would make the rows far too tall)
     local natural = math.floor(math.min(L.W, L.H) * 0.165)
@@ -276,16 +268,14 @@ function LuminaMyBooks:listRowsCount(L)
     local up = math.max(1, math.ceil(total / (natural + L.line_h)))
     local n = up
     if total / up - L.line_h < natural * 0.88 then n = math.max(1, up - 1) end
-    -- never outside what Settings offers for a fixed count
-    n = math.max(LuminaPrefs.COVER_ROWS_MIN or 3, math.min(LuminaPrefs.COVER_ROWS_MAX or 8, n))
+    n = math.max(ROWS_MIN, math.min(ROWS_MAX, n))
     return math.min(n, self:maxListRows(L))
 end
 
 -- The most book rows a page can hold without their text running into each
 -- other: a row has to be as tall as its lines (one-line title, author and series
--- and what is known of it) plus some air. A count chosen in Settings can ask for
--- more than a short screen (landscape) has room for; the rows would then be
--- squeezed and the lines would be drawn on top of one another.
+-- and what is known of it) plus some air. On a short screen (landscape) the least
+-- there is would squeeze them, and the lines would be drawn on top of one another.
 function LuminaMyBooks:maxListRows(L)
     local function h(face, bold)
         local t = TextWidget:new{ text = "Ag", face = face, bold = bold }
@@ -300,7 +290,7 @@ function LuminaMyBooks:maxListRows(L)
     return math.max(1, math.floor((L.list_h + L.line_h) / (min_row_h + L.line_h)))
 end
 
--- Everything in the layout that depends on the rows per page (and so on the
+-- Everything in the layout that depends on the covers per page (and so on the
 -- settings): the list rows, the grid cells and the sizes inside a row. It runs
 -- when the screen is made and again when a setting changes.
 function LuminaMyBooks:layoutRows()
@@ -308,9 +298,8 @@ function LuminaMyBooks:layoutRows()
     -- n rows fill the list exactly, with a separator between rows but none
     -- after the last, so the last row ends right at the bottom nav. A slot
     -- is a row plus the separator under it.
-    -- The usual rows (with covers): the count set in Settings > Library > View: list,
-    -- or worked out to fit (see listRowsCount) when that is Automatic. In the other
-    -- formats of the list, as many as fit (see book_row.lua).
+    -- As many rows as fit: the usual ones (see listRowsCount) and the other
+    -- formats of the list (see book_row.lua).
     -- Group rows (authors etc., text only): as many as fit at 76 px.
     local function rowsOf(n)
         local row_h = math.floor((L.list_h - (n - 1) * L.line_h) / n)
@@ -485,7 +474,7 @@ function LuminaMyBooks:layoutRows()
             L.grid_gap_x = math.max(base_gap_x, math.floor((L.grid_w - L.grid_cols * cw) / (L.grid_cols - 1)))
         end
     end
-    -- With something written under the covers (Settings > Covers, see cover_name.lua) the books have a grid of their
+    -- With something written under the covers (Settings > Grid view, see cover_name.lua) the books have a grid of their
     -- own: smaller covers before a row less.
     L.grid_name_h = CoverName.height()
     L.grid_named = L.grid_books
@@ -792,11 +781,10 @@ function LuminaMyBooks:groupCards()
 end
 
 -- The rows of a list that does not fill a page share its height, so they are taller. Everything in a row depends on it:
--- it is measured again when it changes. (The number of rows chosen in Settings comes first.)
+-- it is measured again when it changes.
 function LuminaMyBooks:followFew()
     local L, h = self.L, nil
-    local chosen = L.row_look == "rows" and rowsPref("library_list_rows", 1, 12)
-    if self.view == "list" and not chosen and #self.list < L.per_page then
+    if self.view == "list" and #self.list < L.per_page then
         local usual = math.floor((L.list_h + L.line_h) / L.per_page) - L.line_h
         h = BookRow.share(L.row_look, L.list_h, #self.list, L.line_h)
         if h and h <= usual then h = nil end
@@ -805,13 +793,6 @@ function LuminaMyBooks:followFew()
         L.few_h = h
         self:layoutRows()
     end
-end
-
--- How the groups of this tab fill the page as cards when there are only a few (see group_page.lua), or nil.
-function LuminaMyBooks:fewGroups()
-    local L = self.L
-    if L.grid_chosen or not self:isGrid() or not self:showsGroups() then return nil end
-    return GroupPage.measure(L.grid_w, L.grid_h, #self.list)
 end
 
 -- The measures of a page of the timeline, when the grid of the folders is one (see grid_timeline.lua), or nil: the usual grid.
@@ -845,10 +826,19 @@ function LuminaMyBooks:perPage()
     if timeline then return timeline.n end
     if self:isGrid() then
         self:useGridSet()
-        local few = self:fewGroups()
-        return few and few.cols * few.rows or self.L.grid_per_page
+        return self.L.grid_per_page
     end
     return (self:rowSize())
+end
+
+-- Whether the folders of the Files tab take the cells of the series and the authors, with their count and their name under a
+-- picture as tall as the covers there: when the page has only folders, or when the books beside them have a name under them
+-- too. (With the text inside the height of a cover, their pictures were smaller than in the other tabs.)
+function LuminaMyBooks:foldersAsGroups()
+    if self.tab ~= "files" or self:groupCards() then return false end
+    local dirs = 0
+    for _i, item in ipairs(self.list) do if item.is_dir then dirs = dirs + 1 end end
+    return dirs > 0 and (dirs == #self.list or self.L.grid_name_h > 0)
 end
 
 -- The grid measures for what is shown: book cells (cover and progress) or series
@@ -858,7 +848,8 @@ function LuminaMyBooks:useGridSet()
     -- Cards have their name and count on them (like a folder of the Files
     -- tab), so they take the cover-only cells: with the room for text under
     -- each, a card came out far taller than a book.
-    local groups = self:showsGroups() and not self:groupCards()
+    local groups = self:showsGroups() and not self:groupCards() or self:foldersAsGroups()
+    L.dirs_as_groups = groups and self.tab == "files"
     local set = groups and L.grid_groups or self:showsGroups() and L.grid_books or L.grid_named
     L.grid_cell_w, L.grid_gap_x = set.cell_w, set.gap_x
     L.grid_cover_h, L.grid_cell_h = set.cover_h, set.cell_h
@@ -1782,7 +1773,9 @@ function LuminaMyBooks:listState(item, w)
         }
     end
     local pct = tonumber(item.percent)
-    if not BookState.usual() then
+    local look = BookState.look(self.L.row_look)
+    if look == "on_cover" then return nil end      -- (see buildBookRow)
+    if look ~= "tags" then
         return BookState.widget(CoverProgress.state(pct, item.read, item.status == "onhold"), w, self.L.row_look == "dense")
     end
     if item.status == "onhold" then
@@ -1831,11 +1824,12 @@ function LuminaMyBooks:listStatus(item, w)
         text = string.format(_("%s left"), LuminaDates.duration(item.seconds_left))
     end
     if not text then return state end
-    state = state or HorizontalSpan:new{ width = 0 }
     local left = TextWidget:new{
         text = text,
         face = LuminaWidgets.secondaryFace(13), fgcolor = LuminaWidgets.subtitleColor(),
     }
+    if not state and BookState.look(self.L.row_look) == "on_cover" then return left end
+    state = state or HorizontalSpan:new{ width = 0 }
     local ss, ls = state:getSize(), left:getSize()
     if ss.w + Screen:scaleBySize(12) + ls.w > w then
         left:free()
@@ -1911,7 +1905,11 @@ function LuminaMyBooks:buildBookRow(item)
     local row = HorizontalGroup:new{
         CenterContainer:new{
             dimen = Geom:new{ w = L.thumb_w, h = L.row_h },
-            Rounded.cover(item.file, L.thumb_w, L.thumb_h, { fill = true }),
+            BookState.cover(item.file, L.thumb_w, L.thumb_h, L.row_look, {
+                state = CoverProgress.state((item.status == "reading" or item.status == "onhold") and item.percent or nil,
+                    item.read, item.status == "onhold"),
+                pages = item.pages, favorite = BookState.look(L.row_look) == "on_cover" and Review.isFavorite(item.file),
+            }),
         },
         HorizontalSpan:new{ width = L.col_gap },
         LeftContainer:new{
@@ -2019,7 +2017,7 @@ function LuminaMyBooks:emptyText()
     return _("No collections yet.")
 end
 
--- In night mode, when it was chosen (Settings > Lists and groups), every other row of the list is on grey and there are no
+-- In night mode, when it was chosen (Settings > List view), every other row of the list is on grey and there are no
 -- lines between them. The row is built and painted with that grey as its page (see Pictures.on).
 local STRIPE = 0xD4
 
@@ -2175,7 +2173,7 @@ function LuminaMyBooks:coverRect(x, y, w)
 end
 
 -- Where each cell of a row of the grid starts and how wide it is ({ x, w } for each column). They are columns, all
--- alike, unless the covers keep their own width (Settings > Covers > Covers in grid view > Same height).
+-- alike, unless the covers keep their own width (Settings > Grid view > Covers in grid view > Same height).
 function LuminaMyBooks:gridPlaces(r)
     local L = self.L
     local places, widths = {}, {}
@@ -2187,24 +2185,6 @@ function LuminaMyBooks:gridPlaces(r)
     end
     if #widths == 0 then return places end
     return CoverRow.fit(widths, L.grid_w, L.grid_gap_x, #widths == L.grid_cols)
-end
-
--- A few authors, series... as cards that fill the page. As tall as buildGrid.
-function LuminaMyBooks:buildGroupPage(m)
-    local L, groups = self.L, {}
-    for i, item in ipairs(self.page_items) do
-        local titles, first = {}, item.books[1]
-        for k, b in ipairs(item.books) do titles[k] = b.title end
-        groups[i] = {
-            name = item.name, count = #item.books, files = filesOf(item.books), titles = titles,
-            icon = GroupCard.icon(self.tab, item.name), mark = GroupCard.mark(self.tab, item.name),
-            progress = self:progressOf(item), pinned = self:isPinned(item),
-            author = self.tab == "series" and first and first.authors or nil,
-        }
-    end
-    local page, places = GroupPage.draw(L.grid_w, L.grid_h, groups, m)
-    self.grid_cards = places
-    return VerticalGroup:new{ align = "left", VerticalSpan:new{ width = L.grid_top }, page }
 end
 
 -- A page of the timeline. As tall as buildGrid.
@@ -2240,14 +2220,12 @@ end
 function LuminaMyBooks:buildGrid()
     local L = self.L
     self.folder_info, self.folder_books = {}, nil
-    self.grid_cards = nil      -- where the cards are, when they fill the page (see gridCellAt)
+    self.grid_cards = nil      -- where things are, on the timeline (see gridCellAt)
     if #self.list == 0 then
         return require("lumina.ui.empty_page").build(L.grid_w, L.grid_h, self:emptyText())
     end
     local timeline = self:timeline()
     if timeline then return self:buildTimeline(timeline) end
-    local few = self:fewGroups()
-    if few then return self:buildGroupPage(few) end
     local grid = VerticalGroup:new{ align = "left", VerticalSpan:new{ width = L.grid_top } }
     local used = L.grid_top
     local progress, isFavorite = LuminaPrefs.progressLook(), Review.favorites()
@@ -2265,7 +2243,8 @@ function LuminaMyBooks:buildGrid()
             if c > 1 then row[#row + 1] = HorizontalSpan:new{ width = places[c].x - places[c - 1].x - places[c - 1].w } end
             if item then
                 any = true
-                local is_group = item.books ~= nil
+                local dir = item.is_dir and L.dirs_as_groups and self:folderInfo(item.path)
+                local is_group = item.books ~= nil or dir
                 -- (the text under a group takes height from its cover, which then gets
                 -- narrower than the cell too, or too much of the picture would be cut)
                 local cw = L.grid_cell_w
@@ -2274,11 +2253,11 @@ function LuminaMyBooks:buildGrid()
                 local cover, seal
                 local pinned = self:isPinned(item)
                 local function marked(card) return pinned and PinMark.over(card, card.pic_w or card:getSize().w) or card end
-                if item.is_dir or item.case or (is_group and group_cards) then
+                if item.is_dir and not dir or item.case or (is_group and group_cards) then
                     cover = nil   -- a folder tile and a card are built whole below
                 elseif is_group then
-                    cover = marked(GroupCard.build(item.name, #item.books, filesOf(item.books), cw, L.grid_cover_h,
-                        { icon = GroupCard.icon(self.tab, item.name), compact = true, fill = true }))
+                    cover = marked(GroupCard.build(item.name, dir and dir.count or #item.books, dir and dir.files or filesOf(item.books),
+                        cw, L.grid_cover_h, { icon = dir and "folder" or GroupCard.icon(self.tab, item.name), compact = true, fill = true }))
                 else
                     -- (in selection mode the corner of the cover is for the square)
                     local begun = item.status == "reading" or item.status == "onhold"
@@ -2288,7 +2267,7 @@ function LuminaMyBooks:buildGrid()
                         { volume = not volume_told and item.series_index or nil, favorite = isFavorite(file), pages = item.pages })
                     cover = LuminaWidgets.fixed(cell_w, L.grid_cover_h, cover)
                 end
-                if item.is_dir then
+                if item.is_dir and not dir then
                     row[#row + 1] = marked(self:buildFolderTile(item))
                 elseif item.case then
                     -- (the name of the series and the author, as under the books beside it)
@@ -2309,9 +2288,9 @@ function LuminaMyBooks:buildGrid()
                         HorizontalGroup:new{ cover, HorizontalSpan:new{ width = L.grid_cell_w - cw } },
                         LeftContainer:new{
                             dimen = Geom:new{ w = L.grid_cell_w, h = L.gcount_h },
-                            GroupProgress.line(nil, #item.books, cw, true),
+                            GroupProgress.line(nil, dir and dir.count or #item.books, cw, true),
                         },
-                        GroupCard.named(GroupCard.mark(self.tab, item.name), 14, L.grid_cell_w, function(w)
+                        GroupCard.named(not dir and GroupCard.mark(self.tab, item.name) or nil, 14, L.grid_cell_w, function(w)
                             -- (a word that is too long even in small letters is cut anyway: not small as well)
                             local size, fits = FolderCard.nameSize(item.name, w, true)
                             return TextBoxWidget:new{ text = item.name, face = LuminaWidgets.face(fits and size or 13), width = w,
@@ -2764,7 +2743,7 @@ function LuminaMyBooks:reload()
     self:refresh()
 end
 
--- A setting changed in Settings (rows per page, cover outline, rounded
+-- A setting changed in Settings (covers per page, cover outline, rounded
 -- corners...): lay the screen out again with it, on the page it was on.
 function LuminaMyBooks:paintTo(bb, x, y)
     -- Rotated (or resized) since it was built: lay it out again first.

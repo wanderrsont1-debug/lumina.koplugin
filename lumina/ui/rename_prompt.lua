@@ -127,13 +127,6 @@ function Prompt:init()
         on_move = function(delta) self.pos = Keyboard.moveCaret(self.value, self.pos, delta) end,
         on_hide = function() self:setKeyboard(false) end,
         is_empty = function() return self.value == "" end,
-        -- a tapped key lets go: its darker look is drawn away, and only that
-        -- key is refreshed on the panel
-        on_redraw = function(rects)
-            if not (self.kb_open and self.kb_y) then return end
-            self:rebuild()
-            self:refreshRects(rects)
-        end,
         on_late = function(...) self:afterKey(...) end,
     }
     self.kb:reset(self.value == "")
@@ -369,47 +362,26 @@ function Prompt:panelRegion()
     return Geom:new{ x = 0, y = top, w = Screen:getWidth(), h = H - top }
 end
 
--- Redraws the panel. `part` narrows it, which matters on e-ink: "top" is the
--- header and the name pill (what a typed letter changes), "keyboard" is only
--- the keys (a key lets go); nothing means the panel and the keyboard.
-function Prompt:refreshPanel(part)
+-- Redraws the panel and the keyboard.
+function Prompt:refreshPanel()
     local region = self:panelRegion()
-    if part and self.kb_open and self.kb_y then
-        if part == "top" then
-            region = Geom:new{ x = 0, y = region.y, w = region.w, h = self.kb_y - region.y }
-        elseif part == "keyboard" then
-            region = Geom:new{ x = 0, y = self.kb_y, w = region.w, h = Screen:getHeight() - self.kb_y }
-        end
-    end
     UIManager:setDirty(self, function() return "ui", region end)
 end
 
--- Refreshes just these areas (screen Geoms) of the prompt: the few keys whose
--- look changed. Without any, the whole keyboard.
-function Prompt:refreshRects(rects)
-    if not rects or #rects == 0 then
-        self:refreshPanel("keyboard")
-        return
-    end
-    for _i, r in ipairs(rects) do
-        UIManager:setDirty(self, function() return "ui", r end)
-    end
-end
-
--- After a key: the name is checked and drawn again, or only the keys that changed.
-function Prompt:afterKey(text_changed, kb_changed, rects)
+-- After a key: the name is checked and drawn again, and the keys when they look different.
+function Prompt:afterKey(text_changed, kb_changed)
     if not self.kb_open or not (text_changed or kb_changed) then return end
     local prev_can, prev_error = self.shown_can, self.shown_error
     if text_changed then self:validateName() end
     self:rebuild()
-    self:refreshTyping(text_changed, kb_changed, rects, prev_can, prev_error)
+    self:refreshTyping(text_changed, kb_changed, prev_can, prev_error)
 end
 
 -- After typing: refreshes only what the keystroke changed, never the whole
 -- panel. A letter changes the name pill (and the Save pill or the hint under it
--- only when they switch); a key changes only its own pad, unless the keys look
--- different (shift, 123, accent), when the keyboard is redrawn.
-function Prompt:refreshTyping(text_changed, kb_changed, rects, prev_can, prev_error)
+-- only when they switch); the keyboard is redrawn only when the keys look
+-- different (shift, 123, accent).
+function Prompt:refreshTyping(text_changed, kb_changed, prev_can, prev_error)
     if not (self.kb_open and self.kb_y) then
         self:refreshPanel()
         return
@@ -432,8 +404,6 @@ function Prompt:refreshTyping(text_changed, kb_changed, rects, prev_can, prev_er
     end
     if kb_changed then
         regions[#regions + 1] = Geom:new{ x = 0, y = self.kb_y, w = Screen:getWidth(), h = Screen:getHeight() - self.kb_y }
-    else
-        for _i, r in ipairs(rects or {}) do regions[#regions + 1] = r end
     end
     for _i, r in ipairs(regions) do
         UIManager:setDirty(self, function() return "ui", r end)
@@ -482,8 +452,8 @@ function Prompt:onTapPrompt(_ev, ges)
         return true
     end
     if self.kb_open and self.kb_y and pos.y >= self.kb_y then
-        local handled, text_changed, kb_changed, rects = self.kb:tap(pos, self.kb_y)
-        if handled then self:afterKey(text_changed, kb_changed, rects) end
+        local handled, text_changed, kb_changed = self.kb:tap(pos, self.kb_y)
+        if handled then self:afterKey(text_changed, kb_changed) end
         return true
     end
     if inside(self.field_rect, pos) then
@@ -503,8 +473,8 @@ end
 -- Hold the keyboard's delete key: the whole name is cleared.
 function Prompt:onHoldPrompt(_ev, ges)
     if self.kb_open and self.kb_y and ges.pos.y >= self.kb_y then
-        local _handled, text_changed, kb_changed, rects = self.kb:hold(ges.pos, self.kb_y)
-        self:afterKey(text_changed, kb_changed, rects)
+        local _handled, text_changed, kb_changed = self.kb:hold(ges.pos, self.kb_y)
+        self:afterKey(text_changed, kb_changed)
     end
     return true
 end
@@ -543,12 +513,12 @@ function Prompt:onHoldReleasePrompt() return self:onPanReleasePrompt() end
 function Prompt:onSwipePrompt(_ev, ges)
     if self.kb:recentDrag() then return true end
     if not (self.kb_open and self.kb_y) then return false end
-    local handled, text_changed, kb_changed, rects = self.kb:swipe(ges, self.kb_y)
+    local handled, text_changed, kb_changed = self.kb:swipe(ges, self.kb_y)
     if handled and self.kb_open and (text_changed or kb_changed) then
         local prev_can, prev_error = self.shown_can, self.shown_error
         if text_changed then self:validateName() end
         self:rebuild()
-        self:refreshTyping(text_changed, kb_changed, rects, prev_can, prev_error)
+        self:refreshTyping(text_changed, kb_changed, prev_can, prev_error)
     end
     return handled
 end

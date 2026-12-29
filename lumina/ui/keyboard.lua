@@ -19,22 +19,18 @@
 --       is_empty  = function() return true end,  -- optional: the field is empty
 --       multiline = true,                 -- optional: an enter key, which types "\n" through
 --                                         -- on_insert (after it the next letter is a capital)
---       on_redraw = function(rects) end,  -- the keys must be drawn again (a pressed
---                                         -- key lets go): rebuild, then refresh
---                                         -- only `rects` (screen Geoms: the keys
---                                         -- that changed), never the whole keyboard
---       on_late   = function(text_changed, kb_changed, rects) end,  -- optional: an accent was
+--       on_late   = function(text_changed, kb_changed) end,  -- optional: an accent was
 --                                         -- picked, after the hold was over: do what is done
 --                                         -- after a tap. Without it holding a letter only types it
 --   }
 --   kb:reset(true)            -- a field got the keyboard (true: start with a capital)
 --   local widget = kb:build(Screen:getWidth())   -- put it at the bottom: kb:height() tall
 --   -- on a tap / hold at `pos`, with `y0` the screen y of the keyboard's top:
---   local handled, text_changed, kb_changed, rects = kb:tap(pos, y0)
---   local handled, text_changed, kb_changed, rects = kb:hold(pos, y0)
+--   local handled, text_changed, kb_changed = kb:tap(pos, y0)
+--   local handled, text_changed, kb_changed = kb:hold(pos, y0)
 --   -- on a swipe (a quick tap that the touch driver read as a short swipe, or a
 --   -- finger rolling from one key to the next): same results as tap
---   local handled, text_changed, kb_changed, rects = kb:swipe(ges, y0)
+--   local handled, text_changed, kb_changed = kb:swipe(ges, y0)
 --   -- on a pan / hold_pan (the finger moving), and when it lets go:
 --   local handled, moved = kb:pan(ges, y0)    -- moved: the caret moved, redraw the field
 --   kb:panEnd()                               -- pan_release / hold_release
@@ -44,9 +40,12 @@
 --   --   text_changed  the typed text (refresh just the field)
 --   --   kb_changed    the look of the keys changed (shift, 123, accent): refresh
 --   --                 the whole keyboard
---   --   rects         (tap only) when kb_changed is false, the few keys that
---   --                 changed their pressed look: refresh only those
+--   Keyboard.drawField(screen, field, box, region)   -- the quickest way to show a letter: only the field, see there
+--   Keyboard.PAUSE            -- how long after the last letter what depends on the text (the books found) is drawn
 --   kb:free()                 -- when the screen closes
+--
+-- A letter shows in the field and nowhere else: a key does not turn dark under the finger. That took two more updates of the
+-- panel for each letter, and on e-ink an update waits for the one before it.
 
 local Blitbuffer = require("ffi/blitbuffer")
 local Device     = require("device")
@@ -64,7 +63,6 @@ local BLACK, WHITE = Blitbuffer.COLOR_BLACK, Blitbuffer.COLOR_WHITE
 local C_KEY         = Blitbuffer.Color8(0xE8)  -- letter keys
 local C_SPECIAL     = Blitbuffer.Color8(0xD0)  -- shift, delete, 123, hide
 -- shift / accent switched on: black pad with a white label (clear on e-ink)
-local C_PRESSED     = Blitbuffer.Color8(0xC0)  -- a key for the moment after it is tapped
 local C_PLACEHOLDER = Blitbuffer.Color8(0x77)
 local C_RULE        = Blitbuffer.Color8(0xBB)
 
@@ -180,7 +178,21 @@ local Keyboard = {}
 -- it back (the screens read this). The keys are always drawn in "ui": in the
 -- fast mode their grey pads come out wrong and the keys seem to vanish.
 Keyboard.REFRESH = "fast"
+Keyboard.PAUSE = 0.4
 Keyboard.__index = Keyboard
+
+-- Draws a field (a widget, at `box`) by itself, with nothing else of its screen, and refreshes `region` of it (inside its outline,
+-- which is grey). With something over the screen, all of it is painted, as usual.
+function Keyboard.drawField(screen, field, box, region)
+    local stack = UIManager._window_stack
+    local top = stack and stack[#stack]
+    if not (top and top.widget == screen) then
+        return UIManager:setDirty(screen, function() return Keyboard.REFRESH, region end)
+    end
+    Screen.bb:paintRect(box.x, box.y, box.w, box.h, WHITE)
+    field:paintTo(Screen.bb, box.x, box.y)
+    UIManager:setDirty(nil, function() return Keyboard.REFRESH, region end)
+end
 
 function Keyboard.new(opts)
     local self = setmetatable({}, Keyboard)
@@ -190,11 +202,8 @@ function Keyboard.new(opts)
     self.on_hide = opts.on_hide
     self.on_move = opts.on_move
     self.is_empty = opts.is_empty
-    self.on_redraw = opts.on_redraw
     self.on_late = opts.on_late
     self.multiline = opts.multiline and true or false
-    self.pressed = nil  -- index of the key that was just tapped
-    self.pressed_rects = {}  -- screen areas of keys whose pressed look is on screen
     self:reset(false)
     return self
 end
@@ -208,8 +217,6 @@ end
 function Keyboard:reset(capital)
     self.layer, self.accent = "abc", false
     self.shift = capital and "once" or "off"
-    self.pressed = nil
-    self.pressed_rects = {}
 end
 
 -- The character a letter key types or shows now: accented while the accent
@@ -228,25 +235,23 @@ function Keyboard:freeWidgets()
     for _i, w in ipairs(self.widgets or {}) do
         if w.free then w:free() end
     end
-    self.widgets = nil
+    self.widgets, self.pad = nil, nil
 end
 
--- Lets go of everything: the widgets and a pending key release.
+-- Lets go of everything.
 function Keyboard:free()
-    if self.release then
-        UIManager:unschedule(self.release)
-        self.release = nil
-    end
-    self.pressed = nil
-    self.pressed_rects = {}
     self.drag = nil
     self:freeWidgets()
 end
 
 -- Makes the keyboard's widget for the current state, `width` wide. Call it
--- again after a tap that changed the keys (shift, 123, accent).
+-- again after a tap that changed the keys (shift, 123, accent). While they
+-- have not changed it gives the one it has: a letter makes no key again.
 function Keyboard:build(width)
+    local state = table.concat({ width, self.layer, tostring(self.shift ~= "off"), tostring(self.accent), tostring(Screen.night_mode) }, "|")
+    if self.pad and self.state == state then return self.pad end
     self:freeWidgets()
+    self.state = state
     local rows
     if self.layer == "num" then
         rows = self.multiline and ROWS_NUM_ML or ROWS_NUM
@@ -255,16 +260,11 @@ function Keyboard:build(width)
     end
     local keys = layoutKeys(rows, width, U(KEY_H), U(KEY_GAP_X), U(KEY_GAP_Y), U(KEY_SIDE), U(KEY_TOP))
     local widgets = {}
-    for i, key in ipairs(keys) do
+    for _i, key in ipairs(keys) do
         local k = key.kind
         local bg, w = C_KEY, nil
-        key.idx = i
-        -- A key that was just tapped shows a little darker for a moment
-        -- (see tap).
-        local pressed = (self.pressed == i)
         if k == "char" then
             w = TextWidget:new{ text = self:display(key.ch), face = LuminaWidgets.face(22) }
-            if pressed then bg = C_PRESSED end
         elseif k == "shift" then
             local on = self.shift ~= "off"
             bg = on and BLACK or C_SPECIAL
@@ -273,7 +273,7 @@ function Keyboard:build(width)
             local icon = OptionSheet.iconWidget("chevron-up", U(26), BLACK)
             w = on and LuminaWidgets.inverted(icon) or icon
         elseif k == "back" then
-            bg = pressed and C_PRESSED or C_SPECIAL
+            bg = C_SPECIAL
             w = OptionSheet.iconWidget("arrow-left", U(26), BLACK)
         elseif k == "layer" then
             bg = C_SPECIAL
@@ -282,10 +282,9 @@ function Keyboard:build(width)
             bg = self.accent and BLACK or C_SPECIAL
             w = TextWidget:new{ text = "´", face = LuminaWidgets.face(24), fgcolor = self.accent and WHITE or BLACK }
         elseif k == "space" then
-            bg = pressed and C_PRESSED or C_KEY
             w = TextWidget:new{ text = _("space"), face = LuminaWidgets.secondaryFace(15), fgcolor = C_PLACEHOLDER }
         elseif k == "enter" then
-            bg = pressed and C_PRESSED or C_SPECIAL
+            bg = C_SPECIAL
             w = OptionSheet.iconWidget("corner-down-left", U(26), BLACK)
         elseif k == "hide" then
             bg = C_SPECIAL
@@ -296,7 +295,8 @@ function Keyboard:build(width)
     end
     self.keys = keys
     self.widgets = widgets
-    return Pad:new{ w = width, h = self:height(), keys = keys }
+    self.pad = Pad:new{ w = width, h = self:height(), keys = keys }
+    return self.pad
 end
 
 -- The key under screen point `pos`, `y0` being the screen y of the top.
@@ -320,23 +320,6 @@ function Keyboard:keyRegion(key, y0)
     return Geom:new{ x = r.x - 1, y = y0 + r.y - 1, w = r.w + 2, h = r.h + 2 }
 end
 
--- The tapped key lets go a moment later and only that key is drawn again.
-function Keyboard:pressKeyDown(key, y0)
-    self.pressed = key.idx
-    local rect = self:keyRegion(key, y0)
-    self.pressed_rects[#self.pressed_rects + 1] = rect
-    if self.release then UIManager:unschedule(self.release) end
-    self.release = function()
-        self.release = nil
-        if self.pressed then
-            self.pressed = nil
-            self.pressed_rects = {}
-            call(self.on_redraw, { rect })
-        end
-    end
-    UIManager:scheduleIn(0.15, self.release)
-end
-
 -- After a delete: an emptied field starts with a capital again.
 function Keyboard:capitalAgain()
     if self.is_empty and self.is_empty() and self.layer == "abc" and self.shift == "off" then
@@ -346,42 +329,30 @@ function Keyboard:capitalAgain()
     return false
 end
 
--- What a tap on `key` does. Returns text_changed (the typed text changed),
--- kb_changed (the keys look different now: shift, 123, accent, capitals) and
--- rects: the screen areas of the keys whose pressed look changed, the one just
--- tapped and the one that was still showing it. When kb_changed is true the
--- whole keyboard is redrawn anyway; when it is false only `rects` need a
--- refresh (a plain letter changes nothing else on the keyboard).
-function Keyboard:tapKey(key, y0)
+-- What a tap on `key` does. Returns text_changed (the typed text changed)
+-- and kb_changed (the keys look different now: shift, 123, accent, capitals: the
+-- whole keyboard is redrawn). A plain letter changes nothing on the keyboard.
+function Keyboard:tapKey(key)
     local k = key.kind
     local text_changed, kb_changed = false, false
-    -- The key that was still dark (tapped a moment ago) has to be drawn
-    -- normally again: its area goes into the refresh too.
-    local rects = self.pressed_rects or {}
-    self.pressed_rects = {}
-    self.pressed = nil
     if k == "char" then
         self.refused = call(self.on_insert, self:display(key.ch)) == false
         text_changed = true
-        self:pressKeyDown(key, y0)
         if self.accent then self.accent, kb_changed = false, true end
         if self.layer == "abc" and self.shift == "once" then self.shift, kb_changed = "off", true end
     elseif k == "space" then
         call(self.on_insert, " ")
         text_changed = true
-        self:pressKeyDown(key, y0)
         if self.accent then self.accent, kb_changed = false, true end
     elseif k == "enter" then
         call(self.on_insert, "\n")
         text_changed = true
-        self:pressKeyDown(key, y0)
         if self.accent then self.accent, kb_changed = false, true end
         -- a new line starts with a capital
         if self.layer == "abc" and self.shift == "off" then self.shift, kb_changed = "once", true end
     elseif k == "back" then
         call(self.on_delete)
         text_changed = true
-        self:pressKeyDown(key, y0)
         if self:capitalAgain() then kb_changed = true end
     elseif k == "shift" then
         self.shift = (self.shift == "off") and "once" or "off"
@@ -396,8 +367,7 @@ function Keyboard:tapKey(key, y0)
     elseif k == "hide" then
         call(self.on_hide)
     end
-    for _i, r in ipairs(self.pressed_rects) do rects[#rects + 1] = r end
-    return text_changed, kb_changed, rects
+    return text_changed, kb_changed
 end
 
 -- A tap. Returns handled (it was on the keyboard), then what tapKey returns.
@@ -405,8 +375,7 @@ function Keyboard:tap(pos, y0)
     if pos.y < y0 then return false, false, false end
     local key = self:keyAt(pos, y0)
     if not key then return true, false, false end
-    local text_changed, kb_changed, rects = self:tapKey(key, y0)
-    return true, text_changed, kb_changed, rects
+    return true, self:tapKey(key)
 end
 
 -- The keys that type something. Two of them in a row can be tapped by one
@@ -434,14 +403,12 @@ function Keyboard:swipe(ges, y0)
     if not dist and e then dist = math.sqrt((e.x - p.x) ^ 2 + (e.y - p.y) ^ 2) end
     local short = (dist or 0) < math.min(r.w, r.h) * 0.5
     if stop and stop ~= start and TYPING[start.kind] and TYPING[stop.kind] then
-        local t1, k1, r1 = self:tapKey(start, y0)
-        local t2, k2, r2 = self:tapKey(stop, y0)
-        for _i, rc in ipairs(r1) do r2[#r2 + 1] = rc end
-        return true, t1 or t2, k1 or k2, r2
+        local t1, k1 = self:tapKey(start)
+        local t2, k2 = self:tapKey(stop)
+        return true, t1 or t2, k1 or k2
     end
     if short then
-        local t, k, rc = self:tapKey(start, y0)
-        return true, t, k, rc
+        return true, self:tapKey(start)
     end
     return false, false, false
 end
@@ -461,18 +428,18 @@ function Keyboard:hold(pos, y0)
     if key and key.kind ~= "space" then
         local accents = self.on_late and key.kind == "char" and self.layer == "abc" and not self.accent
             and KeyAccents.of(key.ch, self.shift ~= "off")
-        local text_changed, kb_changed, rects = self:tapKey(key, y0)
+        local text_changed, kb_changed = self:tapKey(key)
         if accents and not self.refused then
             KeyAccents.show{
                 key = self:keyRegion(key, y0), letters = accents,
                 pick = function(letter)
                     call(self.on_delete)
                     call(self.on_insert, letter)
-                    self.on_late(true, false, {})
+                    self.on_late(true, false)
                 end,
             }
         end
-        return true, text_changed, kb_changed, rects
+        return true, text_changed, kb_changed
     end
     return true, false, false
 end

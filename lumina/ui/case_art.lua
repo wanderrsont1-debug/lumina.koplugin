@@ -1,5 +1,5 @@
 -- lumina/ui/case_art.lua — Lumina
--- The drawings of a group of books in a case (Settings > Lists and groups > Picture of the group); the widget is in case_card.lua.
+-- The drawings of a group of books in a case (Settings > Covers and groups > Picture of the group); the widget is in case_card.lua.
 --
 --   box      a box seen from its corner: the cover on its front, with a paper label, and the spines at its side
 --   band     the volumes in a pile, held together by a paper band
@@ -247,7 +247,7 @@ local function bar(bb, o, x, y, w, h, dark, places)
     end
 end
 
--- Whether there is room for the name, and for the bar (which can be turned off in Settings > Lists and groups).
+-- Whether there is room for the name, and for the bar (which can be turned off in Settings > Covers and groups).
 local function room(h) return h >= U(NAMED), h >= U(WITH_BAR) and LuminaPrefs.get("group_show") ~= false end
 
 local function toneOf(m) return m.tone or Spine.tone(m.file) end

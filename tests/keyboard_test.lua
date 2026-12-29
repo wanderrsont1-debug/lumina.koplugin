@@ -17,7 +17,7 @@ local fakes = {
     ["ui/widget/widget"] = { extend = function(_, o) return class(o) end },
     ["ui/widget/container/inputcontainer"] = { extend = function(_, o) o.ges_events = {} return class(o) end },
     ["ui/widget/textwidget"] = { new = function(_, o) return { text = o.text, getSize = function() return { w = 20, h = 40 } end, free = function() end } end },
-    ["ui/uimanager"] = { scheduleIn = function() end, unschedule = function() end, show = function(_, w) stack[#stack + 1] = w end,
+    ["ui/uimanager"] = { scheduleIn = function() error("nothing waits for a key") end, unschedule = function() end, show = function(_, w) stack[#stack + 1] = w end,
         close = function(_, w) assert(stack[#stack] == w) stack[#stack] = nil end, sendEvent = function(_, e) sent[#sent + 1] = e end },
     ["lumina.ui.option_sheet"] = { iconWidget = function() return {} end },
     ["lumina.ui.widgets"] = { face = function() end, secondaryFace = function() end, inverted = function(w) return w end, now = function() return 0 end },
@@ -54,9 +54,16 @@ for _i, other in ipairs({ "es", "en", "fr" }) do
 end
 language = "pt"
 
+-- A letter changes nothing on the keyboard: no key is made again, and nothing is left to do later. Only a key that looks different is
+f = board()
+f.kb:tap(f.key("q"), 1000)      -- (the first letter, in capitals or not)
+local pad, handled, text_changed, kb_changed, more = f.kb:build(1272), f.kb:tap(f.key("a"), 1000)
+assert(handled and text_changed and kb_changed == false and more == nil and f.kb:build(1272) == pad, "the same keys")
+f.kb.shift = "once" assert(f.kb:build(1272) ~= pad, "in capitals they are others")
+
 -- Held: the letter is typed at once, its accents come up, and one of them takes its place
 f = board()
-local handled, text_changed = f.kb:hold(f.key("a"), 1000)
+handled, text_changed = f.kb:hold(f.key("a"), 1000)
 assert(handled and text_changed and f.text == "a" and #stack == 1)
 local box = stack[1]
 local letters = {}

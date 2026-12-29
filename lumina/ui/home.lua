@@ -88,6 +88,7 @@ local TOP_CARDS = {
     calendar = "lumina.ui.home_calendar", quote = "lumina.ui.home_quote",
     finish = "lumina.ui.home_finish", year = "lumina.ui.home_year",
     series = "lumina.ui.home_series", month = "lumina.ui.home_month", streak = "lumina.ui.home_streak",
+    actions = "lumina.ui.home_actions",
 }
 
 -- The highlight of the day, or nil when there is none to show.
@@ -109,6 +110,8 @@ function LuminaHome:activeTopModes()
             has = self:seriesPick()
         elseif id == "quote" then
             has = dailyHighlight()
+        elseif id == "actions" then
+            has = LuminaPrefs.topLayout() ~= "strip"      -- (its buttons need the height of a card)
         end
         if has then
             modes[#modes + 1] = id
@@ -281,7 +284,7 @@ function LuminaHome:paintTo(bb, x, y)
     if self.bars_sig ~= nil and LuminaPrefs.barsSignature() ~= self.bars_sig then
         self:build()
     end
-    -- Settings > Covers, Settings > Lists and groups: the covers, their progress, the cards of the groups.
+    -- Settings > Grid view, List view, Covers and groups: the covers, their progress, the cards of the groups.
     if self.shelf_sig ~= nil and LuminaPrefs.shelfSignature() ~= self.shelf_sig then
         self:build()
     end
@@ -487,7 +490,7 @@ function LuminaHome:build()
     self.shelf_sig = LuminaPrefs.shelfSignature()
     self.queue_rev = Queue.revision()
     self.grid_sig = tostring(LuminaPrefs.homeGrid(LuminaMetrics.isLandscape()))
-    self.card_hits, self.card_file, self.series_spots = nil, nil, nil
+    self.card_hits, self.card_file, self.series_spots, self.action_spots = nil, nil, nil, nil
     -- Whatever the clock card had (and its minute tick) goes: it is made again below if it is on.
     self:cancelClock()
     self.clock_holder, self.clock_args, self.clock_sig = nil, nil, nil
@@ -613,6 +616,7 @@ function LuminaHome:build()
         LuminaTaps.hold(self, "LuminaTopRowHold", margin, y_read, content_w, read_h, function(ges)
             if inPager(ges) then return end
             local mode, z = viewAt(ges)
+            if mode == "actions" then return self:holdTopAction(ges.pos) end
             local file = mode == "current" and self.card_file
                 or mode == "quote" and self.top_highlight and self.top_highlight.file
                 or mode == "finish" and current and current.file
@@ -681,6 +685,8 @@ function LuminaHome:topTapped(mode, pos)
     elseif mode == "series" then
         local file = self:seriesBook(pos)
         if file then LuminaReader.tapOpen(self, file) end
+    elseif mode == "actions" then
+        self:tapTopAction(pos)
     elseif TOP_CARDS[mode] then
         -- the screen of the statistics it is taken from
         UIManager:nextTick(function()
@@ -693,6 +699,59 @@ function LuminaHome:topTapped(mode, pos)
         end)
     end
     -- (the clock has nothing to open)
+end
+
+-- ── The card of the actions (home_actions.lua) ──
+local TOP_ACTIONS = "top"
+
+local function spotAt(spots, pos)
+    for _i, spot in ipairs(spots or {}) do
+        if pos:intersectWith(spot.rect) then return spot end
+    end
+end
+
+-- An action was made, changed or switched: the card is drawn again, and the whole of Home when its Actions tab changes too.
+function LuminaHome:topActionsChanged()
+    local all = CustomActions.signature() ~= self.actions_sig or self.library_shelf and self.library_shelf.tab == "actions"
+    self:build()
+    UIManager:setDirty(self, "ui", not all and self.top_rect or nil)
+end
+
+-- Wi-Fi came or went by itself: a button that is black while it is on may have to change.
+for _i, event in ipairs({ "onNetworkConnected", "onNetworkDisconnected" }) do
+    local plain = LuminaHome[event]
+    LuminaHome[event] = function(self)
+        plain(self)
+        for _j, spot in ipairs(self.action_spots or {}) do
+            if spot.action and (CustomActions.state(spot.action) == true) ~= spot.on then
+                local stack = UIManager._window_stack
+                local top = stack and stack[#stack]
+                if top and top.widget == self then return self:topActionsChanged() end
+                self.actions_sig = ""      -- (covered: it is drawn again when it is seen, see paintTo)
+                return
+            end
+        end
+    end
+end
+
+function LuminaHome:tapTopAction(pos)
+    local spot = spotAt(self.action_spots, pos)
+    if not spot then return end
+    local function changed() self:topActionsChanged() end
+    if spot.action then
+        CustomActions.tap(spot.action, TOP_ACTIONS, changed)
+    else
+        require("lumina.ui.action_flow").add(changed)
+    end
+end
+
+function LuminaHome:holdTopAction(pos)
+    local spot = spotAt(self.action_spots, pos)
+    if not (spot and spot.action) then return end
+    require("lumina.ui.action_flow").menu{
+        screen = self, anchor = spot.rect, action = spot.action, surface = TOP_ACTIONS,
+        on_change = function() self:topActionsChanged() end,
+    }
 end
 
 function LuminaHome:openCardDetails(file, start_view)
@@ -848,11 +907,12 @@ function LuminaHome:buildTopCard(mode, L)
     elseif pending then
         self:loadTopCard(mode)
     end
-    if ok and spots then      -- (where the covers of the series are on the screen, for the taps)
-        self.series_spots = {}
+    if ok and spots then      -- (where the covers of the series, or the buttons of the actions, are on the screen, for the taps)
+        local list = {}
         for i, spot in ipairs(spots) do
-            self.series_spots[i] = { file = spot.file, rect = Geom:new{ x = L.x + spot.x, y = L.y + spot.y, w = spot.w, h = spot.h } }
+            list[i] = { file = spot.file, action = spot.action, on = spot.on, rect = Geom:new{ x = L.x + spot.x, y = L.y + spot.y, w = spot.w, h = spot.h } }
         end
+        self[mode == "actions" and "action_spots" or "series_spots"] = list
     end
     return LuminaWidgets.fixed(L.w, L.h, card)
 end

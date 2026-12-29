@@ -23,6 +23,23 @@ assert(pages("quad", 7) == "current goal quote week | calendar clock finish")
 assert(pages("strip", 5) == "current goal", "one line has no second page")
 for _i, layout in ipairs({ "one", "pair", "lead", "trio", "quad", "strip" }) do assert(pages(layout, 1) == "current", layout) end
 
+-- The card of the actions: alone or beside one other, and never one of three or four
+local function with(layout, text)
+    local views, out = {}, {}
+    for id in text:gmatch("%S+") do views[#views + 1] = id end
+    for i, page in ipairs(Slots.pages(views, layout)) do out[i] = table.concat(page, " ") end
+    return table.concat(out, " | ")
+end
+assert(with("one", "current actions goal") == "current | actions | goal")
+assert(with("pair", "current actions goal") == "current actions | goal")
+for _i, layout in ipairs({ "lead", "trio" }) do
+    assert(with(layout, "current goal actions quote week") == "current goal quote | actions | week")
+    assert(with(layout, "actions current goal quote") == "actions | current goal quote")
+    assert(with(layout, "current goal quote actions") == "current goal quote | actions")
+    assert(with(layout, "actions") == "actions")
+end
+assert(with("quad", "current actions goal quote week clock") == "current goal quote week | actions | clock")
+
 -- The places, at any size of the top
 local GAP = 19
 for _i, size in ipairs({ { 1152, 420 }, { 1153, 421 }, { 1576, 437 }, { 545, 200 }, { 301, 133 } }) do

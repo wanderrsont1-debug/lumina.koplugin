@@ -826,18 +826,43 @@ local STATUS_ACTIONS = {
     nav_home   = function(screen) require("lumina.ui.router").show("home", screen) end,
     nav_books  = function(screen) require("lumina.ui.router").show("books", screen) end,
 }
+-- The others, which are off until they are chosen (bar_items.lua), in the order they have.
+local EXTRAS = LuminaPrefs.BAR_EXTRAS
+for _i, id in ipairs(EXTRAS) do STATUS_ACTIONS[id] = function() require("lumina.ui.bar_items").open(id) end end
 
--- What the single button of the status bar lists: brightness, Wi-Fi and search, the ones that are not hidden.
+-- What the single button of the status bar lists: brightness, Wi-Fi and search, the ones that are not hidden, and the others.
 function LuminaWidgets.buttonLists()
     local ids = {}
-    for _i, id in ipairs({ "brightness", "wifi", "search" }) do
-        if LuminaPrefs.barShows(id) then ids[#ids + 1] = id end
+    for _i, list in ipairs({ { "brightness", "wifi", "search" }, EXTRAS }) do
+        for _j, id in ipairs(list) do if LuminaPrefs.barShows(id) then ids[#ids + 1] = id end end
     end
     return ids
 end
 
+-- With the clock, the icons have to fit in the bar: they get closer, and then the ones a reader misses least go.
+local LEAVES = { "storage", "memory", "today", "library", "night", "action" }
+local clockWidget
+local function fitIcons(icons, gap)
+    local content_w = LuminaMetrics.statusBar().content_w
+    local clock = clockWidget(content_w)
+    local room = content_w - math.min(clock:getSize().w, math.floor(content_w * 0.4))
+    clock:free()
+    local function width()
+        local total = #icons * gap      -- (one gap before them)
+        for _i, icon in ipairs(icons) do total = total + icon.w end
+        return total
+    end
+    if width() > room then gap = math.min(gap, Screen:scaleBySize(12)) end
+    for _i, id in ipairs(LEAVES) do
+        if width() <= room then break end
+        for i = #icons, 1, -1 do if icons[i].id == id then table.remove(icons, i) end end
+    end
+    return icons, gap
+end
+
 -- The icons of the status bar, left to right: { id, w, make }, and the gap between them. Brightness, Wi-Fi, battery
--- and search, each one unless it is hidden (Settings > Bars and fonts > What the bar shows); or, with "A single button"
+-- and search, each one unless it is hidden (Settings > Bars and fonts > What the bar shows), after the others that were
+-- turned on (bar_items.lua); or, with "A single button"
 -- chosen, the battery and the button that lists the others, when there is more than one to list. Before them, on a screen
 -- with tabs (`tab`: "home" or "books") and the bottom bar turned off, its two tabs.
 local function statusIcons(tab)
@@ -851,6 +876,16 @@ local function statusIcons(tab)
         end
     end
     local each = LuminaPrefs.choice("bar_icons") == "each" or #LuminaWidgets.buttonLists() < 2
+    local more = false
+    for _i, id in ipairs(each and EXTRAS or {}) do
+        if LuminaPrefs.barShows(id) then
+            local w, make = require("lumina.ui.bar_items").make(id, size)
+            if w then
+                add(id, w, make)
+                more = true
+            end
+        end
+    end
     if each and LuminaPrefs.barShows("brightness") then
         add("brightness", size, function() return LuminaWidgets.customIcon("brightness", size, "appbar.contrast") end)
     end
@@ -875,6 +910,7 @@ local function statusIcons(tab)
             return LuminaWidgets.customIcon("search", size, LuminaWidgets.hasIcon("lookup.search") and "lookup.search" or "appbar.search")
         end)
     end
+    if more then return fitIcons(icons, Screen:scaleBySize(STATUS_GAP)) end
     return icons, Screen:scaleBySize(STATUS_GAP)
 end
 
@@ -901,7 +937,7 @@ end
 
 -- The clock of the status bar, at most `max_w` wide: one line in the usual
 -- size, or two smaller lines (as small as it takes to fit the bar's height). Nothing, as tall as usual, when it is hidden.
-local function clockWidget(max_w)
+function clockWidget(max_w)
     local lines = LuminaPrefs.barShows("clock") and LuminaClock.lines() or { "" }
     if #lines == 1 then
         return TextWidget:new{ text = lines[1], face = LuminaWidgets.face(16), max_width = max_w }
