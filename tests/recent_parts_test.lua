@@ -15,6 +15,7 @@ end
 check("reading,finished", Parts.write({ finished = true, reading = true }))      -- always in the same order
 assert(Parts.read(nil) == nil and Parts.read("") == nil and Parts.read("unread") == nil and Parts.write({}) == nil, "none: the usual list")
 assert(Parts.all(Parts.read("reading,onhold,finished")) and not Parts.all(Parts.read("reading,onhold")))
+assert(Parts.only(Parts.read("onhold")) and not Parts.only(Parts.read("reading,onhold")) and not Parts.only({}), "one alone has no name over it")
 
 local function split(files, set)
     local out = {}

@@ -58,6 +58,7 @@ local LuminaNav       = require("lumina.ui.nav")
 local OptionSheet     = require("lumina.ui.option_sheet")
 local FolderCard      = require("lumina.ui.folder_card")
 local GridTimeline    = require("lumina.ui.grid_timeline")
+local FilterBadge     = require("lumina.ui.filter_badge")
 local GroupCard       = require("lumina.ui.group_card")
 local GroupProgress   = require("lumina.ui.group_progress")
 local BookRow         = require("lumina.ui.book_row")
@@ -66,8 +67,6 @@ local CoverBadge      = require("lumina.ui.cover_badge")
 local CoverName       = require("lumina.ui.cover_name")
 local CoverProgress   = require("lumina.ui.cover_progress")
 local CoverRow        = require("lumina.ui.cover_row")
-local Spine           = require("lumina.ui.spine")
-local CaseCard        = require("lumina.ui.case_card")
 local SeriesCase      = require("lumina.data.series_case")
 local Timeline        = require("lumina.data.timeline")
 local Pins            = require("lumina.data.pins")
@@ -487,6 +486,7 @@ function LibraryShelf:init()
     self.board_h    = boardHeight()
     self.name_h     = 0                      -- what is written under the covers, and its air (see buildShelves)
     self.air_h      = 0
+    self.under      = 0                      -- the room of the two in a row, also on a page with nothing written there
     -- The tabs are in the card of the black button of the bottom bar, which then is this shelf's (see buildButton).
     self.tabs_away  = LuminaPrefs.homeTabsAway()
     self.top_min    = Screen:scaleBySize(TOP_DP)
@@ -1499,7 +1499,7 @@ end
 --   (<) ( book  Classics  ^ )    something is open inside it: before the button, a round one that goes back
 --   (x) ( pen  3 books  ^ )      selection mode: the menu of the selected books, and the round one ends it
 --
--- A dot on its icon: a filter is on. With books waiting to be pasted, the icon is a clipboard.
+-- A number in its corner: how many filters are on. With books waiting to be pasted, the icon is a clipboard.
 -- self.button: { rect, before (the rect of the round one, or nil), parts }, in screen coordinates.
 
 function LibraryShelf:tabLabel()
@@ -1523,7 +1523,6 @@ function LibraryShelf:buildButton()
         name = "clipboard-paste"
     end
     local icon = iconWidget(name, U(20), BLACK)
-    if self:filterOn() and not selecting then icon = TabsCard.dotted(icon, U(20), true) end
     -- (a long page number, "123 of 417", takes a little from both its ends)
     local w = math.min(U(BUTTON_DP), 2 * (math.floor(Screen:getWidth() / 2) - math.ceil((self.pager_w or 0) / 2) - U(6) - spot.x))
     local x, h = spot.x - math.floor(w / 2), spot.h
@@ -1531,6 +1530,10 @@ function LibraryShelf:buildButton()
         rect = Geom:new{ x = x, y = spot.y, w = w, h = h },
         parts = { { x = x, y = spot.y, widget = LuminaNav.button{ icon = icon, text = text, w = w, up = true } } },
     }
+    local filters = self:filterCount()
+    if filters > 0 and not selecting then
+        table.insert(self.button.parts, { x = x + w - U(18), y = spot.y - U(4), widget = FilterBadge.new(filters) })
+    end
     if place or selecting then
         local round = Geom:new{ x = math.max(U(8), x - U(8) - h), y = spot.y, w = h, h = h }
         self.button.before = round
@@ -1566,7 +1569,7 @@ function LibraryShelf:openTabs()
     TabsCard:open{
         anchor = anchor, tabs = tabs,
         rows = {
-            { text = _("Sort & Filter"), icon = "adjust", dot = self:filterOn(), run = function() self:openLayoutMenu(b.rect) end },
+            { text = _("Sort & Filter"), icon = "adjust", filters = self:filterCount(), run = function() self:openLayoutMenu(b.rect) end },
             { text = _("More options"), icon = self:inFiles() and Clipboard.hasBoard() and "square-plus" or "more",
                 run = function() self:openMoreMenu(anchor) end },
         },
@@ -1598,9 +1601,9 @@ end
 --   selection mode           act (the Selection menu) and close (the X)
 -- The more button becomes a square-plus while the clipboard holds something
 -- to paste (Home chip), as in the Library's Files tab.
--- Is there something that does not show because of what was chosen in Sort & Filter?
-function LibraryShelf:filterOn()
-    return (self.status or self.group_state or self.kind or self.lang or (self.parts and not RecentParts.all(self.parts))) and true or false
+-- How many things chosen in Sort & Filter leave books out: the number on its icon. (In Recent, some of its parts are one.)
+function LibraryShelf:filterCount()
+    return FilterBadge.count(self.status, self.group_state, self.kind, self.lang, self.parts and not RecentParts.all(self.parts))
 end
 
 function LibraryShelf:buildAdjustButton()
@@ -1619,9 +1622,7 @@ function LibraryShelf:buildAdjustButton()
         add("act", iconWidget("square-pen", U(24), BLACK))
         add("close", LuminaWidgets.icon("close", U(24)))
     else
-        -- (a dot: a filter is on, so there are books that do not show)
-        local icon = iconWidget("adjust", U(24))
-        add("adjust", self:filterOn() and TabsCard.dotted(icon, U(24)) or icon)
+        add("adjust", FilterBadge.over(iconWidget("adjust", U(24)), U(24), self:filterCount()))
         if self:inFiles() and Clipboard.hasBoard() then
             add("more", iconWidget("square-plus", U(24)))
         else
@@ -1876,9 +1877,8 @@ end
 -- of a book cover: the same.
 -- `scale` (1 or less) shrinks the covers. The width they free is shared out
 -- between them, so a row still spans the whole shelf.
--- A row is as tall for cards as for books, so every chip fits the same number
--- of rows, whatever it holds; the cards stand on the board, with a little more
--- air above them than the books have.
+-- A row is as tall for cards as for books, with the room of what is written under the books (self.under) also where there are
+-- none, so every chip has the same rows and columns, whatever it holds.
 function LibraryShelf:shelfMetrics(scale)
     scale = scale or 1
     -- Columns come from setColumns(): 4 in portrait on a 6" e-reader, more on
@@ -1888,7 +1888,7 @@ function LibraryShelf:shelfMetrics(scale)
     local wb = math.floor((self.body_w - base_gap * (nb - 1)) / nb)
     local bw = math.floor(wb * scale)
     local gap = base_gap
-    if self.name_h > 0 then
+    if self.under > 0 then
         nb, bw, gap = LuminaMetrics.closeRow(self.body_w, base_gap, bw, nb)
     elseif scale < 1 then
         -- The covers got smaller: work the columns out again from their real
@@ -1901,13 +1901,19 @@ function LibraryShelf:shelfMetrics(scale)
         gap = math.floor((self.body_w - nb * bw) / (nb - 1))
     end
     local book = { w = bw, h = math.floor(bw * COVER_RATIO) }
-    return {
-        gap = gap,
-        book_cols = nb, card_cols = nb,
-        card = { w = book.w, h = book.h },
-        book = book,
-    }
+    return { gap = gap, book_cols = nb, card_cols = nb, card = self:cardSize(book), book = book }
 end
+
+-- With no books, the picture of a group takes the room that is under them for its own name. (A card has its name on it, and is that
+-- much taller: it stands on the board.)
+local function namesUnder() return LuminaPrefs.choice("group_picture") ~= "sheets" end
+function LibraryShelf:cardSize(book)
+    local more = self.name_h == 0 and self.under - self:underAir() or 0
+    return { w = book.w, h = book.h + more }
+end
+
+-- The part of self.under that is only air.
+function LibraryShelf:underAir() return math.min(self.under, U(NAME_AIR_DP)) end
 
 -- How many books (and cards) fit across a row of the shelf, from its width
 -- and the height `avail` it has: the covers aim for a set width, and get
@@ -1915,7 +1921,7 @@ end
 -- A shelf needs only one row (landscape has little height under the recent
 -- row and the chips; the page holds more covers across instead).
 function LibraryShelf:setColumns(avail)
-    local fixed = self.top_min + self.air_h + self.board_h + 2
+    local fixed = self.top_min + self:underAir() + self.board_h + 2
     local nb = LuminaMetrics.gridCols(self.width, self.gap, avail, 0, 0, fixed, 1)
     self.cols_book = nb
 end
@@ -1932,10 +1938,10 @@ end
 -- same_cols: never one more column, even with wide gaps (the parts of Recent have less height for the covers already).
 function LibraryShelf:fitScale(entries, avail, same_cols)
     local m = self:shelfMetrics(1)
-    local fixed, flex = self.top_min + self.name_h + self.air_h + self.board_h, m.book.h
+    local fixed, flex = self.top_min + self.under + self.board_h, m.book.h
     -- (the rows are counted with a little more than they take: that height goes to the covers instead of to one more row of
     -- smaller ones)
-    local usual = fixed - self.air_h + U(SPARE_DP)
+    local usual = fixed - self:underAir() + U(SPARE_DP)
     local rows = math.ceil(avail / (usual + flex))
     if rows < 1 then return 1 end
     -- 2 px of slack per row, so rounding never pushes the last row off the page
@@ -1972,7 +1978,7 @@ function LibraryShelf:fixedMetrics(grid, avail)
     local least = custom and LuminaMetrics.minCoverW() or U(56)
     local tall
     while true do
-        tall = math.floor((math.floor(avail / rows) - self.top_min - self.name_h - self.air_h - self.board_h) / COVER_RATIO)
+        tall = math.floor((math.floor(avail / rows) - self.top_min - self.under - self.board_h) / COVER_RATIO)
         if rows == 1 or tall >= least then break end
         rows = rows - 1
     end
@@ -1980,23 +1986,18 @@ function LibraryShelf:fixedMetrics(grid, avail)
     w = math.max(math.min(w, least), math.floor(w * size / 100))
     local book = { w = w, h = math.floor(w * COVER_RATIO) }
     local gap = math.floor((self.body_w - cols * w) / (cols - 1))
-    if self.name_h > 0 then
+    if self.under > 0 then
         -- (the text is as wide as its cover: no wide gaps are left for it)
         cols, w, gap = LuminaMetrics.closeRow(self.body_w, self.gap, w, cols)
         book = { w = w, h = math.floor(w * COVER_RATIO) }
     end
-    return {
-        gap = gap, book_cols = cols, card_cols = cols,
-        card = { w = book.w, h = book.h },
-        book = book,
-    }, rows
+    return { gap = gap, book_cols = cols, card_cols = cols, card = LibraryShelf.cardSize(self, book), book = book }, rows
 end
 
--- What `rows` rows of `row_h` leave of a page goes over each of them as air, up to this much, and what
--- is still left half over all of them and half under. Returns the two.
+-- What `rows` rows of `row_h` leave of a page goes over each of them as air, up to this much. What is still left is under them all: the
+-- first one is always right under the tabs.
 local function rowAir(avail, rows, row_h)
-    local air = math.min(math.floor(math.max(0, avail - rows * row_h) / rows), U(28))
-    return air, math.max(0, math.floor((avail - rows * (row_h + air)) / 2))
+    return math.min(math.floor(math.max(0, avail - rows * row_h) / rows), U(28))
 end
 
 -- The columns and rows of the automatic grid on a shelf that wide, as a shelf counts on them.
@@ -2020,7 +2021,7 @@ end
 function LibraryShelf.measureGrid(width, height, grid)
     local name_h, air_h = underCovers()
     local shelf = {
-        body_w = width, gap = U(14), top_min = U(TOP_DP), name_h = name_h, air_h = air_h, board_h = boardHeight(),
+        body_w = width, gap = U(14), top_min = U(TOP_DP), name_h = name_h, under = name_h + air_h, board_h = boardHeight(),
     }
     local away = LuminaPrefs.homeTabsAway()
     if not grid then
@@ -2029,12 +2030,12 @@ function LibraryShelf.measureGrid(width, height, grid)
     end
     local avail = height - chipsHeight(away)
     local m, rows = LibraryShelf.fixedMetrics(shelf, grid, avail)
-    local row_h = shelf.top_min + m.book.h + shelf.name_h + shelf.air_h + shelf.board_h
-    local air, lead = rowAir(avail, rows, row_h)
+    local row_h = shelf.top_min + m.book.h + shelf.under + shelf.board_h
+    local air = rowAir(avail, rows, row_h)
     return {
         width = width, height = avail, cols = m.book_cols, rows = rows,
         w = m.book.w, h = m.book.h, gap = m.gap,
-        first = lead + air + shelf.top_min, pitch = air + row_h, tag = shelf.name_h + shelf.air_h, board = shelf.board_h,
+        first = air + shelf.top_min, pitch = air + row_h, tag = shelf.under, board = shelf.board_h,
     }
 end
 
@@ -2119,16 +2120,6 @@ function LibraryShelf:placeRow(items, gap, cols)
     for i, e in ipairs(items) do
         out[i] = { x = x, w = e.w }
         x = x + e.w + gap
-    end
-    return out
-end
-
--- What the case of a series shows of its volumes (see case_card.lua).
-local function caseMembers(files)
-    local out = {}
-    for i, file in ipairs(files) do
-        local meta = readMeta(file)
-        out[i] = { file = file, title = meta.title, volume = Spine.volume(meta.series_index) }
     end
     return out
 end
@@ -2224,7 +2215,7 @@ function LibraryShelf:buildTimeline(entries, avail)
             things[i] = { group = {
                 name = name, count = #files, files = files, icon = cardIcon(e.data, self.tab), progress = cardProgress(e.data, self.tab),
                 pinned = self:isPinned(e.data),
-                picture = e.data.case and function(w, h) return CaseCard.build({ name = name, members = caseMembers(files) }, w, h) end or nil,
+                picture = e.data.case and function(w, h) return GroupCard.series(name, files, w, h) end or nil,
             } }
         else
             local meta, pct, done, onhold = readMeta(e.data), nil, nil, nil
@@ -2275,19 +2266,26 @@ end
 function LibraryShelf:buildShelves(entries, avail)
     local selecting = self:selecting()
     local boards = Chips.shelvesOn(self.tab)   -- false: the boards are not drawn
-    -- The parts of Recent have their names over the covers: every row is so much taller.
+    -- The parts of Recent have their names over the covers: every row is so much taller. One part alone needs none, and then its
+    -- covers say how each book is.
     local top_min = self.top_min
+    if self.parts and RecentParts.only(self.parts) then
+        for _i, e in ipairs(entries) do e.part = nil end
+    end
     local names_h = entries[1] and entries[1].part and Canvas.headingHeight() or 0
     self.top_min = top_min + names_h
     self.board_h = boards and boardHeight() or U(NO_BOARD_DP)
-    -- What is written under the covers (Settings > Covers). A list of cards has their names on them already.
+    -- What is written under the covers (Settings > Covers). A list of groups has none, but its rows are as tall (see cardSize).
     self.name_h, self.air_h = 0, 0
+    local under_h, under_air = underCovers()
+    self.under = self.tab ~= "actions" and under_h + under_air or 0
     for _i, e in ipairs(entries) do
-        if e.kind == "book" then
-            self.name_h, self.air_h = underCovers()
+        if e.kind == "book" or e.data and e.data.case then
+            self.name_h, self.air_h = under_h, under_air
             break
         end
     end
+    if self.under > 0 and namesUnder() then self.air_h = under_air end
     -- The covers per page chosen in Settings, else worked out from the screen. (The
     -- actions are not covers: their names need the room of the automatic size.)
     local grid = self.tab ~= "actions" and LuminaPrefs.homeGrid(LuminaMetrics.isLandscape())
@@ -2304,6 +2302,9 @@ function LibraryShelf:buildShelves(entries, avail)
     end
     local gap = m.gap
     local look = LuminaPrefs.choice("cover_look")
+    -- What is under a book and not under these goes over them, so that a row is as tall on every tab.
+    local over = self.under - self.name_h - self.air_h - (m.card.h - m.book.h)
+    local function rowHeight(cell_h) return self.top_min + over + cell_h + self.name_h + self.air_h + self.board_h end
 
     local rows, cur, curw = {}, nil, 0
     for _i, e in ipairs(entries) do
@@ -2324,7 +2325,7 @@ function LibraryShelf:buildShelves(entries, avail)
             if e.kind == "card" then has_card = true else has_book = true end
         end
         r.cell_h = math.max(has_card and m.card.h or 0, has_book and m.book.h or 0)
-        r.h      = self.top_min + r.cell_h + self.name_h + self.air_h + self.board_h
+        r.h      = rowHeight(r.cell_h)
     end
 
     -- Greedy page breaks
@@ -2362,7 +2363,7 @@ function LibraryShelf:buildShelves(entries, avail)
         else
             pad = { items = {}, pad_n = m.book_cols, pad_w = m.book.w, cell_h = m.book.h }
         end
-        pad.h = self.top_min + pad.cell_h + self.name_h + self.air_h + self.board_h
+        pad.h = rowHeight(pad.cell_h)
         while boards and avail - used >= pad.h and not (max_rows and #page_rows >= max_rows) do
             local copy = {}
             for k, v in pairs(pad) do copy[k] = v end
@@ -2372,29 +2373,29 @@ function LibraryShelf:buildShelves(entries, avail)
     end
     -- Spare height becomes a little air above each row, never big gaps: what
     -- is left stays empty at the bottom of the page. With the covers per page chosen in Settings the
-    -- rows are where a full page has them, also on the last one (see rowAir).
-    local per, lead = 0, 0
+    -- rows are where a full page of books has them, also on the last one and on a tab of groups (see rowAir).
+    local per = 0
     if max_rows then
-        per, lead = rowAir(avail, max_rows, self.top_min + m.book.h + self.name_h + self.air_h + self.board_h)
+        per = rowAir(avail, max_rows, self.top_min + m.book.h + self.under + self.board_h)
     elseif #page_rows > 0 then
-        per = math.min(math.floor(math.max(0, avail - used) / #page_rows), U(10) + math.max(0, U(SPARE_DP) - self.air_h))
+        per = math.min(math.floor(math.max(0, avail - used) / #page_rows), U(10) + math.max(0, U(SPARE_DP) - self:underAir()))
     end
 
     -- A page with no books on it (folders, series) has no empty lines under its covers: they stand on the board, and that
     -- height goes above them.
-    local name_h, air_h = 0, 0
+    local name_h, air_h = 0, self.name_h == 0 and self.air_h or 0
     for _i, r in ipairs(page_rows) do
         for _j, e in ipairs(r.items) do
-            if e.kind == "book" then name_h, air_h = self.name_h, self.air_h end
+            if e.kind == "book" or e.case then name_h, air_h = self.name_h, self.air_h end
         end
     end
 
     local progress, isFavorite = LuminaPrefs.progressLook(), Review.favorites()
     self.page_items, self.page_kinds, self.item_rects = {}, {}, {}
-    local slot, y = 0, lead
-    local rows_out = { VerticalSpan:new{ width = lead } }
+    local slot, y = 0, 0
+    local rows_out = {}
     for _i, r in ipairs(page_rows) do
-        local top_gap = self.top_min + per + (self.name_h - name_h) + (self.air_h - air_h)
+        local top_gap = self.top_min + per + over + (self.name_h - name_h) + (self.air_h - air_h)
         local slots = r.items
         if #slots == 0 then
             slots = {}
@@ -2418,7 +2419,7 @@ function LibraryShelf:buildShelves(entries, avail)
                 local card
                 if e.case then
                     local series = shownName(e.data.name, "series")
-                    card = CaseCard.build({ name = series, members = caseMembers(files) }, w, r.cell_h)
+                    card = GroupCard.series(series, files, w, r.cell_h)
                     -- (the series and its author, as under the books beside it)
                     local name = name_h > 0 and CoverName.make(w, { title = series, author = files[1] and readMeta(files[1]).authors[1] })
                     if name then
@@ -2610,7 +2611,6 @@ function LibraryShelf:buildList(entries, avail, look, piece, fill)
         text_gap = U(16)
         compact = look == "dense"
     end
-    if has_cards and not has_books then col_w = GroupCard.thumbWidth(col_w, thumb_h) end
     local text_w   = body_w - col_w - text_gap
     local arrow_w  = U(36)                       -- room for the arrow on folder rows
     local card_text_w = text_w - arrow_w

@@ -40,10 +40,12 @@ for name, value in pairs({
         scheduleIn = function(_u, _s, fn) later[#later + 1] = fn end,
     },
     ["ui/widget/horizontalgroup"] = {}, ["ui/widget/horizontalspan"] = {}, ["ui/widget/verticalgroup"] = {},
-    ["ui/widget/verticalspan"] = { new = function() return widget(0, 0, {}) end }, ["lumina.data.prefs"] = {}, ["lumina.ui.metrics"] = {},
+    ["ui/widget/widget"] = class(), ["lumina.ui.cover_labels"] = { number = function(n)
+        return { text = tostring(n), getWidth = function() return math.ceil(20 * scale) end, getHeight = function() return math.ceil(20 * scale) end }
+    end },
+    ["ui/widget/verticalspan"] = {}, ["lumina.data.prefs"] = {}, ["lumina.ui.metrics"] = {},
     ["ui/widget/overlapgroup"] = { new = function(_g, o) return widget(o.dimen.w, o.dimen.h, o) end },
     ["ui/widget/container/centercontainer"] = { new = function(_g, o) return widget(o.dimen.w, o.dimen.h, o) end },
-    ["ui/widget/container/framecontainer"] = { new = function(_g, o) local n = 2 * (o.bordersize + o.padding) return widget(n, n, o) end },
     ["lumina.ui.smooth"] = { picture = function(w, h) return widget(w, h, { pill = true }) end },
     ["lumina.ui.group_card"] = { icon = function(tab) return "group-" .. tab end },
     ["lumina.i18n"] = function(s) return s end,
@@ -95,7 +97,7 @@ local function open(n, long)
     local side, w = math.ceil(34 * scale), math.ceil(150 * scale)
     return TabsCard:open{
         anchor = Geom:new{ x = math.ceil(8 * scale), y = H - math.ceil(42 * scale), w = side + w, h = side }, tabs = tabs,
-        rows = { { text = "Sort & Filter", icon = "adjust", dot = true, run = function() ran = { "sort", stack[1] == nil } end },
+        rows = { { text = "Sort & Filter", icon = "adjust", filters = 2, run = function() ran = { "sort", stack[1] == nil } end },
             { text = "More", icon = "more", run = function() ran = { "more", stack[1] == nil } end } },
     }
 end
@@ -135,14 +137,20 @@ check(n, freed, "everything it had is freed")
 
 -- The icons: the ones the groups have everywhere, and one of its own for each of the others.
 check("group-series", TabsCard.icon("series")) check("folder-open", TabsCard.icon("folder:/books/x")) check("history", TabsCard.icon("recents"))
--- The dot of a filter: over the icon, or in the size of the widget, which is what `inverted` turns white.
+-- How many filters are on, over an icon: nothing around the icon moves, and with none it is only the icon.
+local Badge = require("lumina.ui.filter_badge")
+check(0, Badge.count(nil, false, nil), "none") check(2, Badge.count("reading", nil, false, "pt", nil), "two, wherever they are")
 for _i, s in ipairs(SCREENS) do
     scale = s[3]
-    local side = math.ceil(20 * scale)
-    check(side, TabsCard.dotted(widget(side, side, {}), side):getSize().w, "nothing around it moves")
-    local whole = TabsCard.dotted(widget(side, side, {}), side, true)
-    local dot, all = whole[2], whole:getSize()
-    assert(dot.overlap_offset[1] + dot:getSize().w <= all.w and dot.overlap_offset[2] >= 0 and dot.overlap_offset[2] + dot:getSize().h <= all.h,
-        "the whole dot is in it")
+    local side = math.ceil(26 * scale)
+    local icon = widget(side, side, {})
+    check(icon, Badge.over(icon, side, 0)) check(icon, Badge.over(icon, side, nil))
+    local all = Badge.over(icon, side, 3)
+    check(side, all:getSize().w, "as wide as the icon") check(side, all:getSize().h, "and as tall")
+    local shown
+    all[2]:paintTo({ alphablitFrom = function(_b, pic, x, y) shown = { pic.text, x, y } end }, 5, 7)
+    check("3", shown[1]) check(5, shown[2]) check(7, shown[3])
+    local far, near = all[2].overlap_offset, Badge.over(widget(side, side, {}), side, 3, true)[2].overlap_offset
+    assert(far[1] > side / 2 and far[2] < 0 and near[1] < far[1], "in its top right corner, and less out of it beside a name")
 end
 print("tabs card: ok")

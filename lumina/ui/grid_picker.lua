@@ -3,7 +3,8 @@
 -- (beside it when there is little height), three numbers with an arrow over and under each:
 -- columns, rows and the size of the covers, in % of the biggest that fits.
 --
---   GridPicker.limits(measure, cols, rows)      -> most columns, most rows, least size
+--   GridPicker.steps(measure, cols, rows)       -> where the arrows go from there: { more_cols, less_cols, more_rows, less_rows }, each
+--                                                  one a grid, or nil when there is none; and the least size of the covers
 --   GridPicker.start(measure)                   -> the grid ("4x2@100") closest to the automatic one
 --   GridPicker.build{ w, h, grid, measure, on_change }
 --       -> the widget (w x h) and its buttons, { x, y, w, h, run } inside it
@@ -11,11 +12,15 @@
 -- `measure(grid)` says how a page of covers comes out on the screen (LuminaHome.measureGrid,
 -- LuminaMyBooks.measureGrid): the same sums the screen itself is laid out with, so what is drawn
 -- here is what it will show. `grid` is an id of data/prefs.lua; nil asks for the automatic one.
+--
+-- Not every number of columns is there: with something written under the covers, a row with wide gaps takes one cover more
+-- (LuminaMetrics.closeRow). The numbers are always the ones of the page that comes out, and the arrows skip the others.
 
 local Blitbuffer    = require("ffi/blitbuffer")
 local Device        = require("device")
 local Geom          = require("ui/geometry")
 local OverlapGroup  = require("ui/widget/overlapgroup")
+local TextBoxWidget = require("ui/widget/textboxwidget")
 local TextWidget    = require("ui/widget/textwidget")
 local Widget        = require("ui/widget/widget")
 local _             = require("lumina.i18n")
@@ -37,21 +42,36 @@ local GridPicker = {}
 
 -- ── What can be chosen ──
 
--- How many columns and rows leave the covers no smaller than LuminaMetrics.minCoverW() (each with the
--- other as it is), and from what size on.
-function GridPicker.limits(measure, cols, rows)
+-- (no cover is smaller than LuminaMetrics.minCoverW)
+function GridPicker.steps(measure, cols, rows)
     local least = LuminaMetrics.minCoverW()
-    local function fits(c, r)
-        local m = measure(LuminaPrefs.gridId(c, r, 100))
-        return m.rows == r and m.w >= least, m
+    -- How that grid comes out, when it has that many rows and its covers are not too small.
+    local function comes(c, r, s)
+        local m = measure(LuminaPrefs.gridId(c, r, s or 100))
+        return m.rows == r and m.w >= least and m or nil
     end
-    local max_c = cols
-    while max_c < LuminaMetrics.maxGridCols() and fits(max_c + 1, rows) do max_c = max_c + 1 end
-    local max_r = rows
-    while max_r < LuminaPrefs.GRID_ROWS_MAX and fits(cols, max_r + 1) do max_r = max_r + 1 end
-    local _ok, m = fits(cols, rows)
-    local min_s = math.ceil(least / m.w * 100 / SIZE_STEP) * SIZE_STEP
-    return max_c, max_r, math.min(100, math.max(LuminaPrefs.GRID_SIZE_MIN, min_s))
+    local function columns(d)
+        local c = cols + d
+        while c >= LuminaPrefs.GRID_COLS_MIN and c <= LuminaMetrics.maxGridCols() do
+            local m = comes(c, rows)
+            if not m then return nil end
+            if (m.cols - cols) * d > 0 then return LuminaPrefs.gridId(m.cols, rows, 100) end
+            c = c + d
+        end
+    end
+    -- (with other rows the covers have another height, and there may be other columns)
+    local function lines(d)
+        local r = rows + d
+        local m = r >= 1 and r <= LuminaPrefs.GRID_ROWS_MAX and comes(cols, r)
+        return m and LuminaPrefs.gridId(m.cols, r, 100) or nil
+    end
+    local min_s = 100
+    while min_s > LuminaPrefs.GRID_SIZE_MIN do
+        local m = comes(cols, rows, min_s - SIZE_STEP)
+        if not m or m.cols ~= cols then break end
+        min_s = min_s - SIZE_STEP
+    end
+    return { more_cols = columns(1), less_cols = columns(-1), more_rows = lines(1), less_rows = lines(-1) }, min_s
 end
 
 function GridPicker.start(measure)
@@ -121,20 +141,26 @@ end
 
 function GridPicker.build(o)
     local W, H = o.w, o.h
-    local cols, rows, size = LuminaPrefs.gridParts(o.grid)
-    -- (saved with the screen or the fonts another way: what does not fit any more is shown as it comes out)
+    local _c, _r, size = LuminaPrefs.gridParts(o.grid)
     local m = o.measure(o.grid)
-    rows = math.min(rows, m.rows)
-    local max_c, max_r, min_s = GridPicker.limits(o.measure, cols, rows)
+    local cols, rows = m.cols, m.rows
+    local to, min_s = GridPicker.steps(o.measure, cols, rows)
     size = math.max(size, min_s)
+    local function sized(s) return s >= min_s and s <= 100 and LuminaPrefs.gridId(cols, rows, s) or nil end
+    -- (the size that was chosen goes on, where it leaves the same columns)
+    local function kept(grid)
+        if not grid then return nil end
+        local c, r = LuminaPrefs.gridParts(grid)
+        local same = LuminaPrefs.gridId(c, r, size)
+        local n = o.measure(same)
+        return n.cols == c and n.rows == r and n.w >= LuminaMetrics.minCoverW() and same or grid
+    end
 
+    -- name, value and where each of its arrows goes
     local fields = {
-        { _("Columns"), tostring(cols), cols < max_c, cols > LuminaPrefs.GRID_COLS_MIN,
-            function(d) return cols + d, rows, size end },
-        { _("Rows"), tostring(rows), rows < max_r, rows > 1,
-            function(d) return cols, rows + d, size end },
-        { _("Size"), size .. "%", size < 100, size > min_s,
-            function(d) return cols, rows, math.max(min_s, math.min(100, size + d * SIZE_STEP)) end },
+        { _("Columns"), tostring(cols), kept(to.more_cols), kept(to.less_cols) },
+        { _("Rows"), tostring(rows), kept(to.more_rows), kept(to.less_rows) },
+        { _("Size"), size .. "%", sized(size + SIZE_STEP), sized(size - SIZE_STEP) },
     }
 
     local name_h  = label("Ag", 17):getSize().h
@@ -144,6 +170,21 @@ function GridPicker.build(o)
     local total   = label(string.format(_("%d covers per page"), cols * rows), 18)
     local total_h = total:getSize().h
     local under_h = block_h + U(16) + total_h
+    -- why there are no fewer columns, when that is not the least there may be
+    local why
+    if not to.less_cols and cols > LuminaPrefs.GRID_COLS_MIN then
+        why = rows == 1 and string.format(_("With 1 row, the least that leaves no gaps is %d columns."), cols)
+            or string.format(_("With %d rows, the least that leaves no gaps is %d columns."), rows, cols)
+    end
+    local function note(w)
+        return TextBoxWidget:new{ text = why, face = LuminaWidgets.face(14), width = w, alignment = "center",
+            bgcolor = Blitbuffer.COLOR_WHITE, fgcolor = Blitbuffer.Color8(0x55) }
+    end
+    if why then
+        local t = note(W)
+        under_h = under_h + U(8) + t:getSize().h
+        t:free()
+    end
 
     -- the drawing over the numbers, or beside them on a short page
     local px, py, pw, prev_w, prev_h
@@ -170,29 +211,21 @@ function GridPicker.build(o)
     for i, f in ipairs(fields) do
         local x = px + (i - 1) * (fw + gap)
         local function centred(widget, y) put(widget, x + math.floor((fw - widget:getSize().w) / 2), y) end
-        local function pill(icon, enabled, y, d)
-            put(Pill:new{ width = fw, height = pill_h, icon = icon, enabled = enabled }, x, y)
-            if not enabled then return end
-            zones[#zones + 1] = {
-                x = x, y = y, w = fw, h = pill_h,
-                run = function()
-                    local c, r, s = f[5](d)
-                    -- more covers are smaller ones: the size may not go as low any more
-                    local _c, _r, least = GridPicker.limits(o.measure, c, r)
-                    o.on_change(LuminaPrefs.gridId(c, r, math.max(s, least)))
-                end,
-            }
+        local function pill(icon, grid, y)
+            put(Pill:new{ width = fw, height = pill_h, icon = icon, enabled = grid ~= nil }, x, y)
+            if grid then zones[#zones + 1] = { x = x, y = y, w = fw, h = pill_h, run = function() o.on_change(grid) end } end
         end
         local y = py
         centred(label(f[1], 17, false, fw), y)
         y = y + name_h + space
-        pill("chevron-up", f[3], y, 1)
+        pill("chevron-up", f[3], y)
         y = y + pill_h
         centred(label(f[2], 42, true, fw), y)
         y = y + value_h
-        pill("chevron-down", f[4], y, -1)
+        pill("chevron-down", f[4], y)
     end
     put(total, px + math.floor((pw - total:getSize().w) / 2), py + block_h + U(16))
+    if why then put(note(pw), px, py + block_h + U(16) + total_h + U(8)) end
     return out, zones
 end
 

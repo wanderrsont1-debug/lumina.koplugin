@@ -1,16 +1,17 @@
 -- lumina/ui/case_art.lua — Lumina
--- The drawings of the case of a series (Settings > Covers > Series in a case); the widget is in case_card.lua.
+-- The drawings of a group of books in a case (Settings > Lists and groups > Picture of the group); the widget is in case_card.lua.
 --
 --   box      a box seen from its corner: the cover on its front, with a paper label, and the spines at its side
 --   band     the volumes in a pile, held together by a paper band
 --   frame    a dark case with the cover framed on it and the heads of the volumes at its mouth
---   spines   the volumes standing in an open case, each with its number and its title
+--   spines   the volumes standing in an open case, each with its title and, in a series, its number
 --
--- The cover on the first three is the one of the volume the reader is at. The name of the series is on all of them, with a
--- bar that has a piece for each volume: black when it was read, dark grey when it is being read.
+-- The cover on the first three is the one of the book the reader is at. The name of the group is on all of them, with a
+-- bar that has a piece for each book: black when it was read, dark grey when it is being read.
 --
---   CaseArt.draw(look, o, w, h)   a Blitbuffer of w x h. o: { name, members, entries }, the members with file, title and
---                                 volume, the entries with status and percent
+--   CaseArt.draw(look, o, w, h)   a Blitbuffer of w x h. o: { name, members, entries }, the members with file and, the first
+--                                 SPINES of them, title and volume (nil: no number), the entries with status and percent
+--   CaseArt.current(entries)      which of them the reader is at: the one being read, else the first one still to be read, else 1
 --   CaseArt.loose(look)           whether it has a shape of its own: its picture has what is behind it showing round it (and is
 --                                 ready for the night); else it is a card, for the caller to give it corners and a shadow
 --   CaseArt.example()             an `o` with no books, for the drawings of Settings: its members have a `tone` and no file
@@ -34,7 +35,7 @@ local floor, ceil, max, min = math.floor, math.ceil, math.max, math.min
 local function U(n) return Screen:scaleBySize(n) end
 local function grey(v) return Blitbuffer.Color8(max(0, min(255, floor(v + 0.5)))) end
 
-local CaseArt = {}
+local CaseArt = { SPINES = 7 }      -- (the most of them that are seen in any of the drawings)
 
 -- dp: a case that is not as tall as this, as in a list, has no room for its name, or for its bar
 local NAMED, WITH_BAR = 80, 110
@@ -75,10 +76,9 @@ local function cover(m, w, h)
     return out
 end
 
--- The volume the reader is at: the one being read, else the first one still to be read, else the first.
-local function current(o)
+function CaseArt.current(entries)
     local unread
-    for i, e in ipairs(o.entries) do
+    for i, e in ipairs(entries) do
         if e.status == "reading" then return i end
         if e.status ~= "finished" and not unread then unread = i end
     end
@@ -269,7 +269,7 @@ local function drawBox(o, w, h)
         label, label_h = name(o.name, tex_w - 2 * pad, BLACK, WHITE, { 13, 12, 11, 10 }, 2)
         foot = U(5) + label_h + (barred and U(4) + U(4) or 0) + U(8)
     end
-    local pic = cover(o.members[current(o)], tex_w, tex_h - foot)
+    local pic = cover(o.members[CaseArt.current(o.entries)], tex_w, tex_h - foot)
     front:blitFrom(pic, 0, 0, 0, 0, tex_w, tex_h - foot)
     pic:free()
     if named then
@@ -317,7 +317,7 @@ local function drawBand(o, w, h)
     local a = art(w, h)
     local named, barred = room(h)
     local n = #o.members
-    local at = current(o)
+    local at = CaseArt.current(o.entries)
     local layers = min(n - 1, 4)
     local shade, step, rise = U(3), U(5), U(5)
     local cw, ch = w - shade - layers * step, h - layers * rise
@@ -400,7 +400,7 @@ local function drawFrame(o, w, h)
     local px, py = floor((w - pw) / 2), top + floor((h - e - text_h - top - ph) / 2)
     bb:paintRect(px - U(2.5), py - U(2.5), pw + 2 * U(2.5), ph + 2 * U(2.5), WHITE)
     bb:paintRect(px - line, py - line, pw + 2 * line, ph + 2 * line, grey(0x24))
-    local pic = cover(o.members[current(o)], pw, ph)
+    local pic = cover(o.members[CaseArt.current(o.entries)], pw, ph)
     bb:blitFrom(pic, px, py, 0, 0, pw, ph)
     pic:free()
     if named then put(bb, label, 0, h - e - text_h + U(7), w) end
@@ -432,7 +432,7 @@ local function drawSpines(o, w, h)
         label, label_h = name(o.name, w - 2 * U(6), BLACK, grey(paper), { 15, 14, 13, 12, 11, 10 }, 2)
         foot = U(5) + (barred and U(4) + U(4) or 0) + label_h + U(6)
     end
-    local n, most = #o.members, max(1, min(7, floor((w - 2 * wall) / U(15))))
+    local n, most = #o.members, max(1, min(CaseArt.SPINES, floor((w - 2 * wall) / U(15))))
     local more = n > most and n - (most - 1) or 0
     local count = more > 0 and most - 1 or n
     local gap = max(1, U(1.5))
@@ -451,8 +451,8 @@ local function drawSpines(o, w, h)
         local dark = tone < 0x84
         local ink, back = dark and WHITE or BLACK, grey(tone)
         local c = sheet(tall, each, tone)      -- (lying on its side)
-        local num = max(min(each, U(12)), min(U(22), each - 2 * U(4)))
-        Spine.write(c, own(m.title, o.name, m.volume), U(9), tall - num - U(12), ink, back)
+        local num = m.volume and max(min(each, U(12)), min(U(22), each - 2 * U(4))) or 0
+        Spine.write(c, own(m.title, o.name, m.volume), U(9), tall - num - U(m.volume and 12 or 7), ink, back)
         c:paintRect(U(4), 0, line, each, grey(tone + ((dark and 255 or 0) - tone) * 0.55))
         local round = max(1, U(3))
         for k = 0, round - 1 do
@@ -461,12 +461,13 @@ local function drawSpines(o, w, h)
         end
         local pic = c:rotatedCopy(270)
         c:free()
-        -- its number, in a small plate at the foot
-        local t = LuminaWidgets.fitText(m.volume or tostring(i), { 13, 12, 11, 10, 9, 8 }, num - U(3), { bold = true, fgcolor = dark and BLACK or WHITE, bgcolor = dark and WHITE or BLACK })
-        pic:paintRoundedRect(floor((each - num) / 2), tall - num - U(5), num, num, dark and WHITE or BLACK, U(3))
-        local size = t:getSize()
-        t:paintTo(pic, floor((each - size.w) / 2), tall - num - U(5) + floor((num - size.h) / 2))
-        t:free()
+        if m.volume then      -- its number, in a small plate at the foot
+            local t = LuminaWidgets.fitText(m.volume, { 13, 12, 11, 10, 9, 8 }, num - U(3), { bold = true, fgcolor = dark and BLACK or WHITE, bgcolor = dark and WHITE or BLACK })
+            pic:paintRoundedRect(floor((each - num) / 2), tall - num - U(5), num, num, dark and WHITE or BLACK, U(3))
+            local size = t:getSize()
+            t:paintTo(pic, floor((each - size.w) / 2), tall - num - U(5) + floor((num - size.h) / 2))
+            t:free()
+        end
         bb:blitFrom(pic, x, top, 0, 0, each, tall)
         pic:free()
         places[i] = { x = x, w = each }
@@ -495,8 +496,8 @@ function CaseArt.loose(look) return look == "box" or look == "band" end
 
 function CaseArt.draw(look, o, w, h) return (DRAW[look] or drawBox)(o, w, h) end
 
--- One cover, as the volumes are when there is no case (for the drawings of Settings).
-function CaseArt.cover(o, w, h) return cover(o.members[1], w, h) end
+-- The cover of one of them, as it is with no case (for the drawings of Settings).
+function CaseArt.cover(o, w, h, i) return cover(o.members[i], w, h) end
 
 function CaseArt.example()
     local o = { name = "Lumina", members = {}, entries = {} }

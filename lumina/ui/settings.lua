@@ -196,15 +196,6 @@ local LOOKS = {
         { "same", _("All alike"), _("The covers in even columns") },
         { "even", _("Same height"), _("Each cover as wide as it really is") },
     },
-    case_look = {
-        title = _("Series in a case"), icon = "gallery-horizontal-end.svg", case = true,
-        desc = _("The volumes of a series together in a case, that shows the ones you read. Tap it to open the series. On Home (not in Recent) and in the Library."),
-        { "off", _("Do not gather"), _("Each volume in its own place") },
-        { "box", _("Box"), _("Seen from its corner: the cover and the spines") },
-        { "band", _("Paper band"), _("The volumes held together by a band with the name") },
-        { "frame", _("Frame"), _("A dark case with the cover framed on it") },
-        { "spines", _("Spines"), _("The volumes standing in an open case") },
-    },
     progress_look = {
         title = _("Progress on the covers"), icon = "stats.svg", card = true,
         desc = _("At the foot of the cover, or in a round seal in its corner."),
@@ -221,16 +212,16 @@ local LOOKS = {
         { "author", _("Author"), _("One line: the covers shrink less") },
         { "volume", _("Volume"), _("Only for the books of a series") },
     },
-    group_look = {
-        title = _("Picture of the group"), icon = "book-image.svg", card = true,
-        desc = _("The picture of authors, series, genres, collections and folders, the same on Home and in the Library."),
-        { "auto", _("Automatic"), _("A card; in the grid of the Library, a mosaic") },
+    group_picture = {
+        title = _("Picture of the group"), icon = "book-image.svg", case = true,
+        desc = _("The same for series, authors, genres, collections and folders, on Home and in the Library."),
+        { "box", _("Box"), _("Seen from its corner: the cover and the spines") },
+        { "band", _("Paper band"), _("The books held together by a band with the name") },
+        { "frame", _("Frame"), _("A dark case with the cover framed on it") },
+        { "spines", _("Spines"), _("The books standing in an open case") },
         { "sheets", _("Card"), _("The first cover, with the name in a white band") },
         { "mosaic", _("Mosaic"), _("The first cover, with two more beside it") },
-        { "pile", _("Pile of covers"), _("The first cover whole, the next two behind it") },
         { "four", _("Four covers"), _("Two by two. With two or three books, the mosaic") },
-        { "fan", _("Fan of covers"), _("The first three covers, open as a fan") },
-        { "box", _("Box of spines"), _("The spines in a box. With one book only, its cover") },
         { "plain", _("Only the first cover"), _("The text tells how many books there are") },
     },
     list_look = {
@@ -428,13 +419,6 @@ local function isLandscape()
     return require("lumina.ui.metrics").isLandscape()
 end
 
--- "5 × 2" for the grid "5x2" (columns x rows), "6 × 3 · 90%" for a custom one; nil is the automatic one.
-local function gridLabel(id)
-    if not id then return _("Automatic") end
-    local cols, rows, size, custom = LuminaPrefs.gridParts(id)
-    return cols .. " × " .. rows .. (custom and (" · " .. size .. "%") or "")
-end
-
 -- The two screens with covers per page to choose (Home's shelves and the Library in grid view).
 local GRIDS = {
     home_grid = {
@@ -448,6 +432,14 @@ local GRIDS = {
         measure = function(grid) return require("lumina.ui.mybooks").measureGrid(grid) end,
     },
 }
+
+-- "5 × 2" (columns x rows) for a grid of one of those screens, as it comes out on it (see ui/grid_picker.lua), "6 × 3 · 90%" for a
+-- custom one; nil is the automatic one.
+local function gridLabel(G, id)
+    if not id then return _("Automatic") end
+    local m, _c, _r, size, custom = G.measure(id), LuminaPrefs.gridParts(id)
+    return m.cols .. " × " .. m.rows .. (custom and (" · " .. size .. "%") or "")
+end
 
 -- The custom grid to start from: the last one, else what the screen shows now.
 local function customStart(G, landscape)
@@ -463,11 +455,18 @@ end
 function LuminaSettings:gridPage(page_id)
     local G = GRIDS[page_id]
     local landscape = isLandscape()
-    local options = { { id = "auto", label = gridLabel(nil) } }
-    for _i, id in ipairs(G.presets[landscape and "landscape" or "portrait"]) do
-        options[#options + 1] = { id = id, label = gridLabel(id) }
-    end
     local current = G.get(landscape)
+    local options, there = { { id = "auto", label = gridLabel(G, nil) } }, {}
+    for _i, id in ipairs(G.presets[landscape and "landscape" or "portrait"]) do
+        -- (two of them may come out alike: only one is there, the one that was chosen if it was)
+        local label = gridLabel(G, id)
+        if not there[label] then
+            there[label] = { id = id, label = label }
+            options[#options + 1] = there[label]
+        elseif id == current then
+            there[label].id = id
+        end
+    end
     local page = radioPage(_("Covers per page"), options, current or "auto", function(id)
         G.set(landscape, id ~= "auto" and id or nil)
     end)
@@ -479,7 +478,7 @@ function LuminaSettings:gridPage(page_id)
     table.insert(page.items, 2, {
         text = _("Custom"), kind = "action", chevron = true, no_icon = true,
         thumb = thumbOf(last or customStart(G, landscape)),
-        checked = current ~= nil and current == last, value = last and gridLabel(last) or nil,
+        checked = current ~= nil and current == last, value = last and gridLabel(G, last) or nil,
         callback = function()
             G.set(landscape, customStart(G, landscape))
             self:pushView(page_id .. "_custom")
@@ -558,7 +557,7 @@ function LuminaSettings:editClockPattern()
 end
 
 -- These have a switch of their own (they are two settings): off is one of the choices of the page.
-local SWITCHES = { outline_look = "cover_outline", corner_look = "rounded_corners", progress_look = "progress_show", cover_name = "cover_name_show", nav_look = "nav_show", case_look = "series_case" }
+local SWITCHES = { outline_look = "cover_outline", corner_look = "rounded_corners", progress_look = "progress_show", cover_name = "cover_name_show", nav_look = "nav_show" }
 local function lookNow(name)
     if name == "home_top_layout" then return LuminaPrefs.topLayout() end
     return SWITCHES[name] and LuminaPrefs.get(SWITCHES[name]) == false and "off" or LuminaPrefs.choice(name)
@@ -713,7 +712,7 @@ function LuminaSettings:getPageDefinition(page_id)
             tabsRow(),
             {
                 text = _("Covers per page"), icon = "grid.svg", kind = "submenu", target = "home_grid",
-                value = gridLabel(LuminaPrefs.homeGrid(isLandscape())),
+                value = gridLabel(GRIDS.home_grid, LuminaPrefs.homeGrid(isLandscape())),
                 desc = _("How many covers a page of Home's shelves holds in grid view, as columns × rows. Fewer covers are bigger."),
             },
         } }
@@ -736,7 +735,6 @@ function LuminaSettings:getPageDefinition(page_id)
                 desc = _("A firm shadow at the right of every cover and a little under it, as if the book had thickness. In night mode it is a faint glow."),
             },
             lookRow("cover_look"),
-            lookRow("case_look"),
             {
                 text = _("Load missing covers"), icon = "refresh-cw.svg", kind = "action",
                 value = _("Start"),
@@ -761,8 +759,13 @@ function LuminaSettings:getPageDefinition(page_id)
                 setting = "night_stripes", default = false,
                 desc = _("In night mode, the lists of the Library have every other row on grey, with no lines between them. By day they stay the same."),
             },
-            { section = _("Authors, series, collections and folders") },
-            lookRow("group_look"),
+            { section = _("Series, authors, genres, collections and folders") },
+            lookRow("group_picture"),
+            {
+                text = _("Gather the volumes of a series"), icon = "gallery-horizontal-end.svg", kind = "toggle",
+                setting = "series_case", default = false,
+                desc = _("Among the other books, a series is one thing only, with the same picture: tap it to open it. In grid view, on Home (not in Recent) and in the Library."),
+            },
             {
                 text = _("Progress of the group"), icon = "stats.svg", kind = "toggle",
                 setting = "group_show", default = true,
@@ -853,7 +856,7 @@ function LuminaSettings:getPageDefinition(page_id)
         add{ section = _("View: grid") }
         add{
             text = _("Covers per page"), icon = "grid.svg", kind = "submenu",
-            target = "library_grid", value = gridLabel(LuminaPrefs.libraryGrid(isLandscape())),
+            target = "library_grid", value = gridLabel(GRIDS.library_grid, LuminaPrefs.libraryGrid(isLandscape())),
             desc = _("How many covers a page of the Library holds in grid view, as columns × rows. Fewer covers are bigger."),
         }
         return page

@@ -1,5 +1,5 @@
 -- Run from the plugin folder: luajit tests/pictures_test.lua
--- The pictures of the shelf that are kept (fans, boxes, cases, seals): drawn once, drawn again when what they show
+-- The pictures of the shelf that are kept (cases, labels, seals): drawn once, drawn again when what they show
 -- changes, and never more memory than they may take.
 package.path = "./?.lua;" .. package.path
 local versions, prefs, budget, night, warned = {}, {}, 12 * 1024 * 1024, false, 0

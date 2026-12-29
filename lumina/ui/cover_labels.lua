@@ -13,6 +13,8 @@
 --                                cuts the corners of the two together. o: { volume = 2, favorite = true, percent = "62%",
 --                                bar = 0.62, pages = 336 }, each of them nil or false when it is not there
 --   CoverLabels.shown(name)      whether that switch is on
+--   CoverLabels.count(cover, n)  the cover of a series that stands among the books, with "5 books" in a capsule at its foot
+--   CoverLabels.number(n)        a number, white in a black circle with nothing around it: a Blitbuffer (see filter_badge.lua)
 
 local Blitbuffer    = require("ffi/blitbuffer")
 local Device        = require("device")
@@ -38,6 +40,7 @@ local BAR_H, BAR_SIDE, BAR_FOOT = 7, 7, 6       -- the bar alone
 local CAP_H, CAP_SIDE, CAP_PAD, CAP_GAP = 18, 6, 7, 6
 local CAP_BAR, CAP_LEAST = 5, 20                -- the bar in the capsule: its height, and the least it can be long
 local TRACK = 0xC4
+local NUMBER = 16                               -- the circle of a number, inside its white line
 
 local CoverLabels = {}
 
@@ -216,6 +219,35 @@ end
 function CoverLabels.wrap(cover, o)
     if not (o and (o.volume or o.favorite or o.percent or o.bar or o.pages)) then return cover end
     return Labels:new{ child = cover, o = o }
+end
+
+-- ── Outside the covers of the books ──
+local Count = Widget:extend{ child = nil, n = 0 }
+
+function Count:getSize() return self.child:getSize() end
+
+function Count:free()
+    if self.child.free then self.child:free() end
+end
+
+function Count:paintTo(bb, x, y)
+    self.child:paintTo(bb, x, y)
+    local size, side = self.child:getSize(), U(CAP_SIDE)
+    local pic = capsule(require("lumina.ui.group_progress").words(nil, self.n), 0)
+    if pic and pic:getWidth() > size.w - 2 * side then pic = capsule(tostring(self.n), 0) end
+    put(bb, pic, x + side, y + size.h - side - U(CAP_H))
+end
+
+function CoverLabels.count(cover, n) return Count:new{ child = cover, n = n } end
+
+function CoverLabels.number(n)
+    local line = U(2)
+    local d = U(NUMBER) + 2 * line
+    return Pictures.get(table.concat({ "number", d, n }, " "), nil, function()
+        local t = label(tostring(n), true)
+        return shape(d, d, function(x, y) return d / 2 - sqrt((x - d / 2) ^ 2 + (y - d / 2) ^ 2) end, line, 0xFF, 0,
+            t, floor((d - t:getSize().w) / 2 + 0.5))
+    end)
 end
 
 return CoverLabels

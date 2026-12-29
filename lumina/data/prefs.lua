@@ -52,7 +52,11 @@ local DEFAULTS = {
     nav_look           = "named",        -- the bottom bar: a black button with the name of the screen ("named"), only "icons", with their "names", or a "pill"
     -- The books and the groups on Home and in the Library (Settings > Lists and groups):
     cover_look         = "same",         -- covers in grid view: all the "same" size, or "even" (one height, each its own width)
-    series_case        = false,          -- in grid view, the volumes of a series together in a case (see data/series_case.lua)
+    group_picture      = "mosaic",       -- the picture of every group of books: a series, an author, a genre, a collection, a folder.
+                                         -- A case for its volumes: a "box" seen from its corner, a paper "band" round them, the
+                                         -- cover in a dark "frame" or their "spines" (see ui/case_art.lua). Or its covers:
+                                         -- "sheets" behind a card, a "mosaic", "four" (two by two) or only the first, "plain"
+    series_case        = false,          -- in grid view, the volumes of a series together among the books (see data/series_case.lua)
     progress_show      = true,           -- how far each book is, on the covers of the grids
     progress_look      = "foot",         -- where: at the "foot" of the cover or in a round "seal". Never outside it
     -- What else is drawn on the covers of the grids, each with its switch (see ui/cover_labels.lua). The first three go with
@@ -64,11 +68,6 @@ local DEFAULTS = {
     cover_favorite     = true,           -- the ribbon of the favorites
     cover_name_show    = false,          -- something written under the covers of the grids (see ui/cover_name.lua)
     cover_name         = "by_place",     -- what: the most useful "by_place", the "title", the "author" or the "volume"
-    case_look          = "box",          -- the case of a series (series_case): a "box" seen from its corner, the volumes in a paper "band",
-                                         -- the cover in a dark "frame" or only the "spines" (see ui/case_art.lua)
-    group_look         = "auto",         -- the picture of an author, a series, a genre, a collection or a folder (see
-                                         -- groupLook): "sheets" behind a card, a "mosaic" of three covers, a "pile" of them,
-                                         -- "four" (two by two), a "fan", a "box" with the spines or the "plain" first cover
     group_show         = true,           -- how much of each group of books was read
     list_look          = "rows",         -- the lists of books and of groups: the usual "rows", "dense" (twice as many) or "roomy" (with
                                          -- the synopsis), see ui/book_row.lua. A list can have its own: see listLook
@@ -134,8 +133,7 @@ local CHOICES = {
     cover_look      = { same = true, even = true },
     progress_look   = { foot = true, seal = true },
     cover_name      = { by_place = true, title = true, author = true, volume = true },
-    case_look       = { box = true, band = true, frame = true, spines = true },
-    group_look      = { auto = true, sheets = true, mosaic = true, pile = true, four = true, fan = true, box = true, plain = true },
+    group_picture   = { box = true, band = true, frame = true, spines = true, sheets = true, mosaic = true, four = true, plain = true },
     list_look       = { rows = true, dense = true, roomy = true },
     state_look      = { tags = true, signs = true, words = true },
     outline_look    = { thin = true, thick = true },
@@ -150,19 +148,8 @@ local function all()
     return t
 end
 
--- group_look was two settings before: mosaic_look (authors, series and genres in the Library) and card_look (all the
--- others). Until group_look is chosen, the one of them that was changed counts for all, the mosaic first.
-local function oldGroupLook(t)
-    local mosaic, card = t.mosaic_look, t.card_look
-    if mosaic == "first" then return "plain" end
-    if mosaic == "pile" or mosaic == "four" then return mosaic end
-    if card == "fan" or card == "plain" or card == "box" then return card end
-end
-
 function LuminaPrefs.get(name)
-    local t = all()
-    local v = t[name]
-    if v == nil and name == "group_look" then v = oldGroupLook(t) end
+    local v = all()[name]
     if v == nil then return DEFAULTS[name] end
     return v
 end
@@ -452,23 +439,15 @@ function LuminaPrefs.coversSignature()
     }, "|")
 end
 
--- The picture of the groups, one of CHOICES.group_look but never "auto", which is a card everywhere except where the
--- Library has always had its mosaic (`mosaic`: its authors, series and genres, in the grid; in a list it is too small).
-function LuminaPrefs.groupLook(mosaic)
-    local look = LuminaPrefs.choice("group_look")
-    if look == "auto" then return mosaic and "mosaic" or "sheets" end
-    return look
-end
-
 -- The same as homeTopSignature for the books and the groups of the shelves.
 function LuminaPrefs.shelfSignature()
     local looks = {}
     for where, look in pairs(ownLooks()) do looks[#looks + 1] = tostring(where) .. "=" .. tostring(look) end
     table.sort(looks)
     return table.concat({
-        LuminaPrefs.choice("cover_look"), LuminaPrefs.progressLook(), labelsSignature(), LuminaPrefs.nameLook(), LuminaPrefs.choice("group_look"),
+        LuminaPrefs.choice("cover_look"), LuminaPrefs.progressLook(), labelsSignature(), LuminaPrefs.nameLook(), LuminaPrefs.choice("group_picture"),
         LuminaPrefs.choice("list_look"), LuminaPrefs.choice("state_look"), tostring(LuminaPrefs.get("group_show")),
-        tostring(LuminaPrefs.get("series_case")), LuminaPrefs.choice("case_look"), tostring(LuminaPrefs.timeline("folders")),
+        tostring(LuminaPrefs.get("series_case")), tostring(LuminaPrefs.timeline("folders")),
         LuminaPrefs.choice("home_folders"), tostring(LuminaPrefs.homeTabsAway()), table.concat(looks, ","),
         require("lumina.data.pins").signature(), require("lumina.data.genre_icons").signature(),
     }, "|")

@@ -102,18 +102,17 @@ end
 
 -- The same for the covers of the shelves, their progress and the cards of the groups.
 saved(nil)
-assert(Prefs.choice("cover_look") == "same" and Prefs.progressLook() == "foot" and Prefs.choice("group_look") == "auto"
-    and Prefs.groupLook() == "sheets" and Prefs.groupLook(true) == "mosaic" and Prefs.choice("list_look") == "rows" and Prefs.get("group_show") == true,
+assert(Prefs.choice("cover_look") == "same" and Prefs.progressLook() == "foot" and Prefs.choice("group_picture") == "mosaic"
+    and Prefs.choice("list_look") == "rows" and Prefs.get("group_show") == true,
     "the shelves, with nothing chosen")
 for _i, name in ipairs(Prefs.COVER_LABELS) do assert(Prefs.get(name) == true, name .. " starts on") end
 seen = { [Prefs.shelfSignature()] = true }
 for _i, c in ipairs({
     { "cover_look", "even" }, { "progress_look", "seal" }, { "home_tabs_row", true },
     { "progress_show", false }, { "cover_bar", false }, { "cover_percent", false }, { "cover_pages", false }, { "cover_volume", false },
-    { "cover_favorite", false }, { "cover_name_show", true }, { "group_look", "sheets" }, { "group_look", "mosaic" },
-    { "group_look", "pile" }, { "group_look", "four" }, { "group_look", "fan" }, { "group_look", "box" }, { "group_look", "plain" },
+    { "cover_favorite", false }, { "cover_name_show", true }, { "group_picture", "box" }, { "group_picture", "band" },
+    { "group_picture", "frame" }, { "group_picture", "spines" }, { "group_picture", "sheets" }, { "group_picture", "four" }, { "group_picture", "plain" },
     { "list_look", "dense" }, { "list_look", "roomy" }, { "group_show", false }, { "series_case", true },
-    { "case_look", "band" }, { "case_look", "frame" }, { "case_look", "spines" },
     { "home_folders", "volumes" }, { "home_folders", "picks" }, { "home_folders", "queue" }, { "state_look", "signs" }, { "state_look", "words" },
 }) do
     saved(nil)
@@ -178,8 +177,8 @@ assert(Prefs.progressLook() == "off", "not shown, wherever it was")
 -- (the shelf of spines was taken out: whoever had it chosen gets the covers)
 saved({ cover_look = "spines" })
 assert(Prefs.choice("cover_look") == "same", "no spines on the shelf any more")
-saved({ cover_look = "real", progress_look = "strip", group_look = 3 })
-assert(Prefs.choice("cover_look") == "same" and Prefs.progressLook() == "foot" and Prefs.choice("group_look") == "auto",
+saved({ cover_look = "real", progress_look = "strip", group_picture = "pile" })
+assert(Prefs.choice("cover_look") == "same" and Prefs.progressLook() == "foot" and Prefs.choice("group_picture") == "mosaic",
     "unknown words count as the default")
 
 -- The outline, the corners and the shadow; the two switches count first.
@@ -198,29 +197,16 @@ end
 saved({ cover_outline = false, outline_look = "thick", rounded_corners = false, corner_look = "much" })
 assert(Prefs.outlineLook() == "off" and Prefs.cornerLook() == "off", "off, whatever was chosen")
 
--- The picture of the groups was two settings: the one that was changed counts, until group_look is chosen.
-for _i, c in ipairs({
-    { {}, "auto" }, { { card_look = "sheets", mosaic_look = "mosaic" }, "auto" }, { { card_look = "sheets", mosaic_look = "pile" }, "pile" },
-    { { mosaic_look = "four" }, "four" }, { { mosaic_look = "first" }, "plain" }, { { card_look = "fan" }, "fan" },
-    { { card_look = "box", mosaic_look = "mosaic" }, "box" }, { { card_look = "plain" }, "plain" },
-    { { card_look = "fan", mosaic_look = "pile" }, "pile" }, { { card_look = "real", mosaic_look = 7 }, "auto" },
-    { { mosaic_look = "pile", group_look = "auto" }, "auto" }, { { mosaic_look = "pile", group_look = "box" }, "box" },
-}) do
-    saved(c[1])
-    assert(Prefs.choice("group_look") == c[2], c[2] .. " and not " .. tostring(Prefs.choice("group_look")))
-    if c[2] ~= "auto" then assert(Prefs.groupLook() == c[2] and Prefs.groupLook(true) == c[2], "the same everywhere") end
-end
-
 -- Every choice of Settings has its drawing and is one that is known.
 local source = assert(io.open("lumina/ui/settings.lua")):read("*a")
 local drawings = assert(io.open("lumina/ui/home_thumb.lua")):read("*a")
-local cases = assert(io.open("lumina/ui/case_art.lua")):read("*a")
+local cases, thumbs = assert(io.open("lumina/ui/case_art.lua")):read("*a"), assert(io.open("lumina/ui/case_card.lua")):read("*a")
 for setting, block in source:match("local LOOKS = (%b{})"):gmatch("([%w_]+) = (%b{})") do
     local n = 0
     for id in block:gmatch('{ "([%w_]+)", _%(') do
         if id == "off" then   -- (a switch of its own keeps it, see SWITCHES there)
             assert(source:match("local SWITCHES = (%b{})"):find(setting .. ' = "', 1, true), setting .. " can be turned off")
-            assert(setting == "case_look" or drawings:find("DRAWINGS.no_" .. setting .. " = {", 1, true) or drawings:find('bar("no_' .. setting .. '"', 1, true), "no drawing for " .. setting .. " turned off")
+            assert(drawings:find("DRAWINGS.no_" .. setting .. " = {", 1, true) or drawings:find('bar("no_' .. setting .. '"', 1, true), "no drawing for " .. setting .. " turned off")
             goto continue
         end
         n = n + 1
@@ -228,12 +214,12 @@ for setting, block in source:match("local LOOKS = (%b{})"):gmatch("([%w_]+) = (%
         assert(Prefs.choice(setting) == id, setting .. ": " .. id .. " is not known")
         assert(drawings:find("\n    " .. id .. "%s+= {") or drawings:find('repeated("' .. id .. '"', 1, true)
             or drawings:find("DRAWINGS%." .. id .. "%s+= {") or drawings:find("[{ ]" .. id .. " = 0%.%d+")
-            or drawings:find('bar("' .. id .. '"', 1, true) or setting == "case_look" and cases:match("local DRAW = (%b{})"):find(id .. " = ", 1, true),
+            or drawings:find('bar("' .. id .. '"', 1, true) or setting == "group_picture" and (cases:match("local DRAW = (%b{})") .. thumbs:match("local PLACES = (%b{})")):find("[{%s]" .. id .. " = "),
             "no drawing for " .. id)
         ::continue::
     end
-    local count = { top_look = 2, clock_look = 2, clock_place = 2, bar_icons = 2, nav_look = 4, group_look = 8, cover_look = 2, progress_look = 2,
-        home_folders = 4, library_folders = 2, cover_name = 4, case_look = 4, outline_look = 2, home_top_layout = 6 }
+    local count = { top_look = 2, clock_look = 2, clock_place = 2, bar_icons = 2, nav_look = 4, group_picture = 8, cover_look = 2, progress_look = 2,
+        home_folders = 4, library_folders = 2, cover_name = 4, outline_look = 2, home_top_layout = 6 }
     assert(n == (count[setting] or 3), setting .. " has all its choices")
 end
 

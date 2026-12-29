@@ -60,6 +60,7 @@ Cada arquivo começa com um comentário que diz o que ele faz e como é usado. L
 | Cartões do topo, estilo Clássico | `home_current`, `home_book`, `home_goal`, `home_week`, `home_calendar`, `home_clock`, `home_strip` | `stats`, `literary` |
 | Biblioteca | `mybooks`, `mybooks_collections`, `mybooks_files`, `folder_index`, `group_page`, `group_card` | `mybooks`, `library`, `library_views` (a visão de cada aba), `group_order` (a ordem e o filtro das pastas), `tabs`, `genres`, `genre_icons`, `alphabet` |
 | As abas, as mesmas no Início e na Biblioteca | `tab_pill` | |
+| Quantos filtros estão ligados: a bolinha sobre o ícone de ajustes e o botão preto | `filter_badge`, `library_shelf` e `mybooks` (`filterCount`) | |
 | As abas do Início no botão preto da barra de baixo | `tabs_card` (o cartão), `library_shelf` (`buildButton`, `openTabs`), `nav` (`button`) | `prefs` (`homeTabsAway`) |
 | As linhas das listas, as mesmas no Início, na Biblioteca e na busca | `usual_row` (formato Normal), `book_row` (densa e espaçosa), `volume_title` (o título cortado antes do número) | `reading_time` |
 | Buscar, criar uma coleção e pôr livros numa coleção ou pasta | `collection_editor` | `mybooks` |
@@ -68,7 +69,7 @@ Cada arquivo começa com um comentário que diz o que ele faz e como é usado. L
 | Cartões de escolher uma letra (o ABC da Biblioteca) ou um número (as metas) | `letter_card`, `number_card`; a base dos dois: `small_card` | `alphabet` |
 | A Linha do tempo, o modo que só as pastas têm | `grid_timeline` | `timeline` (a data de cada livro e a ordem), `prefs` (`TIMELINE_IN`: em que abas ela existe), `library_views` |
 | O que o menu de uma pasta tem, no Início e na Biblioteca | `group_menu`, `pin_mark` | `pins` (as fixadas), `genre_icons` |
-| Capas, selos, progresso e o nome embaixo delas | `rounded`, `cover_labels` (os selos dentro da capa), `cover_badge`, `cover_progress`, `cover_name`, `drawn_cover`, `spine`, `case_card` e `case_art` (o estojo de uma série e os quatro desenhos dele) | `covers`, `cover_disk`, `cover_color`, `series_case` |
+| Capas, selos, progresso e o nome embaixo delas | `rounded`, `cover_labels` (os selos dentro da capa), `cover_badge`, `cover_progress`, `cover_name`, `drawn_cover`, `spine`, `group_card` (o desenho de um grupo de livros, um só para tudo), `case_card` e `case_art` (os quatro que são um estojo), `folder_card`, `mosaic_cover` | `covers`, `cover_disk`, `cover_color`, `series_case` |
 | Janela do livro: abrir, fechar, toques, o que redesenha | `book_details`; peças comuns em `book_kit` | `book_facts` (tudo o que se sabe do livro) |
 | Detalhes, sinopse inteira | `book_page` | `review`, `stats` |
 | Editar, Mais opções | `book_edit`, `book_fields` (os dados e como se gravam), `file_actions` | `metadata`, `epub_writer`, `stable_pages`, `file_dialog_buttons` |
@@ -222,8 +223,14 @@ que der.
 - **Abas do Início no botão preto (1.1.23):** de fábrica não há linha de abas acima dos livros: o botão preto diz a aba aberta e, tocado, abre um
   cartão com todas, mais "Ordenar e filtrar" e "Mais opções". Quem quer a linha liga "Mostrar as abas", em Configurações › Início, e a tela
   fica como a da 1.1.22, só com a sombra nova. Sem o botão preto (outro desenho da barra, ou sem barra), a linha fica. A Biblioteca tem sempre a linha.
-  Dentro de uma pasta, coleção ou série, o botão diz o nome dela, e um botão redondo ao lado volta; ao selecionar, ele é o X. Um filtro ligado põe um
-  ponto no botão: o que não se vê não pode valer. A altura que sobrou foi para as capas, nunca para os cartões do topo.
+  Dentro de uma pasta, coleção ou série, o botão diz o nome dela, e um botão redondo ao lado volta; ao selecionar, ele é o X. A altura que sobrou foi para as capas, nunca para os cartões do topo.
+- **Filtros ligados (1.1.25):** uma bolinha preta com o número deles, sobre o ícone de ajustes, no botão preto e em "Ordenar e filtrar": o que
+  não se vê não pode valer. O nome do filtro não aparece mais na tela, nem um X para tirá-lo (a pedido do dono): isso é em ícone › Filtrar › Limpar.
+- **Onde a grade começa (1.1.25):** as capas ficam logo abaixo da linha do filtro ou das abas, também com "Capas por página" escolhido, e o
+  que sobra fica embaixo. Não centralizar de novo. As abas de livros e as de grupos têm as mesmas colunas e linhas, com ou sem nome embaixo.
+- **Recentes com uma parte só** ("Lendo", por exemplo): sem o título dela, e as capas usam essa altura. Com duas ou três, cada uma tem o seu.
+- **Capas por página:** os números e as opções dizem a grade que sai na tela, medida como a própria tela a mede (`measureGrid`), e nunca o que foi
+  gravado. As setas pulam o que deixaria vão (`GridPicker.steps`), um aviso diz o mínimo, e duas opções com a mesma tela viram uma.
 - **Quantas capas por fileira, no automático e sem a linha das abas:** as que cabem com o maior tamanho que a altura deixa (`automaticGrid`): 3 em
   pé, ou 4 com o nome embaixo, que as deixa mais baixas. Quem escolheu "Capas por página" fica com a sua escolha (com o nome ligado pode entrar mais uma: veja "Nome embaixo das capas").
 - **Capas, prateleiras e barra de baixo (1.1.21):** de fábrica, a capa tem sombra e, dentro dela, o progresso ou uma marca redonda (lido, em
@@ -247,9 +254,14 @@ que der.
   entra mais uma capa na fileira, um pouco mais estreita (`LuminaMetrics.closeRow`), mesmo com "Capas por página" escolhido, e os autores,
   séries e gêneros da Biblioteca acompanham. Uma pasta com dois livros mostra os dois juntos, com o mesmo vão. O que se escreve sai só de
   `CoverName.of`, igual no Início e na Biblioteca. Num título curto demais, fica o número do volume sem a palavra ("Spy x… 3").
-- **Séries no estojo (1.1.24):** quatro desenhos, em `case_art`: Caixa (de fábrica, sem números nas lombadas), Cinta de papel, Moldura e
-  Lombadas. Num estojo baixo, como o de uma lista, saem primeiro a barra e depois o nome. A ideia da caixa é do Bookshelf (AGPL-3.0); código e
-  desenho são próprios. Cada desenho custa até 4 ms no computador: um novo não pode custar muito mais, porque uma página pode ter vários.
+- **Desenho do grupo (1.1.25):** uma escolha só (`group_picture`) para séries, autores, gêneros, coleções e pastas, no Início, na Biblioteca e nas
+  listas: Caixa, Cinta de papel, Moldura, Lombadas, Cartão, Mosaico (de fábrica), Quatro capas e Só a primeira capa. Não separar de novo por
+  tela nem por tipo. "Juntar os volumes de uma série" só diz se eles aparecem juntos no meio dos livros; nesse lugar, o que não é estojo nem cartão ganha a
+  etiqueta "5 livros", ou pareceria um livro. Um grupo com um livro só mostra a capa dele. Quem tinha as escolhas antigas é convertido uma vez, por
+  `Migrate.groups`. Pilha, leque e automático saíram: não propor de novo.
+- **Estojos:** num baixo, como o de uma lista, saem primeiro a barra e depois o nome. A Caixa não tem números nas lombadas, e as Lombadas só os têm
+  quando o livro tem volume. A ideia da caixa é do Bookshelf (AGPL-3.0); código e desenho são próprios. Cada desenho custa até 4 ms no
+  computador: um novo não pode custar muito mais, porque uma página pode ter vários.
 - **Capa na proporção original:** recusada duas vezes (24 e 29/12/2026). "Capas na grade" tem só "Todas iguais" e "Mesma altura": não propor de novo.
 - **Barra de status (1.1.24):** hora, brilho, Wi-Fi, bateria e busca têm cada um o seu interruptor. Com menos de dois para listar, "Um botão só"
   mostra o próprio ícone. O interruptor de 24 horas do relógio muda o do KOReader e volta o formato para "Como no KOReader".

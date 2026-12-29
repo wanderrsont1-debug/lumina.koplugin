@@ -9,6 +9,7 @@
 --   RecentParts.read(text)            "reading,onhold" -> { reading = true, onhold = true }, or nil when there is none
 --   RecentParts.write(set)            and back; nil for none
 --   RecentParts.all(set)              are all of them there?
+--   RecentParts.only(set)             just one? Then it needs no name over its books: it is as any other filter
 --   RecentParts.split(files, set)     -> { { id, name, files } }, only the ones with books, in their order
 --   RecentParts.list(shelf, parts, avail, look)
 --                                     the page shelf.page of the list, body_w x avail; it leaves in the shelf what is where
@@ -55,6 +56,12 @@ function RecentParts.all(set)
     return true
 end
 
+function RecentParts.only(set)
+    local n = 0
+    for _i, id in ipairs(ORDER) do if set[id] then n = n + 1 end end
+    return n == 1
+end
+
 function RecentParts.split(files, set)
     local by = { reading = {}, onhold = {}, finished = {} }
     for _i, file in ipairs(files) do
@@ -79,8 +86,8 @@ local function rowHeight(look, room)
 end
 
 -- What goes in each column, one after the other: { col, y, part, from, n, h, covers }. A piece with no `from` is a name.
-local function layout(parts, avail, look, width, columns)
-    local head, gap = Canvas.headingHeight(), U(GAP)
+local function layout(parts, avail, look, width, columns, named)
+    local head, gap = named and Canvas.headingHeight() or 0, U(GAP)
     local row_h = rowHeight(look, avail - head)
     local tall = max(U(40), min(U(COVER), floor((avail - head) / columns.covers) - gap))
     local least = min(U(COVER_LEAST), tall)
@@ -97,7 +104,7 @@ local function layout(parts, avail, look, width, columns)
         local at, total = 1, #part.files
         while at <= total do
             if at > 1 then col, y = col + 1, 0 end
-            put({ part = part }, head)
+            if named then put({ part = part }, head) end
             if covers then
                 repeat
                     local h = min(tall, avail - y)
@@ -121,7 +128,8 @@ function RecentParts.list(shelf, parts, avail, look)
     local wide = LuminaMetrics.isLandscape()
     local cols, space = wide and 2 or 1, U(COLUMNS)
     local width = floor((shelf.body_w - (cols - 1) * space) / cols)
-    local pieces, last = layout(parts, avail, look, width, { covers = wide and 1 or 2 })
+    local named = not RecentParts.only(shelf.parts)
+    local pieces, last = layout(parts, avail, look, width, { covers = wide and 1 or 2 }, named)
     local total = max(1, ceil(last / cols))
     local at = max(1, min(shelf.page, total))
     local page = Canvas.of(shelf.body_w, avail)
@@ -144,7 +152,7 @@ function RecentParts.list(shelf, parts, avail, look)
                 end
             else
                 local entries = {}
-                for i = 1, p.n do entries[i] = { kind = "book", data = p.part.files[p.from + i - 1], part = p.part } end
+                for i = 1, p.n do entries[i] = { kind = "book", data = p.part.files[p.from + i - 1], part = named and p.part or nil } end
                 page:put(shelf:buildList(entries, p.n * p.h, look, { width = width, row_h = p.h }), x, p.y)
                 for i, r in ipairs(shelf.item_rects) do slot(entries[i].data, x + r.x, p.y + r.y, r.w, r.h) end
             end

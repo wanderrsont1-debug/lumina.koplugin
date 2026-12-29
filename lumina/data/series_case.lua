@@ -1,7 +1,7 @@
 -- lumina/data/series_case.lua — Lumina
--- The volumes of a series kept together in a case (Settings > Covers > Series in a case): in a list of books shown
--- as a grid, on Home and in the Library, the case stands where the first of them would. Its picture is in
--- ui/case_card.lua.
+-- The volumes of a series kept together (Settings > Lists and groups > Gather the volumes of a series): in a list of books shown
+-- as a grid, on Home and in the Library, one picture stands where the first of them would: the one of every group of books, see
+-- GroupCard.series.
 --
 --   SeriesCase.on()                        is it on?
 --   SeriesCase.gather(list, series_of)     -> a list with the books and, in place of the ones of a series, a case:

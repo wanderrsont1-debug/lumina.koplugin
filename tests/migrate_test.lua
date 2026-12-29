@@ -153,6 +153,37 @@ do
     assert(G_reader_settings.data.lumina_settings == nil)
 end
 
+-- 1.1.25 has one picture for every group of books. The case a series had among the books goes on, now for all of them; else the one the
+-- groups had, or the closest one that is left. Only once: the volumes can be put together later with the usual picture.
+do
+    local Prefs = require("lumina.data.prefs")
+    for _i, c in ipairs({
+        { { series_case = true, case_look = "frame", group_look = "mosaic", mosaic_look = "pile" }, "frame" },
+        { { series_case = true }, "box" }, { { series_case = true, case_look = 7, group_look = "four" }, "box" },
+        { { series_case = false, case_look = "frame" }, "mosaic" }, { { case_look = "band", group_look = "sheets" }, "sheets" },
+        { {}, "mosaic" }, { { group_look = "auto" }, "mosaic" }, { { group_look = "auto", card_look = "plain" }, "mosaic" },
+        { { group_look = "four" }, "four" }, { { group_look = "plain" }, "plain" }, { { group_look = "pile" }, "band" },
+        { { group_look = "box" }, "spines" }, { { group_look = "fan" }, "mosaic" }, { { group_look = "upside down" }, "mosaic" },
+        { { card_look = "box", mosaic_look = "mosaic" }, "spines" }, { { mosaic_look = "first" }, "plain" },
+        { { card_look = "fan", mosaic_look = "pile" }, "band" }, { { mosaic_look = "four", card_look = "sheets" }, "four" },
+    }) do
+        G_reader_settings = store{ lumina_settings = c[1] }
+        c[1].cover_rows = 3
+        Migrate.groups()
+        assert(Prefs.choice("group_picture") == c[2], _i .. ": " .. Prefs.choice("group_picture") .. " and not " .. c[2])
+        local kept = G_reader_settings.data.lumina_settings
+        assert(kept.case_look == nil and kept.group_look == nil and kept.mosaic_look == nil and kept.card_look == nil and kept.cover_rows == 3)
+    end
+    G_reader_settings = store{ lumina_settings = {} }
+    Migrate.groups()
+    Prefs.set("series_case", true)
+    Migrate.groups()
+    assert(Prefs.choice("group_picture") == "mosaic", "what is chosen later stays")
+    G_reader_settings = store{}
+    Migrate.groups()
+    assert(G_reader_settings.data.lumina_settings == nil)
+end
+
 local ds = store{ kikome_stable = "metadata", kikome_pages_orig = false, kikome_chapter_left = { pages = 4 } }
 assert(Migrate.read(ds, "chapter_left").pages == 4 and ds.data.lumina_migrated == nil, "read must not write")
 Migrate.book(ds)

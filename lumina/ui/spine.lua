@@ -1,27 +1,20 @@
 -- lumina/ui/spine.lua — Lumina
--- The spine of a book, as it is seen in the box of a group (group_card.lua) and in the case of a series (case_art.lua): in
--- the grey its cover has along the left edge, with the title written from top to bottom.
+-- The spine of a book, as it is seen in the case of a group (case_art.lua): in the grey its cover has along the left edge, with
+-- the title written from top to bottom.
 --
---   Spine.draw(o, w, h)       the picture of it, with a thin band at each end, a Blitbuffer of w x h. o: { file, title, under };
---                             under: the grey behind its corners
 --   Spine.tone(file)          that grey (0 to 255)
 --   Spine.write(bb, title, from, to, ink, back)
 --                             the title on `bb`, a spine lying on its side, from `from` to `to`, in the middle of its height
 --   Spine.volume(n)           "2" or "1.5", or nil
 
-local Blitbuffer      = require("ffi/blitbuffer")
 local Device          = require("device")
 local TextWidget      = require("ui/widget/textwidget")
 local LuminaCovers    = require("lumina.data.covers")
 local LuminaWidgets   = require("lumina.ui.widgets")
-local Pictures        = require("lumina.ui.pictures")
-local Rounded         = require("lumina.ui.rounded")
 
 local Screen = Device.screen
-local BLACK, WHITE = Blitbuffer.COLOR_BLACK, Blitbuffer.COLOR_WHITE
 local floor, max, min = math.floor, math.max, math.min
 local function U(n) return Screen:scaleBySize(n) end
-local function grey(v) return Blitbuffer.Color8(floor(v + 0.5)) end
 
 local Spine = {}
 
@@ -124,36 +117,6 @@ function Spine.write(c, title, from, to, ink, tone)
         t:paintTo(c, from, y + (i - 1) * step)
         t:free()
     end
-end
-
--- ── The picture ──
-function Spine.draw(o, w, h)
-    local tone = Spine.tone(o.file)
-    local light = tone < 0x84                  -- letters of the other colour
-    local ink, back = light and WHITE or BLACK, grey(tone)
-    -- Drawn lying on its left side, and then stood up: it is read from top to bottom.
-    local c = Pictures.canvas(h, w, tone)
-    local line, band = max(1, U(1.2)), grey(tone + ((light and 255 or 0) - tone) * 0.55)
-    local edge = U(5)
-    c:paintRect(edge, 0, line, w, band)
-    c:paintRect(h - edge - line, 0, line, w, band)
-    local from, to = edge + line + U(4), h - edge - line - U(3)
-    Spine.write(c, o.title, from, to, ink, back)
-    local round = U(3)                         -- a little darker towards both sides, as something round is
-    for i = 0, round - 1 do
-        local by = 0.16 * (1 - i / round)
-        c:darkenRect(0, i, h, 1, by)
-        c:darkenRect(0, w - 1 - i, h, 1, by)
-    end
-    local bb = c:rotatedCopy(270)
-    c:free()
-    local thin, dark = max(1, U(1)), Blitbuffer.COLOR_DARK_GRAY
-    bb:paintRect(0, 0, w, thin, dark)
-    bb:paintRect(0, h - thin, w, thin, dark)
-    bb:paintRect(0, 0, thin, h, dark)
-    bb:paintRect(w - thin, 0, thin, h, dark)
-    if Rounded.enabled() then Rounded.finish(bb, 0, 0, w, h, U(3), thin, nil, o.under and grey(o.under) or WHITE) end
-    return bb
 end
 
 return Spine

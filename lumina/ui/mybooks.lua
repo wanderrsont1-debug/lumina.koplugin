@@ -83,6 +83,7 @@ local GridTimeline    = require("lumina.ui.grid_timeline")
 local GroupPage       = require("lumina.ui.group_page")
 local BookState       = require("lumina.ui.book_state")
 local Pictures        = require("lumina.ui.pictures")
+local FilterBadge     = require("lumina.ui.filter_badge")
 local FolderCard      = require("lumina.ui.folder_card")
 local FolderIndex     = require("lumina.ui.folder_index")
 local Folders         = require("lumina.data.folders")
@@ -90,10 +91,8 @@ local GroupCard       = require("lumina.ui.group_card")
 local CoverName       = require("lumina.ui.cover_name")
 local CoverProgress   = require("lumina.ui.cover_progress")
 local CoverRow        = require("lumina.ui.cover_row")
-local CaseCard        = require("lumina.ui.case_card")
 local SeriesCase      = require("lumina.data.series_case")
 local Timeline        = require("lumina.data.timeline")
-local Spine           = require("lumina.ui.spine")
 local GroupProgress   = require("lumina.ui.group_progress")
 local GroupMenu       = require("lumina.ui.group_menu")
 local PinMark         = require("lumina.ui.pin_mark")
@@ -249,10 +248,9 @@ local function hitIndex(hits, pos)
     return nil
 end
 
--- The first books of a group, as many as its card can show.
-local function firstFiles(books)
+local function filesOf(books)
     local files = {}
-    for i = 1, math.min(#books, GroupCard.MOST) do files[i] = books[i].file end
+    for i, b in ipairs(books) do files[i] = b.file end
     return files
 end
 
@@ -335,7 +333,8 @@ function LuminaMyBooks:layoutRows()
     L.grid_air_h  = Screen:scaleBySize(9)
     -- Room kept free under the grid, so it does not sit right on the nav bar.
     L.grid_bottom_gap = Screen:scaleBySize(10)
-    -- ...and over it (taken from the room under it, see gridLead).
+    -- ...and over it (taken from the room under it), for the sheets that peek out over the card of a folder. The first row is always
+    -- right under the row of pills: what few rows leave, with the covers per page chosen in Settings, is under them.
     L.grid_top = Screen:scaleBySize(FolderCard.ABOVE_DP)
     L.grid_text_gap = Screen:scaleBySize(6)
     L.grid_status_h = TextWidget:new{ text = "Ag", face = LuminaWidgets.face(14) }:getSize().h
@@ -599,14 +598,6 @@ local function bands()
     return L
 end
 
--- The space over the first row of the grid: with the covers per page chosen in Settings, what few rows
--- leave is half over them and half under. (Automatic fills the page as far as it can.) Always
--- L.grid_top at least, for the sheets that peek out over the card of a folder.
-local function gridLead(L, rows, cell_h, gap)
-    if not L.grid_chosen then return L.grid_top end
-    return L.grid_top + math.max(0, math.floor((L.grid_h - rows * cell_h - (rows - 1) * gap) / 2))
-end
-
 -- How a page of books comes out in grid view with that grid (Settings > Library > Covers per
 -- page; nil: the automatic one), see ui/grid_picker.lua.
 function LuminaMyBooks.measureGrid(grid)
@@ -616,7 +607,7 @@ function LuminaMyBooks.measureGrid(grid)
     return {
         width = L.grid_w, height = L.grid_top + L.grid_h, cols = set.cols, rows = set.rows,
         w = math.min(set.cell_w, math.floor(set.cover_h / COVER_RATIO)), h = set.cover_h, gap = set.gap_x,
-        first = gridLead(L, set.rows, set.cell_h, set.gap), pitch = set.cell_h + set.gap,
+        first = L.grid_top, pitch = set.cell_h + set.gap,
     }
 end
 
@@ -683,37 +674,6 @@ function LuminaMyBooks:setupLayout()
                 return true
             end,
         },
-    })
-    -- A swipe along the row of pills turns the page of black pills. While filters
-    -- are on, this band keeps every swipe that starts on it: whatever it does
-    -- not use (a single page of pills, a slanted swipe, a multiswipe, two fingers)
-    -- would go on to KOReader's own gestures, and a gesture such as rotate
-    -- would fire while the user is only sliding the pills.
-    local function pillsSwipe(ges)
-        if not self.pill_filtering then return false end
-        if ges.ges == "two_finger_swipe" then return true end
-        local d = ges.direction
-        if ges.ges == "multiswipe" and type(ges.multiswipe_directions) == "string" then
-            d = ges.multiswipe_directions:match("^(%S+)")
-        end
-        if type(d) ~= "string" then return true end
-        if d:find("west", 1, true) then
-            self:turnPillPage(1)       -- left, also slanted: the next page
-        elseif d:find("east", 1, true) then
-            self:turnPillPage(-1)      -- right, also slanted: the previous page
-        elseif ges.ges == "swipe" then
-            return false               -- straight up or down: left to KOReader
-        end
-        return true
-    end
-    local pills_zone = {
-        ratio_x = 0, ratio_y = L.y_pills / H,
-        ratio_w = 1, ratio_h = L.pills_h / H,
-    }
-    self:registerTouchZones({
-        { id = "LuminaPillsSwipe",      ges = "swipe",            screen_zone = pills_zone, handler = pillsSwipe },
-        { id = "LuminaPillsMultiswipe", ges = "multiswipe",       screen_zone = pills_zone, handler = pillsSwipe },
-        { id = "LuminaPillsTwoFinger",  ges = "two_finger_swipe", screen_zone = pills_zone, handler = pillsSwipe },
     })
 end
 
@@ -800,7 +760,6 @@ function LuminaMyBooks:setTab(id)
     self.alpha  = oneOf(c.alpha, { "az", "za" })
     self.group_order = oneOf(c.group_order, GroupOrder.IDS) or "az"
     self.group_state = oneOf(c.group_state, GroupOrder.STATES)
-    self.pill_page = 1
 end
 
 -- Keeps the filters and the order of the open tab.
@@ -827,9 +786,9 @@ function LuminaMyBooks:rowSize()
     return L.per_page, L.slot_h, L.row_h
 end
 
--- True when the picture of the groups of this tab is a card, with their name and count on it (see group_card.lua).
+-- True when the picture of the groups is a card, with their name and count on it (see group_card.lua).
 function LuminaMyBooks:groupCards()
-    return LuminaPrefs.groupLook(self.tab ~= "collections") == "sheets"
+    return LuminaPrefs.choice("group_picture") == "sheets"
 end
 
 -- The rows of a list that does not fill a page share its height, so they are taller. Everything in a row depends on it:
@@ -920,7 +879,6 @@ function LuminaMyBooks:useGridSet()
             end
         end
     end
-    L.grid_lead = gridLead(L, L.grid_rows, L.grid_cell_h, L.grid_gap_y)
 end
 
 -- True when grid view is chosen (on every tab, Files too). On Authors, Series
@@ -1223,17 +1181,8 @@ function LuminaMyBooks:ensureCovers()
     if self:isNames() then return end   -- no covers there
     local files = {}
     for _i, item in ipairs(self.page_items) do
-        if item.books then
-            for k = 1, item.case and #item.books or GroupCard.covers(self:isGrid() and self.tab ~= "collections") do
-                local file = item.books[k] and item.books[k].file
-                if file then files[#files + 1] = file end
-            end
-        elseif item.is_dir and item.path then
-            local first = self:folderInfo(item.path).files
-            for k = 1, GroupCard.covers() do files[#files + 1] = first[k] end
-        elseif item.file then
-            files[#files + 1] = item.file
-        end
+        local books = item.books and filesOf(item.books) or item.is_dir and item.path and self:folderInfo(item.path).files
+        for _j, file in ipairs(books and GroupCard.covers(books) or { item.file }) do files[#files + 1] = file end
     end
     LuminaCovers.ensure(files)
 end
@@ -1304,13 +1253,11 @@ end
 
 -- One rounded gray pill, exactly pills_h tall. `icon` is a widget placed
 -- after the label, or before it when `icon_first` is set. `max_text_w`
--- shortens long labels. `dark` makes it a black pill with white bold text (an
--- active filter).
-function LuminaMyBooks:buildPill(label, icon, icon_first, max_text_w, dark)
+-- shortens long labels.
+function LuminaMyBooks:buildPill(label, icon, icon_first, max_text_w)
     local L = self.L
     local text = TextWidget:new{
         text = label, face = LuminaWidgets.face(15), max_width = max_text_w,
-        bold = dark or nil, fgcolor = dark and Blitbuffer.COLOR_WHITE or nil,
     }
     local gap = HorizontalSpan:new{ width = Screen:scaleBySize(6) }
     local content
@@ -1326,7 +1273,7 @@ function LuminaMyBooks:buildPill(label, icon, icon_first, max_text_w, dark)
     local pill = FrameContainer:new{
         bordersize = 0,
         radius = math.floor(L.pills_h / 2),
-        background = dark and Blitbuffer.COLOR_BLACK or pillColor(),
+        background = pillColor(),
         padding = 0,
         padding_left = L.pill_pad,
         padding_right = L.pill_pad,
@@ -1386,9 +1333,7 @@ end
 
 -- The grey pill (or label) on the left of the row for the current view: the
 -- back pill of Files or of an open group, or Add collection. Empty on the
--- other tabs. While filter pills are on it keeps its place on Files only (they
--- sit beside it); on the other tabs the pills take its place and it goes to the
--- More menu (see movedItems and buildPills).
+-- other tabs, where the row says how many there are and their order (see statusText).
 function LuminaMyBooks:leftSpecs()
     if self:showsIndex() then
         return {}  -- the folders are in the index
@@ -1406,91 +1351,20 @@ function LuminaMyBooks:leftSpecs()
     elseif self.group then
         return {}  -- the back arrow is in the header that replaces the tabs
     elseif self.tab == "collections" then
-        -- Where the Filter / Sort pills were: a grey pill to make a collection.
+        -- A grey pill to make a collection.
         return { { label = _("Add collection"), add = true, action = function() self:newCollection() end } }
     end
     return {}  -- A-Z / Z-A lives in the adjust sheet
 end
 
--- The filters that are on, as black pills: { label, action } from the most
--- general to the most specific: type, status, language. Tapping a pill turns its filter off. None in
--- selection mode, and none on a tab the filters do not apply to (Files).
-function LuminaMyBooks:filterPills()
-    local out = {}
-    if self:selecting() or not self:filtersApply() then return out end
-    if self.kind then
-        out[#out + 1] = {
-            label = BookType.label(self.kind),
-            action = function() self:setChoice("kind", nil) end,
-        }
-    end
-    if self:showsGroups() then
-        if self.group_state then
-            out[#out + 1] = {
-                label = ViewSheet.stateLabel(self.group_state),
-                action = function() self:setChoice("group_state", nil) end,
-            }
-        end
-    elseif self.filter ~= "all" then
-        local labels = {
-            reading = _("Reading"), unread = _("Unread"),
-            finished = _("Finished"), onhold = _("On hold"),
-        }
-        out[#out + 1] = {
-            label = labels[self.filter] or self.filter,
-            action = function() self:setChoice("filter", "all") end,
-        }
-    end
-    if self.rating then
-        out[#out + 1] = {
-            label = ViewSheet.ratingLabel(self.rating),
-            action = function() self:setChoice("rating", nil) end,
-        }
-    end
-    if self.lang then
-        out[#out + 1] = { label = self.lang, action = function() self:setChoice("lang", nil) end }
-    end
-    return out
+-- How many filters of the open tab are on, the number on the adjust icon. None in selection mode, and none on a tab they do not
+-- apply to.
+function LuminaMyBooks:filterCount()
+    if self:selecting() or not self:filtersApply() then return 0 end
+    local state = self:showsGroups() and self.group_state or not self:showsGroups() and self.filter ~= "all"
+    return FilterBadge.count(self.kind, state, self.rating, self.lang)
 end
 
--- The rows the More menu takes over from the left of the row while filter
--- pills are on: Add collection (the list of collections). Empty when no pill
--- is showing (the button is on the row then) and on Files, where the grey pill
--- stays and the filters sit beside it. A group has no Back pill: its back arrow
--- is in the header.
-function LuminaMyBooks:movedItems()
-    local items = {}
-    if self.tab == "files" or #self:filterPills() == 0 then return items end
-    for _i, spec in ipairs(self:leftSpecs()) do
-        if spec.back then
-            items[#items + 1] = { text = _("Back"), icon = "arrow-left", action = spec.action }
-        elseif spec.add then
-            items[#items + 1] = { text = spec.label, icon = "square-plus", action = spec.action }
-        end
-    end
-    return items
-end
-
--- Goes to the next (1) or previous (-1) page of black pills. False when there
--- is no such page.
-function LuminaMyBooks:turnPillPage(delta)
-    local pages = self.pill_pages or 1
-    local page = math.max(1, math.min((self.pill_page or 1) + delta, pages))
-    if page == (self.pill_page or 1) then return false end
-    self.pill_page = page
-    self:refresh()
-    return true
-end
-
--- The pills for the current view, left to right. Records each pill's tap
--- rectangle and action. While filters are on, a light grey round button with
--- an X (it turns every filter off) and the black pills of the filters come on
--- the row: on Files beside the grey pill (Back), on the other tabs in its place
--- (it goes to the More menu, see movedItems). When they do not all fit, the X
--- and the black pills are split in pages (the grey pill of Files stays), as the
--- chips of Home are: a chevron right after the last button of a page goes to
--- the next page and, from the second page on, a chevron left goes back (a swipe
--- along the row does the same, see turnPillPage).
 -- The page of the list, "‹ 1 of 3 ›", as buttons for the right end of the row of
 -- pills: { widget, width, action, gap }, and the width they take together. A tap
 -- on an arrow turns the page (as a swipe up or down on the list does); the arrow
@@ -1577,12 +1451,6 @@ function LuminaMyBooks:buildPills()
     local L = self.L
     local icon_size = Screen:scaleBySize(18)
     local specs = self:leftSpecs()
-    local filter_pills = self:filterPills()
-    local filtering = #filter_pills > 0
-    -- On Files the filters sit beside the grey pill; elsewhere they take its
-    -- place (it is in the More menu then).
-    local beside = filtering and self.tab == "files"
-    if filtering and not beside then specs = {} end
     -- Room the icons on the right take (adjust, more, a plus, the page
     -- indicator), so the pills stop before them.
     local pager, pager_w = self:pagerItems()
@@ -1597,8 +1465,6 @@ function LuminaMyBooks:buildPills()
     local reserved = right_icons * (Screen:scaleBySize(26) + Screen:scaleBySize(14))
         + Screen:scaleBySize(6) + (pager_w > 0 and pager_w + Screen:scaleBySize(14) or 0)
     local limit = L.margin + L.content_w - reserved
-    -- Beside filters, the grey pill leaves room for them: at most this wide.
-    local grey_cap = beside and math.floor((limit - L.margin) * 0.4) or nil
 
     -- One pill of the view (grey): returns the widget and its width.
     local function buildSpec(spec)
@@ -1607,20 +1473,13 @@ function LuminaMyBooks:buildPills()
                 LuminaWidgets.icon("home", icon_size, { fallback = "appbar.filebrowser" }), true,
                 L.content_w - 2 * L.pill_pad - icon_size - Screen:scaleBySize(6))
         elseif spec.add then
-            local max_text = grey_cap and (grey_cap - 2 * L.pill_pad - icon_size - Screen:scaleBySize(6)) or nil
-            return self:buildPill(spec.label,
-                OptionSheet.iconWidget("plus", icon_size, Blitbuffer.COLOR_BLACK), true, max_text)
+            return self:buildPill(spec.label, OptionSheet.iconWidget("plus", icon_size, Blitbuffer.COLOR_BLACK), true)
         elseif spec.back then
             -- Back pill: left chevron and the group's name, cut to fit.
-            local max_text
-            if grey_cap then
-                max_text = grey_cap - 2 * L.pill_pad - icon_size - Screen:scaleBySize(6)
-            else
-                max_text = L.content_w - 2 * L.pill_pad - icon_size - Screen:scaleBySize(6)
-                max_text = max_text - Screen:scaleBySize(40) - 3 * L.pill_gap
-                if self:inCollection() then   -- and room for the plus
-                    max_text = max_text - Screen:scaleBySize(26) - Screen:scaleBySize(18)
-                end
+            local max_text = L.content_w - 2 * L.pill_pad - icon_size - Screen:scaleBySize(6)
+            max_text = max_text - Screen:scaleBySize(40) - 3 * L.pill_gap
+            if self:inCollection() then   -- and room for the plus
+                max_text = max_text - Screen:scaleBySize(26) - Screen:scaleBySize(18)
             end
             return self:buildPill(spec.label, LuminaWidgets.icon("chevron.left", icon_size), true, max_text)
         end
@@ -1634,10 +1493,10 @@ function LuminaMyBooks:buildPills()
         entries[#entries + 1] = { widget = pill, w = w, action = spec.action }
     end
 
-    -- With nothing of its own on the left (see leftSpecs) and no filters, the row
+    -- With nothing of its own on the left (see leftSpecs), the row
     -- is not left empty: it shows the status line (count and order), and tapping
     -- it opens the adjust sheet. Files and Collections keep their own button.
-    if #entries == 0 and not filtering then
+    if #entries == 0 then
         local text, order = self:statusText()
         if text then
             local gap_w = Screen:scaleBySize(6)
@@ -1667,81 +1526,6 @@ function LuminaMyBooks:buildPills()
         end
     end
 
-    self.pill_pages = 1
-    self.pill_filtering = filtering   -- the swipe zone of the row keeps its swipes (see init)
-    if filtering then
-        local gap = L.pill_gap
-        -- The grey pill of Files (Back) stays where it is; the X and the black
-        -- pills are what pages.
-        local pinned = entries
-        entries = {}
-        -- The round X button (black, with a white X, like the pills): turns every filter off.
-        local d = L.pills_h
-        local clear = FrameContainer:new{
-            bordersize = 0, margin = 0, padding = 0,
-            radius = math.floor(d / 2),
-            background = Blitbuffer.COLOR_BLACK,
-            CenterContainer:new{
-                dimen = Geom:new{ w = d, h = d },
-                -- a white X: an svg tinted white does not come out white, so the icon
-                -- is painted from its mask (OutlinedIcon; its outline is black, which
-                -- is invisible on the black circle)
-                require("lumina.ui.outlined_icon"):new{ name = "x", size = Screen:scaleBySize(16) },
-            },
-        }
-        entries[#entries + 1] = { widget = clear, w = d, action = function() self:clearFilters() end }
-        -- Then the black pills.
-        for _i, f in ipairs(filter_pills) do
-            local pill, w = self:buildPill(f.label, nil, false, math.floor(L.content_w / 2), true)
-            entries[#entries + 1] = { widget = pill, w = w, action = f.action }
-        end
-
-        local function navButton(name)
-            local btn = FrameContainer:new{
-                bordersize = 0, margin = 0, padding = 0,
-                padding_left = Screen:scaleBySize(8), padding_right = Screen:scaleBySize(8),
-                OptionSheet.iconWidget(name, Screen:scaleBySize(20), Blitbuffer.COLOR_BLACK),
-            }
-            return btn, btn:getSize().w
-        end
-        local prev_btn, nav_w = navButton("chevron-left")
-        local next_btn = navButton("chevron-right")
-
-        -- Pages over the X and the black pills, in the room the grey pill leaves.
-        local all = entries
-        local avail = limit - L.margin
-        for _i, e in ipairs(pinned) do avail = avail - e.w - gap end
-        local pages, i, n = {}, 1, #all
-        while i <= n do
-            local budget = avail - ((#pages > 0) and (nav_w + gap) or 0)
-            local need = 0
-            for j = i, n do need = need + all[j].w + (j > i and gap or 0) end
-            if need > budget then budget = budget - (nav_w + gap) end
-            local from, used = i, 0
-            while i <= n do
-                local w = all[i].w + (i > from and gap or 0)
-                if i > from and used + w > budget then break end
-                used = used + w
-                i = i + 1
-            end
-            pages[#pages + 1] = { from = from, to = i - 1 }
-        end
-        local page = math.max(1, math.min(self.pill_page or 1, #pages))
-        self.pill_page, self.pill_pages = page, #pages
-
-        entries = {}
-        for _i, e in ipairs(pinned) do entries[#entries + 1] = e end
-        if page > 1 then
-            entries[#entries + 1] = { widget = prev_btn, w = nav_w, action = function() self:turnPillPage(-1) end }
-        end
-        for idx = pages[page].from, pages[page].to do
-            entries[#entries + 1] = all[idx]
-        end
-        if page < #pages then
-            entries[#entries + 1] = { widget = next_btn, w = nav_w, action = function() self:turnPillPage(1) end }
-        end
-    end
-
     local row = HorizontalGroup:new{ align = "center" }
     local x = L.margin
     self.pill_hits, self.pill_actions = {}, {}
@@ -1754,7 +1538,7 @@ function LuminaMyBooks:buildPills()
     end
 
     -- Right end: inside a collection a plus that adds books to it, then the
-    -- adjust icon (view, sort & filter) on every tab (on Files only the view). The "more" button
+    -- adjust icon (view, sort & filter) on every tab, with how many filters are on. The "more" button
     -- (three dots) always comes last: on Files it opens a small menu (Select,
     -- Paste here, Settings); elsewhere it goes straight to Lumina Settings.
     -- In selection mode both are replaced by the actions button and a close X.
@@ -1791,9 +1575,9 @@ function LuminaMyBooks:buildPills()
         }
     end
     if not selecting then
-        local dots = OptionSheet.iconWidget("adjust", Screen:scaleBySize(26), Blitbuffer.COLOR_BLACK)
+        local side = Screen:scaleBySize(26)
         items[#items + 1] = {
-            widget = dots, width = dots:getSize().w,
+            widget = FilterBadge.over(OptionSheet.iconWidget("adjust", side, Blitbuffer.COLOR_BLACK), side, self:filterCount()), width = side,
             action = function() self:showViewDialog() end,
         }
     end
@@ -1937,10 +1721,8 @@ end
 -- The More button. On Files its menu has Select, New Folder and, when the clipboard
 -- holds something, Paste here and Clear clipboard; inside a collection, Select; on the
 -- other tabs, Refresh library. The rows that are always there are in more_menu.lua.
--- While filter pills are on, the menu starts with the buttons that left the row for
--- them (Add collection; see movedItems).
 function LuminaMyBooks:openMoreMenu(rect)
-    local items = self:movedItems()
+    local items = {}
     local files = self.tab == "files"
     local function add(text, icon, action) items[#items + 1] = { text = text, icon = icon, action = action } end
     -- Select, on Files, only exists while the clipboard is empty: with a pending
@@ -2161,13 +1943,10 @@ function LuminaMyBooks:buildCardRow(item, o)
     local _n, _slot, row_h = self:rowSize()
     local pinned = self:isPinned(item)
     local arrow_w = Screen:scaleBySize(36) + PinMark.room(pinned)
-    -- (over the picture there are its sheets. In a list it is the one of Home, never the mosaic of "auto", which is too small
-    -- there: see LuminaPrefs.groupLook)
     local pic_h = L.thumb_h - (L.row_look == "rows" and 2 * Screen:scaleBySize(4) or 0)
-    local pic_w, thumb_w = math.floor(pic_h / COVER_RATIO), L.thumb_w
-    if self:showsGroups() then pic_w, thumb_w = GroupCard.thumbWidth(pic_w, pic_h), GroupCard.thumbWidth(thumb_w, pic_h) end
-    local pic = GroupCard.build(o.name, o.total, o.files, pic_w, pic_h, { icon = o.icon, compact = true, above = true })
-    o.w, o.h = L.list_w - thumb_w - L.col_gap - arrow_w, self:rowTextHeight()
+    -- (over the picture there are its sheets)
+    local pic = GroupCard.build(o.name, o.total, o.files, math.floor(pic_h / COVER_RATIO), pic_h, { icon = o.icon, compact = true, above = true })
+    o.w, o.h = L.list_w - L.thumb_w - L.col_gap - arrow_w, self:rowTextHeight()
     local text
     if L.row_look == "rows" then
         text = UsualRow.group(o)
@@ -2179,7 +1958,7 @@ function LuminaMyBooks:buildCardRow(item, o)
         text = BookRow.group(L.row_look, o)
     end
     return LuminaWidgets.fixed(L.list_w, row_h, HorizontalGroup:new{
-        LeftContainer:new{ dimen = Geom:new{ w = thumb_w, h = row_h }, pic },
+        LeftContainer:new{ dimen = Geom:new{ w = L.thumb_w, h = row_h }, pic },
         HorizontalSpan:new{ width = L.col_gap },
         LeftContainer:new{ dimen = Geom:new{ w = o.w, h = row_h }, text },
         RightContainer:new{
@@ -2190,8 +1969,7 @@ function LuminaMyBooks:buildCardRow(item, o)
 end
 
 function LuminaMyBooks:buildGroupRow(group)
-    local files, first = {}, group.books[1]
-    for i, b in ipairs(group.books) do files[i] = b.file end
+    local files, first = filesOf(group.books), group.books[1]
     return self:buildCardRow(group, {
         name = group.name, icon = GroupCard.icon(self.tab, group.name), mark = GroupCard.mark(self.tab, group.name),
         files = files, total = #files,
@@ -2318,9 +2096,7 @@ end
 
 -- What a folder of the Files tab shows: `count`, how many books it holds (those in its
 -- subfolders too), or the words that say what is in it when it has none; `progress`, how much of them was read; and
--- `files`, its first books, whose covers (or spines) are on the card.
--- The first ones are those that come first by name among the books directly
--- in the folder, and then the ones of its subfolders. All of it comes from
+-- `files`, its books, by name: the ones directly in the folder, and then the ones of its subfolders. All of it comes from
 -- the library scan (already in memory), never from reading the disk again.
 function LuminaMyBooks:folderInfo(path)
     self.folder_info = self.folder_info or {}
@@ -2330,34 +2106,27 @@ function LuminaMyBooks:folderInfo(path)
         local ok, books = pcall(LuminaLibrary.scan)
         self.folder_books = (ok and type(books) == "table") and books or false
     end
-    local info, all = { files = {} }, {}
+    local info, found = {}, {}
     if self.folder_books then
         local prefix = path .. "/"
         -- a home folder saved with a trailing "/" gives the scan paths with "//"
         local home = G_reader_settings and G_reader_settings:readSetting("home_dir")
         local doubled = type(home) == "string" and home:sub(-1) == "/"
-        local first = {}       -- { key, file }, in order, no more than a card can show
         for _i, b in ipairs(self.folder_books) do
             local f = b.file
             local cmp = f
             if f and doubled then cmp = f:gsub("//+", "/") end
             if cmp and cmp:sub(1, #prefix) == prefix then
-                all[#all + 1] = f
                 local rel = cmp:sub(#prefix + 1)
                 -- books in the folder itself ("0") before those in subfolders ("1")
-                local key = (rel:find("/", 1, true) and "1" or "0") .. rel:lower()
-                local at = #first + 1
-                while at > 1 and key < first[at - 1].key do at = at - 1 end
-                if at <= GroupCard.MOST then
-                    table.insert(first, at, { key = key, file = f })
-                    first[GroupCard.MOST + 1] = nil
-                end
+                found[#found + 1] = { key = (rel:find("/", 1, true) and "1" or "0") .. rel:lower(), file = f }
             end
         end
-        for i, e in ipairs(first) do info.files[i] = e.file end
+        table.sort(found, function(a, b) return a.key < b.key end)
     end
-    info.count = #all > 0 and #all or GroupProgress.things(path)
-    info.progress = GroupProgress.of(all)
+    info.files = filesOf(found)
+    info.count = #found > 0 and #found or GroupProgress.things(path)
+    info.progress = GroupProgress.of(info.files)
     self.folder_info[path] = info
     return info
 end
@@ -2377,17 +2146,13 @@ end
 -- no text goes under it and it is as tall as a cover (the cover-only cell).
 function LuminaMyBooks:buildGroupTile(item)
     local L = self.L
-    return GroupCard.build(item.name, #item.books, firstFiles(item.books), L.grid_cell_w, L.grid_cover_h,
+    return GroupCard.build(item.name, #item.books, filesOf(item.books), L.grid_cell_w, L.grid_cover_h,
         { icon = GroupCard.icon(self.tab, item.name), mark = GroupCard.mark(self.tab, item.name), above = true,
             progress = self:progressOf(item) })
 end
 
--- The case of a series among the books: as tall as a cover (what goes under the covers has nothing to tell of it).
-function LuminaMyBooks:buildCaseTile(item, w, h)
-    local members = {}
-    for i, b in ipairs(item.books) do members[i] = { file = b.file, title = b.title, volume = Spine.volume(b.series_index) } end
-    return CaseCard.build({ name = item.name, members = members }, w, h)
-end
+-- A series among the books: as tall as a cover.
+function LuminaMyBooks:buildCaseTile(item, w, h) return GroupCard.series(item.name, filesOf(item.books), w, h) end
 
 -- What is open, for what is written under the covers: the books of a "series" or of an "author", or nil.
 function LuminaMyBooks:coverPlace()
@@ -2431,9 +2196,9 @@ function LuminaMyBooks:buildGroupPage(m)
         local titles, first = {}, item.books[1]
         for k, b in ipairs(item.books) do titles[k] = b.title end
         groups[i] = {
-            name = item.name, count = #item.books, files = firstFiles(item.books), titles = titles,
+            name = item.name, count = #item.books, files = filesOf(item.books), titles = titles,
             icon = GroupCard.icon(self.tab, item.name), mark = GroupCard.mark(self.tab, item.name),
-            mosaic = self.tab ~= "collections", progress = self:progressOf(item), pinned = self:isPinned(item),
+            progress = self:progressOf(item), pinned = self:isPinned(item),
             author = self.tab == "series" and first and first.authors or nil,
         }
     end
@@ -2455,7 +2220,7 @@ function LuminaMyBooks:buildTimeline(m)
         else
             local info = item.is_dir and self:folderInfo(item.path)
             things[i] = { group = {
-                name = item.name, count = info and info.count or #item.books, files = info and info.files or firstFiles(item.books),
+                name = item.name, count = info and info.count or #item.books, files = info and info.files or filesOf(item.books),
                 progress = info and info.progress or not info and self:progressOf(item) or nil, pinned = self:isPinned(item),
                 icon = info and "folder" or nil,
                 picture = item.case and function(w, h) return self:buildCaseTile(item, w, h) end or nil,
@@ -2483,8 +2248,8 @@ function LuminaMyBooks:buildGrid()
     if timeline then return self:buildTimeline(timeline) end
     local few = self:fewGroups()
     if few then return self:buildGroupPage(few) end
-    local grid = VerticalGroup:new{ align = "left", VerticalSpan:new{ width = L.grid_lead } }
-    local used = L.grid_lead
+    local grid = VerticalGroup:new{ align = "left", VerticalSpan:new{ width = L.grid_top } }
+    local used = L.grid_top
     local progress, isFavorite = LuminaPrefs.progressLook(), Review.favorites()
     local volume_told = CoverName.tellsVolume(self:coverPlace())
     local group_cards = self:groupCards()
@@ -2512,8 +2277,8 @@ function LuminaMyBooks:buildGrid()
                 if item.is_dir or item.case or (is_group and group_cards) then
                     cover = nil   -- a folder tile and a card are built whole below
                 elseif is_group then
-                    cover = marked(GroupCard.build(item.name, #item.books, firstFiles(item.books), cw, L.grid_cover_h,
-                        { icon = GroupCard.icon(self.tab, item.name), mosaic = self.tab ~= "collections", compact = true, fill = true }))
+                    cover = marked(GroupCard.build(item.name, #item.books, filesOf(item.books), cw, L.grid_cover_h,
+                        { icon = GroupCard.icon(self.tab, item.name), compact = true, fill = true }))
                 else
                     -- (in selection mode the corner of the cover is for the square)
                     local begun = item.status == "reading" or item.status == "onhold"
@@ -2604,12 +2369,12 @@ function LuminaMyBooks:gridCellAt(pos)
         end
         return nil
     end
-    local rel_x, rel_y = pos.x - L.list_x, pos.y - L.y_list - L.grid_lead
+    local rel_x, rel_y = pos.x - L.list_x, pos.y - L.y_list - L.grid_top
     if rel_x < 0 or rel_y < 0 then return nil end
     local row = math.floor(rel_y / (L.grid_cell_h + L.grid_gap_y))
     local places = self.grid_places and self.grid_places[row + 1]
     if row >= L.grid_rows or not places then return nil end
-    local cell_y = L.y_list + L.grid_lead + row * (L.grid_cell_h + L.grid_gap_y)
+    local cell_y = L.y_list + L.grid_top + row * (L.grid_cell_h + L.grid_gap_y)
     if pos.y - cell_y > L.grid_cell_h then return nil end
     for c, place in ipairs(places) do
         if rel_x >= place.x and rel_x <= place.x + place.w then
@@ -2775,7 +2540,7 @@ end
 function LuminaMyBooks:setView(id)
     LibraryViews.set(self.tab, id)
     self.view = id
-    self.page, self.pill_page = 1, 1
+    self.page = 1
     self:applyList()
     self:refresh()
 end
@@ -2787,7 +2552,6 @@ function LuminaMyBooks:setChoice(field, id, key)
     self[field] = id
     if TAB_FIELDS[field] then self:saveTabChoices() else saveChoice(key, id) end
     self.page = 1
-    self.pill_page = 1
     if self.group and (field == "filter" or field == "lang" or field == "kind" or field == "rating") then
         -- The open author / series / collection shows only what passes the filters.
         self.group = self:findGroup(self.tab, self.group.key) or self.group
@@ -2796,14 +2560,13 @@ function LuminaMyBooks:setChoice(field, id, key)
     self:refresh()
 end
 
--- "Clear" of the filters (in the sheet, and the round X button before the black pills): no status, rating, type or language,
+-- "Clear" of the filters (in the sheet): no status, rating, type or language,
 -- and, in a list of groups, no state. One redraw for all of it.
 function LuminaMyBooks:clearFilters()
     self.filter, self.lang, self.kind, self.rating = "all", nil, nil, nil
     if self:showsGroups() then self.group_state = nil end
     self:saveTabChoices()
     self.page = 1
-    self.pill_page = 1
     if self.group then
         self.group = self:findGroup(self.tab, self.group.key) or self.group
     end

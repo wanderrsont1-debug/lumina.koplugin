@@ -5,7 +5,7 @@
 --
 --   Rounded.enabled()             whether the corners are rounded
 --   Rounded.radiusFor(w, h)       how much, for a cover of that size
---   Rounded.boxRadius()           the same for the box and the case of a series
+--   Rounded.boxRadius()           the same for the case of a group of books
 --   Rounded.wrap(child, line)      the same around a picture that is there already
 --   Rounded.cover(file, w, h, o)  LuminaWidgets.makeCover, with the corners
 --                                 rounded when the setting is on
@@ -13,7 +13,7 @@
 --                                 painted there; nothing when it is off
 --   Rounded.shadow(w, h, foot)    the same as a widget, for a cover that fills the left of a block
 --   Rounded.shadeSize(w, h)       how far it goes out of the cover, to the right and down; 0 when it is off
---   Rounded.card(bb, picture, x, y, w, h, r, line)   a finished picture (a pile, a case),
+--   Rounded.card(bb, picture, x, y, w, h, r, line)   a finished picture (a case),
 --                                 with its shadow and its corners cut
 --   Rounded.snapCorners(...)      }  the two halves of the corner clipping,
 --   Rounded.finish(...)           }  for code that paints a cover itself

@@ -2132,6 +2132,12 @@ msgstr "Filas"
 msgid "%d covers per page"
 msgstr "%d portadas por página"
 
+msgid "With 1 row, the least that leaves no gaps is %d columns."
+msgstr "Con 1 fila, caben como mínimo %d columnas sin dejar huecos."
+
+msgid "With %d rows, the least that leaves no gaps is %d columns."
+msgstr "Con %d filas, caben como mínimo %d columnas sin dejar huecos."
+
 msgid "This choice is for the screen held upright."
 msgstr "Esta opción es para la pantalla en vertical."
 
@@ -2657,15 +2663,6 @@ msgstr "Tarjeta"
 msgid "The first cover, with the name in a white band"
 msgstr "La primera portada, con el nombre en una franja blanca"
 
-msgid "Fan of covers"
-msgstr "Abanico de portadas"
-
-msgid "Box of spines"
-msgstr "Caja con lomos"
-
-msgid "The spines in a box. With one book only, its cover"
-msgstr "Los lomos en una caja. Con un solo libro, la portada"
-
 msgid "Covers"
 msgstr "Portadas"
 
@@ -2677,12 +2674,6 @@ msgstr "Mosaico"
 
 msgid "The first cover, with two more beside it"
 msgstr "La primera portada, con dos más al lado"
-
-msgid "Pile of covers"
-msgstr "Pila de portadas"
-
-msgid "The first cover whole, the next two behind it"
-msgstr "La primera portada entera, con las dos siguientes detrás"
 
 msgid "Four covers"
 msgstr "Cuatro portadas"
@@ -2708,14 +2699,8 @@ msgstr "Cuánto has leído de cada serie, autor, género y colección: la barra 
 msgid "Picture of the group"
 msgstr "Imagen del grupo"
 
-msgid "The picture of authors, series, genres, collections and folders, the same on Home and in the Library."
-msgstr "La imagen de autores, series, géneros, colecciones y carpetas, la misma en Inicio y en la Biblioteca."
-
-msgid "A card; in the grid of the Library, a mosaic"
-msgstr "Tarjeta; en la cuadrícula de la Biblioteca, mosaico"
-
-msgid "The first three covers, open as a fan"
-msgstr "Las tres primeras portadas, abiertas en abanico"
+msgid "The same for series, authors, genres, collections and folders, on Home and in the Library."
+msgstr "El mismo en series, autores, géneros, colecciones y carpetas, en Inicio y en la Biblioteca."
 
 msgid "List format"
 msgstr "Formato de la lista"
@@ -2732,14 +2717,14 @@ msgstr "Portada grande y el comienzo de la sinopsis, o los títulos del grupo"
 msgid "Use in all tabs"
 msgstr "Usar en todas las pestañas"
 
-msgid "Authors, series, collections and folders"
-msgstr "Autores, series, colecciones y carpetas"
+msgid "Series, authors, genres, collections and folders"
+msgstr "Series, autores, géneros, colecciones y carpetas"
 
 msgid "Progress of the group"
 msgstr "Progreso del grupo"
 
-msgid "Series in a case"
-msgstr "Series en un estuche"
+msgid "Gather the volumes of a series"
+msgstr "Juntar los volúmenes de una serie"
 
 msgid "Folders in the Library"
 msgstr "Carpetas en la Biblioteca"
@@ -3905,12 +3890,6 @@ msgstr "Cada uno con su icono"
 msgid "It opens a list with them; the battery stays beside it"
 msgstr "Abre una lista con ellos; la batería queda al lado"
 
-msgid "Do not gather"
-msgstr "No agrupar"
-
-msgid "Each volume in its own place"
-msgstr "Cada volumen en su lugar"
-
 msgid "Box"
 msgstr "Caja"
 
@@ -3920,8 +3899,8 @@ msgstr "Vista desde la esquina: la portada y los lomos"
 msgid "Paper band"
 msgstr "Faja de papel"
 
-msgid "The volumes held together by a band with the name"
-msgstr "Los volúmenes sujetos por una faja con el nombre"
+msgid "The books held together by a band with the name"
+msgstr "Los libros sujetos por una faja con el nombre"
 
 msgid "Frame"
 msgstr "Marco"
@@ -3932,8 +3911,8 @@ msgstr "Un estuche oscuro con la portada enmarcada"
 msgid "Spines"
 msgstr "Lomos"
 
-msgid "The volumes standing in an open case"
-msgstr "Los volúmenes de pie en un estuche abierto"
+msgid "The books standing in an open case"
+msgstr "Los libros de pie en una caja abierta"
 
-msgid "The volumes of a series together in a case, that shows the ones you read. Tap it to open the series. On Home (not in Recent) and in the Library."
-msgstr "Los volúmenes de una serie juntos en un estuche, que muestra cuáles leíste. Tócalo para abrir la serie. En Inicio (excepto Recientes) y en la Biblioteca."
+msgid "Among the other books, a series is one thing only, with the same picture: tap it to open it. In grid view, on Home (not in Recent) and in the Library."
+msgstr "Entre los demás libros, una serie aparece como una sola cosa, con el mismo dibujo: un toque la abre. En la vista de cuadrícula, en Inicio (menos en Recientes) y en la Biblioteca."

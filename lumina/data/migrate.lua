@@ -14,6 +14,8 @@
 --                        choice up to 1.1.22, is not there any more: LuminaPrefs.choice takes it for the one on the cover)
 --   Migrate.clock()      up to 1.1.23 the date of the status bar had an order and a year apart, and a layout for the one in numbers.
 --                        What was on the bar stays there
+--   Migrate.groups()     up to 1.1.24 the case of a series (case_look) and the picture of every other group (group_look, which had been
+--                        mosaic_look and card_look) were two choices: now there is one for all of them (group_picture); once
 --   Migrate.book(ds)     the settings kept with one book (its sidecar); once per book
 --   Migrate.read(ds, key)   one of those, without writing anything to the book
 
@@ -160,6 +162,29 @@ function Migrate.clock()
         custom = ({ time_date = "%K, " .. date, date = date, two_lines = "%K%n" .. date })[layout]
     end
     if custom and saved.clock_pattern == nil then saved.clock_layout, saved.clock_pattern = "custom", custom end
+    settings:saveSetting("lumina_settings", saved)
+end
+
+local GROUPS_DONE = "lumina_groups_1125"
+-- (the old ones that are gone go to the closest one; "auto", which was not the same everywhere, to the usual one)
+local PICTURES = { sheets = "sheets", mosaic = "mosaic", four = "four", plain = "plain", first = "plain", pile = "band", box = "spines", fan = "mosaic" }
+local CASES = { box = true, band = true, frame = true, spines = true }
+
+-- Who had the series in a case saw that drawing among the books: it is the one that goes on.
+function Migrate.groups()
+    local settings = G_reader_settings
+    if not settings or settings:readSetting(GROUPS_DONE) then return end
+    settings:saveSetting(GROUPS_DONE, true)
+    local saved = settings:readSetting("lumina_settings")
+    if type(saved) ~= "table" then return end
+    if saved.series_case == true then
+        saved.group_picture = CASES[saved.case_look] and saved.case_look or "box"
+    elseif saved.group_look ~= nil then
+        saved.group_picture = PICTURES[saved.group_look]
+    else      -- (of the two that were before it, the one of the Library counted first, when it had been changed)
+        saved.group_picture = saved.mosaic_look ~= "mosaic" and PICTURES[saved.mosaic_look] or PICTURES[saved.card_look]
+    end
+    saved.case_look, saved.group_look, saved.mosaic_look, saved.card_look = nil, nil, nil, nil
     settings:saveSetting("lumina_settings", saved)
 end
 

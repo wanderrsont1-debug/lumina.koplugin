@@ -11,11 +11,9 @@
 --   +---------------------------------+
 --   (<) ( Recent ^ )
 --
---   TabsCard:open{ anchor, tabs = { { text, icon, on, run }, ... }, rows = { { text, icon, dot, run }, ... } }
---                               what is tapped runs once the card is closed. dot: see below
+--   TabsCard:open{ anchor, tabs = { { text, icon, on, run }, ... }, rows = { { text, icon, filters, run }, ... } }
+--                               what is tapped runs once the card is closed. filters: how many are on (see filter_badge.lua)
 --   TabsCard.icon(tab)          the icon of a tab of Home, by its id (data/chips.lua): the one its groups have everywhere else
---   TabsCard.dotted(icon, side, whole)  that icon, `side` wide, with a dot in its corner: a filter is on. whole: the size of the
---                               widget covers the dot too, which LuminaWidgets.inverted needs
 --   TabsCard.round(name, side)  the round button beside the black one: an icon inside a circle
 --
 -- What is drawn here is black on white: the card opens in the panel's quickest mode (see small_card.lua).
@@ -23,12 +21,11 @@
 local Blitbuffer      = require("ffi/blitbuffer")
 local CenterContainer = require("ui/widget/container/centercontainer")
 local Device          = require("device")
-local FrameContainer  = require("ui/widget/container/framecontainer")
 local Geom            = require("ui/geometry")
 local OverlapGroup    = require("ui/widget/overlapgroup")
 local TextWidget      = require("ui/widget/textwidget")
-local VerticalSpan    = require("ui/widget/verticalspan")
 local LuminaWidgets   = require("lumina.ui.widgets")
+local FilterBadge     = require("lumina.ui.filter_badge")
 local GroupCard       = require("lumina.ui.group_card")
 local OptionSheet     = require("lumina.ui.option_sheet")
 local SmallCard       = require("lumina.ui.small_card")
@@ -49,18 +46,6 @@ function TabsCard.icon(tab)
     if ICONS[tab] then return ICONS[tab] end
     if tab:sub(1, 7) == "folder:" then return "folder-open" end
     return GroupCard.icon(tab)
-end
-
-function TabsCard.dotted(icon, side, whole)
-    local dot = FrameContainer:new{
-        bordersize = U(2), color = WHITE, background = BLACK, margin = 0, padding = U(4), radius = U(6),
-        VerticalSpan:new{ width = 0 },
-    }
-    local out = whole and U(4) or 0
-    dot.overlap_offset = { side - U(8), out - U(4) }
-    icon.overlap_offset = { 0, out }
-    local w = whole and max(side, side - U(8) + dot:getSize().w) or side
-    return OverlapGroup:new{ dimen = Geom:new{ w = w, h = side + 2 * out }, icon, dot }
 end
 
 function TabsCard.round(name, side)
@@ -119,8 +104,7 @@ function TabsCard:entry(x, y, w, o, sizes)
     if o.on then
         self:put(Smooth.picture(w, h, function(ink) ink:rect(0, 0, w, h, 0x00, h / 2) end, 0xFF), x, y)
     end
-    local icon = OptionSheet.iconWidget(o.icon, U(ICON), BLACK)
-    if o.dot then icon = TabsCard.dotted(icon, U(ICON)) end
+    local icon = FilterBadge.over(OptionSheet.iconWidget(o.icon, U(ICON), BLACK), U(ICON), o.filters, true)
     self:put(o.on and LuminaWidgets.inverted(icon) or icon, x + U(SIDE), y + floor((h - U(ICON)) / 2))
     local left = U(SIDE) + U(ICON) + U(BESIDE)
     local name = LuminaWidgets.fitText(o.text, sizes, nameRoom(w),

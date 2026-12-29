@@ -17,7 +17,7 @@
 --                             applies = function() end },     -- optional: false while the list is not one of those
 --                  timeline = { on = false, on_pick = function(on) end, applies = function() end },     -- optional, only for the
 --                             folders: whether their grid is a timeline, which has its own order and is not given to other tabs
---                  case = { on = false, on_pick = function(on) end },       -- optional, for a grid: the series in a case
+--                  case = { on = false, on_pick = function(on) end },       -- optional, for a grid: the volumes of a series together
 --                  folders = { name = , icon = , options = { { id, label, icon } }, selected = , on_pick = function(id) end },
 --                                                             -- optional: what Home shows, or how the folders are shown
 --                  all = { state = function() end, apply = function() end, undo = function() end } },
@@ -201,7 +201,7 @@ function ViewSheet.show(o)
                     value = labelOf(L.folders.options, L.folders.selected) }
             end
             if L.case and L.selected == "grid" then
-                add{ id = "case", icon = "gallery-horizontal-end", name = _("Series in a case"), on = L.case.on,
+                add{ id = "case", icon = "gallery-horizontal-end", name = _("Gather the volumes of a series"), on = L.case.on,
                     run = function() L.case.on = not L.case.on L.case.on_pick(L.case.on) end }
             end
         end

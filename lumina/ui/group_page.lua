@@ -7,8 +7,8 @@
 --   GroupPage.measure(w, h, n)          how the cards of `n` groups fill w x h: { cols, rows, w, h, gap, pic_w, under }; nil
 --                                       when they are too many for that (then the grid shows them better)
 --   GroupPage.draw(w, h, groups, m)     the page (a widget) and where each card is in it ({ x, y, w, h })
---                                       groups: { name, count, files (the first ones), titles (of its books, in order), icon, mark,
---                                       mosaic, author, progress (GroupProgress.of, or nil), pinned }
+--                                       groups: { name, count, files (of its books, in order), titles (the same), icon, mark,
+--                                       author, progress (GroupProgress.of, or nil), pinned }
 
 local Blitbuffer    = require("ffi/blitbuffer")
 local Device        = require("device")
@@ -70,7 +70,7 @@ local function drawCard(f, group, x, y, m)
     local ph = floor(m.pic_w * 1.5)
     f.page:box(x, y, w, h, TILE, U(12))
     f.page:put(GroupCard.build(group.name, group.count, group.files, m.pic_w, ph,
-        { icon = group.icon, mosaic = group.mosaic, compact = true, above = true }), x + pad, y + pad)
+        { icon = group.icon, compact = true, above = true }), x + pad, y + pad)
     local tx = x + pad + m.pic_w + U(13)
     local tw = x + w - U(10) - tx
     local line = f:lineHeight(13, true)
@@ -139,7 +139,7 @@ function GroupPage.draw(w, h, groups, m)
         drawCard(f, group, x, y, m)
         places[i] = { x = x, y = y, w = m.w, h = m.h }
     end
-    -- (the pictures that are put together when they are painted, as the fan, are on the grey of the cards)
+    -- (the pictures that are put together when they are painted, as the cases, are on the grey of the cards)
     local page = f.page
     local paint = page.paintTo
     function page:paintTo(bb, x, y) Pictures.on(TILE, function() paint(self, bb, x, y) end) end

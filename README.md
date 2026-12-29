@@ -74,7 +74,7 @@ também conta.
 ### E mais
 
 - **Central de ações:** brilho, luz quente, Wi-Fi, modo noturno e atalhos seus para qualquer ação do KOReader.
-- **Aparência à escolha:** capas, cantos, sombras, progresso, fontes, barras e listas.
+- **Aparência à escolha:** capas, cantos, sombras, progresso, fontes, barras, listas e o desenho das séries e dos autores.
 - **Feito para tinta eletrônica:** só a parte da tela que mudou é redesenhada.
 
 <sub>As telas são de uma biblioteca de exemplo, com leituras inventadas e capas desenhadas para o projeto.</sub>

@@ -1,31 +1,25 @@
 -- lumina/ui/mosaic_cover.lua — Lumina
--- The picture of an author / series / genre in the Library, and of any group of
--- books when it is chosen (see group_card.lua, which asks for it): ONE
--- cover-shaped box (the caller gives it a book's proportion) with a mosaic of
--- up to three covers inside, as Google Play Books shows its collections: the
--- first book big on the left, the second and the third stacked on the right.
--- With only two books the second fills the whole right column.
+-- The picture of any group of books when it is chosen (see group_card.lua, which asks for it): ONE
+-- cover-shaped box (the caller gives it a book's proportion) with its first covers inside:
 --
--- There are two more pictures:
---
---   pile    the first cover whole, and the edges of the next two behind it
---   four    the first four covers, two by two (with fewer books, the mosaic: empty places would look like books
+--   mosaic  up to three, as Google Play Books shows its collections: the first book big on the left, the second
+--           and the third stacked on the right. With only two books the second fills the whole right column
+--   four    the first four, two by two (with fewer books, the mosaic: empty places would look like books
 --           that have no cover)
 --
---   MosaicCover.build(look, files, w, h)   look: "mosaic", "pile" or "four"; files: 2 paths or more (a book's cover each)
+--   MosaicCover.build(look, files, w, h)   files: 2 paths or more (a book's cover each)
 --
 -- Every tile is a cover scaled and cropped from the middle to fill its slot.
 -- A book that has no picture (or none yet: the page redraws when it is
 -- extracted) has the drawn one, as everywhere else, made for that slot so that
 -- its title is not cut. The box has the same outline and rounded corners as
--- a cover (Settings > Lists and groups), so it sits among them like one more cover.
+-- a cover (Settings > Covers), so it sits among them like one more cover.
 
 local Blitbuffer    = require("ffi/blitbuffer")
 local Device        = require("device")
 local Geom          = require("ui/geometry")
 local Widget        = require("ui/widget/widget")
 local LuminaCovers  = require("lumina.data.covers")
-local Pictures      = require("lumina.ui.pictures")
 local LuminaWidgets = require("lumina.ui.widgets")
 local Rounded       = require("lumina.ui.rounded")
 
@@ -159,50 +153,12 @@ function MosaicCover:free()
     self.freed = true   -- a repaint still waiting for a discarded row draws only grey tiles
 end
 
--- The pile: every cover a little higher and more to the right than the one over it, all on the same foot. It is as
--- large with two books as with three, so the first covers of a page are all of one size.
-local STEP_X, STEP_Y = 0.10, 0.065         -- of the width and of the height
-
-local function drawPile(files, w, h, spread)
-    local bb = Pictures.canvas(w + spread, h + spread)
-    local dx, dy = math.floor(w * STEP_X + 0.5), math.floor(h * STEP_Y + 0.5)
-    local cw, ch = w - 2 * dx, h - 2 * dy
-    local r = Rounded.enabled() and Rounded.radiusFor(cw, ch) or 0
-    local air = math.max(1, Screen:scaleBySize(1.5))          -- a white edge, to tell a dark cover from the next
-    for i = math.min(3, #files), 1, -1 do
-        local x, y = (i - 1) * dx, (3 - i) * dy
-        if files[i + 1] and i < 3 then
-            bb:paintRoundedRect(x, y - air, cw + air, ch + air, Blitbuffer.COLOR_WHITE, r > 0 and r + air or 0)
-        end
-        local cover = Rounded.cover(files[i], cw, ch, { fill = true })
-        cover:paintTo(bb, x, y)
-        if cover.free then cover:free() end
-    end
-    return bb
-end
-
-local Pile = Widget:extend{ w = 0, h = 0, files = nil }
-
-function Pile:getSize() return Geom:new{ w = self.w, h = self.h } end
-
-function Pile:paintTo(bb, x, y)
-    self.dimen = Geom:new{ x = x, y = y, w = self.w, h = self.h }
-    if self.freed then return end          -- a repaint still waiting for a row that was thrown away
-    local files, w, h = self.files, self.w, self.h
-    local spread = Rounded.shadeSize(w, h)        -- (the shadow goes out of it)
-    local pic = Pictures.get(table.concat({ "pile", w, h }, "|"), files, function() return drawPile(files, w, h, spread) end)
-    if pic then bb:blitFrom(pic, x, y, 0, 0, w + spread, h + spread) end
-end
-
-function Pile:free() self.freed = true end
-
 local M = {}
 
 -- (also used by folder_card.lua for the folder's one cover)
 M.tileBitmap, M.drawnTile = tileBitmap, drawnTile
 
 function M.build(look, files, w, h, opts)
-    if look == "pile" then return Pile:new{ w = w, h = h, files = { files[1], files[2], files[3] } } end
     return MosaicCover:new{
         w = w, h = h, files = files, line = LuminaWidgets.outlineWidth(opts, w), four = look == "four" and files[4] ~= nil,
     }
