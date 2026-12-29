@@ -68,7 +68,7 @@ Cada arquivo começa com um comentário que diz o que ele faz e como é usado. L
 | Cartões de escolher uma letra (o ABC da Biblioteca) ou um número (as metas) | `letter_card`, `number_card`; a base dos dois: `small_card` | `alphabet` |
 | A Linha do tempo, o modo que só as pastas têm | `grid_timeline` | `timeline` (a data de cada livro e a ordem), `prefs` (`TIMELINE_IN`: em que abas ela existe), `library_views` |
 | O que o menu de uma pasta tem, no Início e na Biblioteca | `group_menu`, `pin_mark` | `pins` (as fixadas), `genre_icons` |
-| Capas, selos, progresso e o nome embaixo delas | `rounded`, `cover_labels` (os selos dentro da capa), `cover_badge`, `cover_progress`, `cover_name`, `drawn_cover`, `spine`, `case_card` | `covers`, `cover_disk`, `cover_color`, `series_case` |
+| Capas, selos, progresso e o nome embaixo delas | `rounded`, `cover_labels` (os selos dentro da capa), `cover_badge`, `cover_progress`, `cover_name`, `drawn_cover`, `spine`, `case_card` e `case_art` (o estojo de uma série e os quatro desenhos dele) | `covers`, `cover_disk`, `cover_color`, `series_case` |
 | Janela do livro: abrir, fechar, toques, o que redesenha | `book_details`; peças comuns em `book_kit` | `book_facts` (tudo o que se sabe do livro) |
 | Detalhes, sinopse inteira | `book_page` | `review`, `stats` |
 | Editar, Mais opções | `book_edit`, `book_fields` (os dados e como se gravam), `file_actions` | `metadata`, `epub_writer`, `stable_pages`, `file_dialog_buttons` |
@@ -77,7 +77,8 @@ Cada arquivo começa com um comentário que diz o que ele faz e como é usado. L
 | Anotações do livro | `book_notes` | `annotations` |
 | Estatísticas | `general_stats` (a tela, as abas, os toques), `stats_cards` (o que cada aba mostra), `year_review`, `charts` | `stats`, `finished` |
 | Configurações | `settings`, `editors`, `grid_picker`, `home_thumb`, `koreader_pages`, `about` | `prefs` |
-| Barras, avisos e folhas | `widgets`, `nav`, `metrics`, `popup`, `toast`, `confirm_sheet`, `adjust_sheet`, `view_sheet`, `more_menu`, `refresh` | `clock`, `fonts` |
+| A barra de status: o que ela mostra, a hora e a data | `widgets` (`statusIcons`, `clockWidget`), `quick_popup` (o botão único), `clock_popup` | `clock` (os formatos), `prefs` (`BAR_ITEMS`, `barShows`) |
+| Barras, avisos e folhas | `widgets`, `nav`, `metrics`, `popup`, `toast`, `confirm_sheet`, `adjust_sheet`, `view_sheet`, `more_menu`, `refresh` | `fonts` |
 | Central de ações | `menu_tab`, `controls`, `actions`, `action_flow` | `center_items`, `custom_actions`, `koreader_menu`, `plugins` |
 | Desenhar um ícone (`OptionSheet.iconWidget`) | `option_sheet` | |
 | Escolher um ícone | `icon_picker`, `action_icon` | `icon_themes` (os ícones por assunto), `icon_words` (as palavras da busca) |
@@ -99,6 +100,8 @@ linhas: procure neles pela função, sem ler de ponta a ponta.
   sozinhos.
   A exceção é `lumina_finished_books.lua`, a lista dos livros terminados: não apague.
 - Quando muda o que uma dessas cópias guarda, some 1 à versão dela (`CACHE_VERSION`, `DISK_VERSION`).
+- Depois de só ler os dados de um livro, nunca chame `DocSettings:close()`: ele grava o arquivo, e um livro nunca aberto passa a aparecer
+  como "lendo". Para gravar de verdade, `flush()`.
 - O tempo de leitura vem do `statistics.sqlite3`, do KOReader. O Lumina só o lê.
 - Contar os livros lidos (`LuminaStats.finished`) percorre a biblioteca inteira: nunca no que o Início pede a cada visita.
 
@@ -154,6 +157,11 @@ o indicam em português, inglês e espanhol, sem acento. Vale a primeira linha q
 ("ficcao cientifica") fica acima do mais geral ("ciencia"). Um gênero que não está lá ganha uma etiqueta. Ao mexer,
 acrescente o caso a `tests/genre_icons_test.lua`. Quem usa pode trocar o ícone de um gênero (segurar a pasta dele): a
 escolha fica em `genre_icons`, dentro de `lumina_settings`, pelo nome do gênero, e vale mais que a regra.
+
+Numa regra de gênero, uma palavra sozinha ("morte", "acao", "japao") fica abaixo das de duas ("pena de morte", "acao e aventura"), senão
+ganha delas. O que não existe no Lucide vem do Lucide Lab, dos mesmos autores e com o mesmo traço
+(`LUCIDE=https://unpkg.com/@lucide/lab@0.25.0/icons tools/icon.sh bat`). O que não existe em nenhum dos dois é desenhado para o Lumina, no mesmo
+padrão, e entra na lista do `NOTICE.md`.
 
 Só `lumina` e `koreader` fogem do padrão, porque são marcas. O preenchido (`-filled`) é o mesmo desenho com o
 interior em preto, e mostra o que está escolhido. Numa mesma tela, cada linha tem um ícone diferente sempre
@@ -217,7 +225,7 @@ que der.
   Dentro de uma pasta, coleção ou série, o botão diz o nome dela, e um botão redondo ao lado volta; ao selecionar, ele é o X. Um filtro ligado põe um
   ponto no botão: o que não se vê não pode valer. A altura que sobrou foi para as capas, nunca para os cartões do topo.
 - **Quantas capas por fileira, no automático e sem a linha das abas:** as que cabem com o maior tamanho que a altura deixa (`automaticGrid`): 3 em
-  pé, ou 4 com o nome embaixo, que as deixa mais baixas. Quem escolheu "Capas por página" fica com a sua escolha.
+  pé, ou 4 com o nome embaixo, que as deixa mais baixas. Quem escolheu "Capas por página" fica com a sua escolha (com o nome ligado pode entrar mais uma: veja "Nome embaixo das capas").
 - **Capas, prateleiras e barra de baixo (1.1.21):** de fábrica, a capa tem sombra e, dentro dela, o progresso ou uma marca redonda (lido, em
   pausa, próximo). A prateleira, só no Início, passa um pouco das capas dos dois lados. A barra de baixo mostra a tela aberta num botão
   preto com o nome. Os outros desenhos da barra continuam em Configurações. **Nenhum progresso fica fora da capa** (1.1.23, a pedido do dono): na capa, no selo
@@ -234,9 +242,17 @@ que der.
   redondo ou desligado, só o volume e a fita funcionam, e os outros três ficam cinza. O volume não se repete quando já está escrito embaixo.
   Onde não cabe tudo, "Vol. 2" vira "2", e as páginas são as primeiras a sair. Numa capa sem contorno, o selo do volume tem o seu, ou pareceria um
   buraco na capa.
-- **Nome embaixo das capas:** desligado de fábrica, e com "Nada" a grade fica igual ponto a ponto. Ligado, as colunas não mudam: a
-  capa encolhe e o texto segue pelo vão ao lado dela (`CoverName.room`), onde o toque também vale. O que se escreve sai só de
-  `CoverName.of`, igual no Início e na Biblioteca.
+- **Nome embaixo das capas:** desligado de fábrica, e com "Nada" a grade fica igual ponto a ponto. Ligado, o texto tem a largura da
+  capa e o que não cabe é cortado: **nunca um vão largo entre duas capas para caber um nome** (1.1.24, a pedido do dono). Onde o vão ficaria largo
+  entra mais uma capa na fileira, um pouco mais estreita (`LuminaMetrics.closeRow`), mesmo com "Capas por página" escolhido, e os autores,
+  séries e gêneros da Biblioteca acompanham. Uma pasta com dois livros mostra os dois juntos, com o mesmo vão. O que se escreve sai só de
+  `CoverName.of`, igual no Início e na Biblioteca. Num título curto demais, fica o número do volume sem a palavra ("Spy x… 3").
+- **Séries no estojo (1.1.24):** quatro desenhos, em `case_art`: Caixa (de fábrica, sem números nas lombadas), Cinta de papel, Moldura e
+  Lombadas. Num estojo baixo, como o de uma lista, saem primeiro a barra e depois o nome. A ideia da caixa é do Bookshelf (AGPL-3.0); código e
+  desenho são próprios. Cada desenho custa até 4 ms no computador: um novo não pode custar muito mais, porque uma página pode ter vários.
+- **Capa na proporção original:** recusada duas vezes (24 e 29/12/2026). "Capas na grade" tem só "Todas iguais" e "Mesma altura": não propor de novo.
+- **Barra de status (1.1.24):** hora, brilho, Wi-Fi, bateria e busca têm cada um o seu interruptor. Com menos de dois para listar, "Um botão só"
+  mostra o próprio ícone. O interruptor de 24 horas do relógio muda o do KOReader e volta o formato para "Como no KOReader".
 - **A grade tem um desenho só, o Normal,** igual em todas as abas do Início e da Biblioteca. A única exceção é a **Linha do tempo**, só das
   pastas: `my_books_files`, a aba das pastas na Biblioteca, e `folders`, a aba Início da janela da casinha, com uma pasta aberta. Só nelas a
   folha de ajustes mostra a escolha, e a Linha do tempo não vai para outras abas com "Usar em todas as abas". Quem decide é `LuminaPrefs.timeline`:
@@ -281,7 +297,8 @@ aparelho.
 
 ## Versões e publicação
 
-1. Mude `VERSION` em `_meta.lua`, pela regra do começo, e faça o commit no `main`.
+1. Mude `VERSION` em `_meta.lua`, pela regra do começo, e faça o commit no `beta`. Só depois de aprovado no Kindle ele vai para o
+   `main`, de onde sai a versão (veja "O branch `beta`").
 2. Escreva as novidades num arquivo `.md`, em até 8 linhas curtas: é o que cabe na folha que aparece
    no aparelho antes de atualizar. Fale do que muda para quem usa.
 3. Rode `tools/release.sh novidades.md`. Ele confere que não há nada por guardar nem pasta `.sdr`, roda os testes, envia

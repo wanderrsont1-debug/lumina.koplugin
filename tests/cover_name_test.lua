@@ -1,5 +1,5 @@
 -- Run from the plugin folder: luajit tests/cover_name_test.lua
--- What is written under a cover in the grids (ui/cover_name.lua): what it says in each place, its height and its room.
+-- What is written under a cover in the grids (ui/cover_name.lua): what it says in each place and its height.
 package.path = "./?.lua;" .. package.path
 local look = "off"
 local Any = { extend = function(self, o) o = o or {} o.__index = o return setmetatable(o, { __index = self }) end,
@@ -94,10 +94,4 @@ assert(Name.tellsVolume("series") and not Name.tellsVolume("author") and not Nam
 look = "off"
 assert(not Name.tellsVolume("series"))
 
--- ── Its room: up to the next cover, up to the end of the row, and no more than a column when it is alone ──
-local row = { { x = 0, w = 200 }, { x = 300, w = 200 }, { x = 600, w = 200 } }
-check(280, Name.room(row, 1, 850, 300))
-check(250, Name.room(row, 3, 850, 300))
-check(280, Name.room({ row[1] }, 1, 850, 300))
-check(200, Name.room({ { x = 0, w = 200 }, { x = 205, w = 200 } }, 1, 850, 300))
 print("cover_name_test: ok")

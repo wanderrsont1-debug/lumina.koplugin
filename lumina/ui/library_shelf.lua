@@ -301,7 +301,6 @@ local BOARD_OVER_DP = 10  -- how far it goes past the covers, at each side
 local NO_BOARD_DP = 4     -- what is left in its place when the chip draws no boards
 local SPARE_DP = 15       -- what each row is counted with besides, when the rows of a page are chosen (see fitScale)
 local TOP_DP = 7          -- the least air above a row (the three together decide how big the covers are)
-local NAME_ROOM_DP = 100  -- a cover as wide as this has room under it for its own name
 local BUTTON_DP = 150     -- the button of the bottom bar, whatever its name: it does not move when another tab opens
 
 local function boardHeight() return U(BOARD_DP) end
@@ -1890,8 +1889,7 @@ function LibraryShelf:shelfMetrics(scale)
     local bw = math.floor(wb * scale)
     local gap = base_gap
     if self.name_h > 0 then
-        -- (the columns stay: what is written under a cover goes on under the space beside it, see CoverName.room)
-        gap = wb + base_gap - bw
+        nb, bw, gap = LuminaMetrics.closeRow(self.body_w, base_gap, bw, nb)
     elseif scale < 1 then
         -- The covers got smaller: work the columns out again from their real
         -- width, so another one fits across when there is room for it, instead
@@ -1981,12 +1979,14 @@ function LibraryShelf:fixedMetrics(grid, avail)
     local w = math.max(1, math.min(wide, tall))
     w = math.max(math.min(w, least), math.floor(w * size / 100))
     local book = { w = w, h = math.floor(w * COVER_RATIO) }
-    -- From one side to the other. With something written under narrow covers, though, the columns stay where they are, and the
-    -- last text has the space beside its cover too (see CoverName.room).
-    local beside = self.name_h > 0 and w < U(NAME_ROOM_DP)
+    local gap = math.floor((self.body_w - cols * w) / (cols - 1))
+    if self.name_h > 0 then
+        -- (the text is as wide as its cover: no wide gaps are left for it)
+        cols, w, gap = LuminaMetrics.closeRow(self.body_w, self.gap, w, cols)
+        book = { w = w, h = math.floor(w * COVER_RATIO) }
+    end
     return {
-        gap = beside and wide + self.gap - w or math.floor((self.body_w - cols * w) / (cols - 1)),
-        book_cols = cols, card_cols = cols,
+        gap = gap, book_cols = cols, card_cols = cols,
         card = { w = book.w, h = book.h },
         book = book,
     }, rows
@@ -2113,8 +2113,7 @@ function LibraryShelf:placeRow(items, gap, cols)
     if LuminaPrefs.choice("cover_look") == "even" and items[1].kind ~= "empty" and items[1].kind ~= "tile" then
         local widths = {}
         for i, e in ipairs(items) do widths[i] = e.w end
-        -- (with something written under them the last one keeps room for its text: the row does not go up to the edge)
-        return CoverRow.fit(widths, self.body_w, gap, #items >= cols and self.name_h == 0)
+        return CoverRow.fit(widths, self.body_w, gap, #items >= cols)
     end
     local out, x = {}, 0
     for i, e in ipairs(items) do
@@ -2301,7 +2300,7 @@ function LibraryShelf:buildShelves(entries, avail)
         m, max_rows = self:fixedMetrics(grid, avail)
     else
         self:setColumns(avail)
-        m = self:shelfMetrics(self:fitScale(entries, avail, names_h > 0 or self.name_h > 0))
+        m = self:shelfMetrics(self:fitScale(entries, avail, names_h > 0))
     end
     local gap = m.gap
     local look = LuminaPrefs.choice("cover_look")
@@ -2418,7 +2417,14 @@ function LibraryShelf:buildShelves(entries, avail)
                 self.item_rects[slot] = { x = x, y = y + top_gap, w = w, h = r.cell_h }
                 local card
                 if e.case then
-                    card = CaseCard.build({ name = shownName(e.data.name, "series"), members = caseMembers(files) }, w, r.cell_h)
+                    local series = shownName(e.data.name, "series")
+                    card = CaseCard.build({ name = series, members = caseMembers(files) }, w, r.cell_h)
+                    -- (the series and its author, as under the books beside it)
+                    local name = name_h > 0 and CoverName.make(w, { title = series, author = files[1] and readMeta(files[1]).authors[1] })
+                    if name then
+                        name.overlap_offset = { x, 0 }
+                        names[#names + 1] = name
+                    end
                 else
                     card = GroupCard.build(shownName(e.data.name, self.tab), #files, files, w, r.cell_h,
                         { icon = cardIcon(e.data, self.tab), mark = GroupCard.mark(self.tab, e.data.name), above = true,
@@ -2435,9 +2441,7 @@ function LibraryShelf:buildShelves(entries, avail)
                 slot = slot + 1
                 self.page_items[slot], self.page_kinds[slot] = e.data, "books"
                 self.item_rects[slot] = { x = x, y = y + top_gap + (r.cell_h - sh), w = sw, h = sh + name_h }
-                local reach = name_h > 0 and CoverName.room(places, k, self.body_w, m.book.w + gap)
-                self.item_rects[slot].reach = reach or nil      -- (how far to the right a tap is still on the book)
-                local name = reach and self:coverName(e.data, reach)
+                local name = name_h > 0 and self:coverName(e.data, w)
                 if name then
                     name.overlap_offset = { x, 0 }
                     names[#names + 1] = name
@@ -3401,15 +3405,14 @@ function LibraryShelf:registerTaps()
                     end)
                 end
             else
-                local reach = rc.reach or w
-                LuminaTaps.add(home, "shelf_grid_" .. i, x, y, reach, h, function(ges)
+                LuminaTaps.add(home, "shelf_grid_" .. i, x, y, w, h, function(ges)
                     if self:pagerTap(ges) then return end
                     -- selection mode: a tap anywhere on a book ticks it
                     if self:selecting() then self:toggleSelect(item) return end
                     if kind == "details" then self.onTapDetails(item) return end
                     if self.onTapFile then self.onTapFile(item) end
                 end)
-                LuminaTaps.hold(home, "shelf_grid_hold_" .. i, x, y, reach, h, function(ges)
+                LuminaTaps.hold(home, "shelf_grid_hold_" .. i, x, y, w, h, function(ges)
                     local anchor = Geom:new{ x = x, y = y, w = w, h = h }
                     if self:selecting() then self:toggleSelect(item) return end
                     -- (the ones on the pages of Home are in any folder: they are not for the actions of this one)

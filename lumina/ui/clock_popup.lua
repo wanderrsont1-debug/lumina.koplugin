@@ -1,7 +1,7 @@
 -- lumina/ui/clock_popup.lua — Lumina
 -- Clock popup, opened by tapping the time in the status bar. Under the
 -- clock, in the same rounded box style as the other popups. It only
--- shows: the time (as KOReader is set to show it), the weekday and the full
+-- shows: the time (written as chosen in Settings), the weekday and the full
 -- date with the year. What the bar itself shows, and in which layout, is
 -- chosen in Settings > Bars and fonts > Status bar. Below: the 24-hour switch and a row that opens the
 -- reading statistics. A tap anywhere else closes it.
@@ -23,6 +23,7 @@ local VerticalGroup   = require("ui/widget/verticalgroup")
 local VerticalSpan    = require("ui/widget/verticalspan")
 local _               = require("lumina.i18n")
 local LuminaClock     = require("lumina.data.clock")
+local LuminaPrefs     = require("lumina.data.prefs")
 local LuminaPopup     = require("lumina.ui.popup")
 local LuminaWidgets   = require("lumina.ui.widgets")
 
@@ -33,8 +34,11 @@ local LuminaClockPopup = InputContainer:extend{
     name = "lumina_clock",
 }
 
+-- (another way of writing the time may be chosen in Settings: it has its own 12 or 24 hours)
 local function is24Hour()
-    return not (G_reader_settings and G_reader_settings:isTrue("twelve_hour_clock"))
+    local hour = LuminaClock.hour()
+    if hour == "auto" then return LuminaClock.clock24() end
+    return hour == "24" or hour == "24h"
 end
 
 -- The row that opens the reading statistics (ui/general_stats.lua): its own icon, the
@@ -161,11 +165,12 @@ function LuminaClockPopup:refresh()
     UIManager:setDirty(self, "ui", area)
 end
 
--- Tapping the 24-hour row toggles KOReader's clock format; any other tap closes.
+-- Tapping the 24-hour row toggles KOReader's clock format, that the bar follows from then on; any other tap closes.
 function LuminaClockPopup:onTapClock(_, ges)
     if ges and ges.pos and self.toggle_rect and ges.pos:intersectWith(self.toggle_rect) then
         if G_reader_settings then
             G_reader_settings:saveSetting("twelve_hour_clock", is24Hour())
+            LuminaPrefs.set("clock_hour", "auto")
         end
         UIManager:broadcastEvent(Event:new("LuminaSettingsChanged"))
         self:refresh()

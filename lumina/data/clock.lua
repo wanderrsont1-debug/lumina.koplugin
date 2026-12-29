@@ -1,13 +1,13 @@
 -- lumina/data/clock.lua — Lumina
--- What the status bar shows where the time used to be: the time alone, or the
--- time with the weekday and the date, in the layout chosen in Settings >
--- General > Status bar. Builds no widgets: it only returns text.
+-- What the status bar shows where the time used to be: the time alone, the date, or the two, as chosen in Settings >
+-- Bars and fonts > Time and date. Builds no widgets: it only returns text.
 --
--- Every layout is a pattern, and the preset layouts are patterns too, so the
--- custom pattern and the presets go through the same code. A pattern is
--- strftime-like (os.date), with a few additions:
+-- There are three choices: what is shown (LAYOUTS), how the time is written (HOURS) and how the date is (DATES).
 --
---   %K   the time as KOReader is set to show it (24 hours, or 12 with AM/PM)
+-- Every layout is a pattern, and the preset layouts are patterns too, so the custom pattern and the presets go through
+-- the same code. A pattern is strftime-like (os.date), with a few additions:
+--
+--   %K   the time, written as chosen
 --   %e   day of the month without a leading zero (5, not 05)
 --   %n   a line break (the status bar shows two lines at most)
 --   %a %A %b %B   weekday and month names, short / long, from KOReader's own
@@ -15,7 +15,6 @@
 --                 of its own to translate
 --
 -- Anything else after a % goes to os.date (%H %M %I %p %d %m %y %Y %j ...).
--- A layout that has the time uses %K, so it follows KOReader's clock setting.
 
 local LuminaDates = require("lumina.data.dates")
 local LuminaPrefs = require("lumina.data.prefs")
@@ -23,8 +22,14 @@ local _ = require("lumina.i18n")
 
 local LuminaClock = {}
 
--- Layouts, in the order the Settings page lists them.
-LuminaClock.LAYOUTS = { "time", "day_time", "time_date", "time_numeric", "date", "two_lines", "custom" }
+-- What is shown, in the order the Settings page lists it.
+LuminaClock.LAYOUTS = { "time", "day_time", "time_date", "date_time", "date", "two_lines", "custom" }
+
+-- How the time is written: as KOReader is set to show it, 20:27, 20h27, 8:27 PM and 8:27.
+LuminaClock.HOURS = { "auto", "24", "24h", "12", "12s" }
+
+-- How the date is written: 5 Nov, Thu 5 Nov, November 5, Thursday, November 5...
+LuminaClock.DATES = { "dm", "wdm", "dlong", "wlong", "dmy", "n1", "n2", "n3", "dot", "iso", "md", "mdn" }
 
 -- Pattern of the custom layout until the user writes their own.
 LuminaClock.DEFAULT_PATTERN = "%K, %a %e %b"
@@ -38,10 +43,21 @@ function LuminaClock.clock24()
     return not (G_reader_settings and G_reader_settings:isTrue("twelve_hour_clock"))
 end
 
--- "22:42" or "10:42 PM".
-function LuminaClock.timeText(t)
-    if LuminaClock.clock24() then return os.date("%H:%M", t) end
-    return (os.date("%I:%M %p", t):gsub("^0", ""))
+-- The way of writing the time that is chosen, one of HOURS.
+function LuminaClock.hour()
+    local id = tostring(LuminaPrefs.get("clock_hour"))
+    for _i, h in ipairs(LuminaClock.HOURS) do
+        if h == id then return id end
+    end
+    return "auto"
+end
+
+-- "22:42" or "10:42 PM". `id`: written in that way (nil: the one chosen).
+function LuminaClock.timeText(t, id)
+    id = id or LuminaClock.hour()
+    if id == "auto" then id = LuminaClock.clock24() and "24" or "12" end
+    if id == "24" then return os.date("%H:%M", t) end
+    return (os.date(id == "24h" and "%Hh%M" or id == "12s" and "%I:%M" or "%I:%M %p", t):gsub("^0", ""))
 end
 
 -- Weekday and month names, translated by dates.lua.
@@ -84,27 +100,19 @@ function LuminaClock.expand(pattern, t)
     return table.concat(out)
 end
 
--- The date as words: "5 Nov" (day first) or "Nov 5" (month first), with the
--- year when asked: "5 Nov 2026" / "Nov 5, 2026".
-local function wordsDate(order, year)
-    if order == "md" then return year and "%b %e, %Y" or "%b %e" end
-    return year and "%e %b %Y" or "%e %b"
+-- The same for a date: the month has no capital inside one in Portuguese and Spanish ("23 de dezembro"), and KOReader has it
+-- with one.
+function LuminaClock.dated(pattern, t)
+    return (LuminaClock.expand(pattern, t):gsub(" de (%u)", function(c) return " de " .. c:lower() end))
 end
 
--- The date as numbers: "05/11" or "11/05", with "/2026" when asked.
-local function numbersDate(order, year)
-    local s = (order == "md") and "%m/%d" or "%d/%m"
-    return year and (s .. "/%Y") or s
-end
-
--- The pattern of a preset layout.
-local function presetPattern(layout, order, year)
-    if layout == "day_time" then return "%a %K" end
-    if layout == "time_date" then return "%K, %a " .. wordsDate(order, year) end
-    if layout == "time_numeric" then return "%K · " .. numbersDate(order, year) end
-    if layout == "date" then return "%a " .. wordsDate(order, year) end
-    if layout == "two_lines" then return "%K%n%a " .. wordsDate(order, year) end
-    return "%K"   -- "time", and anything unknown
+local function datePattern(id)
+    if id == "dlong" then return _("%B %e") end
+    if id == "wlong" then return _("%A, %B %e") end
+    return ({
+        dm = "%e %b", wdm = "%a %e %b", dmy = "%e %b %Y", n1 = "%d/%m", n2 = "%d/%m/%y", n3 = "%d/%m/%Y", dot = "%d.%m.%Y",
+        iso = "%Y-%m-%d", md = "%b %e", mdn = "%m/%d/%Y",
+    })[id]
 end
 
 ---------------------------------------------------------------------------
@@ -123,13 +131,13 @@ function LuminaClock.layout()
     return isLayout(id) and id or "time"
 end
 
-function LuminaClock.order()
-    return LuminaPrefs.get("clock_date_order") == "md" and "md" or "dm"
+-- The way of writing the date that is chosen, one of DATES.
+function LuminaClock.dateId()
+    local id = LuminaPrefs.get("clock_date")
+    return datePattern(id) and id or "wdm"
 end
 
-function LuminaClock.year()
-    return LuminaPrefs.get("clock_year") == true
-end
+function LuminaClock.dateText(id, t) return LuminaClock.dated(datePattern(id or LuminaClock.dateId()), t) end
 
 function LuminaClock.customPattern()
     local p = LuminaPrefs.get("clock_pattern")
@@ -137,12 +145,23 @@ function LuminaClock.customPattern()
     return LuminaClock.DEFAULT_PATTERN
 end
 
--- The pattern of `layout` (the chosen one when nil) with the date order and
--- year chosen in Settings.
+-- The pattern of `layout` (the chosen one when nil).
 function LuminaClock.pattern(layout)
     layout = layout or LuminaClock.layout()
+    local date = datePattern(LuminaClock.dateId())
     if layout == "custom" then return LuminaClock.customPattern() end
-    return presetPattern(layout, LuminaClock.order(), LuminaClock.year())
+    if layout == "day_time" then return "%a %K" end
+    if layout == "time_date" then return "%K · " .. date end
+    if layout == "date_time" then return date .. " · %K" end
+    if layout == "date" then return date end
+    if layout == "two_lines" then return "%K%n" .. date end
+    return "%K"
+end
+
+-- What `layout` shows on the bar, now or at `t`.
+local function textOf(layout, t)
+    local pattern = LuminaClock.pattern(layout)
+    return layout == "custom" and LuminaClock.expand(pattern, t) or LuminaClock.dated(pattern, t)
 end
 
 ---------------------------------------------------------------------------
@@ -152,7 +171,7 @@ end
 -- The lines to draw, one or two: a third line and empty lines are dropped. A
 -- pattern that comes out empty falls back to the time.
 function LuminaClock.lines(t)
-    local text = LuminaClock.expand(LuminaClock.pattern(), t)
+    local text = textOf(LuminaClock.layout(), t)
     local lines = {}
     for line in (text .. "\n"):gmatch("(.-)\n") do
         line = line:match("^%s*(.-)%s*$")
@@ -163,56 +182,24 @@ function LuminaClock.lines(t)
     return lines
 end
 
--- A preview of `layout` for the Settings page, on one line: how it looks now,
--- with the date order and year chosen.
+-- A preview of `layout` (the chosen one when nil) for the Settings page, on one line: how it looks now.
 function LuminaClock.preview(layout)
-    local text = LuminaClock.expand(LuminaClock.pattern(layout))
+    local text = textOf(layout or LuminaClock.layout())
     return (text:gsub("%s*\n%s*", " / "))
 end
 
--- Date formats, as one choice in Settings: the order and the year together.
--- "dm" = 5 Nov, "dm_y" = 5 Nov 2026, "md" = Nov 5, "md_y" = Nov 5, 2026.
-LuminaClock.FORMATS = { "dm", "dm_y", "md", "md_y" }
-
-local function formatParts(id)
-    return (id:sub(1, 2) == "md") and "md" or "dm", id:sub(-2) == "_y"
+-- Whether the chosen layout has a date or a time in it, so that the way of writing it matters.
+function LuminaClock.hasDate()
+    local layout = LuminaClock.layout()
+    return layout ~= "time" and layout ~= "day_time" and layout ~= "custom"
 end
 
--- The format now chosen.
-function LuminaClock.formatId()
-    return LuminaClock.order() .. (LuminaClock.year() and "_y" or "")
-end
-
--- The order and the year of a format id, to save them.
-function LuminaClock.formatParts(id)
-    return formatParts(id)
-end
-
--- A preview of a format for its Settings page: the date in words and in
--- numbers ("5 Nov · 05/11", "Nov 5, 2026 · 11/05/2026").
-function LuminaClock.formatPreview(id)
-    local order, year = formatParts(id)
-    return LuminaClock.expand(wordsDate(order, year) .. " · " .. numbersDate(order, year))
-end
-
--- The same in words only ("5 Nov"), short enough for the value of a row.
-function LuminaClock.formatWords(id)
-    local order, year = formatParts(id)
-    return LuminaClock.expand(wordsDate(order, year))
-end
-
--- True when `layout` (the chosen one when nil) shows a date, so the date
--- format matters to it.
-function LuminaClock.hasDate(layout)
-    layout = layout or LuminaClock.layout()
-    return layout == "time_date" or layout == "time_numeric" or layout == "date" or layout == "two_lines"
-end
+function LuminaClock.hasTime() return LuminaClock.layout() ~= "date" end
 
 -- For the popup opened by tapping the clock: the time and the full date.
 function LuminaClock.popupLines(t)
-    local order = LuminaClock.order()
-    local date = (order == "md") and "%B %e, %Y" or _("%e %B %Y")
-    date = LuminaClock.expand(date, t):gsub("^ ", "")
+    local id = LuminaClock.dateId()
+    local date = LuminaClock.expand((id == "md" or id == "mdn") and "%B %e, %Y" or _("%e %B %Y"), t):gsub("^ ", "")
     -- ("24 de dezembro de 2026": the name of the month is not a capital there)
     if date:match("^%d+ de ") then date = date:gsub("%u", string.lower) end
     return LuminaClock.timeText(t), LuminaClock.expand("%A", t), date

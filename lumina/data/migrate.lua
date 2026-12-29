@@ -12,6 +12,8 @@
 --   Migrate.look()       up to 1.1.20 the covers had no shadow and the bottom bar a line under its icon. Who had one of those saved
 --                        gets the new look, once: they are still in Settings. (The progress under the covers, the usual one then and a
 --                        choice up to 1.1.22, is not there any more: LuminaPrefs.choice takes it for the one on the cover)
+--   Migrate.clock()      up to 1.1.23 the date of the status bar had an order and a year apart, and a layout for the one in numbers.
+--                        What was on the bar stays there
 --   Migrate.book(ds)     the settings kept with one book (its sidecar); once per book
 --   Migrate.read(ds, key)   one of those, without writing anything to the book
 
@@ -135,6 +137,29 @@ function Migrate.look()
     for name, old in pairs(OLD_LOOK) do
         if saved[name] == old then saved[name] = nil end
     end
+    settings:saveSetting("lumina_settings", saved)
+end
+
+-- With no way of writing the date that is just the same, the pattern it had becomes the custom one (unless there is one already).
+function Migrate.clock()
+    local settings = G_reader_settings
+    local saved = settings and settings:readSetting("lumina_settings")
+    if type(saved) ~= "table" then return end
+    local layout, year, month_first = saved.clock_layout, saved.clock_year == true, saved.clock_date_order == "md"
+    local numbers = layout == "time_numeric"
+    if saved.clock_year == nil and saved.clock_date_order == nil and not numbers then return end
+    saved.clock_year, saved.clock_date_order = nil, nil
+    local custom
+    if numbers then
+        saved.clock_layout = "time_date"
+        saved.clock_date = month_first and "mdn" or year and "n3" or "n1"
+        if month_first and not year then custom = "%K · %m/%d" end
+    elseif month_first or year then
+        saved.clock_date = month_first and (year and "mdn" or "md") or "dmy"
+        local date = "%a " .. (month_first and (year and "%b %e, %Y" or "%b %e") or "%e %b %Y")
+        custom = ({ time_date = "%K, " .. date, date = date, two_lines = "%K%n" .. date })[layout]
+    end
+    if custom and saved.clock_pattern == nil then saved.clock_layout, saved.clock_pattern = "custom", custom end
     settings:saveSetting("lumina_settings", saved)
 end
 

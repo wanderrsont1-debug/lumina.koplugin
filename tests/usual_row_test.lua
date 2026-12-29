@@ -148,8 +148,8 @@ for w = 110, 420, 10 do for _i, h in ipairs({ 50, 80, 120 }) do for _j, side in 
     local seen = {}
     for n = 1, 12 do
         local text = said(build{ w = w, h = h, beside = side, title = "Spy x Family: a family that was made up, Vol. " .. n, series = false, time = 3600 }):gsub("\u{00A0}", " ")      -- (the number stays beside its word)
-        local title = text:match("S[^|]*Vol%. %d+") or text
-        assert(title:find("Vol%. " .. n .. "$") and not seen[title], w .. "x" .. h .. ": " .. text)
+        local title = text:match("S[^|]*Vol%. %d+") or text:match("S[^|]*\u{2026} ?%d+") or text      -- (only the number, in a narrow one)
+        assert(title:find("%D" .. n .. "$") and not seen[title], w .. "x" .. h .. ": " .. text)
         seen[title] = true
     end
 end end end

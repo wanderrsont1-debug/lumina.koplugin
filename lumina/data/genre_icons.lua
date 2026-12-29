@@ -18,6 +18,77 @@ local UNKNOWN = "tag"
 -- for the start of a word. The first line that has something in the name is used: a genre made of two words ("science
 -- fiction", "historical romance") goes above the ones made of one of them. An icon can have several lines, each in its place.
 local WORDS = [[
+    wizard-hat          escola de magia, escuela de magia, magic school*, academia de magia
+    sword               sword sorcery, sword and sorcery
+    wizard-hat          bruxa*, bruxo*, bruja*, brujo*, witch*, mago, magos, maga, magas, wizard*, feiticeir*, sorcer*
+    wizard-hat          hechicer*
+    chess-king          intriga politica, intrigas politicas, corte real, court intrigue
+    database            oracle database*
+    crystal-ball        profecia*, prophec*, oraculo*, oracle, oracles, vidente*, tarot, taro
+    horse-head          horse rac*, corrida de cavalos, carreras de caballos
+    earth               reino unido, united kingdom
+    piggy-bank          tesouro direto
+    gavel               pena de morte, pena de muerte, death penalty
+    wand-sparkles       magic realism
+    castle              contos de fada*, conto de fada*, fairy tale*, cuentos de hadas, cuento de hadas
+    dragon              dragao, dragoes, dragon, dragons, dragones, wyvern*, kaiju
+    woman               protagonista feminina, protagonistas femininas, protagonista femenina, female protagonist*
+    woman               female lead*, strong female*, heroina*, heroine*, mulheres fortes
+    user-round-star     escolhido, escolhida, chosen one*, elegido, elegida
+    devil               vilao, viloes, villain*, villano*, demonio*, demon, demons, diabo*, devil*, inferno, hell, infierno
+    devil               satan*
+    yin-yang            anti heroi*, antiheroi*, anti hero*, antihero*, antiheroe*, morally grey, morally gray
+    yin-yang            moralmente cinza, taois*
+    hero                super heroi*, superheroi*, superhero*, super hero*, super poder*, superpoder*, superpower*, herois
+    hero                heroi, heroes, heroe
+    katana              samurai*, ninja*, shogun*
+    dagger              assassinos, assassins, assassin, asesinos
+    kraken              kraken, polvo*, octopus*, horror cosmico, terror cosmico, cosmic horror, lovecraft*, cthulhu
+    angel               anjo*, angel, angels, angeles, nephilim
+    jolly-roger         pirata*, pirate*, corsari*
+    wolf                lobisom*, werewol*, lobo, lobos, wolf, wolves, hombre lobo, hombres lobo, licantrop*, shapeshift*
+    cowboy-hat          faroeste*, western*, cowboy*, velho oeste
+    handcuffs           prisao, prisoes, prison*, prision, sequestro*, kidnap*, secuestro*
+    bat                 vampir*
+    stairs-arch         masmorra*, dungeon*, mazmorra*
+    butterfly           fada, fadas, fae, faerie*, fairies, hadas, borboleta*
+    ufo                 invasao alien*, alien invasion*, ovni*, ufolog*
+    face-alien          alien*, extraterr*, primeiro contato, first contact
+    venn                mundos paralelos, parallel world*, universos paralelos, universo paralelo
+    repeat              loop temporal, time loop*, bucle temporal
+    cauldron            pocao, pocoes, potion*, pocion*
+    flask-round         alquimi*, alchem*
+    house-manor         casa assombrada, casas assombradas, haunted house*, mansao, mansoes
+    chevrons-up         progression*, progressao, leveling
+    brain-off           amnesia, perda de memoria, memory loss
+    user-round-shield   guarda costas, bodyguard*, guardaespaldas
+    venetian-mask       identidade secreta, secret identity
+    zodiac-gemini       gemeos, gemeas, twins, gemelos, gemelas
+    heart-off           amor proibido, forbidden love, amor prohibido
+    houses              cidade pequena, small town*, pueblo pequeno
+    pumpkin             halloween, dia das bruxas
+    road                viagem de carro, road trip*
+    dress               romance de epoca, romances de epoca, regencia, regency
+    anvil               anoes, dwarves, dwarfs, enanos, ferreiro*, blacksmith*
+    helmet-diving       submarin*, mergulho, buceo
+    trophy              torneio*, tournament*, torneo*
+    users-round         guilda*, guild, guilds
+    owl                 coruja*, owl*, buho*
+    fox-face-tail       raposa*, fox, foxes, zorro*
+    spider              aranha*, spider*, arana*
+    whale               baleia*, whale*, ballena*
+    unicorn-head        unicornio*, unicorn*
+    flower-lotus        budis*, buddhis*, meditac*
+    skull               grimdark, necroman*, maldicao, maldicoes, curse, curses, maldicion*
+    devil               submundo, underworld, inframundo
+    infinity            imortalidade, imortais, immortal*, inmortal*
+    swords              arena, arenas, duelo*, duel, duels
+    person-running      fuga, fugas, escape, huida
+    baby                baby, bebe, bebes, babies
+    mountain-snow       expedicao, expedicoes, expedition*, expedicion*
+    lightbulb           existencialis*, existentialis*
+    shapes              absurdo, absurd, absurdis*
+    rose                dark romance, romance dark, romance sombrio
     stethoscope         doenca cronica, doencas cronicas, enfermedades cronicas, fisioterap*, physical therapy
     stethoscope         physiotherap*, physician*
     music               trilha sonora, trilhas sonoras
@@ -50,7 +121,7 @@ local WORDS = [[
     gamepad             esports, e sports
     spade               magic trick*, truques de magica, trucos de magia, ilusionis*
     baby                infant*, crianca*, children, child, kids, ninos, juvenile fiction, juvenile nonfiction
-    baby                juvenile, picture book*, bebe, bebes, babies, toddler*, pop up, livro ilustrado
+    baby                juvenile, picture book*, toddler*, pop up, livro ilustrado
     baby                livros ilustrados, libros ilustrados
     backpack            young adult*, juvenil, juvenis, juveniles, teen*, adolescen*, jovem adulto, jovens adultos
     backpack            jovens, ya, middle grade, tween*, coming of age, bildungsroman, amadurecimento
@@ -58,14 +129,14 @@ local WORDS = [[
     rainbow             yaoi, bl, boys love, shounen ai, shonen ai, yuri, gl, girls love, shoujo ai, danmei
     door-open           isekai, portal fantasy, fantasia de portal, outros mundos, otherworld*
     book-image          quadrinh*, hq, hqs, comic, comics, graphic novel*, romance grafico, novela grafica
-    book-image          novelas graficas, historieta*, tebeo*, gibi, gibis, cartoon*, super heroi*, superhero*
-    book-image          webcomic*, superpoder*, superpower*
+    book-image          novelas graficas, historieta*, tebeo*, gibi, gibis, cartoon*
+    book-image          webcomic*
     rainbow             omegaverse
     heart-handshake     harem reverso, reverse harem
-    origami             manga, mangas, anime, animes, light novel*, manhwa, manhua, japao, japones*, japan, japanese
-    origami             japon, shounen, shonen, shoujo, shojo, seinen, josei, kodomo*, doujin*, donghua, webtoon*
+    origami             manga, mangas, anime, animes, light novel*, manhwa, manhua
+    origami             shounen, shonen, shoujo, shojo, seinen, josei, kodomo*, doujin*, donghua, webtoon*
     origami             web novel*, webnovel*, harem, ecchi, origami
-    swords              wuxia, xianxia, xuanhuan, murim, samurai*, ninja*, shogun*
+    swords              wuxia, xianxia, xuanhuan, murim
     cpu                 cyberpunk, ciberpunk
     cog                 steampunk, dieselpunk
     leaf                solarpunk
@@ -79,19 +150,18 @@ local WORDS = [[
     radiation           apocal*, posapocal*, postapocal*
     eye                 distop*, dystop*, utop*
     rocket              ficcao cientifica, science fiction, ciencia ficcion, sci fi, scifi, futurist*, alien, aliens
-    rocket              alienigena*, extraterrestr*, ufo, ufos, ufolog*, ovni, ovnis, first contact, primeiro contato
+    rocket              alienigena*, extraterrestr*, ufo, ufos, ovni, ovnis
     rocket              primer contacto, clones, clonagem, interplanet*, interestelar*, interstellar
     bot                 robo, robos, robot*, mecha
 
     skull               serial killer*, assassino em serie, assassinos em serie, asesino en serie, asesinos en serie
-    skull               psicopat*, psychopath*, slasher, splatter, gore, creepypasta*, demon, demons, demonic
-    skull               demonio*, exorcis*, possessao, posesion, possession, inferno, infierno, serial murder*
-    biohazard           zumbi*, zombi*
-    moon-star           vampir*, lobisom*, werewol*, paranormal, sobrenatura*, supernatural, gotic*, gothic, metamorfo
-    moon-star           metamorfos, shifter*, shapeshift*
-    ghost               terror, horror, assombr*, fantasma*, ghost*, halloween, haunted, monstro*, monstruo*, monster*
-    ghost               kaiju, criatura*, creature*, lovecraft*
-    siren               true crime, crime real, crimes reais, crimen real, crimenes reales, prisao, prisoes, prision
+    skull               psicopat*, psychopath*, slasher, splatter, gore, creepypasta*, demonic
+    skull               exorcis*, possessao, posesion, possession, serial murder*
+    moon-star           paranormal, sobrenatura*, supernatural, gotic*, gothic, metamorfo
+    moon-star           metamorfos, shifter*
+    ghost               terror, horror, assombr*, fantasma*, ghost*, haunted, monstro*, monstruo*, monster*
+    ghost               criatura*, creature*
+    siren               true crime, crime real, crimes reais, crimen real, crimenes reales
     siren               prisiones, prison, prisons, carcel*, carcere*, bombeiro*, bombero*, firefight*
     siren               seguranca publica, seguridad publica, public safety, emergencia*
     scale               thriller juridico, thriller legal, legal thriller*, legal stor*, suspense juridico, tribunal
@@ -101,7 +171,7 @@ local WORDS = [[
     hat-glasses         espiao, espioes, espion*, espia, espias, spy, spies, conspira*
     fingerprint         policia*, crime*, detetive*, detective*, noir, novela negra, investiga*, police, murder*
     fingerprint         assassin*, mafia, hard boiled, sleuth*, crimen*, crimin*, gangster*, gangue*, gangs, yakuza
-    fingerprint         cartel, carteis, narcotraf*, sequestro*, secuestro*, kidnap*, desaparec*, whodunit*
+    fingerprint         cartel, carteis, narcotraf*, desaparec*, whodunit*
     fingerprint         missing person*, missing child*
     search-alert        misterio*, mystery, mysteries, enigma*
     angry               vinganca, vingancas, venganza*, revenge, bullying
@@ -111,15 +181,15 @@ local WORDS = [[
     amphora             gladiator*, ceramic*, pottery, olaria
     sword               espada e feiticaria, sword and sorcery, sword sorcery, alta fantasia, high fantasy
     sword               epic fantasy, fantasia epica, fantasia heroica, epico*, epica*, epopeia*, epopeya*
-    castle              conto de fadas, contos de fadas, fairy tale*, fairytale*, cuento de hadas, cuentos de hadas
-    castle              medieval*, idade media, middle ages, edad media, cavalaria, caballeria, cavaleiro*, caballero*
-    castle              knight*, escocia, escoces*, scottish, scotland, highland*, releitura*, retelling*
+    castle              conto de fadas, contos de fadas, fairytale*
+    castle              medieval*, idade media, middle ages, edad media, cavalaria, caballeria
+    castle              escocia, escoces*, scottish, scotland, highland*, releitura*, retelling*
     bow-arrow           elfo*, elfa*, elf, elves, orc, orcs, duende*, gnomo*, goblin*, arqueir*, archer*, robin hood
     shell               sereia*, mermaid*, sirena, sirenas
     flame-kindling      folclor*, folklor*, lenda, lendas, legend, legends, leyenda*, fabula*, fable*
-    wand-sparkles       fantas*, magia, magic, realismo magico, magical realism, bruxa*, bruxaria, bruja*, witch*
-    wand-sparkles       feitic*, hechic*, dragao, dragoes, dragon*, fada, fadas, hadas, fairies, wizard*, bruxo
-    wand-sparkles       bruxos, brujo*, unicorn*, magico, magica, harry potter, hobbit*, fae, dwarf*, terra media
+    wand-sparkles       fantas*, realismo magico, magical realism, bruxaria
+    wand-sparkles       feitic*, hechic*, dragon*
+    wand-sparkles       magico, magica, harry potter, hobbit*, dwarf*, terra media
     wand-sparkles       tierra media, middle earth
 
     scroll-text         romance historico, romances historicos, ficcao historica, historical, novela historica
@@ -134,14 +204,15 @@ local WORDS = [[
     venus-and-mars      sexualid*, sexuality, sexo, sex, educacao sexual, educacion sexual, estudos de genero
     venus-and-mars      estudios de genero, gender studies, gender
     rainbow             lgbt*, queer, gay, lesbic*, lesbian*, safico*, saphic, sapphic, transgen*, bissex*, bisex*
-    rose                romance de epoca, romances de epoca, regencia, regency, vitorian*, victorian*, romantas*
+    rose                romantas*
     heart-handshake     casamento arranjado, casamento por contrato, casamento de conveniencia, arranged marriage*
     heart-handshake     marriage of convenience, fake dating, namoro falso, segunda chance, second chance*
-    heart-handshake     segunda oportunidad, slow burn, enemies to lovers, friends to lovers, triangulo amoroso
+    heart-handshake     segunda oportunidad, slow burn, enemies to lovers, inimigos a amantes, inimigos para amantes
+    heart-handshake     enemigos a amantes, friends to lovers, triangulo amoroso
     heart-handshake     love triangle*
     persons-holding-hands amizade*, amistad*, friendship*, amigos, friends
-    message-circle-heart relacionamento*, relationship*, relacoes, relaciones, casamento*, marriage, matrimonio
-    message-circle-heart namoro, dating, wedding*
+    message-circle-heart relacionamento*, relationship*, relacoes, relaciones
+    message-circle-heart namoro, dating
     mail                romance epistolar, romances epistolares
     flag                romance brasileiro, romances brasileiros
     book-open-text      romance de formacao, romance psicologico, romance filosofico, romance ingles
@@ -186,12 +257,12 @@ local WORDS = [[
     star                celebridad*, celebrit*, famosos, fama, fame
     network             genealog*
 
-    chess-knight        faroeste*, western, westerns, velho oeste, viejo oeste, cowboy*, cavalo*, caballo*, horse*
+    chess-knight        western, westerns, viejo oeste
     chess-knight        hipism*, hipic*, equestr*, equin*
     axe                 viking*, norse
     pyramid             egit*, egip*, egypt*, arqueolog*, archaeolog*, archeolog*, antiguidade*, antiguedad*, ancient
     pyramid             maias, mayas, incas, astecas, aztecas
-    anchor              pirata*, pirate*, nautic*, naval, maritim*, marinh*, sea stories, naufrag*, shipwreck*, seafaring
+    anchor              nautic*, naval, maritim*, marinh*, sea stories, naufrag*, shipwreck*, seafaring
     ship-wheel          navegac*, navegador*, descobriment*, descubrimient*, sailing, explorador*, explorer*
     footprints          caminhada*, caminata*, hiking, trekking, senderismo, peregrin*, pilgrim*, caminho de santiago
     footprints          camino de santiago
@@ -204,13 +275,13 @@ local WORDS = [[
     crown               princess*, principe, principes, prince, princes, nobreza, nobleza, nobility, aristocrac*
 
     person-arms-spread  yoga, ioga, pilates, alongament*, estiramient*, stretching
-    hands-folded        espirit*, spiritual*, spirit, mind spirit, body, corpo, meditac*, meditat*, mindfulness
-    hands-folded        oracao, oracoes, oracion*, prayer*, devocion*, devotion*, budis*, buddh*, zen, hindu*, tao
-    hands-folded        taoism*, kardec*, anjo, anjos, angel, angels, angeles, milagre*, milagro*, miracle*, tora
+    hands-folded        espirit*, spiritual*, spirit, mind spirit, body, corpo, meditat*, mindfulness
+    hands-folded        oracao, oracoes, oracion*, prayer*, devocion*, devotion*, buddh*, zen, hindu*, tao
+    hands-folded        kardec*, milagre*, milagro*, miracle*, tora
     hands-folded        torah, cabala, kabbal*, talmud*, vedas
-    sun-moon            astrolog*, horoscop*, tarot, taro, esoter*, ocult*, occult*, wicca, mistic*, mystic*
+    sun-moon            astrolog*, horoscop*, esoter*, ocult*, occult*, wicca, mistic*, mystic*
     sun-moon            numerolog*, cristais, cristales, crystals, feng shui, reiki, chakra*, zodiac*, profec*
-    sun-moon            prophec*, xama*, shaman*, chaman*, pagan*, druid*
+    sun-moon            xama*, shaman*, chaman*, pagan*, druid*
     mosque              islam*, muculman*, musulman*, muslim*, alcorao, coran, quran
     cross               biblia*, bible*, biblic*, cristian*, christian*, crista, cristao, cristaos, evangel*, jesus
     cross               catolic*, catholic*, teolog*, theolog*, gospel
@@ -244,7 +315,7 @@ local WORDS = [[
     hand-coins          fome, hambre
     ban                 censura, censorship, livros proibidos, libros prohibidos, banned books
     hand-heart          direitos humanos, derechos humanos, human rights, voluntari*, caridade, charity
-    gavel               direito*, derecho*, law, laws, legal, juridic*, leis, leyes, advoca*, abogad*, constituic*
+    gavel               direito*, derecho*, law, laws, legal, juridic*, leis, leyes, advoca*, constituic*
     gavel               constituc*, constitution*
     vote                politi*, eleic*, eleccion*, democra*, governo*, gobierno*, government*, geopoliti*, comunis*
     vote                communis*, socialis*, capitalis*, marxis*, anarquis*, fascis*, nacionalis*, nationalis*
@@ -252,7 +323,7 @@ local WORDS = [[
     vote                ciudadania, citizenship, corrupc*, corruption
     venus               feminis*, mulher*, mujer*, women*, woman
     mars                masculin*
-    heart-crack         luto, duelo, grief, morte, muerte, death, adulterio, adultery, divorc*, infidelidad*
+    heart-crack         luto, duelo, grief, adulterio, adultery, divorc*, infidelidad*
     heart-crack         infidelity, traicao, traicion, betrayal
     luggage             imigra*, immigra*, inmigra*, emigra*, migrac*, migrant*, migration*, refugiad*, refugee*
     luggage             exil*, diaspora*
@@ -343,8 +414,8 @@ local WORDS = [[
     recycle             meio ambiente, medio ambiente, environment*, ecolog*, climat*, clima, climate, sustentab*
     recycle             sostenib*, sustainab*
     fishing-rod         pesca, pescaria, fishing
-    fish                peixe*, peces, fish, fishes, aquari*, tubarao, tubaroes, tiburon*, shark*, baleia*, ballena*
-    fish                whale*, golfinho*, delfin*, dolphin*
+    fish                peixe*, peces, fish, fishes, aquari*, tubarao, tubaroes, tiburon*, shark*
+    fish                golfinho*, delfin*, dolphin*
     waves               ocean*, mar, mares, sea, seas, surf*, rios, rivers
     tree-palm           praia*, playa*, beach*, verao, verano, summer, ilha, ilhas, isla, islas, island*, tropica*
     tree-palm           caribe, caribbean
@@ -357,7 +428,7 @@ local WORDS = [[
     bug                 formiga*, hormiga*, ants, entomolog*, aranhas, aranas, spiders
     turtle              repteis, reptil*, tartaruga*, tortuga*, turtle*, cobras, serpente*, serpiente*, snake*, lagart*
     rabbit              coelhos, conejo*, rabbit*, bunnies, pascoa, pascua, easter
-    paw-print           animal*, animais, pets, mascota*, zoolog*, veterinari*, wildlife, fauna, lobos, wolves, wolf
+    paw-print           animal*, animais, pets, mascota*, zoolog*, veterinari*, wildlife, fauna
     paw-print           ursos, osos, bears, elefante*, elephant*, primata*, primates
     plant-pot           bonsai*, suculent*, succulent*, cactos, cactus, houseplant*, plantas de interior
     flower              flor, flores, flower*, floricultur*, orquide*, orchid*, primavera
@@ -432,15 +503,41 @@ local WORDS = [[
     tree-pine           natal, christmas, navidad*, natalin*
     party-popper        feriado*, holiday*, festas, fiestas, aniversario*, cumpleanos, birthday*
     ferris-wheel        circo*, circus, recreac*, recreation, lazer, leisure, ocio
-    compass             aventura*, adventur*, explorac*, exploration, acao, accion, action, deserto*, desierto*
-    compass             desert, deserts, tesouro*, tesoro*, treasure*, quest, quests
+    compass             action adventure, acao e aventura, accion y aventura, accion aventura
+    drafting-compass    resistencia dos materiais, resistencia de materiales, strength of materials
+    crystal-ball        destino, destiny, fate, oracle*
+    knight              cavaleir*, knight*, caballero*, templar*
+    chest               tesouro*, treasure*, tesoro*
+    cactus              deserto*, desert, deserts, desierto*
+    tombstone           morte, death, muerte, cemiterio*, zumbi*, zombi*, mortos vivos
+    planet              planeta*, planet*
+    chess-king          reis, reino*, kingdom*
+    chess-rook          torre, torres, tower, towers
+    key-round           segredo*, secrets, secret, secreto*
+    gem-ring            casamento*, wedding*, marriage*, noivado*, boda, bodas, matrimonio
+    route               jornada*, quest, quests
+    hat-top             vitorian*, victorian*
+    hand-fist           rebeliao, rebelioes, rebellion*, rebelion*, resistencia
+    bandage             trauma, traumas
+    torii               japao, japan, japon, japones*, japanese
+    horse-head          cavalo*, horse*, caballo*
+    user                male protagonist*, male lead*, protagonista masculin*
+    shield              soldado*, soldier*
+    door-open           portal, portais, portals, portales
+    stethoscope         medicos, medicas, doctors
+    scale               advogad*, lawyer*, abogad*
+    school              professor*, teacher*, profesor*
+    dna                 mutante*, mutant*
+    burst               acao, action, accion
+    spell-book          magia, magic, sistema de magia
+    compass             aventura*, adventur*, explorac*, exploration
     landmark            histor*, nazis*, holocaust*, escravidao, esclavitud, slavery, ditadura*, dictadura*, imperio
     landmark            colonial*, coloniza*, renasciment*, renacimient*, renaissance, revoluc*, revolution*, napole*
     landmark            museu*, museo*, museum*, idade moderna, edad moderna
     sword               epic, epics
     earth               estrangeir*, extranjer*, foreign, mundo, world
     flag                brasil*, brazil*, nacional, nordeste, sertao
-    shapes              surreal*, absurdo, absurdist*, nonsense, bizarr*, weird, insolit*, experimental*, vanguard*
+    shapes              surreal*, absurdist*, nonsense, bizarr*, weird, insolit*, experimental*, vanguard*
     shapes              avant garde
     puzzle              hobby, hobbies, atividade*, actividades, activities
     book-copy           colecao, colecoes, coleccion, colecciones, collection*, coletanea*, trilog*, duolog*, saga
@@ -455,7 +552,6 @@ local WORDS = [[
     earth               south america, portugal, espanha, espana, spain, franca, france, italia, italy, alemanha
     earth               alemania, germany, inglaterra, england, russia, rusia, china, coreia, corea, korea, india
     earth               mexico, argentina, estados unidos, united states, gra bretanha, gran bretana, great britain
-    earth               reino unido, united kingdom
     user                adulto, adultos, adult, adults
     book-open           leitura, lectura, reading, livro, livros, libro, libros, book, books, ebook, ebooks
 ]]

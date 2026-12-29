@@ -556,6 +556,102 @@ local WORDS = [[
     rocking-chair           cadeira balanco antiguidade silla mecedora antiguedad
     truck                   caminhao entrega camion reparto
     life-buoy               boia salva vidas ajuda socorro salvavidas ayuda
+    dragon                  dragao dragon fantasia criatura monstro monstruo
+    woman                   mulher mujer protagonista feminina femenina heroina rosto cara
+    burst                   acao explosao impacto accion explosion golpe
+    hero                    heroi super poder raio escudo heroe superheroe rayo
+    wizard-hat              chapeu bruxa mago feiticeira sombrero bruja magia
+    spell-book              livro magia feitico grimorio libro hechizo
+    crystal-ball            bola cristal profecia destino futuro vidente adivinar
+    knight                  cavaleiro elmo capacete caballero yelmo casco medieval
+    dagger                  adaga punhal faca assassino daga punal cuchillo asesino
+    katana                  katana espada samurai ninja
+    devil                   demonio diabo chifres vilao diablo cuernos villano
+    angel                   anjo asas aureola angel alas
+    wolf                    lobo lobisomem hombre
+    jolly-roger             pirata caveira ossos bandeira calavera huesos bandera
+    kraken                  kraken polvo tentaculos monstro mar pulpo monstruo
+    torii                   torii portal japao templo japon
+    cowboy-hat              chapeu vaqueiro cauboi faroeste sombrero vaquero oeste
+    handcuffs               algemas prisao preso esposas prision carcel
+    user-round-star         pessoa estrela escolhido persona estrella elegido
+    user-round-shield       pessoa escudo guarda protecao persona guardia proteccion
+    chest                   bau tesouro cofre tesoro
+    cactus                  cacto deserto cactus desierto
+    stairs-arch             escada arco masmorra porao escalera mazmorra sotano
+    bat                     morcego vampiro noite murcielago noche
+    spider                  aranha teia arana
+    butterfly               borboleta fada mariposa hada
+    unicorn-head            unicornio cabeca cabeza
+    horse-head              cavalo cabeca caballo cabeza
+    owl                     coruja ave noite buho lechuza noche
+    whale                   baleia mar ballena
+    waves-shark-fin         tubarao barbatana mar ondas tiburon aleta olas
+    fox-face-tail           raposa rabo zorro cola
+    pumpkin                 abobora dia bruxas halloween calabaza
+    candle-holder-lit       vela castical luz candelabro
+    cauldron                caldeirao pocao bruxa caldero pocion bruja
+    flask-round             frasco pocao alquimia garrafa pocion botella
+    tombstone               lapide tumulo morte cemiterio lapida tumba muerte cementerio
+    planet                  planeta aneis saturno espaco anillos espacio
+    ufo                     disco voador nave alienigena ovni platillo volador
+    face-alien              alienigena extraterrestre rosto cara
+    astronaut-helmet        astronauta capacete espaco casco espacio
+    helmet-diving           escafandro capacete mergulho submarino casco buceo
+    anvil                   bigorna ferreiro forja yunque herrero
+    chess-king              rei xadrez coroa rey ajedrez corona
+    chess-rook              torre xadrez castelo ajedrez castillo
+    brain-off               cerebro mente amnesia esquecer olvidar
+    venn                    circulos conjuntos dois mundos paralelos dos
+    repeat                  repetir ciclo loop voltar bucle volver
+    yin-yang                yin yang equilibrio
+    peace-sign              paz dedos mao amor mano
+    key-round               chave segredo llave secreto
+    heart-off               coracao riscado amor proibido corazon tachado prohibido
+    gem-ring                anel alianca casamento joia anillo boda joya
+    flower-lotus            flor lotus meditacao loto meditacion
+    dress                   vestido roupa ropa
+    hat-top                 cartola chapeu sombrero copa
+    police-cap              quepe policia bone gorra
+    houses                  casas vila cidade bairro pueblo ciudad barrio
+    house-manor             casarao mansao casa mansion caseron
+    road                    estrada caminho carretera camino viagem viaje
+    route                   rota caminho jornada percurso ruta camino viaje
+    chevrons-up             subir nivel setas cima flechas arriba
+    zodiac-gemini           gemeos signo zodiaco gemelos geminis
+    pram                    carrinho bebe cochecito
+    bear-face               urso rosto oso cara
+    elephant-face           elefante rosto cara
+    frog-face               sapo ra rosto rana cara
+    bee                     abelha mel abeja miel
+    snowman                 boneco neve inverno natal muneco nieve invierno navidad
+    lighthouse              farol mar costa faro
+    windmill                moinho vento molino viento
+    hot-air-balloon         balao viagem globo viaje
+    tree-deciduous          arvore natureza arbol naturaleza
+    tent-tree               barraca acampamento arvore tienda campamento arbol
+    tornado                 tornado tempestade vento tormenta viento
+    motorbike               moto motocicleta
+    hiking-stick            trilha caminhada bastao cajado senderismo caminata baston
+    roller-coaster          montanha russa parque diversao montana rusa diversion
+    ice-skate               patins gelo patinacao patines hielo patinaje
+    surfboard               prancha surfe praia tabla surf playa
+    soccer-pitch            campo futebol cancha futbol
+    playing-cards           cartas baralho jogo naipes baraja juego
+    yarn-ball               novelo la trico croche ovillo lana tejer
+    cup-saucer              xicara cha cafe pires taza te platillo
+    cookie                  biscoito bolacha doce galleta dulce
+    cupcake                 bolinho doce confeitaria magdalena dulce reposteria
+    cocktail                coquetel drinque bebida copo taca copa
+    sushi                   sushi comida japonesa peixe pescado
+    mouth                   boca labios beijo beso
+    high-heel               salto alto sapato zapato tacon
+    tie-bow                 gravata borboleta laco corbata mono pajarita
+    flashlight              lanterna luz linterna
+    wallet                  carteira dinheiro cartera dinero
+    mailbox                 correio caixa carta buzon correo
+    magnet                  ima atracao iman atraccion
+    paperclip               clipe anexo papel clip adjunto
 ]]
 
 -- ── Finding ──

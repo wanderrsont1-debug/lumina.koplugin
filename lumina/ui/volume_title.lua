@@ -76,6 +76,16 @@ function VolumeTitle.fit(title, fits, words)
         local mid = ceil((low + high) / 2)
         if fits(cut(mid)) then low = mid else high = mid - 1 end
     end
+    -- (little more than the number would be left: without its word there is room for a few letters more)
+    local number = low < 7 and not words and tail:match("%s(%d+%.?%d*)$")
+    if number and #pieces > low then
+        tail = number
+        low, high = low, #pieces
+        while low < high do
+            local mid = ceil((low + high) / 2)
+            if fits(cut(mid)) then low = mid else high = mid - 1 end
+        end
+    end
     if low > 0 then return cut(low) end
     return words and VolumeTitle.fit(title, fits) or title      -- (the first word is already too long: part of it, then)
 end

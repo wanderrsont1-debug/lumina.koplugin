@@ -91,6 +91,7 @@ assert(Prefs.get("nav_show") == true and Prefs.choice("nav_look") == "named" and
 seen = { [Prefs.barsSignature()] = true }
 for _i, c in ipairs({
     { "nav_show", false }, { "nav_look", "icons" }, { "nav_look", "names" }, { "nav_look", "pill" }, { "clock_place", "center" }, { "bar_icons", "button" },
+    { "bar_show_clock", false }, { "bar_show_brightness", false }, { "bar_show_wifi", false }, { "bar_show_battery", false }, { "bar_show_search", false },
 }) do
     saved(nil)
     Prefs.set(c[1], c[2])
@@ -112,6 +113,7 @@ for _i, c in ipairs({
     { "cover_favorite", false }, { "cover_name_show", true }, { "group_look", "sheets" }, { "group_look", "mosaic" },
     { "group_look", "pile" }, { "group_look", "four" }, { "group_look", "fan" }, { "group_look", "box" }, { "group_look", "plain" },
     { "list_look", "dense" }, { "list_look", "roomy" }, { "group_show", false }, { "series_case", true },
+    { "case_look", "band" }, { "case_look", "frame" }, { "case_look", "spines" },
     { "home_folders", "volumes" }, { "home_folders", "picks" }, { "home_folders", "queue" }, { "state_look", "signs" }, { "state_look", "words" },
 }) do
     saved(nil)
@@ -212,12 +214,13 @@ end
 -- Every choice of Settings has its drawing and is one that is known.
 local source = assert(io.open("lumina/ui/settings.lua")):read("*a")
 local drawings = assert(io.open("lumina/ui/home_thumb.lua")):read("*a")
+local cases = assert(io.open("lumina/ui/case_art.lua")):read("*a")
 for setting, block in source:match("local LOOKS = (%b{})"):gmatch("([%w_]+) = (%b{})") do
     local n = 0
     for id in block:gmatch('{ "([%w_]+)", _%(') do
         if id == "off" then   -- (a switch of its own keeps it, see SWITCHES there)
             assert(source:match("local SWITCHES = (%b{})"):find(setting .. ' = "', 1, true), setting .. " can be turned off")
-            assert(drawings:find("DRAWINGS.no_" .. setting .. " = {", 1, true) or drawings:find('bar("no_' .. setting .. '"', 1, true), "no drawing for " .. setting .. " turned off")
+            assert(setting == "case_look" or drawings:find("DRAWINGS.no_" .. setting .. " = {", 1, true) or drawings:find('bar("no_' .. setting .. '"', 1, true), "no drawing for " .. setting .. " turned off")
             goto continue
         end
         n = n + 1
@@ -225,11 +228,12 @@ for setting, block in source:match("local LOOKS = (%b{})"):gmatch("([%w_]+) = (%
         assert(Prefs.choice(setting) == id, setting .. ": " .. id .. " is not known")
         assert(drawings:find("\n    " .. id .. "%s+= {") or drawings:find('repeated("' .. id .. '"', 1, true)
             or drawings:find("DRAWINGS%." .. id .. "%s+= {") or drawings:find("[{ ]" .. id .. " = 0%.%d+")
-            or drawings:find('bar("' .. id .. '"', 1, true), "no drawing for " .. id)
+            or drawings:find('bar("' .. id .. '"', 1, true) or setting == "case_look" and cases:match("local DRAW = (%b{})"):find(id .. " = ", 1, true),
+            "no drawing for " .. id)
         ::continue::
     end
     local count = { top_look = 2, clock_look = 2, clock_place = 2, bar_icons = 2, nav_look = 4, group_look = 8, cover_look = 2, progress_look = 2,
-        home_folders = 4, library_folders = 2, cover_name = 4, outline_look = 2, home_top_layout = 6 }
+        home_folders = 4, library_folders = 2, cover_name = 4, case_look = 4, outline_look = 2, home_top_layout = 6 }
     assert(n == (count[setting] or 3), setting .. " has all its choices")
 end
 

@@ -39,7 +39,7 @@
 --   "covers"    how every cover looks         "lists"     the lists, and what stands for a group of books
 --   "reading"   from opening a book to its end ("stable_pages")
 --   "bars"      the fonts ("fonts", "font_primary", "font_secondary"), the bottom bar and the status bar
---               ("clock_layout", "clock_date_format", "clock_pattern", "battery")
+--               ("clock_layout", "clock_hour", "clock_date", "clock_pattern", "battery")
 --   "sleep_screen"
 --   "actions"   your own actions ("actions_list", "action:<id>", and "actions_home": which ones the Actions chip
 --               of Home shows, in what order) and the Action center, off by default ("center_items": what it shows
@@ -176,9 +176,9 @@ local LOOKS = {
     },
     bar_icons = {
         title = _("Icons"), icon = "shapes.svg", card = true,
-        desc = _("Brightness, Wi-Fi and search in the status bar: three icons, or one button that lists them."),
-        { "each", _("Three icons"), _("Brightness, Wi-Fi and search, each with its own") },
-        { "button", _("A single button"), _("It opens a list with the three; the battery stays beside it") },
+        desc = _("Brightness, Wi-Fi and search in the status bar: each with its icon, or one button that lists them."),
+        { "each", _("Apart"), _("Each one with its own icon") },
+        { "button", _("A single button"), _("It opens a list with them; the battery stays beside it") },
     },
     nav_look = {
         title = _("Bottom bar"), icon = "panel-bottom.svg", card = true,
@@ -195,6 +195,15 @@ local LOOKS = {
         desc = _("Covers all alike, or each one as wide as it really is."),
         { "same", _("All alike"), _("The covers in even columns") },
         { "even", _("Same height"), _("Each cover as wide as it really is") },
+    },
+    case_look = {
+        title = _("Series in a case"), icon = "gallery-horizontal-end.svg", case = true,
+        desc = _("The volumes of a series together in a case, that shows the ones you read. Tap it to open the series. On Home (not in Recent) and in the Library."),
+        { "off", _("Do not gather"), _("Each volume in its own place") },
+        { "box", _("Box"), _("Seen from its corner: the cover and the spines") },
+        { "band", _("Paper band"), _("The volumes held together by a band with the name") },
+        { "frame", _("Frame"), _("A dark case with the cover framed on it") },
+        { "spines", _("Spines"), _("The volumes standing in an open case") },
     },
     progress_look = {
         title = _("Progress on the covers"), icon = "stats.svg", card = true,
@@ -549,7 +558,7 @@ function LuminaSettings:editClockPattern()
 end
 
 -- These have a switch of their own (they are two settings): off is one of the choices of the page.
-local SWITCHES = { outline_look = "cover_outline", corner_look = "rounded_corners", progress_look = "progress_show", cover_name = "cover_name_show", nav_look = "nav_show" }
+local SWITCHES = { outline_look = "cover_outline", corner_look = "rounded_corners", progress_look = "progress_show", cover_name = "cover_name_show", nav_look = "nav_show", case_look = "series_case" }
 local function lookNow(name)
     if name == "home_top_layout" then return LuminaPrefs.topLayout() end
     return SWITCHES[name] and LuminaPrefs.get(SWITCHES[name]) == false and "off" or LuminaPrefs.choice(name)
@@ -565,14 +574,40 @@ local function lookRow(name, text)
     return { text = text or look.title, icon = look.icon, kind = "submenu", target = "look:" .. name, value = value, desc = look.desc }
 end
 
--- The clock rows of Settings > Bars and fonts > Status bar. The date format and the
--- custom pattern are inside the Clock page (see "clock_layout").
+-- The switches of what the status bar has, and "4 of 5" for the row that opens them.
+local BAR_ROWS = {
+    clock = { _("Time and date"), "clock.svg" }, brightness = { _("Brightness"), "brightness.svg" }, wifi = { _("Wi-Fi"), "wifi.svg" },
+    battery = { _("Battery"), "battery-medium.svg" }, search = { _("Search"), "search.svg" },
+}
+local function barShown()
+    local on, items = 0, {}
+    for i, id in ipairs(LuminaPrefs.BAR_ITEMS) do
+        if LuminaPrefs.barShows(id) then on = on + 1 end
+        items[i] = {
+            text = BAR_ROWS[id][1], icon = BAR_ROWS[id][2], kind = "toggle",
+            get = function() return LuminaPrefs.barShows(id) end,
+            set = function(shown)
+                LuminaPrefs.set("bar_show_" .. id, shown)
+                broadcastChange()
+            end,
+        }
+    end
+    items[#items + 1] = { kind = "note", text = _("Brightness and Wi-Fi are also in the Action center. The search opens only from this bar.") }
+    return items, string.format(_("%d of %d"), on, #LuminaPrefs.BAR_ITEMS)
+end
+
+-- The clock rows of Settings > Bars and fonts > Status bar. How the time and the date are written and the
+-- custom pattern are inside the page of the clock (see "clock_layout").
 function LuminaSettings:clockItems()
     return {
         {
-            text = _("Clock"), icon = "clock.svg", kind = "submenu", target = "clock_layout",
+            text = _("What the bar shows"), icon = "list-checks.svg", kind = "submenu", target = "bar_show", value = select(2, barShown()),
+            desc = _("The time, the brightness, the Wi-Fi, the battery and the search: each one with its switch."),
+        },
+        {
+            text = _("Time and date"), icon = "clock.svg", kind = "submenu", target = "clock_layout",
             value = LuminaClock.preview(),
-            desc = _("What the status bar shows where the time is: the time alone, or with the weekday and the date. Tap the clock in the status bar to see the full date. The 12 / 24-hour format is KOReader's."),
+            desc = _("What the status bar shows where the time is: the time alone, or with the weekday and the date, and how each one is written. Tap the clock in the status bar to see the full date."),
         },
         lookRow("clock_place"),
     }
@@ -701,11 +736,7 @@ function LuminaSettings:getPageDefinition(page_id)
                 desc = _("A firm shadow at the right of every cover and a little under it, as if the book had thickness. In night mode it is a faint glow."),
             },
             lookRow("cover_look"),
-            {
-                text = _("Series in a case"), icon = "gallery-horizontal-end.svg", kind = "toggle",
-                setting = "series_case", default = false,
-                desc = _("The volumes of a series together in a case, with a numbered trail that shows the ones you read. Tap it to open the series. On Home (not in Recent) and in the Library."),
-            },
+            lookRow("case_look"),
             {
                 text = _("Load missing covers"), icon = "refresh-cw.svg", kind = "action",
                 value = _("Start"),
@@ -1405,7 +1436,26 @@ function LuminaSettings:getPageDefinition(page_id)
     end
 
     -- Choice pages: same window, same style, a check on the current option.
-    if page_id == "clock_layout" then
+    if page_id == "bar_show" then
+        return { title = _("What the bar shows"), items = (barShown()) }
+    elseif page_id == "clock_hour" then
+        local options = {}
+        for i, id in ipairs(LuminaClock.HOURS) do
+            local time = LuminaClock.timeText(nil, id)
+            options[i] = { id = id, label = id == "auto" and string.format(_("As in KOReader (%s)"), time) or time }
+        end
+        return radioPage(_("Time format"), options, LuminaClock.hour(), function(id)
+            LuminaPrefs.set("clock_hour", id)
+            broadcastChange()
+        end)
+    elseif page_id == "clock_date" then
+        local options = {}
+        for i, id in ipairs(LuminaClock.DATES) do options[i] = { id = id, label = LuminaClock.dateText(id) } end
+        return radioPage(_("Date format"), options, LuminaClock.dateId(), function(id)
+            LuminaPrefs.set("clock_date", id)
+            broadcastChange()
+        end)
+    elseif page_id == "clock_layout" then
         -- Each option is drawn as it would look now, so there is nothing to
         -- translate; the custom one has no preview of its own (see its row).
         local options = {}
@@ -1415,19 +1465,22 @@ function LuminaSettings:getPageDefinition(page_id)
                 label = (id == "custom") and _("Custom pattern") or LuminaClock.preview(id),
             }
         end
-        local page = radioPage(_("Clock"), options, LuminaClock.layout(), function(id)
+        local page = radioPage(_("Time and date"), options, LuminaClock.layout(), function(id)
             LuminaPrefs.set("clock_layout", id)
             broadcastChange()
             -- Choosing the custom pattern opens its page, with the codes listed.
             if id == "custom" then UIManager:nextTick(function() self:pushView("clock_pattern") end) end
         end)
         -- Below the layouts, each in its own section: only while they apply.
-        if LuminaClock.hasDate() then
-            page.items[#page.items + 1] = { section = _("Date") }
+        page.items[#page.items + 1] = { section = _("Format") }
+        if LuminaClock.hasTime() then
             page.items[#page.items + 1] = {
-                text = _("Date format"), icon = "calendar.svg", kind = "submenu", target = "clock_date_format",
-                value = LuminaClock.formatWords(LuminaClock.formatId()),
-                desc = _("Day first or month first, with the year or without it."),
+                text = _("Time format"), icon = "clock.svg", kind = "submenu", target = "clock_hour", value = LuminaClock.timeText(),
+            }
+        end
+        if LuminaClock.hasDate() then
+            page.items[#page.items + 1] = {
+                text = _("Date format"), icon = "calendar.svg", kind = "submenu", target = "clock_date", value = LuminaClock.dateText(),
             }
         end
         if LuminaClock.layout() == "custom" then
@@ -1439,17 +1492,6 @@ function LuminaSettings:getPageDefinition(page_id)
             }
         end
         return page
-    elseif page_id == "clock_date_format" then
-        local options = {}
-        for _i, id in ipairs(LuminaClock.FORMATS) do
-            options[#options + 1] = { id = id, label = LuminaClock.formatPreview(id) }
-        end
-        return radioPage(_("Date format"), options, LuminaClock.formatId(), function(id)
-            local order, year = LuminaClock.formatParts(id)
-            LuminaPrefs.set("clock_date_order", order)
-            LuminaPrefs.set("clock_year", year)
-            broadcastChange()
-        end)
     elseif page_id == "clock_pattern" then
         local pattern = LuminaClock.customPattern()
         local items = {
@@ -1637,7 +1679,8 @@ function LuminaSettings:getPageDefinition(page_id)
             local id = o[1]
             items[#items + 1] = {
                 text = o[2], sub = o[3], kind = "radio", stay = true, checked = id == lookNow(name),
-                thumb = function(w, h) return require("lumina.ui.home_thumb").of(id == "off" and "no_" .. name or id, w, h) end,
+                thumb = look.case and function(w, h) return require("lumina.ui.case_card").thumb(id, w, h) end
+                    or function(w, h) return require("lumina.ui.home_thumb").of(id == "off" and "no_" .. name or id, w, h) end,
                 thumb_w = look.card and 72 or 48, thumb_h = look.card and 48 or 64,
                 on_pick = function()
                     if name == "home_top_layout" then

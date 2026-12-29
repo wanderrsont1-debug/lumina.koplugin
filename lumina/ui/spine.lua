@@ -1,20 +1,18 @@
 -- lumina/ui/spine.lua — Lumina
--- The spine of a book, as it is seen in the case of a series (case_card.lua) and in the box of a group (group_card.lua):
--- in the grey its cover has along the left edge, with the title written from top to bottom and a thin band at each end.
+-- The spine of a book, as it is seen in the box of a group (group_card.lua) and in the case of a series (case_art.lua): in
+-- the grey its cover has along the left edge, with the title written from top to bottom.
 --
---   Spine.draw(o, w, h)       the picture of it, a Blitbuffer of w x h. o: { file, title, under, foot }; under: the
---                             grey behind its corners; foot: how much of its foot is out of sight
---   Spine.width(file)         how thick it is beside the others: as its pages say
---   Spine.height(title, h)    how tall it is where there is room for h. Books are not all as tall: each one always
---                             gets the same height
+--   Spine.draw(o, w, h)       the picture of it, with a thin band at each end, a Blitbuffer of w x h. o: { file, title, under };
+--                             under: the grey behind its corners
+--   Spine.tone(file)          that grey (0 to 255)
+--   Spine.write(bb, title, from, to, ink, back)
+--                             the title on `bb`, a spine lying on its side, from `from` to `to`, in the middle of its height
 --   Spine.volume(n)           "2" or "1.5", or nil
 
 local Blitbuffer      = require("ffi/blitbuffer")
 local Device          = require("device")
 local TextWidget      = require("ui/widget/textwidget")
-local LuminaBookInfo  = require("lumina.data.bookinfo")
 local LuminaCovers    = require("lumina.data.covers")
-local LuminaLibrary   = require("lumina.data.library")
 local LuminaWidgets   = require("lumina.ui.widgets")
 local Pictures        = require("lumina.ui.pictures")
 local Rounded         = require("lumina.ui.rounded")
@@ -27,58 +25,15 @@ local function grey(v) return Blitbuffer.Color8(floor(v + 0.5)) end
 
 local Spine = {}
 
--- ── How thick ──
-local PAGES = 260                          -- when nobody knows how many it has
-local THIN, THICK = 38, 56                 -- dp: up to 80 pages, and from 656 up
-
--- The pages of a book: the number put in Metadata, the ones KOReader counted when it was opened, or the ones the cover
--- browser read. Only a book with a sidecar can have the first two: the others cost nothing to ask.
-local known = {}       -- [file] = { stamp, pages }
-local function pagesOf(file)
-    local stamp = LuminaLibrary.sidecarStamp(file)
-    local pages
-    if stamp then
-        local k = known[file]
-        if k and k.stamp == stamp then return k.pages end
-        pages = require("lumina.data.stable_pages").pagesOf(file)
-        if not pages then
-            local info = LuminaLibrary.getDocInfoCached(file)
-            pages = type(info) == "table" and tonumber(info.pages) or nil
-        end
-    end
-    if not pages then
-        local info = LuminaBookInfo.get(file)
-        pages = type(info) == "table" and tonumber(info.pages) or nil
-    end
-    if pages and pages < 1 then pages = nil end
-    if stamp and pages then known[file] = { stamp = stamp, pages = pages } end
-    return pages
-end
-
-function Spine.width(file)
-    local ok, pages = pcall(pagesOf, file)
-    return U(THIN + (THICK - THIN) * max(0, min(1, ((ok and pages or PAGES) - 80) / 576)))
-end
-
 function Spine.volume(n)
     n = tonumber(n)
     return n and n >= 0 and n < 1000 and ("%g"):format(floor(n * 10 + 0.5) / 10) or nil
 end
 
-local function numberOf(s)
-    local n = 7
-    for i = 1, #s do n = (n * 31 + s:byte(i)) % 1000003 end
-    return n
-end
-
-function Spine.height(title, h)
-    return floor(h * (0.90 + (numberOf(title) % 6) * 0.02))
-end
-
 -- ── What colour ──
 -- The grey that is seen the most along the left edge of the cover: usually its background.
 local tones = {}       -- [file] = { version, tone }
-local function toneOf(file)
+function Spine.tone(file)
     local version = LuminaCovers.version(file)
     local t = tones[file]
     if t and t.version == version then return t.tone end
@@ -148,8 +103,7 @@ local function titleLines(title, sizes, long, across, m)
     return nil
 end
 
--- Writes them on `c`, a spine lying on its side: from `from` to `to`, in the middle of its height.
-local function write(c, title, from, to, ink, tone)
+function Spine.write(c, title, from, to, ink, tone)
     local across = c:getHeight()
     local room, m = to - from, {}
     if room < U(20) or across < U(12) then return end
@@ -174,7 +128,7 @@ end
 
 -- ── The picture ──
 function Spine.draw(o, w, h)
-    local tone = toneOf(o.file)
+    local tone = Spine.tone(o.file)
     local light = tone < 0x84                  -- letters of the other colour
     local ink, back = light and WHITE or BLACK, grey(tone)
     -- Drawn lying on its left side, and then stood up: it is read from top to bottom.
@@ -183,8 +137,8 @@ function Spine.draw(o, w, h)
     local edge = U(5)
     c:paintRect(edge, 0, line, w, band)
     c:paintRect(h - edge - line, 0, line, w, band)
-    local from, to = edge + line + U(4), h - max(edge + line, o.foot or 0) - U(3)
-    write(c, o.title, from, to, ink, back)
+    local from, to = edge + line + U(4), h - edge - line - U(3)
+    Spine.write(c, o.title, from, to, ink, back)
     local round = U(3)                         -- a little darker towards both sides, as something round is
     for i = 0, round - 1 do
         local by = 0.16 * (1 - i / round)

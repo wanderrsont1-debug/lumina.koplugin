@@ -112,6 +112,47 @@ do
     assert(G_reader_settings.data.lumina_settings == nil)
 end
 
+-- 1.1.24 has one choice for the date of the bar, where there were an order, a year and a layout in numbers: what the bar said stays.
+do
+    package.loaded["lumina.data.dates"] = package.loaded["lumina.data.dates"] or { format = function(code, t) return os.date(code, t) end }
+    local Prefs = require("lumina.data.prefs")
+    local Clock = require("lumina.data.clock")
+    local T = os.time{ year = 2026, month = 11, day = 5, hour = 20, min = 27 }
+    local function now(saved)
+        G_reader_settings = store{ lumina_settings = saved }
+        G_reader_settings.isTrue = function() return false end
+        Migrate.clock()
+        return table.concat(Clock.lines(T), " / "), Prefs.get("clock_layout")
+    end
+    for want, saved in pairs({
+        ["20:27 \u{00B7} Thu 5 Nov"] = { clock_layout = "time_date", clock_year = false },
+        ["20:27 \u{00B7} 05/11"] = { clock_layout = "time_numeric" },
+        ["20:27 \u{00B7} 05/11/2026"] = { clock_layout = "time_numeric", clock_year = true },
+        ["20:27 \u{00B7} 11/05/2026"] = { clock_layout = "time_numeric", clock_year = true, clock_date_order = "md" },
+        ["20:27 \u{00B7} 11/05"] = { clock_layout = "time_numeric", clock_date_order = "md" },
+        ["20:27, Thu Nov 5, 2026"] = { clock_layout = "time_date", clock_year = true, clock_date_order = "md" },
+        ["Thu Nov 5"] = { clock_layout = "date", clock_date_order = "md" },
+        ["20:27 / Thu 5 Nov 2026"] = { clock_layout = "two_lines", clock_year = true },
+        ["Thu 20:27"] = { clock_layout = "day_time", clock_date_order = "md" },
+        ["20:27"] = { clock_year = true },
+    }) do
+        local got = now(saved)
+        assert(got == want, got .. ", not " .. want)
+        local kept = G_reader_settings.data.lumina_settings
+        assert(kept.clock_year == nil and kept.clock_date_order == nil)
+        local layout, date = kept.clock_layout, kept.clock_date
+        Migrate.clock()
+        assert(kept.clock_layout == layout and kept.clock_date == date, "only once")
+    end
+    -- (a pattern that was written by hand is not lost: the closest one is used)
+    local got, layout = now{ clock_layout = "date", clock_year = true, clock_pattern = "%K!" }
+    assert(layout == "date" and Prefs.get("clock_pattern") == "%K!" and got == "5 Nov 2026", got)
+    assert(now{ clock_layout = "custom", clock_year = true, clock_pattern = "%K!" } == "20:27!")
+    G_reader_settings = store{}
+    Migrate.clock()
+    assert(G_reader_settings.data.lumina_settings == nil)
+end
+
 local ds = store{ kikome_stable = "metadata", kikome_pages_orig = false, kikome_chapter_left = { pages = 4 } }
 assert(Migrate.read(ds, "chapter_left").pages == 4 and ds.data.lumina_migrated == nil, "read must not write")
 Migrate.book(ds)

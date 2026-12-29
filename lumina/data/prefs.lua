@@ -64,6 +64,8 @@ local DEFAULTS = {
     cover_favorite     = true,           -- the ribbon of the favorites
     cover_name_show    = false,          -- something written under the covers of the grids (see ui/cover_name.lua)
     cover_name         = "by_place",     -- what: the most useful "by_place", the "title", the "author" or the "volume"
+    case_look          = "box",          -- the case of a series (series_case): a "box" seen from its corner, the volumes in a paper "band",
+                                         -- the cover in a dark "frame" or only the "spines" (see ui/case_art.lua)
     group_look         = "auto",         -- the picture of an author, a series, a genre, a collection or a folder (see
                                          -- groupLook): "sheets" behind a card, a "mosaic" of three covers, a "pile" of them,
                                          -- "four" (two by two), a "fan", a "box" with the spines or the "plain" first cover
@@ -83,11 +85,16 @@ local DEFAULTS = {
     home_folders       = "folders",
     library_folders    = "inside",       -- the Files tab of the Library: one folder "inside" the other, or an "index" beside the books
     files_tab_added    = false,          -- (that index, or Home with no folders, turned the Files tab on: see data/tabs.lua)
-    -- Status bar clock (see data/clock.lua). The 12 / 24-hour choice is not
-    -- here: the clock follows KOReader's own setting.
-    clock_layout       = "time",         -- "time", "day_time", "time_date", "time_numeric", "date", "two_lines" or "custom"
-    clock_date_order   = "dm",           -- "dm" (5 Nov) or "md" (Nov 5)
-    clock_year         = false,          -- add the year to the date
+    -- What the status bar has: each thing can be hidden (see barShows).
+    bar_show_clock      = true,
+    bar_show_brightness = true,
+    bar_show_wifi       = true,
+    bar_show_battery    = true,
+    bar_show_search     = true,
+    -- Its clock (see data/clock.lua).
+    clock_layout       = "time",         -- "time", "day_time", "time_date", "date_time", "date", "two_lines" or "custom"
+    clock_hour         = "auto",         -- as KOReader is set to show the time, or one of LuminaClock.HOURS
+    clock_date         = "wdm",          -- how the date is written: one of LuminaClock.DATES
     clock_pattern      = "%K, %a %e %b", -- the custom layout
     open_tap           = "koreader",     -- "koreader", "single" or "double"
     hot_park           = true,           -- leaving a book keeps it open under Lumina (see park.lua)
@@ -127,6 +134,7 @@ local CHOICES = {
     cover_look      = { same = true, even = true },
     progress_look   = { foot = true, seal = true },
     cover_name      = { by_place = true, title = true, author = true, volume = true },
+    case_look       = { box = true, band = true, frame = true, spines = true },
     group_look      = { auto = true, sheets = true, mosaic = true, pile = true, four = true, fan = true, box = true, plain = true },
     list_look       = { rows = true, dense = true, roomy = true },
     state_look      = { tags = true, signs = true, words = true },
@@ -384,9 +392,16 @@ function LuminaPrefs.homeTopSignature()
     return table.concat(parts, "|")
 end
 
+-- What the status bar can have, in the order Settings lists it, and whether it has it.
+LuminaPrefs.BAR_ITEMS = { "clock", "brightness", "wifi", "battery", "search" }
+function LuminaPrefs.barShows(id) return LuminaPrefs.get("bar_show_" .. id) ~= false end
+
 -- The same for the status bar and the bottom bar.
 function LuminaPrefs.barsSignature()
+    local bar = {}
+    for i, id in ipairs(LuminaPrefs.BAR_ITEMS) do bar[i] = LuminaPrefs.barShows(id) and "1" or "0" end
     return table.concat({
+        table.concat(bar),
         tostring(LuminaPrefs.get("nav_show")), LuminaPrefs.choice("nav_look"),
         LuminaPrefs.choice("clock_place"), LuminaPrefs.choice("bar_icons"),
     }, "|")
@@ -453,7 +468,7 @@ function LuminaPrefs.shelfSignature()
     return table.concat({
         LuminaPrefs.choice("cover_look"), LuminaPrefs.progressLook(), labelsSignature(), LuminaPrefs.nameLook(), LuminaPrefs.choice("group_look"),
         LuminaPrefs.choice("list_look"), LuminaPrefs.choice("state_look"), tostring(LuminaPrefs.get("group_show")),
-        tostring(LuminaPrefs.get("series_case")), tostring(LuminaPrefs.timeline("folders")),
+        tostring(LuminaPrefs.get("series_case")), LuminaPrefs.choice("case_look"), tostring(LuminaPrefs.timeline("folders")),
         LuminaPrefs.choice("home_folders"), tostring(LuminaPrefs.homeTabsAway()), table.concat(looks, ","),
         require("lumina.data.pins").signature(), require("lumina.data.genre_icons").signature(),
     }, "|")

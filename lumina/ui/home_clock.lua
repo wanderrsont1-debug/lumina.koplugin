@@ -83,11 +83,7 @@ local function fontSet()
     }
 end
 
--- The month has no capital inside a date in Portuguese and Spanish ("23 de dezembro"): KOReader has it with one.
-local function dateText(pattern, t)
-    return (LuminaClock.expand(pattern, t):gsub(" de (%u)", function(c) return " de " .. c:lower() end))
-end
-
+local dateText = LuminaClock.dated
 HomeClock.dateText = dateText
 
 local function free(...)
@@ -228,7 +224,7 @@ end
 
 function HomeClock.signature()
     return table.concat({
-        LuminaFonts.signature(), tostring(LuminaPrefs.get("clock_quote") == true), tostring(LuminaClock.clock24()),
+        LuminaFonts.signature(), tostring(LuminaPrefs.get("clock_quote") == true), LuminaClock.hour(), tostring(LuminaClock.clock24()),
     }, "|")
 end
 

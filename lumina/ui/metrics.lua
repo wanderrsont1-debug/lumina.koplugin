@@ -107,6 +107,20 @@ function LuminaMetrics.fitRow(content_w, base_gap, item_w, min_cols)
     return cols, gap
 end
 
+-- The same with no wide gap between two covers, for the ones with something written under them (it takes height from them,
+-- and they come out narrow) and for the narrow page beside the index of folders. When the gap is still wide, one more comes
+-- in and they all get a little narrower. With only two across there is one gap for all that is left: they give more there.
+-- Returns cols, the width of a cover and the gap.
+local ALMOST, ALMOST_TWO = 0.78, 0.68
+function LuminaMetrics.closeRow(content_w, base_gap, item_w, min_cols)
+    local cols, gap = LuminaMetrics.fitRow(content_w, base_gap, item_w, min_cols)
+    if cols > 1 and gap > math.max(2 * base_gap, 0.25 * item_w) then
+        local narrower = math.floor((content_w - cols * base_gap) / (cols + 1))
+        if narrower >= (cols == 2 and ALMOST_TWO or ALMOST) * item_w then return cols + 1, narrower, base_gap end
+    end
+    return cols, item_w, gap
+end
+
 -- Orientation ----------------------------------------------------------------
 
 function LuminaMetrics.isLandscape()

@@ -14,9 +14,8 @@
 --                             place }; place: "series" or "author", whose books are open
 --   CoverName.make(w, o)      the widget, w x height(), or nil
 --   CoverName.tellsVolume(place)   whether the volume is in it
---   CoverName.room(places, k, total, pitch)   how wide it can be under the cover k of a row (`places`: { x, w } for each):
---                             the cover is smaller than its column, and the text goes on under the space beside it, up to
---                             the next one or to the end of the row, `total`. pitch: from one column to the next
+--
+-- It is never wider than its cover, and what does not fit is cut: the covers stay close together (LuminaMetrics.closeRow).
 
 local Device        = require("device")
 local Geom          = require("ui/geometry")
@@ -29,7 +28,7 @@ local LuminaWidgets = require("lumina.ui.widgets")
 local VolumeTitle   = require("lumina.ui.volume_title")
 
 local Screen = Device.screen
-local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
+local ceil, floor = math.ceil, math.floor
 local function U(n) return Screen:scaleBySize(n) end
 
 local CoverName = {}
@@ -37,7 +36,6 @@ local CoverName = {}
 local LINES = { by_place = 2, title = 2, author = 1, volume = 1 }
 local SIZE, LIGHT_SIZE = 13, 12
 local ABOVE = 4                    -- dp, between the cover and the text (its shadow goes a little under it)
-local BESIDE = 10                  -- dp, between the text of a book and the one of the next
 
 local function strong() return LuminaWidgets.titleFace(SIZE) end
 local function light() return LuminaWidgets.secondaryFace(LIGHT_SIZE) end
@@ -80,12 +78,6 @@ end
 function CoverName.tellsVolume(place)
     local look = LuminaPrefs.nameLook()
     return look == "volume" or look == "by_place" and place == "series"
-end
-
-function CoverName.room(places, k, total, pitch)
-    local here, following = places[k], places[k + 1]
-    local free = (following and following.x - U(BESIDE) or total) - here.x
-    return max(here.w, min(free, pitch - U(BESIDE)))
 end
 
 local Name = Widget:extend{ width = 0, height = 0 }

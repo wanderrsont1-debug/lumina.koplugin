@@ -18,6 +18,7 @@ Algumas partes têm licença própria, indicada abaixo, e continuam sob ela.
 | [Rebind](https://github.com/rameezk/rebind.koplugin) | Rameez Khan | MIT | gravar metadados no EPUB (`lumina/data/epub_writer.lua`) |
 | [SLAXML](https://github.com/Phrogz/SLAXML) | Gavin Kistner | MIT | leitor de XML (`lumina/vendor/`) |
 | [Lucide](https://github.com/lucide-icons/lucide) | Lucide Icons and Contributors | ISC e MIT | os ícones (`icons/`), da versão 1.96.0 |
+| [Lucide Lab](https://github.com/lucide-icons/lucide-lab) | Lucide Icons and Contributors | ISC | 44 ícones, da versão 0.25.0: veja "Ícones" |
 
 O texto da AGPL-3.0 está em `LICENSE-AGPL-3.0.txt`. A GPL-3.0 permite, na seção 13,
 combinar código sob as duas licenças.
@@ -30,9 +31,16 @@ estiverem no pacote, ele **não pode ter uso comercial**. A origem completa est�
 
 ## Ícones
 
-Todos os ícones são do Lucide, menos dois:
+Os ícones são do Lucide, menos estes:
 
 - `lumina.svg` foi feito para este plugin.
+- Também foram desenhados para este plugin, no estilo do Lucide: `angel`, `burst`, `cowboy-hat`, `crystal-ball`, `dagger`, `devil`,
+  `dragon`, `handcuffs`, `hero`, `jolly-roger`, `katana`, `knight`, `kraken`, `spell-book`, `torii`, `wizard-hat`, `wolf` e `woman`.
+- Do Lucide Lab, dos mesmos autores e com a mesma licença ISC: `astronaut-helmet`, `bat`, `bear-face`, `bee`, `butterfly`, `cactus`,
+  `candle-holder-lit`, `cauldron`, `chest`, `cocktail`, `cup-saucer`, `dress`, `elephant-face`, `face-alien`, `flower-lotus`,
+  `fox-face-tail`, `frog-face`, `gem-ring`, `hat-top`, `helmet-diving`, `high-heel`, `horse-head`, `house-manor`, `owl`, `peace-sign`,
+  `planet`, `police-cap`, `pram`, `pumpkin`, `snowman`, `soccer-pitch`, `spider`, `stairs-arch`, `surfboard`, `sushi`, `tie-bow`, `ufo`,
+  `unicorn-head`, `venn`, `waves-shark-fin`, `whale`, `windmill`, `yarn-ball` e `yin-yang`.
 - `koreader.svg` é a marca do projeto [KOReader](https://github.com/koreader/koreader).
 
 Alguns têm aqui outro nome (`brightness` é o `sun` do Lucide, `adjust` é o `sliders-horizontal`).
@@ -87,7 +95,7 @@ Até a versão 1.1.1, cerca de 20 ícones vindos do KiKome não tinham autor ind
     OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
     DEALINGS IN THE SOFTWARE.
 
-### Lucide (ISC; os ícones derivados do Feather, MIT)
+### Lucide e Lucide Lab (ISC; os ícones derivados do Feather, MIT)
 
     ISC License
 

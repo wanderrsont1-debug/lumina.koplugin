@@ -827,9 +827,19 @@ local STATUS_ACTIONS = {
     nav_books  = function(screen) require("lumina.ui.router").show("books", screen) end,
 }
 
+-- What the single button of the status bar lists: brightness, Wi-Fi and search, the ones that are not hidden.
+function LuminaWidgets.buttonLists()
+    local ids = {}
+    for _i, id in ipairs({ "brightness", "wifi", "search" }) do
+        if LuminaPrefs.barShows(id) then ids[#ids + 1] = id end
+    end
+    return ids
+end
+
 -- The icons of the status bar, left to right: { id, w, make }, and the gap between them. Brightness, Wi-Fi, battery
--- and search; or, with "A single button" chosen, the battery and the button that lists the other three. Before
--- them, on a screen with tabs (`tab`: "home" or "books") and the bottom bar turned off, its two tabs.
+-- and search, each one unless it is hidden (Settings > Bars and fonts > What the bar shows); or, with "A single button"
+-- chosen, the battery and the button that lists the others, when there is more than one to list. Before them, on a screen
+-- with tabs (`tab`: "home" or "books") and the bottom bar turned off, its two tabs.
 local function statusIcons(tab)
     local size = Screen:scaleBySize(STATUS_ICON)
     local style = LuminaPrefs.get("battery")
@@ -840,9 +850,11 @@ local function statusIcons(tab)
             add("nav_" .. id, size, function() return require("lumina.ui.nav").icon(id, id == tab, size) end)
         end
     end
-    local each = LuminaPrefs.choice("bar_icons") == "each"
-    if each then
+    local each = LuminaPrefs.choice("bar_icons") == "each" or #LuminaWidgets.buttonLists() < 2
+    if each and LuminaPrefs.barShows("brightness") then
         add("brightness", size, function() return LuminaWidgets.customIcon("brightness", size, "appbar.contrast") end)
+    end
+    if each and LuminaPrefs.barShows("wifi") then
         add("wifi", size, function() return LuminaWidgets.customIcon(LuminaWidgets.wifiIconName(), size, "wifi.open.100") end)
     end
     -- The battery SVG only fills the middle of its square, so it is drawn larger than the others. In percentage
@@ -851,22 +863,24 @@ local function statusIcons(tab)
     -- it is drawn a little smaller for the same look.
     local own = LuminaWidgets.luminaIcons()
     local battery_icon = math.floor(size * (own and 1.15 or 1.3))
-    add("battery", battery_icon + (style == "percent" and LuminaBattery.labelWidth() or 0), function()
-        return LuminaBattery:new{ size = battery_icon, slot_h = size, style = style }
-    end)
-    if each then
+    if LuminaPrefs.barShows("battery") then
+        add("battery", battery_icon + (style == "percent" and LuminaBattery.labelWidth() or 0), function()
+            return LuminaBattery:new{ size = battery_icon, slot_h = size, style = style }
+        end)
+    end
+    if not each then
+        add("more", size, function() return LuminaWidgets.chevronDown(size) end)
+    elseif LuminaPrefs.barShows("search") then
         add("search", size, function()
             return LuminaWidgets.customIcon("search", size, LuminaWidgets.hasIcon("lookup.search") and "lookup.search" or "appbar.search")
         end)
-    else
-        add("more", size, function() return LuminaWidgets.chevronDown(size) end)
     end
     return icons, Screen:scaleBySize(STATUS_GAP)
 end
 
 -- How wide they are together.
 local function statusIconsWidth(icons, gap)
-    local total = (#icons - 1) * gap
+    local total = math.max(0, #icons - 1) * gap
     for _i, icon in ipairs(icons) do total = total + icon.w end
     return total
 end
@@ -886,9 +900,9 @@ local function clockX(w, content_w, max_w)
 end
 
 -- The clock of the status bar, at most `max_w` wide: one line in the usual
--- size, or two smaller lines (as small as it takes to fit the bar's height).
+-- size, or two smaller lines (as small as it takes to fit the bar's height). Nothing, as tall as usual, when it is hidden.
 local function clockWidget(max_w)
-    local lines = LuminaClock.lines()
+    local lines = LuminaPrefs.barShows("clock") and LuminaClock.lines() or { "" }
     if #lines == 1 then
         return TextWidget:new{ text = lines[1], face = LuminaWidgets.face(16), max_width = max_w }
     end
@@ -1109,11 +1123,14 @@ local function registerClockZones(screen, margin, top, content_w, status_h, dots
     local clock_x = dots_info and 0 or clockX(clock_w, content_w, free_w)
     local zone_w = math.min(math.max(math.floor(content_w / 3), clock_w), clock_max)
     local zone_x = margin + math.max(0, math.min(clock_x - math.floor((zone_w - clock_w) / 2), clock_max - zone_w))
-    LuminaTaps.add(screen, "LuminaClockTap", zone_x, top, zone_w, status_h, function()
-        -- (said on the tap: the clock of another screen can be a little to the side)
-        require("lumina.ui.popup").setAnchor("clock", margin + clock_x + math.floor(clock_w / 2))
-        require("lumina.ui.clock_popup").show()
-    end)
+    LuminaTaps.clear(screen, "LuminaClockTap")
+    if LuminaPrefs.barShows("clock") then
+        LuminaTaps.add(screen, "LuminaClockTap", zone_x, top, zone_w, status_h, function()
+            -- (said on the tap: the clock of another screen can be a little to the side)
+            require("lumina.ui.popup").setAnchor("clock", margin + clock_x + math.floor(clock_w / 2))
+            require("lumina.ui.clock_popup").show()
+        end)
+    end
     -- Debug mode: long-press the clock to screenshot. Always registered and
     -- checked when pressed, so toggling debug mode on the About page works on
     -- screens that are already open.

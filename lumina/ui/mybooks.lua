@@ -487,7 +487,7 @@ function LuminaMyBooks:layoutRows()
         end
     end
     -- With something written under the covers (Settings > Covers, see cover_name.lua) the books have a grid of their
-    -- own, in the same columns: smaller covers before a row less. The groups keep theirs.
+    -- own: smaller covers before a row less.
     L.grid_name_h = CoverName.height()
     L.grid_named = L.grid_books
     if L.grid_name_h > 0 then
@@ -495,13 +495,33 @@ function LuminaMyBooks:layoutRows()
         L.grid_named = gridSet(L.grid_name_h + L.grid_air_h, Screen:scaleBySize(5), least)
     end
     for _i, set in ipairs({ L.grid_books, L.grid_groups, L.grid_named }) do
-        set.cell_w, set.gap_x = L.grid_cell_w, L.grid_gap_x
+        set.cell_w, set.gap_x, set.cols = L.grid_cell_w, L.grid_gap_x, L.grid_cols
     end
-    do
-        -- (the columns stay where they are: the text goes on under the space beside its cover, see CoverName.room)
-        local set = L.grid_named
-        local cw = math.min(set.cell_w, math.floor(set.cover_h / COVER_RATIO))
-        set.cell_w, set.gap_x = cw, set.gap_x + set.cell_w - cw
+    -- (the text is as wide as its cover: the columns are worked out again from how wide the covers came out)
+    local function close(set)
+        local was = math.min(set.cell_w, math.floor(set.cover_h / COVER_RATIO))
+        local cols, cw, gap = LuminaMetrics.closeRow(L.grid_w, base_gap_x, was, L.grid_cols)
+        local extra, least = set.cell_h - set.cover_h, Screen:scaleBySize(6)
+        if not custom then      -- (what is left of the width and of the height goes to the covers)
+            local wide = math.floor((L.grid_w - (cols - 1) * base_gap_x) / cols)
+            local tall = math.floor((L.grid_h - (set.rows - 1) * least) / set.rows) - extra
+            cw = math.max(cw, math.min(wide, math.floor(tall / COVER_RATIO)))
+            gap = cols > 1 and math.floor((L.grid_w - cols * cw) / (cols - 1)) or 0
+        end
+        if cw ~= was then
+            set.cover_h = math.floor(cw * COVER_RATIO)
+            set.cell_h = set.cover_h + extra
+            if set.rows > 1 then
+                set.gap = math.max(least, math.min(Screen:scaleBySize(22), math.floor((L.grid_h - set.rows * set.cell_h) / (set.rows - 1))))
+            end
+        end
+        set.cols, set.cell_w, set.gap_x, set.per_page = cols, cw, gap, cols * set.rows
+    end
+    if L.grid_name_h > 0 then      -- (the groups go with them: they always have their names there)
+        close(L.grid_named)
+        close(L.grid_groups)
+    elseif L.index_w and L.grid_chosen then
+        close(L.grid_books)
     end
     L.grid_cover_h, L.grid_cell_h = L.grid_books.cover_h, L.grid_books.cell_h
     L.grid_rows, L.grid_per_page = L.grid_books.rows, L.grid_books.per_page
@@ -594,7 +614,7 @@ function LuminaMyBooks.measureGrid(grid)
     screen:layoutRows()
     local L, set = screen.L, screen.L.grid_named
     return {
-        width = L.grid_w, height = L.grid_top + L.grid_h, cols = L.grid_cols, rows = set.rows,
+        width = L.grid_w, height = L.grid_top + L.grid_h, cols = set.cols, rows = set.rows,
         w = math.min(set.cell_w, math.floor(set.cover_h / COVER_RATIO)), h = set.cover_h, gap = set.gap_x,
         first = gridLead(L, set.rows, set.cell_h, set.gap), pitch = set.cell_h + set.gap,
     }
@@ -840,7 +860,7 @@ function LuminaMyBooks:timeline()
     if not self:isGrid() or self:showsGroups() or not LibraryViews.timeline(self.tab) then return nil end
     local L = self.L
     return GridTimeline.measure(L.grid_w, L.grid_h,
-        { cols = L.grid_chosen and L.grid_cols or nil, rows = L.grid_chosen and L.grid_books.rows or nil })
+        { cols = L.grid_chosen and L.grid_books.cols or nil, rows = L.grid_chosen and L.grid_books.rows or nil })
 end
 
 -- The timeline: the folders and the books together, by when they were read, and not in the order that is chosen for the usual grid. self.dates: the mark of each one, and how many each part has.
@@ -883,7 +903,7 @@ function LuminaMyBooks:useGridSet()
     local set = groups and L.grid_groups or self:showsGroups() and L.grid_books or L.grid_named
     L.grid_cell_w, L.grid_gap_x = set.cell_w, set.gap_x
     L.grid_cover_h, L.grid_cell_h = set.cover_h, set.cell_h
-    L.grid_rows, L.grid_per_page, L.grid_gap_y = set.rows, set.per_page, set.gap
+    L.grid_rows, L.grid_per_page, L.grid_gap_y, L.grid_cols = set.rows, set.per_page, set.gap, set.cols
     if groups then
         -- The cells were measured before the columns were made as wide as the
         -- covers (see the end of the layout), so a group's cover could come
@@ -2401,8 +2421,7 @@ function LuminaMyBooks:gridPlaces(r)
         if item then widths[c] = (item.is_dir or item.case) and L.grid_cell_w or CoverRow.width(item.file, L.grid_cover_h) end
     end
     if #widths == 0 then return places end
-    -- (with something written under them the last one keeps room for its text: the row does not go up to the edge)
-    return CoverRow.fit(widths, L.grid_w, L.grid_gap_x, #widths == L.grid_cols and L.grid_name_h == 0)
+    return CoverRow.fit(widths, L.grid_w, L.grid_gap_x, #widths == L.grid_cols)
 end
 
 -- A few authors, series... as cards that fill the page. As tall as buildGrid.
@@ -2507,7 +2526,16 @@ function LuminaMyBooks:buildGrid()
                 if item.is_dir then
                     row[#row + 1] = marked(self:buildFolderTile(item))
                 elseif item.case then
-                    row[#row + 1] = marked(self:buildCaseTile(item, cell_w, L.grid_cover_h))
+                    -- (the name of the series and the author, as under the books beside it)
+                    local first = item.books[1]
+                    local name = L.grid_name_h > 0 and CoverName.make(cell_w, { title = item.name,
+                        author = first and (first.author_list and first.author_list[1] or first.authors) })
+                    local tile = marked(self:buildCaseTile(item, cell_w, L.grid_cover_h))
+                    if name then
+                        name.overlap_offset = { 0, L.grid_cover_h }
+                        tile = OverlapGroup:new{ dimen = Geom:new{ w = cell_w, h = L.grid_cell_h }, tile, name }
+                    end
+                    row[#row + 1] = tile
                 elseif is_group and group_cards then
                     row[#row + 1] = marked(self:buildGroupTile(item))
                 elseif is_group then
@@ -2539,7 +2567,7 @@ function LuminaMyBooks:buildGrid()
                             more_size = self:selecting() and selectSize() or CoverProgress.sealSize(),
                         },
                     }
-                    local name = L.grid_name_h > 0 and self:coverName(item, CoverName.room(places, c, L.grid_w, L.grid_cell_w + L.grid_gap_x))
+                    local name = L.grid_name_h > 0 and self:coverName(item, cell_w)
                     if name then
                         name.overlap_offset = { rect.x, L.grid_cover_h }
                         cell[#cell + 1] = name
@@ -2583,11 +2611,8 @@ function LuminaMyBooks:gridCellAt(pos)
     if row >= L.grid_rows or not places then return nil end
     local cell_y = L.y_list + L.grid_lead + row * (L.grid_cell_h + L.grid_gap_y)
     if pos.y - cell_y > L.grid_cell_h then return nil end
-    local named = L.grid_name_h > 0 and not self:showsGroups()
     for c, place in ipairs(places) do
-        -- (with something written under the covers, the space beside each one is its own too)
-        local w = named and CoverName.room(places, c, L.grid_w, L.grid_cell_w + L.grid_gap_x) or place.w
-        if rel_x >= place.x and rel_x <= place.x + w then
+        if rel_x >= place.x and rel_x <= place.x + place.w then
             local item = self.page_items[row * L.grid_cols + c]
             if not item then return nil end
             return item, L.list_x + place.x, cell_y, place.w, L.grid_cell_h

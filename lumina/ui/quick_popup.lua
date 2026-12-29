@@ -1,6 +1,6 @@
 -- lumina/ui/quick_popup.lua — Lumina
 -- The list opened by the single button of the status bar (Settings > Bars and fonts > Icons > A single button), which
--- takes the place of the brightness, Wi-Fi and search icons: a row for each one, with how it is now. A row opens
+-- takes the place of the brightness, Wi-Fi and search icons: a row for each one that is not hidden, with how it is now. A row opens
 -- what its icon would. In the same box style as the other popups; a tap anywhere else closes it.
 
 local Blitbuffer      = require("ffi/blitbuffer")
@@ -38,13 +38,16 @@ local function wifiNow()
 end
 
 local function rows()
-    return {
-        { text = _("Brightness"), icon = "brightness", fallback = "appbar.contrast", now = brightnessNow,
+    local all = {
+        brightness = { text = _("Brightness"), icon = "brightness", fallback = "appbar.contrast", now = brightnessNow,
             open = function() require("lumina.ui.brightness").show() end },
-        { text = _("Wi-Fi"), icon = LuminaWidgets.wifiIconName(), fallback = "wifi.open.100", now = wifiNow,
+        wifi = { text = _("Wi-Fi"), icon = LuminaWidgets.wifiIconName(), fallback = "wifi.open.100", now = wifiNow,
             open = function() require("lumina.ui.wifi").show() end },
-        { text = _("Search"), icon = "search", fallback = "appbar.search", open = LuminaWidgets.showFileSearch },
+        search = { text = _("Search"), icon = "search", fallback = "appbar.search", open = LuminaWidgets.showFileSearch },
     }
+    local out = {}
+    for i, id in ipairs(LuminaWidgets.buttonLists()) do out[i] = all[id] end
+    return out
 end
 
 function LuminaQuickPopup:build()

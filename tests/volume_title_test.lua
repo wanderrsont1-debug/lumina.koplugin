@@ -43,8 +43,9 @@ local face = { size = 18 }
 local LONG = "Spy x Family: uma família de mentirinha, Vol. 3"
 check(LONG, V.line(LONG, face, 1000))
 check("Spy x Family: uma famí\u{2026} Vol. 3", V.line(LONG, face, 300))
-check("S\u{2026} Vol. 3", V.line(LONG, face, 90))
-check(LONG, V.line(LONG, face, 40))                    -- (no room for anything: the widget cuts its end)
+check("Spy x\u{2026} 3", V.line(LONG, face, 90))              -- (with little more than "Vol. 3" left, only the number stays)
+check("S\u{2026} 3", V.line(LONG, face, 40))
+check(LONG, V.line(LONG, face, 20))                    -- (no room for anything: the widget cuts its end)
 check("Uma família de mentirinha", V.line("Uma família de mentirinha", face, 100))
 for w = 90, 500, 10 do assert(letters(V.line(LONG, face, w)) * 10 <= w, w) end
 -- in a box of two lines, whole words; in one line, or when the first word is too long, part of one. Its number never goes to

@@ -517,9 +517,6 @@ msgstr "Ver detalles"
 msgid "Remove from collection"
 msgstr "Quitar de la colección"
 
-msgid "Date"
-msgstr "Fecha"
-
 msgid "Recent"
 msgstr "Recientes"
 
@@ -1162,9 +1159,6 @@ msgstr "Lumina no pudo abrirse."
 msgid "Clock"
 msgstr "Reloj"
 
-msgid "What the status bar shows where the time is: the time alone, or with the weekday and the date. Tap the clock in the status bar to see the full date. The 12 / 24-hour format is KOReader's."
-msgstr "Lo que muestra la barra de estado donde va la hora: solo la hora, o con el día de la semana y la fecha. Toca el reloj de la barra para ver la fecha completa. El formato de 12 / 24 horas es el de KOReader."
-
 msgid "Custom pattern"
 msgstr "Patrón propio"
 
@@ -1173,9 +1167,6 @@ msgstr "El patrón no muestra nada."
 
 msgid "Date format"
 msgstr "Formato de fecha"
-
-msgid "Day first or month first, with the year or without it."
-msgstr "Primero el día o primero el mes, con el año o sin él."
 
 msgid "Write what the clock shows, or go back to the default pattern."
 msgstr "Escribe lo que muestra el reloj, o vuelve al patrón por defecto."
@@ -2597,20 +2588,8 @@ msgstr "En medio de la barra"
 msgid "Icons"
 msgstr "Iconos"
 
-msgid "Brightness, Wi-Fi and search in the status bar: three icons, or one button that lists them."
-msgstr "Brillo, Wi-Fi y búsqueda en la barra de estado: tres iconos, o un botón que muestra la lista."
-
-msgid "Three icons"
-msgstr "Tres iconos"
-
-msgid "Brightness, Wi-Fi and search, each with its own"
-msgstr "Brillo, Wi-Fi y búsqueda, cada uno con el suyo"
-
 msgid "A single button"
 msgstr "Un solo botón"
-
-msgid "It opens a list with the three; the battery stays beside it"
-msgstr "Abre una lista con los tres; la batería sigue al lado"
 
 msgid "Bottom bar"
 msgstr "Barra inferior"
@@ -2761,9 +2740,6 @@ msgstr "Progreso del grupo"
 
 msgid "Series in a case"
 msgstr "Series en un estuche"
-
-msgid "The volumes of a series together in a case, with a numbered trail that shows the ones you read. Tap it to open the series. On Home (not in Recent) and in the Library."
-msgstr "Los volúmenes de una serie juntos en un estuche, con un rastro numerado que muestra cuáles leíste. Tócalo para abrir la serie. En Inicio (excepto Recientes) y en la Biblioteca."
 
 msgid "Folders in the Library"
 msgstr "Carpetas en la Biblioteca"
@@ -3895,3 +3871,69 @@ msgstr "En una fila encima de las portadas"
 
 msgid "At the foot of the cover, or in a round seal in its corner."
 msgstr "Al pie de la portada o en un sello redondo en su esquina."
+
+msgid "What the bar shows"
+msgstr "Qué muestra la barra"
+
+msgid "The time, the brightness, the Wi-Fi, the battery and the search: each one with its switch."
+msgstr "La hora, el brillo, el Wi-Fi, la batería y la búsqueda: cada uno con su interruptor."
+
+msgid "Brightness and Wi-Fi are also in the Action center. The search opens only from this bar."
+msgstr "El brillo y el Wi-Fi también están en el Centro de acciones. La búsqueda solo se abre desde esta barra."
+
+msgid "Time and date"
+msgstr "Hora y fecha"
+
+msgid "Time format"
+msgstr "Formato de hora"
+
+msgid "As in KOReader (%s)"
+msgstr "Como en KOReader (%s)"
+
+msgid "What the status bar shows where the time is: the time alone, or with the weekday and the date, and how each one is written. Tap the clock in the status bar to see the full date."
+msgstr "Qué muestra la barra de estado en el lugar de la hora: solo la hora, o con el día de la semana y la fecha, y cómo se escribe cada una. Toca el reloj de la barra para ver la fecha completa."
+
+msgid "Brightness, Wi-Fi and search in the status bar: each with its icon, or one button that lists them."
+msgstr "Brillo, Wi-Fi y búsqueda en la barra de estado: cada uno con su icono, o un botón que los muestra en una lista."
+
+msgid "Apart"
+msgstr "Separados"
+
+msgid "Each one with its own icon"
+msgstr "Cada uno con su icono"
+
+msgid "It opens a list with them; the battery stays beside it"
+msgstr "Abre una lista con ellos; la batería queda al lado"
+
+msgid "Do not gather"
+msgstr "No agrupar"
+
+msgid "Each volume in its own place"
+msgstr "Cada volumen en su lugar"
+
+msgid "Box"
+msgstr "Caja"
+
+msgid "Seen from its corner: the cover and the spines"
+msgstr "Vista desde la esquina: la portada y los lomos"
+
+msgid "Paper band"
+msgstr "Faja de papel"
+
+msgid "The volumes held together by a band with the name"
+msgstr "Los volúmenes sujetos por una faja con el nombre"
+
+msgid "Frame"
+msgstr "Marco"
+
+msgid "A dark case with the cover framed on it"
+msgstr "Un estuche oscuro con la portada enmarcada"
+
+msgid "Spines"
+msgstr "Lomos"
+
+msgid "The volumes standing in an open case"
+msgstr "Los volúmenes de pie en un estuche abierto"
+
+msgid "The volumes of a series together in a case, that shows the ones you read. Tap it to open the series. On Home (not in Recent) and in the Library."
+msgstr "Los volúmenes de una serie juntos en un estuche, que muestra cuáles leíste. Tócalo para abrir la serie. En Inicio (excepto Recientes) y en la Biblioteca."
