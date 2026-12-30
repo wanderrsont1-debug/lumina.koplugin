@@ -219,6 +219,7 @@ local function startWatch(BIM, budget_s, after)
         end
         watch = nil
         last_check = 0  -- re-read the fingerprint now, so new covers load
+        LuminaBookInfo.forget()  -- and the titles, authors and series with them
         UIManager:broadcastEvent(Event:new("LuminaCoversUpdated"))
         if after then after() end
     end

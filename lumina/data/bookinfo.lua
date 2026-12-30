@@ -2,7 +2,7 @@
 -- Title, authors, series, keywords and cover state for every book the cover browser
 -- (BookInfoManager) has already read, fetched in ONE query instead of one
 -- lookup per book. The result is also saved to a small file, tagged with the
--- size and time of the cover browser's database; while that database is
+-- size and time of the cover browser's database (and of its "-wal" file); while that database is
 -- unchanged, a cold start reads the file and runs no query at all.
 -- Builds no widgets.
 
@@ -24,14 +24,22 @@ local function settingsDir()
 end
 
 -- "v1:<size>:<mtime>" of bookinfo_cache.sqlite3, or nil when it is missing.
--- Any write by the cover browser (a new cover, a re-read) changes it.
+-- Any write by the cover browser (a new cover, a re-read) changes it. On most devices (Kindle, for
+-- one) what is written goes to "bookinfo_cache.sqlite3-wal" and reaches the database itself only when
+-- KOReader closes: without that file here, a book sent now had no cover and no title until then.
 function LuminaBookInfo.fingerprint()
     local DataStorage = settingsDir()
     if not DataStorage then return nil end
     local path = DataStorage:getSettingsDir() .. "/bookinfo_cache.sqlite3"
     local attr = lfs.attributes(path)
     if not attr or attr.mode ~= "file" then return nil end
-    return string.format("v%d:%d:%d", SNAPSHOT_VERSION, attr.size or 0, attr.modification or 0)
+    local fingerprint = string.format("v%d:%d:%d", SNAPSHOT_VERSION, attr.size or 0, attr.modification or 0)
+    -- Empty: the database was only opened, and nothing is in it.
+    local wal = lfs.attributes(path .. "-wal")
+    if wal and (wal.size or 0) > 0 then
+        fingerprint = string.format("%s:%d:%d", fingerprint, wal.size, wal.modification or 0)
+    end
+    return fingerprint
 end
 
 local function snapshotStore()
@@ -128,12 +136,12 @@ function LuminaBookInfo.getMap()
     return map
 end
 
--- The row for one book, or nil when the cover browser has not read it.
 -- Forgets the in-memory map; the next getMap reads it again.
 function LuminaBookInfo.forget()
     memo = nil
 end
 
+-- The row for one book, or nil when the cover browser has not read it.
 function LuminaBookInfo.get(file)
     return LuminaBookInfo.getMap()[file]
 end

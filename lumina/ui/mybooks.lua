@@ -1178,9 +1178,12 @@ function LuminaMyBooks:ensureCovers()
     LuminaCovers.ensure(files)
 end
 
--- LuminaCoversUpdated: covers finished extracting, redraw the rows.
+-- LuminaCoversUpdated: covers finished extracting. The title, the authors and the series of those
+-- books came with them, so the list is made again, and not only drawn.
 function LuminaMyBooks:refreshCovers()
-    if not self.closed then self:refreshList() end
+    if self.closed then return end
+    self:readBooks()
+    self:refreshList()
 end
 
 -- True inside an author, series, collection or genre (Files has no groups):
@@ -2726,12 +2729,18 @@ function LuminaMyBooks:scheduleReload()
     end)
 end
 
--- Reads the library again and redraws the current view. An open group is
--- found again by its key; if it is gone, the group list is shown instead.
+-- Reads the library again and redraws the current view.
 function LuminaMyBooks:reload()
     LuminaLibrary.invalidate()
     BookLang.forget()
     Genres.forget()
+    self:readBooks()
+    self:refresh()
+end
+
+-- Makes the list again from what is known of the books now. An open group is
+-- found again by its key; if it is gone, the group list is shown instead.
+function LuminaMyBooks:readBooks()
     self.books = LuminaMyBooksData.getBooks()
     if self.group then
         local key = self.group.key
@@ -2740,7 +2749,6 @@ function LuminaMyBooks:reload()
         if not self.group then self.page, self.case = self.group_page or 1, nil end
     end
     self:applyList()
-    self:refresh()
 end
 
 -- A setting changed in Settings (covers per page, cover outline, rounded

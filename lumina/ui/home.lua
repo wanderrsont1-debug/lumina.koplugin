@@ -329,7 +329,9 @@ function LuminaHome:onLuminaReturn()
     self:refreshCovers()
 end
 
+-- Also when books were read at last (LuminaCoversUpdated): their titles and series came with the covers.
 function LuminaHome:refreshCovers()
+    self.titles, self.series_pick = bookTitles(), nil
     if self.data and not self.data.next_book then LuminaHomeData.addNextInSeries(self.data) end
     LibraryShelf.forgetMisses()
     self:build()
