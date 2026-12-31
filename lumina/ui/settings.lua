@@ -206,33 +206,21 @@ local LOOKS = {
         { "seal", _("Round seal"), _("The percentage in the corner") },
         { "off", _("Off"), _("Only the covers") },
     },
-    cover_name = {
-        title = _("Name under the covers"), icon = "type.svg", card = true,
-        desc = _("What is written under each book in grid view, on Home and in the Library. The covers get a little smaller."),
-        { "off", _("Nothing"), _("Only the covers") },
-        { "by_place", _("Automatic"), _("In a series, the volume and the title; elsewhere, the title and the author") },
-        { "title", _("Title"), _("On up to two lines") },
-        { "author", _("Author"), _("One line: the covers shrink less") },
-        { "volume", _("Volume"), _("Only for the books of a series") },
-    },
     group_picture = {
         title = _("Picture of the group"), icon = "book-image.svg", case = true,
-        desc = _("The same for series, authors, genres, collections and folders, on Home and in the Library."),
-        { "box", _("Box"), _("Seen from its corner: the cover and the spines") },
-        { "band", _("Paper band"), _("The books held together by a band with the name") },
-        { "frame", _("Frame"), _("A dark case with the cover framed on it") },
-        { "spines", _("Spines"), _("The books standing in an open case") },
-        { "sheets", _("Card"), _("The first cover, with the name in a white band") },
+        desc = _("The covers that stand for a series, an author, a genre, a collection or a folder. Where the name goes is in Grid view."),
+        { "band", _("Paper band"), _("The books in a pile, held together") },
+        { "sheets", _("Card"), _("The first cover, with two sheets behind it") },
         { "mosaic", _("Mosaic"), _("The first cover, with two more beside it") },
         { "four", _("Four covers"), _("Two by two. With two or three books, the mosaic") },
-        { "plain", _("Only the first cover"), _("The text tells how many books there are") },
+        { "plain", _("Only the first cover"), _("With nothing beside it") },
     },
     group_foot = {
         title = _("Foot of the groups"), icon = "panel-bottom.svg", foot = true,
         desc = _("In grid view, where the picture of a series, an author, a genre, a collection or a folder has its name and how many books it has."),
         { "black", _("Black foot"), _("The name, how many books and the bar, on black") },
         { "seam", _("Bar on the edge"), _("The progress is the line between the covers and the name") },
-        { "seal", _("Seal"), _("How many books, on a white seal over the line") },
+        { "seal", _("Seal"), _("How many books, on a white seal, and the name under it") },
         { "centered", _("Centered"), _("The name, how many books and the bar in the middle") },
         { "lined", _("Thin line"), _("In the middle, with a thin line around") },
         { "framed", _("Black frame"), _("The covers set into a black card") },
@@ -572,7 +560,7 @@ function LuminaSettings:editClockPattern()
 end
 
 -- These have a switch of their own (they are two settings): off is one of the choices of the page.
-local SWITCHES = { outline_look = "cover_outline", corner_look = "rounded_corners", progress_look = "progress_show", cover_name = "cover_name_show", nav_look = "nav_show" }
+local SWITCHES = { outline_look = "cover_outline", corner_look = "rounded_corners", progress_look = "progress_show", nav_look = "nav_show" }
 local function lookNow(name)
     if name == "home_top_layout" then return LuminaPrefs.topLayout() end
     return SWITCHES[name] and LuminaPrefs.get(SWITCHES[name]) == false and "off" or LuminaPrefs.choice(name)
@@ -777,12 +765,11 @@ function LuminaSettings:getPageDefinition(page_id)
                 text = _("What the covers show"), icon = "tags.svg", kind = "submenu", target = "cover_labels", value = select(2, coverLabels()),
                 desc = _("The bar, the percentage, the pages, the volume and the ribbon of the favorites: each one with its switch."),
             },
-            lookRow("cover_name"),
             lookRow("cover_look"),
             {
                 text = _("Gather the volumes of a series"), icon = "gallery-horizontal-end.svg", kind = "toggle",
                 setting = "series_case", default = false,
-                desc = _("Among the other books, a series is one thing only, with the same picture: tap it to open it. In grid view, on Home (not in Recent) and in the Library."),
+                desc = _("Among the other books, a series is one thing only, with the foot of the groups: tap it to open it. In grid view, on Home (not in Recent) and in the Library."),
             },
             lookRow("group_foot"),
             { section = _("Covers per page") },
@@ -1746,9 +1733,6 @@ function LuminaSettings:getPageDefinition(page_id)
             local fits = { title = look.title }
             for _i, o in ipairs(look) do if LuminaPrefs.TOP_EACH[o[1]] <= 2 then fits[#fits + 1] = o end end
             look, note = fits, _("With three or four views at a time the cards need their new design: choose it in Card design.")
-        end
-        if name == "group_foot" and not ({ mosaic = true, four = true, plain = true })[LuminaPrefs.choice("group_picture")] then
-            note = _("The picture of the group chosen now, in Covers and groups, has the name on it already. The foot goes with Mosaic, Four covers and Only the first cover.")
         end
         for _i, o in ipairs(look) do
             local id = o[1]

@@ -49,9 +49,9 @@ local DEFAULTS = {
     -- The books and the groups on Home and in the Library (Settings > List view, Covers and groups):
     cover_look         = "same",         -- covers in grid view: all the "same" size, or "even" (one height, each its own width)
     group_picture      = "mosaic",       -- the picture of every group of books: a series, an author, a genre, a collection, a folder.
-                                         -- A case for its volumes: a "box" seen from its corner, a paper "band" round them, the
-                                         -- cover in a dark "frame" or their "spines" (see ui/case_art.lua). Or its covers:
-                                         -- "sheets" behind a card, a "mosaic", "four" (two by two) or only the first, "plain"
+                                         -- Its volumes held together by a "band", "sheets" of paper behind the first cover, a
+                                         -- "mosaic", "four" covers (two by two) or only the first, "plain". It is only about the
+                                         -- covers: in a grid, what goes with them is always the next one
     group_foot         = "black",        -- in grid view, the foot of those covers, with the name of the group: "black", with the bar as
                                          -- its "seam", the count on a "seal", "centered", "lined", the covers "framed", or "graphite"
     series_case        = false,          -- in grid view, the volumes of a series together among the books (see data/series_case.lua)
@@ -64,8 +64,6 @@ local DEFAULTS = {
     cover_pages        = true,           -- how many pages it has, while it is being read
     cover_volume       = true,           -- "Vol. 2", in the books of a series
     cover_favorite     = true,           -- the ribbon of the favorites
-    cover_name_show    = false,          -- something written under the covers of the grids (see ui/cover_name.lua)
-    cover_name         = "by_place",     -- what: the most useful "by_place", the "title", the "author" or the "volume"
     group_show         = true,           -- how much of each group of books was read
     list_look          = "rows",         -- the lists of books and of groups: the usual "rows", "dense" (twice as many) or "roomy" (with
                                          -- the synopsis), see ui/book_row.lua. A list can have its own: see listLook
@@ -137,8 +135,7 @@ local CHOICES = {
     nav_look        = { named = true, icons = true, names = true, pill = true },
     cover_look      = { same = true, even = true },
     progress_look   = { foot = true, seal = true },
-    cover_name      = { by_place = true, title = true, author = true, volume = true },
-    group_picture   = { box = true, band = true, frame = true, spines = true, sheets = true, mosaic = true, four = true, plain = true },
+    group_picture   = { band = true, sheets = true, mosaic = true, four = true, plain = true },
     group_foot      = { black = true, seam = true, seal = true, centered = true, lined = true, framed = true, graphite = true },
     list_look       = { rows = true, dense = true, roomy = true },
     state_look      = { tags = true, signs = true, words = true, on_cover = true },
@@ -421,11 +418,6 @@ function LuminaPrefs.progressLook()
     return LuminaPrefs.get("progress_show") == false and "off" or LuminaPrefs.choice("progress_look")
 end
 
--- What is written under the covers of the grids: one of CHOICES.cover_name, or "off".
-function LuminaPrefs.nameLook()
-    return LuminaPrefs.get("cover_name_show") == true and LuminaPrefs.choice("cover_name") or "off"
-end
-
 -- The switches of what is drawn on the covers, in the order of their page in Settings.
 LuminaPrefs.COVER_LABELS = { "cover_bar", "cover_percent", "cover_pages", "cover_volume", "cover_favorite" }
 
@@ -457,7 +449,7 @@ function LuminaPrefs.shelfSignature()
     for where, look in pairs(ownLooks()) do looks[#looks + 1] = tostring(where) .. "=" .. tostring(look) end
     table.sort(looks)
     return table.concat({
-        LuminaPrefs.choice("cover_look"), LuminaPrefs.progressLook(), labelsSignature(), LuminaPrefs.nameLook(), LuminaPrefs.choice("group_picture"),
+        LuminaPrefs.choice("cover_look"), LuminaPrefs.progressLook(), labelsSignature(), LuminaPrefs.choice("group_picture"),
         LuminaPrefs.choice("group_foot"),
         LuminaPrefs.choice("list_look"), LuminaPrefs.choice("state_look"), tostring(LuminaPrefs.get("group_show")),
         tostring(LuminaPrefs.get("series_case")), tostring(LuminaPrefs.timeline("folders")),

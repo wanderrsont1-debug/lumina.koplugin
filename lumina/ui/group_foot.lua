@@ -15,11 +15,14 @@
 --   GroupFoot.build(o)   a widget of o.w x o.h. o.name; o.count and o.progress (see GroupProgress.words); o.files, the books in
 --                        order; o.look, "mosaic", "four" or anything else for the first cover only; o.mark, the icon that goes
 --                        with the name; o.icon, the one of a group with no books; o.foot, one of FEET (by default, the
---                        chosen one). Its `pin_inset` is for the pin (pin_mark.lua)
+--                        chosen one); o.sheets, with two sheets of paper that peek out over it (folder_card.lua); o.behind,
+--                        the books whose edges are seen behind it, up and to the right. Its `pin_inset` is for the pin
+--                        (pin_mark.lua)
 --   GroupFoot.thumb(foot, w, h)   an example of that foot, for the page of Settings
 --   GroupFoot.empty(bb, icon, x, y, w, h, r)   what is in the place of the covers of a group with no books
 --
--- The name gets smaller before it is cut. On a very small card only one line of it fits, and on a smaller one the count goes.
+-- The name gets smaller before it is cut, and the icon goes when a word would be cut in two for it. On a very small card only one
+-- line of the name fits, and on a smaller one the count goes.
 -- The foot is kept (ui/pictures.lua): fitting the name is the slow part. The covers are not: a book may get its title later.
 
 local Blitbuffer    = require("ffi/blitbuffer")
@@ -29,6 +32,8 @@ local TextBoxWidget = require("ui/widget/textboxwidget")
 local TextWidget    = require("ui/widget/textwidget")
 local Widget        = require("ui/widget/widget")
 local LuminaPrefs   = require("lumina.data.prefs")
+local CaseArt       = require("lumina.ui.case_art")
+local FolderCard    = require("lumina.ui.folder_card")
 local GroupProgress = require("lumina.ui.group_progress")
 local LuminaWidgets = require("lumina.ui.widgets")
 local MosaicCover   = require("lumina.ui.mosaic_cover")
@@ -47,7 +52,7 @@ local function grey(v) return Blitbuffer.Color8(v) end
 local FEET = {
     black    = { part = 0.36,  least = 65 },
     seam     = { part = 0.36,  least = 66, seam = true },                        -- the progress is the line between covers and foot
-    seal     = { part = 0.31,  least = 56, seal = true },                        -- how many books, on a white seal over that line
+    seal     = { part = 0.27,  least = 49, seal = true },                        -- how many books, on a white seal over that line
     centered = { part = 0.38,  least = 69, centered = true },                    -- all of it in the middle, the bar last
     lined    = { part = 0.42,  least = 78, centered = true, lined = true, half = 0.58 },      -- the same, in a thin line
     framed   = { part = 0.35,  least = 63, inset = 5 },                          -- a black card, and the covers set into it
@@ -62,6 +67,8 @@ local LOW_BAR, LOW_GAP = 4, 3                -- dp: a bar with a line of its own
 local SEAM, SEAM_LEAST, SEAM_LONG = 5, 6, 40 -- dp: how tall, the shortest piece, and from where a piece shows how far a book is
 local SEAL, SEAL_UP, SEAL_SIDE, RING = 18, 11, 7, 2      -- dp: how tall, how much of it is over the covers, its sides, round it
 local FRAME, FRAME_LINE = 4, 0xA0            -- the thin line: dp from the borders, and its grey
+local STEP, MOST_BEHIND, PILE = 4, 3, 0.1    -- dp from a book of the pile to the one behind it, how many are seen there, and the
+                                             -- most they take of the width
 
 local GroupFoot = {}
 
@@ -76,6 +83,15 @@ end
 
 -- How tall a line of the name is.
 local function lineHeight(face) return ceil(1.04 * face.size) end
+
+-- Whether no word of the name would be cut in two in w, with the smallest letters.
+local function wholeWords(name, w)
+    local face = LuminaWidgets.titleFace(SMALLEST)
+    for word in name:gmatch("%S+") do
+        if textWidth(word, face) > w - U(2) then return false end
+    end
+    return true
+end
 
 -- The name, no wider than w nor taller than `tall`, and the size of its letters.
 local function nameBox(name, w, tall, paper, align)
@@ -170,7 +186,8 @@ local function fitting(v, w, h)
     end
     for _i, try in ipairs({ v, v.lined and FEET.centered or nil }) do
         local _pad, top, bottom = room(try, w, h)
-        if w >= U(60) and bottom - U(LOW_BAR + LOW_GAP) - count_h - top >= 2 * line then return try end
+        local low = try.centered and U(LOW_BAR + LOW_GAP) or 0
+        if w >= U(60) and bottom - low - count_h - top >= 2 * line then return try end
     end
     return FEET.black
 end
@@ -195,18 +212,18 @@ local function drawFoot(o, w, h, v)
         local d = U(FRAME)
         bb:paintBorder(d, line + d, w - 2 * d, h - line - 2 * d, max(1, U(1)), grey(FRAME_LINE), max(0, (o.r or 0) - d))
     end
-    local low = many and U(LOW_BAR) + U(LOW_GAP) or 0      -- (a bar under the text)
-    if v.centered then low = U(LOW_BAR) + U(LOW_GAP) elseif not v.seal then low = 0 end
+    local low = v.centered and U(LOW_BAR) + U(LOW_GAP) or 0      -- (a bar under the text)
 
     local count = not v.seal and countText(o, iw, paper, not v.centered and not v.seam) or nil
     local cs = count and count:getSize()
-    local tall = bottom - low - top - (cs and cs.h + (v.centered and 0 or U(2)) or v.seal and many and U(2) or 0)
+    local tall = bottom - low - top - (cs and cs.h + (v.centered and 0 or U(2)) or 0)
     if count and tall < lineHeight(LuminaWidgets.titleFace(SMALLEST)) then      -- (no room for it)
         count:free()
         count, tall = nil, bottom - low - top
     end
     local mark = iw - U(ICON) - U(ICON_GAP) >= U(NAME_LEAST) and top + U(ICON) + U(2) <= h and o.mark or nil
     local before = mark and U(ICON) + U(ICON_GAP) or 0
+    if mark and not wholeWords(o.name, iw - before) and wholeWords(o.name, iw) then mark, before = nil, 0 end
     local name, size = nameBox(o.name, iw - before, tall, paper, v.centered and "center" or "left")
     local y, mark_x = top, pad
     if not count and not v.seal then      -- (a very small card: in the middle, if there is not even room for what is over it)
@@ -230,7 +247,7 @@ local function drawFoot(o, w, h, v)
         count:free()
     end
     if many and low > 0 then
-        local side = v.centered and floor(iw * 0.1) or 0
+        local side = floor(iw * 0.1)
         GroupProgress.bar(o.progress, iw - 2 * side, U(LOW_BAR), true):paintTo(bb, pad + side, bottom - U(LOW_BAR))
     end
     return bb
@@ -265,16 +282,20 @@ function GroupFoot.empty(bb, icon, x, y, w, h, r)
     widget:free()
 end
 
-local Card = Widget:extend{ w = 0, h = 0, name = "", count = 0, progress = nil, files = nil, look = "plain", mark = nil, icon = nil, foot = nil }
+local Card = Widget:extend{ w = 0, h = 0, name = "", count = 0, progress = nil, files = nil, look = "plain", mark = nil, icon = nil, foot = nil,
+    sheets = nil, behind = nil }
 
 function Card:init()
     local v = FEET[self.foot] or FEET.black
     self.foot_h = footHeight(v, self.h)
-    self.v = fitting(v, self.w, self.foot_h)
+    -- (the card itself: with books behind it, a little less than its place)
+    self.out = min(#(self.behind or {}), MOST_BEHIND, floor(self.w * PILE / U(STEP))) * U(STEP)
+    self.card_w, self.card_h = self.w - self.out, self.h - self.out
+    self.v = fitting(v, self.card_w, self.foot_h)
     self.pin_inset = v.inset and self.w >= U(60) and v.inset + 4 or nil      -- (on a very small one it would be over the name)
-    self.r = Rounded.enabled() and Rounded.radiusFor(self.w, self.h) or 0
+    self.r = Rounded.enabled() and Rounded.radiusFor(self.card_w, self.card_h) or 0
     local p = self.progress
-    local key = { "foot", self.foot or "", self.w, self.foot_h, self.name, GroupProgress.words(p, self.count), self.mark or "" }
+    local key = { "foot", self.foot or "", self.card_w, self.foot_h, self.name, GroupProgress.words(p, self.count), self.mark or "" }
     if v.seam then key[#key + 1] = tostring(LuminaPrefs.get("group_show")) end
     for _i, part in ipairs(p and p.parts or {}) do key[#key + 1] = floor(part * 50) end
     self.key = table.concat(key, "|")
@@ -303,12 +324,32 @@ local function paintInset(self, bb, x, y, w, h, inset)
     end
 end
 
+-- The books behind the card, the last one first: of each, the edge with the grey of its cover, and the foot, which goes round all
+-- of them.
+function Card:paintBehind(bb, x, y, line)
+    local w, h, r, step = self.card_w, self.card_h, self.r, U(STEP)
+    local dark = LuminaWidgets.outlineColor()
+    for i = self.out / step, 1, -1 do
+        local left, top = x + i * step, y + self.out - i * step
+        local tone = CaseArt.tone(self.behind[i])
+        Rounded.shade(bb, left, top, w, h, r)
+        local snap = r > 0 and Rounded.snapCorners(bb, left, top, w, h, r) or nil
+        bb:paintRect(left, top, w, h, grey(Screen.night_mode and 0xFF - tone or tone))
+        bb:paintRect(left, top + h - self.foot_h, w, self.foot_h, grey(self.v.paper or 0))
+        bb:paintBorder(left, top, w, h, max(line, 1), dark)
+        if r > 0 then Rounded.finish(bb, left, top, w, h, r, max(line, 1), snap) end
+    end
+end
+
 function Card:paintTo(bb, x, y)
-    local w, h, v = self.w, self.h, self.v
-    self.dimen = Geom:new{ x = x, y = y, w = w, h = h }
+    local w, h, v = self.card_w, self.card_h, self.v
+    self.dimen = Geom:new{ x = x, y = y, w = self.w, h = self.h }
     if self.freed then return end          -- a repaint still waiting for a page that was thrown away
     local r, line = self.r, LuminaWidgets.outlineWidth(nil, w)
     local covers_h = h - self.foot_h
+    if self.sheets then FolderCard.paintSheets(bb, x, y, w, r) end
+    if self.out > 0 then self:paintBehind(bb, x, y, line) end
+    y = y + self.out
     Rounded.shade(bb, x, y, w, h, r)
     local snap = r > 0 and Rounded.snapCorners(bb, x, y, w, h, r) or nil
     if v.inset then paintInset(self, bb, x, y, w, covers_h, U(v.inset)) else self:paintCovers(bb, x, y, w, covers_h) end

@@ -2,21 +2,24 @@
 -- The picture of a series, an author, a collection, a genre or a folder, on Home and in the Library: one for all of them, chosen
 -- in Settings > Covers and groups > Picture of the group:
 --
---   box, band, frame, spines   its books in a case, with its name (case_card.lua)
---   sheets          the cover of the first book, two sheets behind it and a white band (folder_card.lua)
+--   band            its books in a pile, held together: the one the reader is at, and the edges of others (case_card.lua)
+--   sheets          the cover of the first book, with two sheets behind it (folder_card.lua)
 --   mosaic, four    its first covers together (mosaic_cover.lua)
 --   plain           the cover of its first book
 --
--- With one book only, all but "sheets" are the cover of it. Nothing is written under them: the cases and "sheets" have the name and
--- how much was read in their own drawing, and the others in a black foot (group_foot.lua).
+-- With one book only, all but "sheets" are the cover of it. That choice is only about the covers. In a grid all of them have the
+-- same foot, with the name and how much was read: the one of Settings > Grid view > Foot of the groups (group_foot.lua).
+-- Nothing is written under them.
 --
---   GroupCard.build(name, count, files, w, h, opts)   a w x h widget. files: its books, in order. opts: the ones of
---                                                     FolderCard.build; with compact (a row of a list, or a card that has
---                                                     its own text) there is only the picture, in the shape of a cover.
---                                                     mark: the icon that goes with its name (see below). count: or, for
---                                                     a folder with no books, the words that say it (GroupProgress.things)
---   GroupCard.series(name, files, w, h)               the same picture for a series that stands among the books, in the place of
---                                                     a cover (data/series_case.lua): it says inside how many books it has
+--   GroupCard.build(name, count, files, w, h, opts)   a w x h widget. files: its books, in order. count: how many they are or,
+--                                                     for a folder with no books, the words that say it
+--                                                     (GroupProgress.things). opts: compact, only the picture, in the shape
+--                                                     of a cover (a row of a list, or a card that has its own text); icon,
+--                                                     what it has when there is no cover; mark, the icon that goes with its
+--                                                     name (see below); progress, GroupProgress.of; above, for a compact
+--                                                     one: the sheets are over it, out of w x h (in a grid they always are)
+--   GroupCard.series(name, files, w, h)               the same for a series that stands among the books, in the place of a
+--                                                     cover (data/series_case.lua)
 --   GroupCard.covers(files)                           the ones of those books whose covers the picture shows
 --   GroupCard.icon(tab, name)                         what a group of that tab has when there is no cover
 --   GroupCard.mark(tab, name)                         the icon of a genre, which goes with its name (the one the user
@@ -35,7 +38,6 @@ local GenreIcons      = require("lumina.data.genre_icons")
 local ActionIcon      = require("lumina.ui.action_icon")
 local LuminaPrefs     = require("lumina.data.prefs")
 local CaseCard        = require("lumina.ui.case_card")
-local CoverLabels     = require("lumina.ui.cover_labels")
 local FolderCard      = require("lumina.ui.folder_card")
 local GroupFoot       = require("lumina.ui.group_foot")
 local MosaicCover     = require("lumina.ui.mosaic_cover")
@@ -50,7 +52,7 @@ local function U(n) return Screen:scaleBySize(n) end
 
 local GroupCard = {}
 
-local COVERS = { sheets = 1, plain = 1, mosaic = 3, four = 4 }       -- how many each one shows; the others are cases
+local COVERS = { sheets = 1, plain = 1, mosaic = 3, four = 4 }       -- how many each one shows ("band": see CaseCard.covers)
 
 function GroupCard.covers(files)
     local n = COVERS[LuminaPrefs.choice("group_picture")]
@@ -81,15 +83,15 @@ function GroupCard.named(mark, size, w, make, line)
 end
 
 -- ── The picture alone ──
-local Card = Widget:extend{ w = 0, h = 0, name = "", files = nil, look = "plain", icon = nil, fill = nil }
+local Card = Widget:extend{ w = 0, h = 0, name = "", files = nil, look = "plain", icon = nil }
 
 function Card:init()
     if #self.files < 2 then self.look = "plain" end
-    self.pic_w = self.fill and self.w or min(self.w, floor(self.h / COVER_RATIO))
+    self.pic_w = min(self.w, floor(self.h / COVER_RATIO))
     if self.look == "mosaic" or self.look == "four" then
         self.cover = MosaicCover.build(self.look, self.files, self.pic_w, self.h)
-    elseif self.look ~= "plain" then
-        self.cover = CaseCard.build(self.name, self.files, self.pic_w, self.h, self.look)
+    elseif self.look == "band" then
+        self.cover = CaseCard.build(self.name, self.files, self.pic_w, self.h)
     elseif self.files[1] then
         self.cover = Rounded.cover(self.files[1], self.pic_w, self.h, { fill = true })
     end
@@ -112,24 +114,23 @@ end
 
 function GroupCard.build(name, count, files, w, h, opts)
     local look = LuminaPrefs.choice("group_picture")
-    if look == "sheets" then return FolderCard.build(name, count, files[1], w, h, opts) end
-    local case = not COVERS[look] and #files > 1       -- (it has the name on it)
-    if opts.compact or case then
-        return Card:new{ name = name, files = files, w = w, h = h, look = look, icon = opts.icon, fill = not opts.compact }
+    if opts.compact then
+        if look == "sheets" then return FolderCard.build(files[1], w, h, opts) end
+        return Card:new{ name = name, files = files, w = w, h = h, look = look, icon = opts.icon }
+    end
+    local behind
+    if look == "band" and #files > 1 then      -- (the one the reader is at, over the others)
+        files = CaseCard.covers(files)
+        behind = { unpack(files, 2) }
     end
     return GroupFoot.build{
         name = name, count = count, progress = opts.progress, files = files, w = w, h = h, look = look, mark = opts.mark, icon = opts.icon,
+        sheets = look == "sheets", behind = behind,
     }
 end
 
 function GroupCard.series(name, files, w, h)
-    local look = LuminaPrefs.choice("group_picture")
-    if look == "sheets" then
-        return FolderCard.build(name, #files, files[1], w, h, { above = true, progress = GroupProgress.of(files, true) })
-    end
-    local card = Card:new{ name = name, files = files, w = w, h = h, look = look, fill = true }
-    -- (a case has its name on it, and looks like many books; covers alone could be the ones of one book)
-    return COVERS[look] and CoverLabels.count(card, #files) or card
+    return GroupCard.build(name, #files, files, w, h, { icon = GroupCard.icon("series"), progress = GroupProgress.of(files, true) })
 end
 
 return GroupCard

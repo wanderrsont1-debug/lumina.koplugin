@@ -107,8 +107,7 @@ function LuminaMetrics.fitRow(content_w, base_gap, item_w, min_cols)
     return cols, gap
 end
 
--- The same with no wide gap between two covers, for the ones with something written under them (it takes height from them,
--- and they come out narrow) and for the narrow page beside the index of folders. When the gap is still wide, one more comes
+-- The same with no wide gap between two covers, for the narrow page beside the index of folders. When the gap is still wide, one more comes
 -- in and they all get a little narrower. With only two across there is one gap for all that is left: they give more there.
 -- Returns cols, the width of a cover and the gap.
 local ALMOST, ALMOST_TWO = 0.78, 0.68

@@ -54,10 +54,6 @@ local DRAWINGS = {
     even     = { { 4, 10, 92, 80, PANEL }, { 10, 20, 19, 56, MID }, { 33, 20, 32, 56, EDGE }, { 69, 20, 21, 56, MID }, { 8, 77, 84, 5, BLACK } },
     foot     = { { 4, 10, 92, 80, PANEL }, { 36, 17, 28, 64, MID }, { 38, 70, 24, 7, WHITE, true }, { 38, 70, 15, 7, BLACK, true } },
     seal     = { { 4, 10, 92, 80, PANEL }, { 36, 17, 28, 64, MID }, { 47, 53, 16, 24, BLACK, true }, { 49.5, 57, 11, 16, WHITE, true } },
-    by_place = { { 4, 10, 92, 80, PANEL }, { 38, 16, 24, 46, MID }, { 38, 67, 24, 6, BLACK }, { 38, 77, 17, 5, MID } },
-    title    = { { 4, 10, 92, 80, PANEL }, { 38, 16, 24, 46, MID }, { 38, 67, 24, 6, BLACK }, { 38, 76, 15, 6, BLACK } },
-    author   = { { 4, 10, 92, 80, PANEL }, { 37, 16, 26, 52, MID }, { 37, 74, 20, 6, BLACK } },
-    volume   = { { 4, 10, 92, 80, PANEL }, { 37, 16, 26, 52, MID }, { 37, 74, 9, 6, BLACK } },
 }
 -- the outline and the corners: one cover
 do
@@ -66,7 +62,6 @@ do
     DRAWINGS.thick = { board, { 34, 15, 32, 70, BLACK }, { 37.6, 20.4, 24.8, 59.2, WHITE } }
     DRAWINGS.no_outline_look = { board, { 34, 15, 32, 70, WHITE } }
     DRAWINGS.no_corner_look = { board, { 34, 15, 32, 70, MID, 0 } }
-    DRAWINGS.no_cover_name = { board, { 36, 17, 28, 64, MID } }
     DRAWINGS.no_progress_look = { board, { 36, 17, 28, 64, MID } }
     for id, r in pairs({ little = 0.015, middle = 0.05, much = 0.13 }) do DRAWINGS[id] = { board, { 34, 15, 32, 70, MID, r } } end
 end

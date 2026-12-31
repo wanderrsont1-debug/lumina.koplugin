@@ -3,6 +3,7 @@
 -- stay inside the foot and never one over the other; a name gets smaller before it is cut; nothing is drawn twice for the same foot.
 package.path = "./?.lua;" .. package.path
 local scale, corners, line_w, night = 2, true, 2, false
+local edges, sheets = {}, nil
 local texts, bars, icons, covers, drawn, kept, rects, frames, show = {}, {}, {}, {}, 0, {}, {}, 0, true
 local function class(base)
     function base:extend(o) o.__index = o return class(setmetatable(o, { __index = self })) end
@@ -52,6 +53,8 @@ for name, value in pairs({
     },
     ["lumina.ui.widgets"] = { titleFace = function(n) return { size = math.ceil(n * scale) } end, face = function(n) return { size = math.ceil(n * scale) } end,
         outlineWidth = function() return line_w end, outlineColor = function() return 0x22 end },
+    ["lumina.ui.case_art"] = { tone = function(file) edges[#edges + 1] = file return 0x80 end },
+    ["lumina.ui.folder_card"] = { paintSheets = function(_bb, x, y, w) sheets = { x = x, y = y, w = w } end },
     ["lumina.ui.mosaic_cover"] = { paint = function(_bb, look, files, x, y, w, h) covers[#covers + 1] = { look = look, n = #files, x = x, y = y, w = w, h = h } end },
     ["lumina.ui.option_sheet"] = { iconWidget = function(name, side) return { free = function() end, paintTo = function(_, _bb, x, y) icons[#icons + 1] = { name = name, x = x, y = y, side = side } end } end },
     ["lumina.ui.pictures"] = { canvas = buffer, get = function(key, files, draw)
@@ -112,7 +115,15 @@ for _f, style in ipairs(FEET) do
                             assert(name.x >= 0 and name.x + name.w <= W and name.y >= 0 and name.lines <= 2, "the name is inside: " .. what)
                             assert(name.y + name.h <= foot.h, "and not taller than the foot: " .. what)
                             local i = icons[#icons]
-                            if w >= 72 then assert((mark and i and i.name) == (mark and "wand"), "a card with room for it has the icon: " .. what) end
+                            local longest = 0      -- (its longest word, in the smallest letters)
+                            for word in text:gmatch("%S+") do longest = math.max(longest, wide(word, math.ceil(10 * sc))) end
+                            local wand = i and i.name == "wand"
+                            if mark and w >= 72 and not wand then
+                                assert(longest > W - math.ceil(9 * sc) * 2 - math.ceil(14 * sc) - math.ceil(6 * sc) - math.ceil(2 * sc), "a card with room for it has the icon: " .. what)
+                            end
+                            if wand and longest > name.w - math.ceil(2 * sc) then
+                                assert(longest > name.w + math.ceil(14 * sc) + math.ceil(6 * sc) - math.ceil(2 * sc), "no word is cut in two for the icon: " .. what)
+                            end
                             if i and i.name == "wand" then
                                 assert(i.name == "wand" and i.x >= 0 and i.y >= 0 and i.x + i.side <= name.x + name.w, "its icon: " .. what)
                             end
@@ -137,7 +148,7 @@ for _f, style in ipairs(FEET) do
                                 assert(not count or seal or b.x >= count.x + count.w and b.y >= count.y or b.y >= count.y + count.h * 0.8, "beside the count or under it: " .. what)
                                 assert(g.count ~= 1, "one book has no bar")
                             end
-                            assert(style ~= "seam" or #bars == 0, "its bar is the line")
+                            assert(style ~= "seam" and style ~= "seal" or #bars == 0, "its bar is the line, and the seal has none")
                             assert((card.pin_inset or 0) == (style == "framed" and W >= math.ceil(60 * sc) and 9 or 0), "the pin is on the covers")
                         end
                     end
@@ -199,4 +210,35 @@ card:free()
 covers = {}
 card:paintTo(bb, 0, 0)
 assert(#covers == 0, "let go: nothing is painted")
+
+-- What is behind the card does not change its foot: as tall, at the same height, with the same things. The books of the pile take a
+-- little of the width and of the top; the sheets, nothing.
+do
+    local function card_of(more)
+        local c, at = { name = "Duna", w = 254, h = 382, count = 5, progress = groups[4].progress, files = { "a" }, look = "band", foot = "seal" }, {}
+        for k, v in pairs(more) do c[k] = v end
+        texts, covers, edges, sheets, kept = {}, {}, {}, nil, {}
+        local made = GroupFoot.build(c)
+        assert(made:getSize().w == c.w and made:getSize().h == c.h)
+        made:paintTo({ paintRect = function(_, x, y, w, h) assert(x >= 0 and y >= 0 and x + w <= c.w and y + h <= c.h, "out of its place") end, paintBorder = function() end,
+            paintRoundedRect = function() end, blitFrom = function(_, bb, x, y) at[#at + 1] = { x = x, y = y, w = bb.w, h = bb.h } end }, 0, 0)
+        return at[1], made
+    end
+    local usual = card_of{}
+    for n = 1, 6 do
+        local behind = {}
+        for i = 1, n do behind[i] = "b" .. i end
+        local pile = card_of{ behind = behind }
+        local seen = math.min(n, 2)
+        assert(#edges == seen and edges[seen] == "b1", "the last one first: " .. table.concat(edges, " "))
+        assert(pile.x == 0 and pile.y == usual.y and pile.h == usual.h and pile.w == 254 - 9 * seen, "the same foot, " .. n)
+        assert(covers[1].y == 9 * seen and covers[1].y + covers[1].h == usual.y, "the cover under the edges")
+    end
+    card_of{ w = 150, h = 225, behind = { "b1", "b2", "b3" } }
+    assert(#edges == 1, "a narrow card keeps its width for the name: " .. #edges)
+    card_of{ w = 400, h = 600, behind = { "b1", "b2", "b3", "b4" } }
+    assert(#edges == 3, "and a wide one shows three: " .. #edges)
+    local paper = card_of{ sheets = true }
+    assert(sheets.x == 0 and sheets.y == 0 and sheets.w == 254 and paper.y == usual.y and paper.h == usual.h and paper.w == 254, "the sheets are out of it")
+end
 print("ok")

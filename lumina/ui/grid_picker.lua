@@ -13,7 +13,7 @@
 -- LuminaMyBooks.measureGrid): the same sums the screen itself is laid out with, so what is drawn
 -- here is what it will show. `grid` is an id of data/prefs.lua; nil asks for the automatic one.
 --
--- Not every number of columns is there: with something written under the covers, a row with wide gaps takes one cover more
+-- Not every number of columns is there: beside the index of folders, a row with wide gaps takes one cover more
 -- (LuminaMetrics.closeRow). The numbers are always the ones of the page that comes out, and the arrows skip the others.
 
 local Blitbuffer    = require("ffi/blitbuffer")
@@ -101,7 +101,7 @@ function Preview:paintTo(bb, x, y)
             bb:paintRoundedRect(x0 + at(c * (m.w + m.gap)), y0 + at(top), w, h, COVER, math.min(U(4), math.floor(w / 6)))
         end
         if m.board then
-            bb:paintRect(x0, y0 + at(top + m.h + m.tag), at(m.width), math.max(2, at(m.board)), BOARD)
+            bb:paintRect(x0, y0 + at(top + m.h), at(m.width), math.max(2, at(m.board)), BOARD)
         end
     end
 end

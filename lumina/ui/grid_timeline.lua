@@ -12,8 +12,7 @@
 --                                      Settings, nil when it is automatic
 --   GridTimeline.draw(w, h, things, m, mark_size)   the page (a widget) and where each thing is in it ({ x, y, w, h })
 --       things: a book   { file, title, pct, done, onhold, next, mark }     mark: the square of the selection mode
---               another  { group = { name, count, files, icon, progress, pinned, picture } }     a folder, or the case of a
---                                      series, which is what has a picture(w, h) of its own
+--               another  { group = { name, count, files, icon, progress, pinned } }     a folder, or a series
 --               when     of any of them: its mark of Timeline.arrange (the screen puts its list in that order)
 
 local Blitbuffer    = require("ffi/blitbuffer")
@@ -211,7 +210,7 @@ function GridTimeline.draw(w, h, things, m, mark_size)
         local top = floor(y - cover_h / 2)
         if t.group then
             local g = t.group
-            local card = g.picture and g.picture(m.cover, cover_h) or GroupCard.build(g.name, g.count, g.files, m.cover, cover_h,
+            local card = GroupCard.build(g.name, g.count, g.files, m.cover, cover_h,
                 { icon = g.icon, compact = true })
             page:put(g.pinned and PinMark.over(card, m.cover) or card, x, top)
         else

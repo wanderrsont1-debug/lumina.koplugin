@@ -13,7 +13,6 @@
 --                                cuts the corners of the two together. o: { volume = 2, favorite = true, percent = "62%",
 --                                bar = 0.62, pages = 336 }, each of them nil or false when it is not there
 --   CoverLabels.shown(name)      whether that switch is on
---   CoverLabels.count(cover, n)  the cover of a series that stands among the books, with "5 books" in a capsule at its foot
 --   CoverLabels.number(n)        a number, white in a black circle with nothing around it: a Blitbuffer (see filter_badge.lua)
 
 local Blitbuffer    = require("ffi/blitbuffer")
@@ -222,24 +221,6 @@ function CoverLabels.wrap(cover, o)
 end
 
 -- ── Outside the covers of the books ──
-local Count = Widget:extend{ child = nil, n = 0 }
-
-function Count:getSize() return self.child:getSize() end
-
-function Count:free()
-    if self.child.free then self.child:free() end
-end
-
-function Count:paintTo(bb, x, y)
-    self.child:paintTo(bb, x, y)
-    local size, side = self.child:getSize(), U(CAP_SIDE)
-    local pic = capsule(require("lumina.ui.group_progress").words(nil, self.n), 0)
-    if pic and pic:getWidth() > size.w - 2 * side then pic = capsule(tostring(self.n), 0) end
-    put(bb, pic, x + side, y + size.h - side - U(CAP_H))
-end
-
-function CoverLabels.count(cover, n) return Count:new{ child = cover, n = n } end
-
 function CoverLabels.number(n)
     local line = U(2)
     local d = U(NUMBER) + 2 * line

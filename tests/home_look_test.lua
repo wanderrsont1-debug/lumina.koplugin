@@ -111,8 +111,8 @@ seen = { [Prefs.shelfSignature()] = true }
 for _i, c in ipairs({
     { "cover_look", "even" }, { "progress_look", "seal" }, { "home_tabs_row", true },
     { "progress_show", false }, { "cover_bar", false }, { "cover_percent", false }, { "cover_pages", false }, { "cover_volume", false },
-    { "cover_favorite", false }, { "cover_name_show", true }, { "group_picture", "box" }, { "group_picture", "band" },
-    { "group_picture", "frame" }, { "group_picture", "spines" }, { "group_picture", "sheets" }, { "group_picture", "four" }, { "group_picture", "plain" },
+    { "cover_favorite", false }, { "group_picture", "band" },
+    { "group_picture", "sheets" }, { "group_picture", "four" }, { "group_picture", "plain" },
     { "group_foot", "seam" }, { "group_foot", "seal" }, { "group_foot", "centered" }, { "group_foot", "lined" }, { "group_foot", "framed" }, { "group_foot", "graphite" },
     { "list_look", "dense" }, { "list_look", "roomy" }, { "group_show", false }, { "series_case", true },
     { "home_folders", "volumes" }, { "home_folders", "picks" }, { "home_folders", "queue" }, { "state_look", "signs" }, { "state_look", "words" }, { "state_look", "on_cover" },
@@ -170,10 +170,13 @@ saved({ grid_looks = "broken" })
 assert(not Prefs.timeline("folders") and Prefs.shelfSignature())
 Prefs.setTimeline("folders", true)
 assert(Prefs.timeline("folders"), "and it can still be chosen")
-saved({ cover_name = "title" })
-assert(Prefs.nameLook() == "off", "nothing under the covers until it is turned on")
-saved({ cover_name_show = true, cover_name = "subtitle" })
-assert(Prefs.nameLook() == "by_place", "a word that is not known")
+-- (names under the covers, and three pictures of a group, were taken out in 1.1.29: whoever had them gets the usual ones)
+saved(nil)
+local usual = Prefs.shelfSignature()
+for _i, look in ipairs({ "box", "frame", "spines" }) do
+    saved({ cover_name_show = true, cover_name = "title", group_picture = look })
+    assert(Prefs.choice("group_picture") == "mosaic" and Prefs.shelfSignature() == usual, look)
+end
 saved({ progress_show = false, progress_look = "seal" })
 assert(Prefs.progressLook() == "off", "not shown, wherever it was")
 -- (the shelf of spines was taken out: whoever had it chosen gets the covers)
@@ -202,7 +205,7 @@ assert(Prefs.outlineLook() == "off" and Prefs.cornerLook() == "off", "off, whate
 -- Every choice of Settings has its drawing and is one that is known.
 local source = assert(io.open("lumina/ui/settings.lua")):read("*a")
 local drawings = assert(io.open("lumina/ui/home_thumb.lua")):read("*a")
-local cases, thumbs = assert(io.open("lumina/ui/case_art.lua")):read("*a"), assert(io.open("lumina/ui/case_card.lua")):read("*a")
+local thumbs = assert(io.open("lumina/ui/case_card.lua")):read("*a")
 local feet = assert(io.open("lumina/ui/group_foot.lua")):read("*a"):match("local FEET = (%b{})")
 for setting, block in source:match("local LOOKS = (%b{})"):gmatch("([%w_]+) = (%b{})") do
     local n = 0
@@ -218,12 +221,12 @@ for setting, block in source:match("local LOOKS = (%b{})"):gmatch("([%w_]+) = (%
         assert(drawings:find("\n    " .. id .. "%s+= {") or drawings:find('repeated("' .. id .. '"', 1, true)
             or drawings:find("DRAWINGS%." .. id .. "%s+= {") or drawings:find("[{ ]" .. id .. " = 0%.%d+")
             or setting == "group_foot" and feet:find("\n    " .. id .. "%s+= {")
-            or drawings:find('bar("' .. id .. '"', 1, true) or setting == "group_picture" and (cases:match("local DRAW = (%b{})") .. thumbs:match("local PLACES = (%b{})")):find("[{%s]" .. id .. " = "),
+            or drawings:find('bar("' .. id .. '"', 1, true) or setting == "group_picture" and (thumbs:match("local PLACES = (%b{})"):find("[{%s]" .. id .. " = ") or thumbs:find('self.look == "' .. id .. '"', 1, true)),
             "no drawing for " .. id)
         ::continue::
     end
-    local count = { top_look = 2, clock_look = 2, clock_place = 2, bar_icons = 2, nav_look = 4, group_picture = 8, group_foot = 7, cover_look = 2, progress_look = 2,
-        home_folders = 4, library_folders = 2, cover_name = 4, outline_look = 2, home_top_layout = 6, state_look = 4 }
+    local count = { top_look = 2, clock_look = 2, clock_place = 2, bar_icons = 2, nav_look = 4, group_picture = 5, group_foot = 7, cover_look = 2, progress_look = 2,
+        home_folders = 4, library_folders = 2, outline_look = 2, home_top_layout = 6, state_look = 4 }
     assert(n == (count[setting] or 3), setting .. " has all its choices")
 end
 

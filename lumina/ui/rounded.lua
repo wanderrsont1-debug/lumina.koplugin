@@ -5,7 +5,6 @@
 --
 --   Rounded.enabled()             whether the corners are rounded
 --   Rounded.radiusFor(w, h)       how much, for a cover of that size
---   Rounded.boxRadius()           the same for the case of a group of books
 --   Rounded.wrap(child, line)      the same around a picture that is there already
 --   Rounded.cover(file, w, h, o)  LuminaWidgets.makeCover, with the corners
 --                                 rounded when the setting is on
@@ -13,8 +12,6 @@
 --                                 painted there; nothing when it is off
 --   Rounded.shadow(w, h, foot)    the same as a widget, for a cover that fills the left of a block
 --   Rounded.shadeSize(w, h)       how far it goes out of the cover, to the right and down; 0 when it is off
---   Rounded.card(bb, picture, x, y, w, h, r, line)   a finished picture (a case),
---                                 with its shadow and its corners cut
 --   Rounded.snapCorners(...)      }  the two halves of the corner clipping,
 --   Rounded.finish(...)           }  for code that paints a cover itself
 --
@@ -55,11 +52,11 @@ function M.enabled()
 end
 
 -- By how round they are: dp, and the most it can be of the smaller side of the cover (a list
--- thumbnail, where a big radius turns the cover into a blob). `box`: dp for the box of a group.
+-- thumbnail, where a big radius turns the cover into a blob).
 local RADIUS = {
-    little = { 4, 0.04, box = 2 },
-    middle = { 10, 0.09, box = 5 },
-    much   = { 24, 0.20, box = 12 },
+    little = { 4, 0.04 },
+    middle = { 10, 0.09 },
+    much   = { 24, 0.20 },
 }
 
 local function radii() return RADIUS[LuminaPrefs.choice("corner_look")] end
@@ -69,8 +66,6 @@ function M.radiusFor(w, h)
     local cap = math.floor(math.min(w, h) * look[2])
     return math.max(3, math.min(Screen:scaleBySize(look[1]), cap))
 end
-
-function M.boxRadius() return Screen:scaleBySize(radii().box) end
 
 local function clampRadius(w, h, r)
     return math.max(0, math.min(r or 0, math.floor(w / 2), math.floor(h / 2)))
@@ -403,13 +398,6 @@ function Shadow:getSize() return Geom:new{ w = self.w, h = self.h } end
 function Shadow:paintTo(bb, x, y) M.shade(bb, x, y, self.w, self.h, 0, self.foot) end
 
 function M.shadow(w, h, foot) return Shadow:new{ w = w, h = h, foot = foot } end
-
-function M.card(bb, picture, x, y, w, h, r, line)
-    M.shade(bb, x, y, w, h, r)
-    local snap = r > 0 and M.snapCorners(bb, x, y, w, h, r) or nil
-    bb:blitFrom(picture, x, y, 0, 0, w, h)
-    if r > 0 then M.finish(bb, x, y, w, h, r, line, snap) end
-end
 
 -- A cover drawn with its shadow and its corners rounded. Same size as the cover inside.
 local RoundedCover = Widget:extend{ child = nil, line = 0 }

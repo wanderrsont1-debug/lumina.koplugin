@@ -66,7 +66,7 @@ check("5x2@100 3x2@100 4x3@100 4x1@100 50", steps(measure, 4, 2))
 check("- 7x7@100 - 8x6@100 95", steps(measure, 8, 7))
 check("3x1@100 - 2x2@100 - 50", steps(measure, 2, 1))
 assert(Picker.start(measure) == "4x2@100")
--- With something written under the covers a row with wide gaps takes one more: here, with two rows there are never fewer than five.
+-- Where a row with wide gaps takes one cover more: here, with two rows there are never fewer than five.
 -- The arrows go only to the ones that come out, and to other rows with the columns those have.
 local function closed(id)
     local m = measure(id)
@@ -99,11 +99,9 @@ do
     check("6x2@100 6x3@100 5x1@100 5x2@95", table.concat(went, " "))
 end
 -- Settings measures a grid of Home on a table that is not a whole shelf (LibraryShelf.measureGrid): what it calls has no methods
--- there. (Up to 1.1.25 the page of Home did not open with a chosen grid and nothing written under the covers.)
+-- there. (Up to 1.1.25 the page of Home did not open with a chosen grid.)
 local f = assert(io.open("lumina/ui/library_shelf.lua")) local shelf = f:read("*a") f:close()
-for _i, name in ipairs({ "fixedMetrics", "cardSize" }) do
-    local body = assert(shelf:match("\nfunction LibraryShelf[:.]" .. name .. "%b()(.-)\nend\n"), name)
-    assert(not body:find("self:"), name .. " calls a method of the shelf")
-end
+local body = assert(shelf:match("\nfunction LibraryShelf:fixedMetrics%b()(.-)\nend\n"))
+assert(not body:find("self:"), "it calls a method of the shelf")
 
 print("ok")

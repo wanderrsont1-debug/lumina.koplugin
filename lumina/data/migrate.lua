@@ -167,10 +167,9 @@ end
 
 local GROUPS_DONE = "lumina_groups_1125"
 -- (the old ones that are gone go to the closest one; "auto", which was not the same everywhere, to the usual one)
-local PICTURES = { sheets = "sheets", mosaic = "mosaic", four = "four", plain = "plain", first = "plain", pile = "band", box = "spines", fan = "mosaic" }
-local CASES = { box = true, band = true, frame = true, spines = true }
+local PICTURES = { sheets = "sheets", mosaic = "mosaic", four = "four", plain = "plain", first = "plain", pile = "band", box = "mosaic", fan = "mosaic" }
 
--- Who had the series in a case saw that drawing among the books: it is the one that goes on.
+-- Who had the series in a case saw that drawing among the books: it is the one that goes on, when it is still there.
 function Migrate.groups()
     local settings = G_reader_settings
     if not settings or settings:readSetting(GROUPS_DONE) then return end
@@ -178,7 +177,7 @@ function Migrate.groups()
     local saved = settings:readSetting("lumina_settings")
     if type(saved) ~= "table" then return end
     if saved.series_case == true then
-        saved.group_picture = CASES[saved.case_look] and saved.case_look or "box"
+        saved.group_picture = saved.case_look == "band" and "band" or "mosaic"
     elseif saved.group_look ~= nil then
         saved.group_picture = PICTURES[saved.group_look]
     else      -- (of the two that were before it, the one of the Library counted first, when it had been changed)

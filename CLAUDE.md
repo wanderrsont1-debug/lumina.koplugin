@@ -69,7 +69,7 @@ Cada arquivo começa com um comentário que diz o que ele faz e como é usado. L
 | Cartões de escolher uma letra (o ABC da Biblioteca) ou um número (as metas) | `letter_card`, `number_card`; a base dos dois: `small_card` | `alphabet` |
 | A Linha do tempo, o modo que só as pastas têm | `grid_timeline` | `timeline` (a data de cada livro e a ordem), `prefs` (`TIMELINE_IN`: em que abas ela existe), `library_views` |
 | O que o menu de uma pasta tem, no Início e na Biblioteca | `group_menu`, `pin_mark` | `pins` (as fixadas), `genre_icons` |
-| Capas, selos, progresso e o nome embaixo delas | `rounded`, `cover_labels` (os selos dentro da capa), `cover_badge`, `cover_progress`, `cover_name`, `drawn_cover`, `spine`, `group_card` (o desenho de um grupo de livros, um só para tudo), `group_foot` (o cartão da grade com o nome num rodapé, e os sete estilos dele), `case_card` e `case_art` (os quatro que são um estojo), `folder_card`, `mosaic_cover` | `covers`, `cover_disk`, `cover_color`, `series_case` |
+| Capas, selos e progresso | `rounded`, `cover_labels` (os selos dentro da capa), `cover_badge`, `cover_progress`, `drawn_cover`, `group_card` (o desenho de um grupo de livros, um só para tudo), `group_foot` (o cartão da grade com o nome num rodapé, e os sete estilos dele), `case_card` e `case_art` (a Cinta de papel), `folder_card` (o Cartão), `mosaic_cover` | `covers`, `cover_disk`, `cover_color`, `series_case` |
 | Janela do livro: abrir, fechar, toques, o que redesenha | `book_details`; peças comuns em `book_kit` | `book_facts` (tudo o que se sabe do livro) |
 | Detalhes, sinopse inteira | `book_page` | `review`, `stats` |
 | Editar, Mais opções, zerar o progresso | `book_edit`, `book_fields` (os dados e como se gravam), `file_actions` | `book_tools`, `metadata`, `epub_writer`, `stable_pages`, `file_dialog_buttons` |
@@ -230,48 +230,47 @@ que der.
 - **Filtros ligados (1.1.25):** uma bolinha preta com o número deles, sobre o ícone de ajustes, no botão preto e em "Ordenar e filtrar": o que
   não se vê não pode valer. O nome do filtro não aparece mais na tela, nem um X para tirá-lo (a pedido do dono): isso é em ícone › Filtrar › Limpar.
 - **Onde a grade começa (1.1.25):** as capas ficam logo abaixo da linha do filtro ou das abas, também com "Capas por página" escolhido, e o
-  que sobra fica embaixo. Não centralizar de novo. As abas de livros e as de grupos têm as mesmas colunas e linhas, com ou sem nome embaixo.
+  que sobra fica embaixo. Não centralizar de novo. As abas de livros e as de grupos têm as mesmas colunas e linhas.
 - **Recentes com uma parte só** ("Lendo", por exemplo): sem o título dela, e as capas usam essa altura. Com duas ou três, cada uma tem o seu.
 - **Capas por página:** os números e as opções dizem a grade que sai na tela, medida como a própria tela a mede (`measureGrid`), e nunca o que foi
   gravado. As setas pulam o que deixaria vão (`GridPicker.steps`), um aviso diz o mínimo, e duas opções com a mesma tela viram uma.
 - **Quantas capas por fileira, no automático e sem a linha das abas:** as que cabem com o maior tamanho que a altura deixa (`automaticGrid`): 3 em
-  pé, ou 4 com o nome embaixo, que as deixa mais baixas. Quem escolheu "Capas por página" fica com a sua escolha (com o nome ligado pode entrar mais uma: veja "Nome embaixo das capas").
+  pé. Quem escolheu "Capas por página" fica com a sua escolha. Só ao lado do índice de pastas, onde a página é estreita, pode entrar mais uma no lugar de um vão largo (`LuminaMetrics.closeRow`).
 - **Capas, prateleiras e barra de baixo (1.1.21):** de fábrica, a capa tem sombra e, dentro dela, o progresso ou uma marca redonda (lido, em
   pausa, próximo). A prateleira, só no Início, passa um pouco das capas dos dois lados. A barra de baixo mostra a tela aberta num botão
   preto com o nome. Os outros desenhos da barra continuam em Configurações. **Nenhum progresso fica fora da capa** (1.1.23, a pedido do dono): na capa, no selo
   redondo ou desligado. As fileiras são contadas com um pouco mais de altura do que ocupam (`SPARE_DP`), e ela vai para as capas. Quem tinha gravado o que
   vinha de fábrica passa para o novo uma vez só (`Migrate.look`). A última linha de uma lista do Início não tem traço quando a barra de baixo tem o seu.
 - **Sombra das capas (1.1.23):** dois cinzas lisos, com bordas nítidas e nada borrado: uma faixa escura junto da capa e uma clara por fora, em
-  `Rounded.shade`, a mesma em todas as telas. Embaixo ela é mais curta do que à direita (`DROP`), para não encher a prateleira até a frente escura nem
-  encostar no nome do livro: `tests/cover_shade_test.lua` mede isso. O contorno fino é quase preto de dia, para separar a capa da sombra, e
+  `Rounded.shade`, a mesma em todas as telas. Embaixo ela é mais curta do que à direita (`DROP`), para não encher a prateleira até a frente
+  escura: `tests/cover_shade_test.lua` mede isso. O contorno fino é quase preto de dia, para separar a capa da sombra, e
   cinza à noite. Ideia vista no Bookshelf, de outro autor (AGPL-3.0): desenho e código são próprios, e nada de lá foi copiado.
 - **O que as capas mostram (1.1.22):** cinco interruptores em Configurações › Modo grade, ligados de fábrica, os mesmos no Início e na Biblioteca
   (`LuminaPrefs.COVER_LABELS`): barra, porcentagem (canto de cima, à direita), páginas (na cápsula da barra), volume (canto de cima, à esquerda) e
   fita de favorito (ao lado do volume). Na grade e, com "Na capa" em Configurações › Modo lista, também nas listas, sem o volume, que a linha já diz. Páginas, só do que está sendo lido: as de um
   livro nunca aberto são uma estimativa que demora. Em pausa, a porcentagem e a marca, sem barra. Com o progresso no selo
-  redondo ou desligado, só o volume e a fita funcionam, e os outros três ficam cinza. O volume não se repete quando já está escrito embaixo.
+  redondo ou desligado, só o volume e a fita funcionam, e os outros três ficam cinza.
   Onde não cabe tudo, "Vol. 2" vira "2", e as páginas são as primeiras a sair. Numa capa sem contorno, o selo do volume tem o seu, ou pareceria um
   buraco na capa.
-- **Nome embaixo das capas:** desligado de fábrica, e com "Nada" a grade fica igual ponto a ponto. Ligado, o texto tem a largura da
-  capa e o que não cabe é cortado: **nunca um vão largo entre duas capas para caber um nome** (1.1.24, a pedido do dono). Onde o vão ficaria largo
-  entra mais uma capa na fileira, um pouco mais estreita (`LuminaMetrics.closeRow`), mesmo com "Capas por página" escolhido, e os autores,
-  séries e gêneros da Biblioteca acompanham. Uma pasta com dois livros mostra os dois juntos, com o mesmo vão. O que se escreve sai só de
-  `CoverName.of`, igual no Início e na Biblioteca. Num título curto demais, fica o número do volume sem a palavra ("Spy x… 3").
-- **Desenho do grupo (1.1.25):** uma escolha só (`group_picture`) para séries, autores, gêneros, coleções e pastas, no Início, na Biblioteca e nas
-  listas: Caixa, Cinta de papel, Moldura, Lombadas, Cartão, Mosaico (de fábrica), Quatro capas e Só a primeira capa. Não separar de novo por
-  tela nem por tipo. "Juntar os volumes de uma série" só diz se eles aparecem juntos no meio dos livros; nesse lugar, o que não é estojo nem cartão ganha a
-  etiqueta "5 livros", ou pareceria um livro. Um grupo com um livro só mostra a capa dele. Quem tinha as escolhas antigas é convertido uma vez, por
-  `Migrate.groups`. Pilha, leque e automático saíram: não propor de novo.
+- **Nada embaixo das capas (1.1.29):** a opção "Nome embaixo das capas" saiu, a pedido do dono, com o rodapé dos grupos no lugar dela. Um livro é só a
+  capa; sem capa, a desenhada, com o título. Não propor de novo.
+- **Desenho do grupo (1.1.29):** uma escolha só (`group_picture`) para séries, autores, gêneros, coleções e pastas, no Início, na Biblioteca e nas
+  listas: Cinta de papel, Cartão, Mosaico (de fábrica), Quatro capas e Só a primeira capa. Não separar de novo por tela nem por tipo. Um grupo com um
+  livro só mostra a capa dele. Quem tinha as escolhas antigas é convertido uma vez, por `Migrate.groups`. **Não propor de novo:** Caixa, Moldura e
+  Lombadas (saíram a pedido do dono; quem as tinha vê o Mosaico), nem pilha, leque e automático.
+- **Desenho e rodapé não se misturam (1.1.29, a pedido do dono):** o desenho, em Capas e grupos, diz só que capas aparecem e o que fica atrás delas (as
+  folhas do Cartão, as bordas dos outros livros na Cinta). O nome, a contagem e a barra na grade são sempre os do rodapé escolhido em Modo grade, também
+  numa série no meio dos livros (`GroupCard.series`): nenhum desenho traz um rodapé seu. `tests/group_card_test.lua` confere. A faixa de papel com o nome só
+  existe na Cinta dos cartões grandes do Início e, sem o nome, das listas. De Capas e grupos, valem na grade só o que é dos dois modos: contorno, cantos, sombra e "Progresso
+  do grupo", que desligado tira as barras do rodapé.
 - **Rodapé dos grupos (1.1.28):** na grade, um grupo é um cartão do tamanho de uma capa: as capas em cima e, embaixo, um rodapé com o nome, a contagem e a
-  barra, com um livro por parte. São sete estilos numa escolha só (`group_foot`), a mesma no Início e na Biblioteca e para todos os tipos: Rodapé preto (de
-  fábrica), Barra na divisa, Selo, Centralizado, Filete, Moldura preta e Grafite. Vale com Mosaico, Quatro capas e Só a primeira capa, e para um grupo de um livro
-  só com um estojo escolhido; os estojos e o Cartão já trazem o nome no desenho, sem outro embaixo. Todo texto cabe em qualquer tamanho de cartão: num muito
-  pequeno, o estilo passa ao arranjo do Rodapé preto e o ícone do gênero sai (`fitting`). As capas ali são cortadas só embaixo, para não partir o título.
-  Não entra nas listas, nos cartões grandes do Início nem na Linha do tempo. **Não propor de novo:** etiqueta preta solta sobre a capa e "Duas peças" (recusadas
-  pelo dono), nem aba de pasta de papelão, que é do Bookshelf.
-- **Estojos:** num baixo, como o de uma lista, saem primeiro a barra e depois o nome. A Caixa não tem números nas lombadas, e as Lombadas só os têm
-  quando o livro tem volume. A ideia da caixa é do Bookshelf (AGPL-3.0); código e desenho são próprios. Cada desenho custa até 4 ms no
-  computador: um novo não pode custar muito mais, porque uma página pode ter vários.
+  barra, com um livro por parte. São sete estilos numa escolha só (`group_foot`), a mesma no Início e na Biblioteca, para todos os tipos e todos os desenhos:
+  Rodapé preto (de fábrica), Barra na divisa, Selo, Centralizado, Filete, Moldura preta e Grafite. O Selo não tem barra (1.1.29, a pedido do dono): só o selo e o nome. Todo
+  texto cabe em qualquer tamanho de cartão: num muito pequeno, o estilo passa ao arranjo do Rodapé preto (`fitting`), e o ícone do gênero sai também quando, por causa dele, uma
+  palavra seria partida em duas. As capas ali são cortadas só embaixo, para não partir o título. Não entra nas listas, nos cartões grandes do Início nem na
+  Linha do tempo. **Não propor de novo:** etiqueta preta solta sobre a capa e "Duas peças" (recusadas pelo dono), nem aba de pasta de papelão, que é do Bookshelf.
+- **Cinta de papel:** num lugar baixo, como o de uma lista, saem primeiro a barra e depois o nome. Na grade, os livros de trás tomam no máximo um décimo da
+  largura: o resto é do nome. Cada desenho custa até 4 ms no computador: um novo não pode custar muito mais, porque uma página pode ter vários.
 - **Capa na proporção original:** recusada duas vezes (24 e 29/12/2026). "Capas na grade" tem só "Todas iguais" e "Mesma altura": não propor de novo.
 - **Configurações por modo (1.1.26):** o que só vale nas capas fica em Modo grade, o que só vale nas listas em Modo lista, e o que vale nos dois em Capas e
   grupos. Uma opção nova entra numa dessas três, e nunca numa página que misture os modos. "Livros por página" das listas saiu, a pedido do dono: cabem as que cabem.

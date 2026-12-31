@@ -145,8 +145,8 @@ one{ title = "Emma", next = true, when = TODO } assert(written("Up next"))
 one{ title = "Emma", pct = 0.7, when = NONE } assert(written("70%") and written("No date  \194\183  2"))
 one{ group = { name = "King", count = 3, progress = { read = 1, total = 3 }, files = {} }, when = when(12, 8, 1) } assert(written("1 of 3 read, day 8") and written("King"))
 one{ group = { name = "New", count = "Empty", files = {} }, when = NONE } assert(written("Empty") and written("No date  \194\183  2"))
-local cased = one{ group = { name = "Case", count = 2, files = {}, pinned = true, picture = function(w, h) return widget("cover", w, h, "case") end }, when = TODO }
-check("case", all("cover")[1].more) assert(cased and written("2 books"))
+local cased = one{ group = { name = "Case", count = 2, files = {}, pinned = true }, when = TODO }
+check("Case", all("cover")[1].more) assert(cased and written("2 books"))
 -- in a narrow page the day goes under the rest, and is never lost
 draw(230, 420, { { title = "Emma", onhold = true, when = when(11, 28, 1) } }) assert(written("On hold") and written("day 28"))
 -- and what does not fit has smaller letters before it is cut

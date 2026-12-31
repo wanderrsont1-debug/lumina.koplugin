@@ -154,17 +154,17 @@ do
 end
 
 -- 1.1.25 has one picture for every group of books. The case a series had among the books goes on, now for all of them; else the one the
--- groups had, or the closest one that is left. Only once: the volumes can be put together later with the usual picture.
+-- groups had, or the closest one that is left (three of them went away in 1.1.29). Only once: the volumes can be put together later with the usual picture.
 do
     local Prefs = require("lumina.data.prefs")
     for _i, c in ipairs({
-        { { series_case = true, case_look = "frame", group_look = "mosaic", mosaic_look = "pile" }, "frame" },
-        { { series_case = true }, "box" }, { { series_case = true, case_look = 7, group_look = "four" }, "box" },
+        { { series_case = true, case_look = "frame", group_look = "mosaic", mosaic_look = "pile" }, "mosaic" }, { { series_case = true, case_look = "band" }, "band" },
+        { { series_case = true }, "mosaic" }, { { series_case = true, case_look = 7, group_look = "four" }, "mosaic" },
         { { series_case = false, case_look = "frame" }, "mosaic" }, { { case_look = "band", group_look = "sheets" }, "sheets" },
         { {}, "mosaic" }, { { group_look = "auto" }, "mosaic" }, { { group_look = "auto", card_look = "plain" }, "mosaic" },
         { { group_look = "four" }, "four" }, { { group_look = "plain" }, "plain" }, { { group_look = "pile" }, "band" },
-        { { group_look = "box" }, "spines" }, { { group_look = "fan" }, "mosaic" }, { { group_look = "upside down" }, "mosaic" },
-        { { card_look = "box", mosaic_look = "mosaic" }, "spines" }, { { mosaic_look = "first" }, "plain" },
+        { { group_look = "box" }, "mosaic" }, { { group_look = "fan" }, "mosaic" }, { { group_look = "upside down" }, "mosaic" },
+        { { card_look = "box", mosaic_look = "mosaic" }, "mosaic" }, { { mosaic_look = "first" }, "plain" },
         { { card_look = "fan", mosaic_look = "pile" }, "band" }, { { mosaic_look = "four", card_look = "sheets" }, "four" },
     }) do
         G_reader_settings = store{ lumina_settings = c[1] }

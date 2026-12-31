@@ -64,7 +64,6 @@ local GroupProgress   = require("lumina.ui.group_progress")
 local BookRow         = require("lumina.ui.book_row")
 local BookState       = require("lumina.ui.book_state")
 local CoverBadge      = require("lumina.ui.cover_badge")
-local CoverName       = require("lumina.ui.cover_name")
 local CoverProgress   = require("lumina.ui.cover_progress")
 local CoverRow        = require("lumina.ui.cover_row")
 local SeriesCase      = require("lumina.data.series_case")
@@ -304,14 +303,6 @@ local BUTTON_DP = 150     -- the button of the bottom bar, whatever its name: it
 
 local function boardHeight() return U(BOARD_DP) end
 
--- What is under the covers of books: the height of what is written there (see cover_name.lua), and the little it keeps over
--- the board. Nothing else goes there: how far a book is, is told on its cover.
-local NAME_AIR_DP = 3
-local function underCovers()
-    local name_h = CoverName.height()
-    return name_h, name_h > 0 and U(NAME_AIR_DP) or 0
-end
-
 -- The height of the row of the tabs: none when they are away (see tabs_away).
 local function chipsHeight(away) return away and 0 or U(CHIP_DP) + 2 * U(CHIP_PAD_DP) end
 
@@ -484,9 +475,6 @@ function LibraryShelf:init()
     self.chip_gap   = Screen:scaleBySize(8)
     self.gap        = Screen:scaleBySize(14)
     self.board_h    = boardHeight()
-    self.name_h     = 0                      -- what is written under the covers, and its air (see buildShelves)
-    self.air_h      = 0
-    self.under      = 0                      -- the room of the two in a row, also on a page with nothing written there
     -- The tabs are in the card of the black button of the bottom bar, which then is this shelf's (see buildButton).
     self.tabs_away  = LuminaPrefs.homeTabsAway()
     self.top_min    = Screen:scaleBySize(TOP_DP)
@@ -1877,8 +1865,7 @@ end
 -- of a book cover: the same.
 -- `scale` (1 or less) shrinks the covers. The width they free is shared out
 -- between them, so a row still spans the whole shelf.
--- A row is as tall for cards as for books, with the room of what is written under the books (self.under) also where there are
--- none, so every chip has the same rows and columns, whatever it holds.
+-- A row is as tall for cards as for books, so every chip has the same rows and columns, whatever it holds.
 function LibraryShelf:shelfMetrics(scale)
     scale = scale or 1
     -- Columns come from setColumns(): 4 in portrait on a 6" e-reader, more on
@@ -1888,9 +1875,7 @@ function LibraryShelf:shelfMetrics(scale)
     local wb = math.floor((self.body_w - base_gap * (nb - 1)) / nb)
     local bw = math.floor(wb * scale)
     local gap = base_gap
-    if self.under > 0 then
-        nb, bw, gap = LuminaMetrics.closeRow(self.body_w, base_gap, bw, nb)
-    elseif scale < 1 then
+    if scale < 1 then
         -- The covers got smaller: work the columns out again from their real
         -- width, so another one fits across when there is room for it, instead
         -- of the width they freed turning into wide gaps between the books.
@@ -1901,18 +1886,8 @@ function LibraryShelf:shelfMetrics(scale)
         gap = math.floor((self.body_w - nb * bw) / (nb - 1))
     end
     local book = { w = bw, h = math.floor(bw * COVER_RATIO) }
-    return { gap = gap, book_cols = nb, card_cols = nb, card = self:cardSize(book), book = book }
+    return { gap = gap, book_cols = nb, card_cols = nb, card = book, book = book }
 end
-
--- With no books on the page, the picture of a group is taller by what they have written under them: it has its own name on it, and
--- stands on the board.
-function LibraryShelf:cardSize(book)
-    local more = self.name_h == 0 and self.under - LibraryShelf.underAir(self) or 0
-    return { w = book.w, h = book.h + more }
-end
-
--- The part of self.under that is only air.
-function LibraryShelf:underAir() return math.min(self.under, U(NAME_AIR_DP)) end
 
 -- How many books (and cards) fit across a row of the shelf, from its width
 -- and the height `avail` it has: the covers aim for a set width, and get
@@ -1920,7 +1895,7 @@ function LibraryShelf:underAir() return math.min(self.under, U(NAME_AIR_DP)) end
 -- A shelf needs only one row (landscape has little height under the recent
 -- row and the chips; the page holds more covers across instead).
 function LibraryShelf:setColumns(avail)
-    local fixed = self.top_min + self:underAir() + self.board_h + 2
+    local fixed = self.top_min + self.board_h + 2
     local nb = LuminaMetrics.gridCols(self.width, self.gap, avail, 0, 0, fixed, 1)
     self.cols_book = nb
 end
@@ -1937,10 +1912,10 @@ end
 -- same_cols: never one more column, even with wide gaps (the parts of Recent have less height for the covers already).
 function LibraryShelf:fitScale(entries, avail, same_cols)
     local m = self:shelfMetrics(1)
-    local fixed, flex = self.top_min + self.under + self.board_h, m.book.h
+    local fixed, flex = self.top_min + self.board_h, m.book.h
     -- (the rows are counted with a little more than they take: that height goes to the covers instead of to one more row of
     -- smaller ones)
-    local usual = fixed - self:underAir() + U(SPARE_DP)
+    local usual = fixed + U(SPARE_DP)
     local rows = math.ceil(avail / (usual + flex))
     if rows < 1 then return 1 end
     -- 2 px of slack per row, so rounding never pushes the last row off the page
@@ -1977,7 +1952,7 @@ function LibraryShelf:fixedMetrics(grid, avail)
     local least = custom and LuminaMetrics.minCoverW() or U(56)
     local tall
     while true do
-        tall = math.floor((math.floor(avail / rows) - self.top_min - self.under - self.board_h) / COVER_RATIO)
+        tall = math.floor((math.floor(avail / rows) - self.top_min - self.board_h) / COVER_RATIO)
         if rows == 1 or tall >= least then break end
         rows = rows - 1
     end
@@ -1985,12 +1960,7 @@ function LibraryShelf:fixedMetrics(grid, avail)
     w = math.max(math.min(w, least), math.floor(w * size / 100))
     local book = { w = w, h = math.floor(w * COVER_RATIO) }
     local gap = math.floor((self.body_w - cols * w) / (cols - 1))
-    if self.under > 0 then
-        -- (the text is as wide as its cover: no wide gaps are left for it)
-        cols, w, gap = LuminaMetrics.closeRow(self.body_w, self.gap, w, cols)
-        book = { w = w, h = math.floor(w * COVER_RATIO) }
-    end
-    return { gap = gap, book_cols = cols, card_cols = cols, card = LibraryShelf.cardSize(self, book), book = book }, rows
+    return { gap = gap, book_cols = cols, card_cols = cols, card = book, book = book }, rows
 end
 
 -- What `rows` rows of `row_h` leave of a page goes over each of them as air, up to this much. What is still left is under them all: the
@@ -2007,8 +1977,7 @@ local ALMOST = 0.88
 local function automaticGrid(width, gap, height, over)
     local rows = LuminaMetrics.isLandscape() and 1 or 2
     if not height then return math.max(3, math.floor((width + gap) / (U(108) + gap))), rows end
-    local name_h, air_h = underCovers()
-    local tall = math.max(U(56), (height / rows - (over or 0) - U(TOP_DP) - name_h - air_h - boardHeight()) / COVER_RATIO)
+    local tall = math.max(U(56), (height / rows - (over or 0) - U(TOP_DP) - boardHeight()) / COVER_RATIO)
     local cols = 3
     while (width - cols * gap) / (cols + 1) >= ALMOST * tall do cols = cols + 1 end
     return cols, rows
@@ -2016,12 +1985,9 @@ end
 
 -- How a page of covers of `grid` comes out on a shelf of that size (see ui/grid_picker.lua): the
 -- covers (w, h), the rows and columns, the space between covers, where the first row starts and how
--- far the next one is, and what is under a cover (tag: its name, then the board).
+-- far the next one is, and the board under a cover.
 function LibraryShelf.measureGrid(width, height, grid)
-    local name_h, air_h = underCovers()
-    local shelf = {
-        body_w = width, gap = U(14), top_min = U(TOP_DP), name_h = name_h, under = name_h + air_h, board_h = boardHeight(),
-    }
+    local shelf = { body_w = width, gap = U(14), top_min = U(TOP_DP), board_h = boardHeight() }
     local away = LuminaPrefs.homeTabsAway()
     if not grid then
         local cols, rows = automaticGrid(width, shelf.gap, away and height)
@@ -2029,12 +1995,12 @@ function LibraryShelf.measureGrid(width, height, grid)
     end
     local avail = height - chipsHeight(away)
     local m, rows = LibraryShelf.fixedMetrics(shelf, grid, avail)
-    local row_h = shelf.top_min + m.book.h + shelf.under + shelf.board_h
+    local row_h = shelf.top_min + m.book.h + shelf.board_h
     local air = rowAir(avail, rows, row_h)
     return {
         width = width, height = avail, cols = m.book_cols, rows = rows,
         w = m.book.w, h = m.book.h, gap = m.gap,
-        first = air + shelf.top_min, pitch = air + row_h, tag = shelf.under, board = shelf.board_h,
+        first = air + shelf.top_min, pitch = air + row_h, board = shelf.board_h,
     }
 end
 
@@ -2054,8 +2020,7 @@ function LibraryShelf.heightFor(width, grid, max_rows)
     end
     if max_rows then rows = math.min(rows, max_rows) end
     local cover_h = math.floor(math.floor((width - gap * (cols - 1)) / cols) * COVER_RATIO)
-    local name_h, air_h = underCovers()
-    return chipsHeight() + rows * (cover_h + U(TOP_DP) + name_h + air_h + boardHeight() + 2)
+    return chipsHeight() + rows * (cover_h + U(TOP_DP) + boardHeight() + 2)
 end
 
 -- The things to show as one flat list: { kind = "card" | "book", data }.
@@ -2214,7 +2179,6 @@ function LibraryShelf:buildTimeline(entries, avail)
             things[i] = { group = {
                 name = name, count = #files, files = files, icon = cardIcon(e.data, self.tab), progress = cardProgress(e.data, self.tab),
                 pinned = self:isPinned(e.data),
-                picture = e.data.case and function(w, h) return GroupCard.series(name, files, w, h) end or nil,
             } }
         else
             local meta, pct, done, onhold = readMeta(e.data), nil, nil, nil
@@ -2232,26 +2196,12 @@ function LibraryShelf:buildTimeline(entries, avail)
     return VerticalGroup:new{ align = "left", VerticalSpan:new{ width = top }, page }
 end
 
--- What is open, for what is written under the covers: the books of a "series" or of an "author", or nil.
-function LibraryShelf:coverPlace()
-    local kind = self.drill and self.drill.kind
-    return kind == "series" and "series" or kind == "authors" and "author" or nil
-end
-
--- What is written under the cover of a book, or nil (see cover_name.lua).
-function LibraryShelf:coverName(file, w)
-    local m = readMeta(file)
-    return CoverName.make(w, {
-        title = m.title, author = m.authors[1], series = m.series, volume = m.series_index, place = self:coverPlace(),
-    })
-end
-
 -- What the labels of its cover may tell (see cover_labels.lua). isFavorite: Review.favorites(), the same for a whole page.
 function LibraryShelf:coverBook(file, isFavorite)
     local ok, info = pcall(LuminaLibrary.getDocInfoCached, file)
     info = (ok and type(info) == "table") and info or {}
     return {
-        volume = not CoverName.tellsVolume(self:coverPlace()) and readMeta(file).series_index or nil,
+        volume = readMeta(file).series_index,
         favorite = isFavorite(file),
         pages = info.status ~= "abandoned" and info.pages or nil,      -- (only of what is being read)
     }
@@ -2274,16 +2224,6 @@ function LibraryShelf:buildShelves(entries, avail)
     local names_h = entries[1] and entries[1].part and Canvas.headingHeight() or 0
     self.top_min = top_min + names_h
     self.board_h = boards and boardHeight() or U(NO_BOARD_DP)
-    -- What is written under the covers (Settings > Grid view). A list of groups has none, but its rows are as tall (see cardSize).
-    self.name_h, self.air_h = 0, 0
-    local under_h, under_air = underCovers()
-    self.under = self.tab ~= "actions" and under_h + under_air or 0
-    for _i, e in ipairs(entries) do
-        if e.kind == "book" or e.data and e.data.case then
-            self.name_h, self.air_h = under_h, under_air
-            break
-        end
-    end
     -- The covers per page chosen in Settings, else worked out from the screen. (The
     -- actions are not covers: their names need the room of the automatic size.)
     local grid = self.tab ~= "actions" and LuminaPrefs.homeGrid(LuminaMetrics.isLandscape())
@@ -2300,9 +2240,7 @@ function LibraryShelf:buildShelves(entries, avail)
     end
     local gap = m.gap
     local look = LuminaPrefs.choice("cover_look")
-    -- What is under a book and not under these goes over them, so that a row is as tall on every tab.
-    local over = self.under - self.name_h - self.air_h - (m.card.h - m.book.h)
-    local function rowHeight(cell_h) return self.top_min + over + cell_h + self.name_h + self.air_h + self.board_h end
+    local function rowHeight(cell_h) return self.top_min + cell_h + self.board_h end
 
     local rows, cur, curw = {}, nil, 0
     for _i, e in ipairs(entries) do
@@ -2374,18 +2312,9 @@ function LibraryShelf:buildShelves(entries, avail)
     -- rows are where a full page of books has them, also on the last one and on a tab of groups (see rowAir).
     local per = 0
     if max_rows then
-        per = rowAir(avail, max_rows, self.top_min + m.book.h + self.under + self.board_h)
+        per = rowAir(avail, max_rows, rowHeight(m.book.h))
     elseif #page_rows > 0 then
-        per = math.min(math.floor(math.max(0, avail - used) / #page_rows), U(10) + math.max(0, U(SPARE_DP) - self:underAir()))
-    end
-
-    -- A page with no books on it (folders, series) has no empty lines under its covers: they stand on the board, and that
-    -- height goes above them.
-    local name_h, air_h = 0, 0
-    for _i, r in ipairs(page_rows) do
-        for _j, e in ipairs(r.items) do
-            if e.kind == "book" or e.case then name_h, air_h = self.name_h, self.air_h end
-        end
+        per = math.min(math.floor(math.max(0, avail - used) / #page_rows), U(10) + U(SPARE_DP))
     end
 
     local progress, isFavorite = LuminaPrefs.progressLook(), Review.favorites()
@@ -2393,7 +2322,7 @@ function LibraryShelf:buildShelves(entries, avail)
     local slot, y = 0, 0
     local rows_out = {}
     for _i, r in ipairs(page_rows) do
-        local top_gap = self.top_min + per + over + (self.name_h - name_h) + (self.air_h - air_h)
+        local top_gap = self.top_min + per
         local slots = r.items
         if #slots == 0 then
             slots = {}
@@ -2406,33 +2335,23 @@ function LibraryShelf:buildShelves(entries, avail)
         end
         local places = self:placeRow(slots, gap, m.book_cols)
         local cells = HorizontalGroup:new{}
-        local names = {}  -- what is written between each cover and the board
         for k, e in ipairs(slots) do
             local x, w = places[k].x, places[k].w
             if e.kind == "card" then
                 local files = e.data.files
                 slot = slot + 1
                 self.page_items[slot], self.page_kinds[slot] = e.data, "cards"
-                -- (a group has its name on its picture: beside books with something written under them, it also stands on the board)
-                local tall = r.cell_h + (e.case and 0 or name_h + air_h)
-                self.item_rects[slot] = { x = x, y = y + top_gap, w = w, h = tall }
+                self.item_rects[slot] = { x = x, y = y + top_gap, w = w, h = r.cell_h }
                 local card
                 if e.case then
-                    local series = shownName(e.data.name, "series")
-                    card = GroupCard.series(series, files, w, r.cell_h)
-                    -- (the series and its author, as under the books beside it)
-                    local name = name_h > 0 and CoverName.make(w, { title = series, author = files[1] and readMeta(files[1]).authors[1] })
-                    if name then
-                        name.overlap_offset = { x, 0 }
-                        names[#names + 1] = name
-                    end
+                    card = GroupCard.series(shownName(e.data.name, "series"), files, w, r.cell_h)
                 else
-                    card = GroupCard.build(shownName(e.data.name, self.tab), #files, files, w, tall,
-                        { icon = cardIcon(e.data, self.tab), mark = GroupCard.mark(self.tab, e.data.name), above = true,
+                    card = GroupCard.build(shownName(e.data.name, self.tab), #files, files, w, r.cell_h,
+                        { icon = cardIcon(e.data, self.tab), mark = GroupCard.mark(self.tab, e.data.name),
                             progress = cardProgress(e.data, self.tab) })
                 end
                 if self:isPinned(e.data) then card = PinMark.over(card, card.pic_w or w) end
-                cells[#cells + 1] = tall == r.cell_h and card or OverlapGroup:new{ dimen = Geom:new{ w = w, h = r.cell_h }, card }
+                cells[#cells + 1] = card
             elseif e.kind == "book" then
                 local sw, sh = w, m.book.h      -- all the covers are as tall
                 local pct, done, onhold = entryState(e)
@@ -2442,12 +2361,7 @@ function LibraryShelf:buildShelves(entries, avail)
                 local cover, seal = CoverProgress.cover(e.data, w, sh, not selecting and state or nil, self:coverBook(e.data, isFavorite))
                 slot = slot + 1
                 self.page_items[slot], self.page_kinds[slot] = e.data, "books"
-                self.item_rects[slot] = { x = x, y = y + top_gap + (r.cell_h - sh), w = sw, h = sh + name_h }
-                local name = name_h > 0 and self:coverName(e.data, w)
-                if name then
-                    name.overlap_offset = { x, 0 }
-                    names[#names + 1] = name
-                end
+                self.item_rects[slot] = { x = x, y = y + top_gap + (r.cell_h - sh), w = sw, h = sh }
                 cells[#cells + 1] = OverlapGroup:new{
                     dimen = Geom:new{ w = w, h = r.cell_h },
                     VerticalGroup:new{
@@ -2511,15 +2425,11 @@ function LibraryShelf:buildShelves(entries, avail)
         end
         rows_out[#rows_out + 1] = names_h > 0 and partNames(slots, places, self.body_w, top_gap, names_h) or VerticalSpan:new{ width = top_gap }
         if boards then
-            rows_out[#rows_out + 1] = ShelfBoard:new{ width = self.body_w, height = self.board_h, down = r.cell_h + name_h + air_h }
+            rows_out[#rows_out + 1] = ShelfBoard:new{ width = self.body_w, height = self.board_h, down = r.cell_h }
         end
         rows_out[#rows_out + 1] = cells
-        if name_h > 0 then
-            names.dimen = Geom:new{ w = self.body_w, h = name_h }
-            rows_out[#rows_out + 1] = OverlapGroup:new(names)
-        end
-        rows_out[#rows_out + 1] = VerticalSpan:new{ width = air_h + self.board_h }
-        y = y + top_gap + r.cell_h + name_h + air_h + self.board_h
+        rows_out[#rows_out + 1] = VerticalSpan:new{ width = self.board_h }
+        y = y + top_gap + r.cell_h + self.board_h
     end
     rows_out.align = "left"
     self.top_min = top_min

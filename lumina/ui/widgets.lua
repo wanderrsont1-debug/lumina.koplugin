@@ -102,15 +102,9 @@ function LuminaWidgets.outlineColor(kept)
     return night and Blitbuffer.COLOR_DARK_GRAY or Blitbuffer.Color8(0x22)
 end
 
--- The outline of the box and of the case of a group, which are never without one: how wide it is, and drawing it
--- on their picture.
+-- The outline of the picture "Card" of a group, which is never without one: how wide it is.
 function LuminaWidgets.boxLine()
     return math.max(LuminaWidgets.outlineWidth(), math.max(1, Screen:scaleBySize(1)))
-end
-
-function LuminaWidgets.boxOutline(bb, w, h)
-    local soft = Screen.night_mode and LuminaPrefs.outlineLook() ~= "thick"
-    bb:paintBorder(0, 0, w, h, LuminaWidgets.boxLine(), soft and Blitbuffer.Color8(0x66) or LuminaWidgets.outlineColor(true))
 end
 
 -- Size makeCover really gives a cover asked for in w x h: the image is fitted

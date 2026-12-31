@@ -1,7 +1,7 @@
 -- tests/cover_shade_test.lua — Lumina
 -- Run: luajit tests/cover_shade_test.lua   (from the plugin folder)
 -- The shadow of the covers (lumina/ui/rounded.lua): two flat greys, at the right and under the cover, that never fill the
--- board of the shelf, touch the name under the cover or darken the same place twice.
+-- board of the shelf or darken the same place twice.
 package.path = "./?.lua;" .. package.path
 
 local scale, shadow = 1, true
@@ -46,12 +46,11 @@ local function read(path)
     f:close()
     return s
 end
--- how far down the board of the shelf its light top goes, and how far under a cover its name begins
+-- how far down the board of the shelf its light top goes
 local shelf = read("lumina/ui/library_shelf.lua")
 local BOARD = tonumber(shelf:match("local BOARD_DP = (%d+)"))
 local FRONT = tonumber(shelf:match("math%.floor%(h %* (0%.%d+)%)\n"))
-local ABOVE = tonumber(read("lumina/ui/cover_name.lua"):match("local ABOVE = (%d+)"))
-assert(BOARD and FRONT and ABOVE, "the board and the names are measured as this test knows")
+assert(BOARD and FRONT, "the board is measured as this test knows")
 
 local function near(a, b) return math.abs(a - b) < 0.02 end
 
@@ -63,7 +62,6 @@ for _i, s in ipairs({ 1, 1.05, 1.5, 2, 2.33, 3 }) do
         assert(n > d and d >= 2, "it goes to the right more than down")
         local board = Screen:scaleBySize(BOARD)
         assert(d <= (board - math.floor(board * FRONT)) * 0.6, "it leaves clean a good part of the board, at " .. s)
-        assert(d <= Screen:scaleBySize(ABOVE), "it ends before the name under the cover, at " .. s)
         for _k, r in ipairs({ 0, 4, 9, 21 }) do
             for _l, foot in ipairs({ r, 16 }) do
                 local page = new(w + n + 8, h + d + 8)
