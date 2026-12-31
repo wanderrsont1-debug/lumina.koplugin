@@ -13,7 +13,8 @@ local LuminaPerf      = require("lumina.data.perf")
 local LuminaBookInfo = {}
 
 -- 2: the keywords column was added (the Genres tab); old snapshots lack it.
-local SNAPSHOT_VERSION = 3
+-- 4: the size of the cover (data/covers.lua).
+local SNAPSHOT_VERSION = 4
 
 local memo = nil  -- { fingerprint = string, map = { [path] = row } }
 
@@ -58,6 +59,9 @@ end
 -- Columns read per book. The later lists are fallbacks in case a cover browser
 -- lacks one of the optional columns.
 local QUERIES = {
+    { sql = "SELECT directory, filename, title, authors, series, series_index, has_cover, cover_fetched, keywords, pages, cover_w, cover_h"
+        .. " FROM bookinfo WHERE in_progress = 0;",
+      cols = { "title", "authors", "series", "series_index", "has_cover", "cover_fetched", "keywords", "pages", "cover_w", "cover_h" } },
     { sql = "SELECT directory, filename, title, authors, series, series_index, has_cover, cover_fetched, keywords, pages"
         .. " FROM bookinfo WHERE in_progress = 0;",
       cols = { "title", "authors", "series", "series_index", "has_cover", "cover_fetched", "keywords", "pages" } },
@@ -71,7 +75,7 @@ local QUERIES = {
 
 -- One query over the cover browser's bookinfo table. Returns
 -- { [directory .. filename] = { title, authors, series, series_index,
--- has_cover, cover_fetched, keywords } }, or nil when the database cannot be read.
+-- has_cover, cover_fetched, keywords, pages, cover_w, cover_h } }, or nil when the database cannot be read.
 local function queryAll()
     local ok_bim, BIM = pcall(require, "bookinfomanager")
     if not ok_bim or not BIM or type(BIM.openDbConnection) ~= "function" then return nil end

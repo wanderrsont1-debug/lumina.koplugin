@@ -10,7 +10,7 @@ table.insert(package.loaders, 2, function(name)
 end)
 -- 1 dp is 1 px here, and a letter is 6 px wide.
 package.preload["device"] = function() return { screen = { scaleBySize = function(_, n) return math.floor(n) end } } end
-package.preload["ffi/blitbuffer"] = function() return { COLOR_BLACK = "black", Color8 = function(v) return v == 0x70 and "dark" or "grey" end } end
+package.preload["ffi/blitbuffer"] = function() return { COLOR_BLACK = "black", COLOR_WHITE = "white", Color8 = function(v) return v == 0x70 and "dark" or v == 0xC4 and "grey" or v end } end
 package.preload["lumina.i18n"] = function() return function(s) return s end end
 local function class(proto)
     proto.extend = function(_, o) return class(o) end
@@ -121,4 +121,15 @@ assert(GP.things("/x") == "Empty")
 inside = nil
 assert(GP.things("/x") == "Empty", "a folder that is gone")
 assert(GP.line(nil, "2 items", 200).text == "2 items" and GP.line(nil, "Empty", 100, true).text == "Empty")
+
+-- For a narrow place, the same in fewer words; and the bar of a black place, with its greys the other way round.
+state = { a = { "finished", 1 }, d = { "reading", 0.5 } }
+shown = true
+p = GP.of({ "a", "d", "b" }, true)
+assert(GP.words(p, 3) == "1 of 3 read" and GP.words(p, 3, true) == "1 of 3")
+assert(GP.words(GP.of({ "d" }), 1) == "1 book, being read" and GP.words(GP.of({ "d" }), 1, true) == "1 book" and GP.words(nil, 3, true) == "3 books"
+    and GP.words(nil, "Empty", true) == "Empty")
+local colors = {}
+GP.bar(p, 100, 4, true):paintTo({ paintRoundedRect = function(_, _x, _y, _w, _h, color) colors[#colors + 1] = color end }, 0, 0)
+assert(table.concat(colors, " ") == "white 168 88", table.concat(colors, " "))
 print("ok")

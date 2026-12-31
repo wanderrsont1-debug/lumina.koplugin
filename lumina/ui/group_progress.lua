@@ -11,9 +11,11 @@
 --                                      Progress of the groups). in_order: the pieces keep the order of the books (a
 --                                      series, where it tells which volume is missing); else what was
 --                                      read goes first.
---   GroupProgress.words(p, total)      "1 of 3 read"; with one book "1 book, read"; only "3 books" when p is nil
+--   GroupProgress.words(p, total, short)
+--                                      "1 of 3 read"; with one book "1 book, read"; only "3 books" when p is nil. short: for a
+--                                      narrow place, "1 of 3" and "1 book"
 --   GroupProgress.things(path)         for a folder with no books: "2 items", which are not books, or "Empty"
---   GroupProgress.bar(p, w, h)         the bar
+--   GroupProgress.bar(p, w, h, dark)   the bar; dark: for a black place, or the grey of what was not read in a dark one
 --   GroupProgress.line(p, total, w, short)
 --                                      bar and words in one line, no wider than w; only the words when p
 --                                      is nil. short: for a narrow place ("1 of 3"). total: how many books, or
@@ -34,7 +36,8 @@ local Pictures        = require("lumina.ui.pictures")
 
 local Screen = Device.screen
 local function U(n) return Screen:scaleBySize(n) end
-local BLACK, TRACK, READING = Blitbuffer.COLOR_BLACK, 0xC4, 0x70
+local TRACK, READING = 0xC4, 0x70
+local DARK_TRACK, DARK_READING = 0x58, 0xA8
 local SHORT = 40       -- dp: a piece narrower than this is short
 
 local GroupProgress = {}
@@ -49,37 +52,38 @@ function GroupProgress.of(books, in_order)
     return p
 end
 
-local Bar = Widget:extend{ w = 0, h = 0, p = nil }
+local Bar = Widget:extend{ w = 0, h = 0, p = nil, dark = nil }
 function Bar:getSize() return Geom:new{ w = self.w, h = self.h } end
 function Bar:paintTo(bb, x, y)
     self.dimen = Geom:new{ x = x, y = y, w = self.w, h = self.h }
     local p, h, gap = self.p, self.h, math.max(2, U(2.5))
     local n = p.total
     local r = math.floor(h / 2)
-    local track = Blitbuffer.Color8(Pictures.tone(TRACK))
+    local function tone(day, dark) return Blitbuffer.Color8(self.dark and dark or Pictures.tone(day)) end
+    local full, track = self.dark and Blitbuffer.COLOR_WHITE or Blitbuffer.COLOR_BLACK, tone(TRACK, tonumber(self.dark) or DARK_TRACK)
     if (self.w - (n - 1) * gap) / n < math.max(U(5), 1.5 * h) then
         local sum = 0
         for _i, part in ipairs(p.parts) do sum = sum + part end
         bb:paintRoundedRect(x, y, self.w, h, track, r)
-        bb:paintRoundedRect(x, y, math.max(h, math.floor(self.w * sum / n)), h, BLACK, r)
+        bb:paintRoundedRect(x, y, math.max(h, math.floor(self.w * sum / n)), h, full, r)
         return
     end
     for i, part in ipairs(p.parts) do
         local x0 = x + math.floor((i - 1) * (self.w + gap) / n)
         local w = x + math.floor(i * (self.w + gap) / n) - gap - x0
         local reading, short = part > 0 and part < 1, w < U(SHORT)
-        bb:paintRoundedRect(x0, y, w, h, part >= 1 and BLACK or reading and short and Blitbuffer.Color8(Pictures.tone(READING)) or track, r)
-        if reading and not short then bb:paintRoundedRect(x0, y, math.max(h, math.floor(w * part)), h, BLACK, r) end
+        bb:paintRoundedRect(x0, y, w, h, part >= 1 and full or reading and short and tone(READING, DARK_READING) or track, r)
+        if reading and not short then bb:paintRoundedRect(x0, y, math.max(h, math.floor(w * part)), h, full, r) end
     end
 end
 
-function GroupProgress.bar(p, w, h) return Bar:new{ p = p, w = w, h = h } end
+function GroupProgress.bar(p, w, h, dark) return Bar:new{ p = p, w = w, h = h, dark = dark } end
 
-function GroupProgress.words(p, total)
+function GroupProgress.words(p, total, short)
     if type(total) == "string" then return total end
-    if not p then return total == 1 and _("1 book") or string.format(_("%d books"), total) end
+    if not p or short and total == 1 then return total == 1 and _("1 book") or string.format(_("%d books"), total) end
     if total == 1 then return p.read == 1 and _("1 book, read") or _("1 book, being read") end
-    return string.format(_("%d of %d read"), p.read, total)
+    return string.format(short and _("%d of %d") or _("%d of %d read"), p.read, total)
 end
 
 function GroupProgress.things(path)
@@ -102,7 +106,7 @@ function GroupProgress.line(p, total, w, short)
             fgcolor = LuminaWidgets.subtitleColor(), max_width = w }
     end
     if not p or total == 1 then return words(GroupProgress.words(p, total)) end
-    local label = words(short and string.format(_("%d of %d"), p.read, total) or GroupProgress.words(p, total))
+    local label = words(GroupProgress.words(p, total, short))
     local gap = U(short and 7 or 12)
     local bar_w = w - gap - label:getSize().w
     if not short then bar_w = math.min(bar_w, U(MAX_BAR)) end

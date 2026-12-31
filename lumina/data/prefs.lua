@@ -52,6 +52,8 @@ local DEFAULTS = {
                                          -- A case for its volumes: a "box" seen from its corner, a paper "band" round them, the
                                          -- cover in a dark "frame" or their "spines" (see ui/case_art.lua). Or its covers:
                                          -- "sheets" behind a card, a "mosaic", "four" (two by two) or only the first, "plain"
+    group_foot         = "black",        -- in grid view, the foot of those covers, with the name of the group: "black", with the bar as
+                                         -- its "seam", the count on a "seal", "centered", "lined", the covers "framed", or "graphite"
     series_case        = false,          -- in grid view, the volumes of a series together among the books (see data/series_case.lua)
     progress_show      = true,           -- how far each book is, on the covers of the grids
     progress_look      = "foot",         -- where: at the "foot" of the cover or in a round "seal". Never outside it
@@ -137,6 +139,7 @@ local CHOICES = {
     progress_look   = { foot = true, seal = true },
     cover_name      = { by_place = true, title = true, author = true, volume = true },
     group_picture   = { box = true, band = true, frame = true, spines = true, sheets = true, mosaic = true, four = true, plain = true },
+    group_foot      = { black = true, seam = true, seal = true, centered = true, lined = true, framed = true, graphite = true },
     list_look       = { rows = true, dense = true, roomy = true },
     state_look      = { tags = true, signs = true, words = true, on_cover = true },
     outline_look    = { thin = true, thick = true },
@@ -455,6 +458,7 @@ function LuminaPrefs.shelfSignature()
     table.sort(looks)
     return table.concat({
         LuminaPrefs.choice("cover_look"), LuminaPrefs.progressLook(), labelsSignature(), LuminaPrefs.nameLook(), LuminaPrefs.choice("group_picture"),
+        LuminaPrefs.choice("group_foot"),
         LuminaPrefs.choice("list_look"), LuminaPrefs.choice("state_look"), tostring(LuminaPrefs.get("group_show")),
         tostring(LuminaPrefs.get("series_case")), tostring(LuminaPrefs.timeline("folders")),
         LuminaPrefs.choice("home_folders"), tostring(LuminaPrefs.homeTabsAway()), table.concat(looks, ","),

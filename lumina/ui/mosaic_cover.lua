@@ -8,6 +8,9 @@
 --           that have no cover)
 --
 --   MosaicCover.build(look, files, w, h)   files: 2 paths or more (a book's cover each)
+--   MosaicCover.paint(bb, look, files, x, y, w, h)   only the covers, there and now, with no outline, corners nor shadow: for a
+--                                          card that has more than them (group_foot.lua). Any other look, or one book: its cover.
+--                                          They are cut only at the bottom: that place is short, and a title is mostly at the top
 --
 -- Every tile is a cover scaled and cropped from the middle to fill its slot.
 -- A book that has no picture (or none yet: the page redraws when it is
@@ -30,8 +33,8 @@ local BIG = 0.62                   -- width of the big tile, of the box's
 local C_TILE = Blitbuffer.Color8(0xDD)
 
 -- The cover of `file` scaled and cropped (from the middle) to exactly tw x th,
--- or nil when the book has no cover (yet).
-local function tileBitmap(file, tw, th)
+-- or nil when the book has no cover (yet). from_top: what is too tall is cut at the bottom.
+local function tileBitmap(file, tw, th, from_top)
     if not file or tw < 1 or th < 1 then return nil end
     -- ask for a bitmap big enough to fill the slot, not just to fit in it
     local need_w = math.max(tw, math.ceil(th / COVER_RATIO))
@@ -46,7 +49,7 @@ local function tileBitmap(file, tw, th)
         cx = math.floor((sw - cw) / 2)
     else
         ch = math.max(1, math.floor(sw / want + 0.5))
-        cy = math.floor((sh - ch) / 2)
+        cy = from_top and 0 or math.floor((sh - ch) / 2)
     end
     local ok_crop, crop = pcall(Blitbuffer.new, cw, ch, src:getType())
     if not ok_crop or not crop then return nil end
@@ -80,7 +83,7 @@ local function drawnTile(file, tw, th, seen)
     return bm
 end
 
-local MosaicCover = Widget:extend{ w = 0, h = 0, files = nil, line = 0, four = nil }
+local MosaicCover = Widget:extend{ w = 0, h = 0, files = nil, line = 0, four = nil, alone = nil, from_top = nil }
 
 function MosaicCover:init()
     local line = self.line
@@ -103,7 +106,9 @@ function MosaicCover:init()
     local rx = line + lw + g
     local files = self.files
     local tiles = { { x = line, y = line, w = lw, h = ih, file = files[1] } }
-    if files[3] then
+    if self.alone or not files[2] then
+        tiles[1].w = iw
+    elseif files[3] then
         local h1 = math.floor((ih - g) / 2)
         tiles[2] = { x = rx, y = line, w = rw, h = h1, file = files[2] }
         tiles[3] = { x = rx, y = line + h1 + g, w = rw, h = ih - g - h1, file = files[3] }
@@ -120,6 +125,20 @@ function MosaicCover:getSize()
     return Geom:new{ w = self.w, h = self.h }
 end
 
+function MosaicCover:paintTiles(bb, x, y)
+    bb:paintRect(x, y, self.w, self.h, Blitbuffer.COLOR_WHITE)   -- the gaps between tiles
+    if self.freed then return end
+    for _i, t in ipairs(self.tiles) do
+        local bm = tileBitmap(t.file, t.w, t.h, self.from_top) or drawnTile(t.file, t.w, t.h)
+        if bm then
+            pcall(function() bb:blitFrom(bm, x + t.x, y + t.y, 0, 0, t.w, t.h) end)
+            pcall(function() bm:free() end)
+        else
+            bb:paintRect(x + t.x, y + t.y, t.w, t.h, C_TILE)
+        end
+    end
+end
+
 function MosaicCover:paintTo(bb, x, y)
     self.dimen = Geom:new{ x = x, y = y, w = self.w, h = self.h }
     local rounded = Rounded.enabled()
@@ -127,18 +146,7 @@ function MosaicCover:paintTo(bb, x, y)
     Rounded.shade(bb, x, y, self.w, self.h, rounded and r or 0)
     -- the grey of the corners is kept before painting, to put back what lies outside the arc
     local snap = rounded and Rounded.snapCorners(bb, x, y, self.w, self.h, r) or nil
-    bb:paintRect(x, y, self.w, self.h, Blitbuffer.COLOR_WHITE)   -- the gaps between tiles
-    if not self.freed then
-        for _i, t in ipairs(self.tiles) do
-            local bm = tileBitmap(t.file, t.w, t.h) or drawnTile(t.file, t.w, t.h)
-            if bm then
-                pcall(function() bb:blitFrom(bm, x + t.x, y + t.y, 0, 0, t.w, t.h) end)
-                pcall(function() bm:free() end)
-            else
-                bb:paintRect(x + t.x, y + t.y, t.w, t.h, C_TILE)
-            end
-        end
-    end
+    self:paintTiles(bb, x, y)
     if self.line > 0 then
         local c, l = LuminaWidgets.outlineColor(), self.line
         bb:paintRect(x, y, self.w, l, c)
@@ -162,6 +170,13 @@ function M.build(look, files, w, h, opts)
     return MosaicCover:new{
         w = w, h = h, files = files, line = LuminaWidgets.outlineWidth(opts, w), four = look == "four" and files[4] ~= nil,
     }
+end
+
+function M.paint(bb, look, files, x, y, w, h)
+    MosaicCover:new{
+        w = w, h = h, files = files, four = look == "four" and files[4] ~= nil, alone = look ~= "mosaic" and look ~= "four",
+        from_top = true,
+    }:paintTiles(bb, x, y)
 end
 
 return M

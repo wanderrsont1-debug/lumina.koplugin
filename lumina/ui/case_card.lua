@@ -4,6 +4,7 @@
 --
 --   CaseCard.build(name, files, w, h, look)   a w x h widget. look: one of the cases of case_art.lua
 --   CaseCard.covers(files)                    the ones of those books whose covers any of the drawings shows
+--   CaseCard.example(look, w, h)              the covers of an example in one of the pictures with no case, a Blitbuffer
 --   CaseCard.thumb(look, w, h)                every picture of a group for the page of Settings, also the ones with no case
 
 local Blitbuffer    = require("ffi/blitbuffer")
@@ -114,6 +115,13 @@ local function drawPlaces(bb, look, example, w, h)
     bb:paintRect(0, 0, w, floor(h * 0.3), Blitbuffer.COLOR_WHITE)
     bb:paintRect(floor(w * 0.15), floor(h * 0.12), floor(w * 0.55), floor(h * 0.06), Blitbuffer.COLOR_BLACK)
     bb:paintBorder(0, 0, w, h, TIMES, Blitbuffer.COLOR_BLACK)
+end
+
+function CaseCard.example(look, w, h)
+    local bb = Blitbuffer.new(w, h, Blitbuffer.TYPE_BB8)
+    bb:fill(Blitbuffer.COLOR_WHITE)
+    drawPlaces(bb, look, CaseArt.example(), w, h)
+    return bb
 end
 
 function Thumb:paintTo(bb, x, y)

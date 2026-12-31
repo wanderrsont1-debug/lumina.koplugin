@@ -48,8 +48,18 @@ local function bbBytes(bb)
     return bb:getWidth() * bb:getHeight()
 end
 
+-- True when `bb`, the largest there was of that cover when it was kept, is not so any more: the cover browser
+-- extracts a small one for its list, and a larger one when it shows the books as a mosaic. (Its size comes
+-- with the titles, which are in memory: no cover is read for this.)
+local function outgrown(file, bb)
+    local row = LuminaBookInfo.get(file)
+    return row and row.has_cover and row.cover_w and row.cover_h
+        and (row.cover_w > bb:getWidth() or row.cover_h > bb:getHeight()) or false
+end
+
 -- When the cover browser's database changes (new covers extracted), books
--- remembered as "no cover" are tried again. Checked at most once a second.
+-- remembered as "no cover", or with a cover that is larger now, are tried
+-- again. Checked at most once a second.
 local function checkFingerprint()
     local now = os.time()
     if now == last_check then return end
@@ -58,7 +68,8 @@ local function checkFingerprint()
     if fp ~= last_fingerprint then
         last_fingerprint = fp
         for file, entry in pairs(cache) do
-            if entry == false then
+            if entry == false or entry.full and outgrown(file, entry.bb) then
+                if entry then cache_bytes = cache_bytes - entry.bytes end
                 cache[file] = nil
                 versions[file] = (versions[file] or 0) + 1
             end
@@ -126,7 +137,7 @@ function LuminaCovers.get(file, w, h)
     if entry == false then return nil end
     if entry then
         local bb = entry.bb
-        if entry.full or fitScale(bb:getWidth(), bb:getHeight(), w, h) <= 1.001 then
+        if fitScale(bb:getWidth(), bb:getHeight(), w, h) <= 1.001 or entry.full and not outgrown(file, bb) then
             use_counter = use_counter + 1
             entry.used = use_counter
             return bb
@@ -136,7 +147,7 @@ function LuminaCovers.get(file, w, h)
     -- Saved by an earlier session, already scaled: a plain file read.
     local mtime = lfs.attributes(file, "modification") or 0
     local saved, saved_full = LuminaCoverDisk.load(file, mtime)
-    if saved and (saved_full or fitScale(saved:getWidth(), saved:getHeight(), w, h) <= 1.001) then
+    if saved and (fitScale(saved:getWidth(), saved:getHeight(), w, h) <= 1.001 or saved_full and not outgrown(file, saved)) then
         store(file, saved, saved_full)
         return saved
     end

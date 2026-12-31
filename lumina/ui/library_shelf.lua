@@ -1904,9 +1904,8 @@ function LibraryShelf:shelfMetrics(scale)
     return { gap = gap, book_cols = nb, card_cols = nb, card = self:cardSize(book), book = book }
 end
 
--- With no books, the picture of a group takes the room that is under them for its own name. (A card has its name on it, and is that
--- much taller: it stands on the board.)
-local function namesUnder() return LuminaPrefs.choice("group_picture") ~= "sheets" end
+-- With no books on the page, the picture of a group is taller by what they have written under them: it has its own name on it, and
+-- stands on the board.
 function LibraryShelf:cardSize(book)
     local more = self.name_h == 0 and self.under - LibraryShelf.underAir(self) or 0
     return { w = book.w, h = book.h + more }
@@ -2285,7 +2284,6 @@ function LibraryShelf:buildShelves(entries, avail)
             break
         end
     end
-    if self.under > 0 and namesUnder() then self.air_h = under_air end
     -- The covers per page chosen in Settings, else worked out from the screen. (The
     -- actions are not covers: their names need the room of the automatic size.)
     local grid = self.tab ~= "actions" and LuminaPrefs.homeGrid(LuminaMetrics.isLandscape())
@@ -2383,7 +2381,7 @@ function LibraryShelf:buildShelves(entries, avail)
 
     -- A page with no books on it (folders, series) has no empty lines under its covers: they stand on the board, and that
     -- height goes above them.
-    local name_h, air_h = 0, self.name_h == 0 and self.air_h or 0
+    local name_h, air_h = 0, 0
     for _i, r in ipairs(page_rows) do
         for _j, e in ipairs(r.items) do
             if e.kind == "book" or e.case then name_h, air_h = self.name_h, self.air_h end
@@ -2415,7 +2413,9 @@ function LibraryShelf:buildShelves(entries, avail)
                 local files = e.data.files
                 slot = slot + 1
                 self.page_items[slot], self.page_kinds[slot] = e.data, "cards"
-                self.item_rects[slot] = { x = x, y = y + top_gap, w = w, h = r.cell_h }
+                -- (a group has its name on its picture: beside books with something written under them, it also stands on the board)
+                local tall = r.cell_h + (e.case and 0 or name_h + air_h)
+                self.item_rects[slot] = { x = x, y = y + top_gap, w = w, h = tall }
                 local card
                 if e.case then
                     local series = shownName(e.data.name, "series")
@@ -2427,11 +2427,12 @@ function LibraryShelf:buildShelves(entries, avail)
                         names[#names + 1] = name
                     end
                 else
-                    card = GroupCard.build(shownName(e.data.name, self.tab), #files, files, w, r.cell_h,
+                    card = GroupCard.build(shownName(e.data.name, self.tab), #files, files, w, tall,
                         { icon = cardIcon(e.data, self.tab), mark = GroupCard.mark(self.tab, e.data.name), above = true,
                             progress = cardProgress(e.data, self.tab) })
                 end
-                cells[#cells + 1] = self:isPinned(e.data) and PinMark.over(card, card.pic_w or w) or card
+                if self:isPinned(e.data) then card = PinMark.over(card, card.pic_w or w) end
+                cells[#cells + 1] = tall == r.cell_h and card or OverlapGroup:new{ dimen = Geom:new{ w = w, h = r.cell_h }, card }
             elseif e.kind == "book" then
                 local sw, sh = w, m.book.h      -- all the covers are as tall
                 local pct, done, onhold = entryState(e)

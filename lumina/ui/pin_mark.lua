@@ -7,7 +7,7 @@
 --   PinMark.room(on)               how much wider that makes it
 --   PinMark.disc()                 the pin on a white disc, for a corner with a cover under it
 --   PinMark.over(widget, w)        `widget` with the pin on a white disc, in the top right corner of its first w px: for a
---                                  cover or a card of the grid
+--                                  cover or a card of the grid. widget.pin_inset: how far from the borders (dp), if not as usual
 
 local Blitbuffer    = require("ffi/blitbuffer")
 local Device        = require("device")
@@ -59,7 +59,8 @@ function PinMark.disc() return Disc:new{ size = U(DISC) } end
 function PinMark.over(widget, w)
     local size = widget:getSize()
     local disc = PinMark.disc()
-    disc.overlap_offset = { math.max(0, w - U(DISC) - U(INSET)), U(INSET) }
+    local inset = U(widget.pin_inset or INSET)
+    disc.overlap_offset = { math.max(0, w - U(DISC) - inset), inset }
     return OverlapGroup:new{ dimen = Geom:new{ w = size.w, h = size.h }, widget, disc }
 end
 

@@ -69,7 +69,7 @@ Cada arquivo começa com um comentário que diz o que ele faz e como é usado. L
 | Cartões de escolher uma letra (o ABC da Biblioteca) ou um número (as metas) | `letter_card`, `number_card`; a base dos dois: `small_card` | `alphabet` |
 | A Linha do tempo, o modo que só as pastas têm | `grid_timeline` | `timeline` (a data de cada livro e a ordem), `prefs` (`TIMELINE_IN`: em que abas ela existe), `library_views` |
 | O que o menu de uma pasta tem, no Início e na Biblioteca | `group_menu`, `pin_mark` | `pins` (as fixadas), `genre_icons` |
-| Capas, selos, progresso e o nome embaixo delas | `rounded`, `cover_labels` (os selos dentro da capa), `cover_badge`, `cover_progress`, `cover_name`, `drawn_cover`, `spine`, `group_card` (o desenho de um grupo de livros, um só para tudo), `case_card` e `case_art` (os quatro que são um estojo), `folder_card`, `mosaic_cover` | `covers`, `cover_disk`, `cover_color`, `series_case` |
+| Capas, selos, progresso e o nome embaixo delas | `rounded`, `cover_labels` (os selos dentro da capa), `cover_badge`, `cover_progress`, `cover_name`, `drawn_cover`, `spine`, `group_card` (o desenho de um grupo de livros, um só para tudo), `group_foot` (o cartão da grade com o nome num rodapé, e os sete estilos dele), `case_card` e `case_art` (os quatro que são um estojo), `folder_card`, `mosaic_cover` | `covers`, `cover_disk`, `cover_color`, `series_case` |
 | Janela do livro: abrir, fechar, toques, o que redesenha | `book_details`; peças comuns em `book_kit` | `book_facts` (tudo o que se sabe do livro) |
 | Detalhes, sinopse inteira | `book_page` | `review`, `stats` |
 | Editar, Mais opções, zerar o progresso | `book_edit`, `book_fields` (os dados e como se gravam), `file_actions` | `book_tools`, `metadata`, `epub_writer`, `stable_pages`, `file_dialog_buttons` |
@@ -204,7 +204,7 @@ que der.
 - **Pastas** (autor, série, coleção, gênero, pasta de arquivos): tocar abre, segurar mostra o menu, igual no Início e na
   Biblioteca. Cada aba da Biblioteca guarda a sua visão; mudar uma não muda as outras. O que se diz de uma pasta ("1 de 3
   lidos", "3 livros", "Vazia") sai só de `GroupProgress.words` e `things`, em `lumina/ui/group_progress.lua`: nunca escrito à parte.
-  Na grade, o que foi lido de uma pasta só aparece dentro de um cartão, nunca embaixo da figura dela: ali vai só "3 livros".
+  Na grade, nada se escreve embaixo da figura de uma pasta: o nome, a contagem e a barra ficam dentro dela (veja "Rodapé dos grupos").
   Na barra, cada livro é uma parte. Numa parte estreita, um livro em leitura é cinza-escuro: o pedaço preto dentro dela virava um ponto solto.
 - **Livro sem capa:** a capa desenhada (`LuminaWidgets.titlePicture`), também no cartão de uma pasta, com uma capa ou em mosaico, nunca um
   quadrado cinza vazio. Só uma pasta sem nenhum livro mostra um ícone.
@@ -262,6 +262,13 @@ que der.
   tela nem por tipo. "Juntar os volumes de uma série" só diz se eles aparecem juntos no meio dos livros; nesse lugar, o que não é estojo nem cartão ganha a
   etiqueta "5 livros", ou pareceria um livro. Um grupo com um livro só mostra a capa dele. Quem tinha as escolhas antigas é convertido uma vez, por
   `Migrate.groups`. Pilha, leque e automático saíram: não propor de novo.
+- **Rodapé dos grupos (1.1.28):** na grade, um grupo é um cartão do tamanho de uma capa: as capas em cima e, embaixo, um rodapé com o nome, a contagem e a
+  barra, com um livro por parte. São sete estilos numa escolha só (`group_foot`), a mesma no Início e na Biblioteca e para todos os tipos: Rodapé preto (de
+  fábrica), Barra na divisa, Selo, Centralizado, Filete, Moldura preta e Grafite. Vale com Mosaico, Quatro capas e Só a primeira capa, e para um grupo de um livro
+  só com um estojo escolhido; os estojos e o Cartão já trazem o nome no desenho, sem outro embaixo. Todo texto cabe em qualquer tamanho de cartão: num muito
+  pequeno, o estilo passa ao arranjo do Rodapé preto e o ícone do gênero sai (`fitting`). As capas ali são cortadas só embaixo, para não partir o título.
+  Não entra nas listas, nos cartões grandes do Início nem na Linha do tempo. **Não propor de novo:** etiqueta preta solta sobre a capa e "Duas peças" (recusadas
+  pelo dono), nem aba de pasta de papelão, que é do Bookshelf.
 - **Estojos:** num baixo, como o de uma lista, saem primeiro a barra e depois o nome. A Caixa não tem números nas lombadas, e as Lombadas só os têm
   quando o livro tem volume. A ideia da caixa é do Bookshelf (AGPL-3.0); código e desenho são próprios. Cada desenho custa até 4 ms no
   computador: um novo não pode custar muito mais, porque uma página pode ter vários.

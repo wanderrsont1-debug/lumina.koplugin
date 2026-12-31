@@ -4020,3 +4020,54 @@ msgstr "Se não couber tudo ao lado do relógio, sai primeiro o espaço livre, d
 
 msgid "The time, the brightness, the Wi-Fi, the battery and the search, and also the time read today, how many books you have, the free memory or an action of yours: each one with its switch."
 msgstr "A hora, o brilho, o Wi-Fi, a bateria e a busca, e também o tempo lido hoje, quantos livros você tem, a memória livre ou uma ação sua: cada um com o seu interruptor."
+
+msgid "Foot of the groups"
+msgstr "Rodapé dos grupos"
+
+msgid "In grid view, where the picture of a series, an author, a genre, a collection or a folder has its name and how many books it has."
+msgstr "No modo grade, onde a figura de uma série, um autor, um gênero, uma coleção ou uma pasta mostra o nome e quantos livros tem."
+
+msgid "Black foot"
+msgstr "Rodapé preto"
+
+msgid "The name, how many books and the bar, on black"
+msgstr "O nome, quantos livros e a barra, sobre o preto"
+
+msgid "Bar on the edge"
+msgstr "Barra na divisa"
+
+msgid "The progress is the line between the covers and the name"
+msgstr "O progresso é a linha entre as capas e o nome"
+
+msgid "Seal"
+msgstr "Selo"
+
+msgid "How many books, on a white seal over the line"
+msgstr "Quantos livros, num selo branco sobre a linha"
+
+msgid "Centered"
+msgstr "Centralizado"
+
+msgid "The name, how many books and the bar in the middle"
+msgstr "O nome, quantos livros e a barra no meio"
+
+msgid "Thin line"
+msgstr "Filete"
+
+msgid "In the middle, with a thin line around"
+msgstr "No meio, com uma linha fina em volta"
+
+msgid "Black frame"
+msgstr "Moldura preta"
+
+msgid "The covers set into a black card"
+msgstr "As capas encaixadas num cartão preto"
+
+msgid "Graphite"
+msgstr "Grafite"
+
+msgid "Dark grey in place of black, without the white line"
+msgstr "Cinza-escuro no lugar do preto, sem a linha branca"
+
+msgid "The picture of the group chosen now, in Covers and groups, has the name on it already. The foot goes with Mosaic, Four covers and Only the first cover."
+msgstr "O desenho do grupo escolhido agora, em Capas e grupos, já tem o nome nele. O rodapé vale com Mosaico, Quatro capas e Só a primeira capa."

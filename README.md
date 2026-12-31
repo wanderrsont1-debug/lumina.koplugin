@@ -34,7 +34,7 @@ quando você pede.
 
 | Autores | Gêneros | Segurar abre o menu |
 |:---:|:---:|:---:|
-| <img src="docs/telas/biblioteca-autores.png" width="240" alt="Autores em grade, com as capas dos livros de cada um"> | <img src="docs/telas/biblioteca-generos.png" width="240" alt="Gêneros em lista, cada um com o seu ícone e o progresso"> | <img src="docs/telas/menu-segurar.png" width="240" alt="Menu de uma série: ler o próximo, fixar e coleções"> |
+| <img src="docs/telas/biblioteca-autores.png" width="240" alt="Autores em grade: em cada cartão, as capas dos livros, o nome e quantos já foram lidos"> | <img src="docs/telas/biblioteca-generos.png" width="240" alt="Gêneros em lista, cada um com o seu ícone e o progresso"> | <img src="docs/telas/menu-segurar.png" width="240" alt="Menu de uma série: ler o próximo, fixar e coleções"> |
 
 - **Seus livros organizados sozinhos** por autor, série, coleção, gênero e pasta.
 - **Quanto falta de cada série, autor ou gênero:** "1 de 3 lidos", com uma barra dividida por livro.
@@ -75,7 +75,7 @@ também conta.
 ### E mais
 
 - **Central de ações:** brilho, luz quente, Wi-Fi, modo noturno e atalhos seus para qualquer ação do KOReader.
-- **Aparência à escolha:** capas, cantos, sombras, progresso, fontes, barras, listas e o desenho das séries e dos autores.
+- **Aparência à escolha:** capas, cantos, sombras, progresso, fontes, barras, listas e o desenho das séries e dos autores, com sete estilos de rodapé.
 - **Feito para tinta eletrônica:** só a parte da tela que mudou é redesenhada.
 
 <sub>As telas são de uma biblioteca de exemplo, com leituras inventadas e capas desenhadas para o projeto.</sub>

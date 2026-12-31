@@ -4018,3 +4018,54 @@ msgstr "Si no cabe todo junto al reloj, sale primero el espacio libre, luego la 
 
 msgid "The time, the brightness, the Wi-Fi, the battery and the search, and also the time read today, how many books you have, the free memory or an action of yours: each one with its switch."
 msgstr "La hora, el brillo, el Wi-Fi, la batería y la búsqueda, y también el tiempo leído hoy, cuántos libros tienes, la memoria libre o una acción tuya: cada uno con su interruptor."
+
+msgid "Foot of the groups"
+msgstr "Pie de los grupos"
+
+msgid "In grid view, where the picture of a series, an author, a genre, a collection or a folder has its name and how many books it has."
+msgstr "En la vista de cuadrícula, donde la imagen de una serie, un autor, un género, una colección o una carpeta muestra su nombre y cuántos libros tiene."
+
+msgid "Black foot"
+msgstr "Pie negro"
+
+msgid "The name, how many books and the bar, on black"
+msgstr "El nombre, cuántos libros y la barra, sobre negro"
+
+msgid "Bar on the edge"
+msgstr "Barra en el borde"
+
+msgid "The progress is the line between the covers and the name"
+msgstr "El progreso es la línea entre las portadas y el nombre"
+
+msgid "Seal"
+msgstr "Sello"
+
+msgid "How many books, on a white seal over the line"
+msgstr "Cuántos libros, en un sello blanco sobre la línea"
+
+msgid "Centered"
+msgstr "Centrado"
+
+msgid "The name, how many books and the bar in the middle"
+msgstr "El nombre, cuántos libros y la barra en el centro"
+
+msgid "Thin line"
+msgstr "Filete"
+
+msgid "In the middle, with a thin line around"
+msgstr "En el centro, con una línea fina alrededor"
+
+msgid "Black frame"
+msgstr "Marco negro"
+
+msgid "The covers set into a black card"
+msgstr "Las portadas encajadas en una tarjeta negra"
+
+msgid "Graphite"
+msgstr "Grafito"
+
+msgid "Dark grey in place of black, without the white line"
+msgstr "Gris oscuro en lugar de negro, sin la línea blanca"
+
+msgid "The picture of the group chosen now, in Covers and groups, has the name on it already. The foot goes with Mosaic, Four covers and Only the first cover."
+msgstr "La imagen del grupo elegida ahora, en Portadas y grupos, ya tiene el nombre. El pie vale con Mosaico, Cuatro portadas y Solo la primera portada."

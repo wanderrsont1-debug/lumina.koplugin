@@ -227,6 +227,17 @@ local LOOKS = {
         { "four", _("Four covers"), _("Two by two. With two or three books, the mosaic") },
         { "plain", _("Only the first cover"), _("The text tells how many books there are") },
     },
+    group_foot = {
+        title = _("Foot of the groups"), icon = "panel-bottom.svg", foot = true,
+        desc = _("In grid view, where the picture of a series, an author, a genre, a collection or a folder has its name and how many books it has."),
+        { "black", _("Black foot"), _("The name, how many books and the bar, on black") },
+        { "seam", _("Bar on the edge"), _("The progress is the line between the covers and the name") },
+        { "seal", _("Seal"), _("How many books, on a white seal over the line") },
+        { "centered", _("Centered"), _("The name, how many books and the bar in the middle") },
+        { "lined", _("Thin line"), _("In the middle, with a thin line around") },
+        { "framed", _("Black frame"), _("The covers set into a black card") },
+        { "graphite", _("Graphite"), _("Dark grey in place of black, without the white line") },
+    },
     list_look = {
         title = _("List format"), icon = "layout-list.svg", card = true,
         desc = _("How books, authors, series, genres and collections look in list view, everywhere. The adjust button changes it for one tab of Home, or for the Library."),
@@ -773,6 +784,7 @@ function LuminaSettings:getPageDefinition(page_id)
                 setting = "series_case", default = false,
                 desc = _("Among the other books, a series is one thing only, with the same picture: tap it to open it. In grid view, on Home (not in Recent) and in the Library."),
             },
+            lookRow("group_foot"),
             { section = _("Covers per page") },
             perPageRow("home_grid", _("Home")),
             perPageRow("library_grid", _("Library")),
@@ -1735,11 +1747,15 @@ function LuminaSettings:getPageDefinition(page_id)
             for _i, o in ipairs(look) do if LuminaPrefs.TOP_EACH[o[1]] <= 2 then fits[#fits + 1] = o end end
             look, note = fits, _("With three or four views at a time the cards need their new design: choose it in Card design.")
         end
+        if name == "group_foot" and not ({ mosaic = true, four = true, plain = true })[LuminaPrefs.choice("group_picture")] then
+            note = _("The picture of the group chosen now, in Covers and groups, has the name on it already. The foot goes with Mosaic, Four covers and Only the first cover.")
+        end
         for _i, o in ipairs(look) do
             local id = o[1]
             items[#items + 1] = {
                 text = o[2], sub = o[3], kind = "radio", stay = true, checked = id == lookNow(name),
                 thumb = look.case and function(w, h) return require("lumina.ui.case_card").thumb(id, w, h) end
+                    or look.foot and function(w, h) return require("lumina.ui.group_foot").thumb(id, w, h) end
                     or function(w, h) return require("lumina.ui.home_thumb").of(id == "off" and "no_" .. name or id, w, h) end,
                 thumb_w = look.card and 72 or 48, thumb_h = look.card and 48 or 64,
                 on_pick = function()

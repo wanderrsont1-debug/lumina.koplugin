@@ -7,13 +7,12 @@
 --   mosaic, four    its first covers together (mosaic_cover.lua)
 --   plain           the cover of its first book
 --
--- With one book only, all but "sheets" are the cover of it. They have under them how many books the group has and its name; how
--- much of it was read is told inside a picture, never under it: only "sheets" and the cases have a place for it.
+-- With one book only, all but "sheets" are the cover of it. Nothing is written under them: the cases and "sheets" have the name and
+-- how much was read in their own drawing, and the others in a black foot (group_foot.lua).
 --
 --   GroupCard.build(name, count, files, w, h, opts)   a w x h widget. files: its books, in order. opts: the ones of
---                                                     FolderCard.build; with compact (a row of a list, or a cell that has
---                                                     its own text) there is only the picture, and with fill too the covers
---                                                     are as wide as it is.
+--                                                     FolderCard.build; with compact (a row of a list, or a card that has
+--                                                     its own text) there is only the picture, in the shape of a cover.
 --                                                     mark: the icon that goes with its name (see below). count: or, for
 --                                                     a folder with no books, the words that say it (GroupProgress.things)
 --   GroupCard.series(name, files, w, h)               the same picture for a series that stands among the books, in the place of
@@ -31,15 +30,14 @@ local Device          = require("device")
 local Geom            = require("ui/geometry")
 local HorizontalGroup = require("ui/widget/horizontalgroup")
 local HorizontalSpan  = require("ui/widget/horizontalspan")
-local TextBoxWidget   = require("ui/widget/textboxwidget")
 local Widget          = require("ui/widget/widget")
 local GenreIcons      = require("lumina.data.genre_icons")
 local ActionIcon      = require("lumina.ui.action_icon")
 local LuminaPrefs     = require("lumina.data.prefs")
 local CaseCard        = require("lumina.ui.case_card")
 local CoverLabels     = require("lumina.ui.cover_labels")
-local LuminaWidgets   = require("lumina.ui.widgets")
 local FolderCard      = require("lumina.ui.folder_card")
+local GroupFoot       = require("lumina.ui.group_foot")
 local MosaicCover     = require("lumina.ui.mosaic_cover")
 local GroupProgress   = require("lumina.ui.group_progress")
 local OptionSheet     = require("lumina.ui.option_sheet")
@@ -47,9 +45,8 @@ local Rounded         = require("lumina.ui.rounded")
 
 local Screen = Device.screen
 local COVER_RATIO = 1.5
-local floor, ceil, max, min = math.floor, math.ceil, math.max, math.min
+local floor, max, min = math.floor, math.max, math.min
 local function U(n) return Screen:scaleBySize(n) end
-local function grey(v) return Blitbuffer.Color8(v) end
 
 local GroupCard = {}
 
@@ -83,83 +80,45 @@ function GroupCard.named(mark, size, w, make, line)
     }
 end
 
--- ── The widget ──
-local Card = Widget:extend{ w = 0, h = 0, name = "", said = 0, files = nil, look = "plain", icon = nil, mark = nil, compact = nil, fill = nil }
+-- ── The picture alone ──
+local Card = Widget:extend{ w = 0, h = 0, name = "", files = nil, look = "plain", icon = nil, fill = nil }
 
 function Card:init()
-    self.pic_h = self.h
-    if not self.compact then
-        -- the name on two lines, or on one when they would leave too little for the picture
-        self.name_x = self.mark and U(17) or 0
-        local name_w = self.w - self.name_x
-        local face = LuminaWidgets.face(min(12, (FolderCard.nameSize(self.name, name_w))))
-        local one = ceil(1.08 * LuminaWidgets.face(12).size)
-        self.line_h = U(17)
-        -- (the letters of the last line go a little out of it, and their white would be over what is under the card)
-        self.name_h = (self.h - self.line_h - 2 * one >= self.h * 0.5 and 2 or 1) * one + ceil(0.3 * LuminaWidgets.face(12).size)
-        self.pic_h = max(1, self.h - self.name_h - self.line_h)
-        self.name_widget = TextBoxWidget:new{
-            text = self.name, face = face, bold = true, width = name_w, line_height = 0.08,
-            height = self.name_h, height_adjust = true, height_overflow_show_ellipsis = true,
-        }
-        if self.mark then
-            self.mark_widget = OptionSheet.iconWidget(self.mark, U(13), Blitbuffer.COLOR_BLACK)
-            self.mark_y = max(0, floor((ceil(1.08 * face.size) - U(13)) / 2)) + U(1)      -- beside the first line
-        end
-        self.line = GroupProgress.line(nil, self.said, self.w, true)
-    end
     if #self.files < 2 then self.look = "plain" end
-    self.pic_w = self.fill and self.w or min(self.w, floor(self.pic_h / COVER_RATIO))
+    self.pic_w = self.fill and self.w or min(self.w, floor(self.h / COVER_RATIO))
     if self.look == "mosaic" or self.look == "four" then
-        self.cover = MosaicCover.build(self.look, self.files, self.pic_w, self.pic_h)
+        self.cover = MosaicCover.build(self.look, self.files, self.pic_w, self.h)
     elseif self.look ~= "plain" then
-        self.cover = CaseCard.build(self.name, self.files, self.pic_w, self.pic_h, self.look)
+        self.cover = CaseCard.build(self.name, self.files, self.pic_w, self.h, self.look)
     elseif self.files[1] then
-        self.cover = Rounded.cover(self.files[1], self.pic_w, self.pic_h, { fill = true })
+        self.cover = Rounded.cover(self.files[1], self.pic_w, self.h, { fill = true })
     end
 end
 
 function Card:getSize() return Geom:new{ w = self.w, h = self.h } end
 
--- With no book there is no cover: a grey tile with the icon of what it is.
-function Card:paintEmpty(bb, x, y, w, h)
-    local r = Rounded.enabled() and Rounded.radiusFor(w, h) or 0
-    bb:paintRoundedRect(x, y, w, h, grey(0xDD), r)
-    local side = floor(w * 0.36)
-    self.big_icon = self.big_icon or OptionSheet.iconWidget(self.icon or "folder", side, Blitbuffer.COLOR_BLACK)
-    self.big_icon:paintTo(bb, x + floor((w - side) / 2), y + floor((h - side) / 2))
-end
-
 function Card:paintTo(bb, x, y)
     self.dimen = Geom:new{ x = x, y = y, w = self.w, h = self.h }
     if self.freed then return end          -- a repaint still waiting for a row that was thrown away
-    local left = x + (self.compact and floor((self.w - self.pic_w) / 2) or 0)
-    if self.cover then
-        self.cover:paintTo(bb, left, y)
-    else
-        self:paintEmpty(bb, left, y, self.pic_w, self.pic_h)
-    end
-    if self.compact then return end
-    local under = y + self.pic_h
-    self.line:paintTo(bb, x, under + floor((self.line_h - self.line:getSize().h) / 2) + U(1))
-    if self.mark_widget then self.mark_widget:paintTo(bb, x, under + self.line_h + self.mark_y) end
-    self.name_widget:paintTo(bb, x + self.name_x, under + self.line_h)
+    local left, w = x + floor((self.w - self.pic_w) / 2), self.pic_w
+    if self.cover then return self.cover:paintTo(bb, left, y) end
+    GroupFoot.empty(bb, self.icon, left, y, w, self.h, Rounded.enabled() and Rounded.radiusFor(w, self.h) or 0)
 end
 
 function Card:free()
     self.freed = true
-    for _i, key in ipairs({ "cover", "name_widget", "mark_widget", "line", "big_icon" }) do
-        local widget = self[key]
-        if widget and widget.free then pcall(widget.free, widget) end
-    end
+    if self.cover and self.cover.free then pcall(self.cover.free, self.cover) end
 end
 
 function GroupCard.build(name, count, files, w, h, opts)
     local look = LuminaPrefs.choice("group_picture")
     if look == "sheets" then return FolderCard.build(name, count, files[1], w, h, opts) end
-    return Card:new{
-        name = name, said = count, files = files, w = w, h = h, look = look,
-        icon = opts.icon, mark = opts.mark, compact = opts.compact, fill = opts.fill,
+    local case = not COVERS[look] and #files > 1       -- (it has the name on it)
+    if opts.compact or case then
+        return Card:new{ name = name, files = files, w = w, h = h, look = look, icon = opts.icon, fill = not opts.compact }
+    end
+    return GroupFoot.build{
+        name = name, count = count, progress = opts.progress, files = files, w = w, h = h, look = look, mark = opts.mark, icon = opts.icon,
     }
 end
 
@@ -168,7 +127,7 @@ function GroupCard.series(name, files, w, h)
     if look == "sheets" then
         return FolderCard.build(name, #files, files[1], w, h, { above = true, progress = GroupProgress.of(files, true) })
     end
-    local card = Card:new{ name = name, files = files, w = w, h = h, look = look, compact = true, fill = true }
+    local card = Card:new{ name = name, files = files, w = w, h = h, look = look, fill = true }
     -- (a case has its name on it, and looks like many books; covers alone could be the ones of one book)
     return COVERS[look] and CoverLabels.count(card, #files) or card
 end

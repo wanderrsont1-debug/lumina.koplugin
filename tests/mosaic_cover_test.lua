@@ -3,6 +3,7 @@
 -- its place, and not an empty grey square. At night it is inverted like the others, and the drawing that is kept is not touched.
 package.path = "./?.lua;" .. package.path
 local night, real, painted, kept, broken = false, {}, nil, {}, false
+local cut                  -- where the last cover was cut from: how much of its top is out
 local function bitmap(name, w, h)
     local b = { name = name, w = w, h = h, inverted = false, freed = false }
     function b:getWidth() return self.w end
@@ -10,7 +11,7 @@ local function bitmap(name, w, h)
     function b:getType() return 1 end
     function b:copy() return bitmap(self.name, self.w, self.h) end
     function b:scale(tw, th) return bitmap(self.name, tw, th) end
-    function b:blitFrom(src) self.name = src.name end
+    function b:blitFrom(src, _x, _y, _sx, sy) self.name, cut = src.name, sy end
     function b:invertRect() self.inverted = not self.inverted end
     function b:free() assert(not self.keep, "the drawing that is kept was let go") self.freed = true end
     return b
@@ -59,6 +60,29 @@ local tile = Mosaic.drawnTile("c", 200, 300, 240)
 assert(tile.w == 200 and tile.h == 300 and tile.name == "drawn c" and tile.inverted, "all of its place, and inverted at night")
 assert(#kept == n + 1 and kept[n + 1].h == 240 and not kept[n + 1].inverted, "with the title over the band")
 assert(Mosaic.drawnTile("c", 200, 300).h == 300 and kept[#kept].h == 300 and Mosaic.drawnTile(nil, 200, 300) == nil, "no band; and a folder with no book")
+-- only the covers, for a card that has more than them (group_foot.lua): they fill the place they are given, whatever its shape, with
+-- nothing round them; one book alone, and the picture that is only the first cover, are one cover
+night = false
+local function covers(look, files)
+    local out, lines = {}, 0
+    Mosaic.paint({
+        paintRect = function(_, _x, _y, _w, _h, color) if color == 0x55 then lines = lines + 1 end end,
+        blitFrom = function(_, b, x, y, _sx, _sy, w, h)
+            assert(x >= 7 and y >= 9 and x + w <= 207 and y + h <= 159, "in its place")
+            out[#out + 1] = b.name .. " " .. w .. "x" .. h
+        end }, look, files, 7, 9, 200, 150)
+    assert(lines == 0, "no outline")
+    return table.concat(out, ", ")
+end
+assert(covers("plain", { "a", "b", "c" }) == "a 200x150" and covers("mosaic", { "a" }) == "a 200x150" and covers("four", { "c" }) == "drawn c 200x150")
+assert(covers("mosaic", { "a", "b" }) == "a 121x150, b 75x150" and select(2, covers("four", { "a", "b", "a", "b" }):gsub("98x73", "")) == 4,
+    covers("mosaic", { "a", "b" }) .. " / " .. covers("four", { "a", "b", "a", "b" }))
+-- and what is too tall for that short place is cut at the bottom, not through the title; elsewhere, from the middle
+cut = nil
+assert(covers("plain", { "a" }) == "a 200x150" and cut == 0, "its top is seen: " .. tostring(cut))
+local wide = Mosaic.tileBitmap("a", 200, 150)
+assert(wide.w == 200 and wide.h == 150 and cut == 75, "from the middle: " .. tostring(cut))
+night = true
 broken = true
 assert(Mosaic.drawnTile("c", 200, 300, 240) == nil)
 got, grey = paint("mosaic", { "a", "b", "c" })
