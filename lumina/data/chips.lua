@@ -27,6 +27,7 @@
 --   Chips.signature()       a string that changes when the chips change
 
 local _ = require("lumina.i18n")
+local Alphabet = require("lumina.data.alphabet")
 local M = {}
 
 -- The most chips that can be on at once. Chips that are off do not count,
@@ -244,7 +245,7 @@ function M.subfolders(files, path)
             end
         end
     end
-    table.sort(names, function(a, b) return a:lower() < b:lower() end)
+    table.sort(names, function(a, b) return Alphabet.key(a) < Alphabet.key(b) end)
     return names
 end
 
@@ -345,7 +346,7 @@ function M.collectionNames()
             names[#names + 1] = name
         end
     end
-    table.sort(names, function(a, b) return a:lower() < b:lower() end)
+    table.sort(names, function(a, b) return Alphabet.key(a) < Alphabet.key(b) end)
     return names
 end
 

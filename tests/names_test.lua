@@ -34,4 +34,17 @@ local list = Case.gather({ "a", "b", "c" }, of)
 same(#list, 2)
 same(#list[1].members, 2)
 same(#Case.members({ "a", "b", "c" }, list[1].case, of), 2)
+-- What the reader sees in order is compared with Alphabet.key: with lower() alone "África" went after the Z.
+do
+    local list = io.popen("find lumina main.lua -name '*.lua'")
+    for path in list:lines() do
+        local file = assert(io.open(path))
+        for line in file:lines() do
+local bad = line:find(":lower%(%)%s*[<>]") or line:find("local %w+, %w+ = .+:lower%(%), .+:lower%(%)")
+            assert(not bad, path .. ": " .. line)
+        end
+        file:close()
+    end
+    list:close()
+end
 print("ok")

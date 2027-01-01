@@ -117,7 +117,8 @@ linhas: procure neles pela função, sem ler de ponta a ponta.
 - `lumina/data/` não cria nada na tela. Onde dá, os módulos do KOReader são pedidos dentro da função,
   para o arquivo rodar nos testes.
 - Nomes (gênero, autor, série, busca) se comparam com `Names.lower`, de `lumina/data/names.lua`. O `lower()` do Lua não
-  conhece acentos: com ele, "FICÇÃO" e "Ficção" eram dois gêneros. Quem faz a chave e quem a compara mudam juntos.
+  conhece acentos: com ele, "FICÇÃO" e "Ficção" eram dois gêneros. Quem faz a chave e quem a compara mudam juntos. Para pôr em ordem, `Alphabet.key`, e `Alphabet.fileKey` para um arquivo: a extensão
+  não conta. `tests/names_test.lua` recusa uma ordenação com `lower()`.
 - Se um livro está lido, quem diz é `Review.isRead` (nas listas, `item.read`), nunca uma conta com 100% feita na tela. O KOReader grava
   "lendo" sozinho em todo livro que abre: no fim do livro, só vale "lendo" se foi a pessoa que marcou (`lumina_reading`, no `summary`).
 - Medidas em `Screen:scaleBySize(n)` (os arquivos têm um atalho `U(n)`), nunca em pixels. A função

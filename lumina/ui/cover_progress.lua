@@ -18,7 +18,6 @@
 local Blitbuffer    = require("ffi/blitbuffer")
 local Device        = require("device")
 local Geom          = require("ui/geometry")
-local TextWidget    = require("ui/widget/textwidget")
 local Widget        = require("ui/widget/widget")
 local LuminaPrefs   = require("lumina.data.prefs")
 local LuminaCovers  = require("lumina.data.covers")

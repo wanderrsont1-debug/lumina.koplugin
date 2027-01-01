@@ -11,6 +11,7 @@ local ConfirmSheet      = require("lumina.ui.confirm_sheet")
 local RenamePrompt      = require("lumina.ui.rename_prompt")
 local Toast             = require("lumina.ui.toast")
 local GroupMenu         = require("lumina.ui.group_menu")
+local Alphabet          = require("lumina.data.alphabet")
 local Clipboard         = require("lumina.data.clipboard")
 local Pins              = require("lumina.data.pins")
 local LuminaMyBooksData = require("lumina.data.mybooks")
@@ -293,7 +294,7 @@ function Methods:addSelectedToCollections(only)
     -- Favorites first, then A to Z.
     table.sort(names, function(a, b)
         if (a == default_name) ~= (b == default_name) then return a == default_name end
-        return title(a):lower() < title(b):lower()
+        return Alphabet.key(title(a)) < Alphabet.key(title(b))
     end)
     local want = {}
     -- how many of the books each collection holds already

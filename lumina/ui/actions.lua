@@ -13,6 +13,7 @@
 local Event           = require("ui/event")
 local UIManager       = require("ui/uimanager")
 local _               = require("lumina.i18n")
+local Alphabet        = require("lumina.data.alphabet")
 
 local LuminaActions = {}
 
@@ -137,7 +138,7 @@ local function collect(with_values)
             end
         end
     end
-    table.sort(out, function(a, b) return a.title:lower() < b.title:lower() end)
+    table.sort(out, function(a, b) return Alphabet.key(a.title) < Alphabet.key(b.title) end)
     return out
 end
 

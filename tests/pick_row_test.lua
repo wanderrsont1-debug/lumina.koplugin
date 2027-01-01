@@ -62,4 +62,25 @@ assert(bb.black == 1 and bb.texts[1].bgcolor == "dark", "one that has nothing to
 item.disabled, item.why = true, "Only with the black button"
 bb = paint(item, 1100)
 assert(bb.black == 0, "and so is a whole row")
+
+-- What a tap on a choice draws again, in Settings: only its row, and the page when the row got taller (a line under its name that comes or
+-- goes moves everything below it, and what was there stayed on the screen up to 1.1.39).
+do
+    local source = assert(io.open("lumina/ui/settings.lua")):read("*a")
+    local code = assert(source:match("\n(function LuminaSettings:activate%(.-\nend)\n"))
+    local asked
+    local LuminaSettings = {}
+    assert(loadstring("local LuminaSettings, UIManager = ...\n" .. code))(LuminaSettings, { setDirty = function(_, _w, _mode, where) asked = where end })
+    local chosen, grows = "tags", false
+    local page = { dimen = "page", layout = "1 1 56 56", build = function(self) if grows then self.layout = "1 1 92 56" end return {} end,
+        refresh = function() asked = "refresh" end }
+    local row = { kind = "pick", get = function() return chosen end, set = function(id) chosen = id end }
+    local function tap(zone) asked = nil LuminaSettings.activate(page, row, zone, "row") return asked end
+    assert(tap("tags") == nil, "the one that is chosen: nothing to do")
+    assert(tap("words") == "row" and chosen == "words", "only the row")
+    grows = true
+    assert(tap("on_cover") == "page", "a taller row moves the others")
+    row.also = true
+    assert(tap("tags") == "refresh")
+end
 print("ok")

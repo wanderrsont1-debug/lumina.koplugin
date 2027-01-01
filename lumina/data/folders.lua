@@ -56,7 +56,7 @@ local function inOrder(path, files, volume)
     for _i, file in ipairs(files) do
         local rest = inside(path, file) or file
         key[file] = { dir = Alphabet.key(rest:match("^(.*)/") or ""), n = tonumber(volume and volume(file)) or math.huge,
-            name = Alphabet.key(rest:match("[^/]+$") or rest) }
+            name = Alphabet.fileKey(rest) }
     end
     table.sort(files, function(a, b)
         local x, y = key[a], key[b]

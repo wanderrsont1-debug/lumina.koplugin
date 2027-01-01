@@ -79,7 +79,7 @@ function FolderIndex.read(books, root, dirs)
         return a.name < b.name
     end)
     folders = Pins.first(folders, "files", function(f) return f.path end)
-    table.sort(loose, function(a, b) return Alphabet.key(a:match("[^/]+$")) < Alphabet.key(b:match("[^/]+$")) end)
+    table.sort(loose, function(a, b) return Alphabet.fileKey(a) < Alphabet.fileKey(b) end)
     for _i, f in ipairs(folders) do for _j, file in ipairs(f.files) do all[#all + 1] = file end end
     for _i, file in ipairs(loose) do all[#all + 1] = file end
     LuminaPerf.log("folder index", start, "folders=%d books=%d", #folders, #all)

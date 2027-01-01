@@ -15,6 +15,7 @@
 -- (Adapted from Kobold's data/plugins.lua.)
 
 local logger = require("logger")
+local Alphabet = require("lumina.data.alphabet")
 
 local LuminaPlugins = {}
 
@@ -70,7 +71,7 @@ function LuminaPlugins.list()
         end
     end
     table.sort(out, function(a, b)
-        local ta, tb = a.title:lower(), b.title:lower()
+        local ta, tb = Alphabet.key(a.title), Alphabet.key(b.title)
         if ta ~= tb then return ta < tb end
         return (a.module .. a.entry) < (b.module .. b.entry)
     end)

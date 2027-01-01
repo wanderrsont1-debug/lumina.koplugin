@@ -19,6 +19,7 @@
 
 local lfs     = require("libs/libkoreader-lfs")
 local logger  = require("logger")
+local Alphabet = require("lumina.data.alphabet")
 local Names   = require("lumina.data.names")
 
 local Publishers = {}
@@ -98,7 +99,7 @@ function Publishers.known()
     for key, count in pairs(counts) do list[#list + 1] = { name = names[key], count = count } end
     table.sort(list, function(a, b)
         if a.count ~= b.count then return a.count > b.count end
-        return a.name:lower() < b.name:lower()
+        return Alphabet.key(a.name) < Alphabet.key(b.name)
     end)
     return list
 end

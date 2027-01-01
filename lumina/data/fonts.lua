@@ -15,6 +15,7 @@
 -- LuminaWidgets.secondaryFace (secondary), which end up in LuminaFonts.face.
 
 local Font        = require("ui/font")
+local Alphabet = require("lumina.data.alphabet")
 local _           = require("lumina.i18n")
 local LuminaPrefs = require("lumina.data.prefs")
 
@@ -183,7 +184,7 @@ function LuminaFonts.list()
         if count[f.label] > 1 then f.label = f.label .. " (" .. prettify(f.path) .. ")" end
     end
     table.sort(out, function(a, b)
-        local la, lb = a.label:lower(), b.label:lower()
+        local la, lb = Alphabet.key(a.label), Alphabet.key(b.label)
         if la ~= lb then return la < lb end
         return a.path < b.path
     end)

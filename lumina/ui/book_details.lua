@@ -27,6 +27,7 @@ local UIManager       = require("ui/uimanager")
 local lfs             = require("libs/libkoreader-lfs")
 local logger          = require("logger")
 local _               = require("lumina.i18n")
+local Alphabet        = require("lumina.data.alphabet")
 local BookEdit        = require("lumina.ui.book_edit")
 local BookFacts       = require("lumina.data.book_facts")
 local BookKit         = require("lumina.ui.book_kit")
@@ -390,7 +391,7 @@ function LuminaBookDetails:openCollectionsPicker()
     -- Favorites first, then A to Z.
     table.sort(names, function(a, b)
         if (a == default_name) ~= (b == default_name) then return a == default_name end
-        return title(a):lower() < title(b):lower()
+        return Alphabet.key(title(a)) < Alphabet.key(title(b))
     end)
     local function holds(name)
         return type(RC.coll[name]) == "table" and RC.coll[name][file] ~= nil
@@ -538,7 +539,7 @@ function LuminaBookDetails:openFolderPicker(mode)
                 end
             end
         end
-        table.sort(out, function(a, b) return a.name:lower() < b.name:lower() end)
+        table.sort(out, function(a, b) return Alphabet.key(a.name) < Alphabet.key(b.name) end)
         return out
     end
     -- The folder as the Files tab shows it: from the home folder on.

@@ -40,6 +40,7 @@ local VerticalSpan    = require("ui/widget/verticalspan")
 local lfs             = require("libs/libkoreader-lfs")
 local _               = require("lumina.i18n")
 local FileActions     = require("lumina.ui.file_actions")
+local Alphabet        = require("lumina.data.alphabet")
 local LuminaCovers    = require("lumina.data.covers")
 local LuminaMyBooksData = require("lumina.data.mybooks")
 local LuminaWidgets   = require("lumina.ui.widgets")
@@ -106,9 +107,9 @@ function FileSelector:listFolder(dir)
             end
         end
     end
-    table.sort(dirs, function(a, b) return a.name:lower() < b.name:lower() end)
+    table.sort(dirs, function(a, b) return Alphabet.key(a.name) < Alphabet.key(b.name) end)
     table.sort(files, function(a, b)
-        return (a.file:match("[^/]+$") or ""):lower() < (b.file:match("[^/]+$") or ""):lower()
+        return Alphabet.fileKey(a.file) < Alphabet.fileKey(b.file)
     end)
     for _i, f in ipairs(files) do dirs[#dirs + 1] = f end
     return dirs
@@ -475,7 +476,7 @@ function FileSelector:pickFolder(mode)
                 if isDir(path) then out[#out + 1] = { name = name, path = path } end
             end
         end
-        table.sort(out, function(a, b) return a.name:lower() < b.name:lower() end)
+        table.sort(out, function(a, b) return Alphabet.key(a.name) < Alphabet.key(b.name) end)
         return out
     end
     -- The folder as the Files tab shows it: from the home folder on.

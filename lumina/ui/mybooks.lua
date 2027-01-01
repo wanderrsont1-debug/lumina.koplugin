@@ -75,7 +75,6 @@ local LuminaReader    = require("lumina.ui.reader")
 local LuminaTaps      = require("lumina.ui.taps")
 local LuminaWidgets   = require("lumina.ui.widgets")
 local TabPill         = require("lumina.ui.tab_pill")
-local Rounded         = require("lumina.ui.rounded")
 local Review          = require("lumina.data.review")
 local BookRow         = require("lumina.ui.book_row")
 local GridTimeline    = require("lumina.ui.grid_timeline")
@@ -871,7 +870,7 @@ function LuminaMyBooks:arrangeFolder(entries)
         books = LuminaMyBooksData.arrange(books, self.sort, self.alpha)
     end
     if self.alpha == "za" then
-        table.sort(dirs, function(a, b) return a.name:lower() > b.name:lower() end)
+        table.sort(dirs, function(a, b) return Alphabet.key(a.name) > Alphabet.key(b.name) end)
     end
     dirs = Pins.first(dirs, "files", function(dir) return dir.path end)
     for _i, b in ipairs(books) do dirs[#dirs + 1] = b end

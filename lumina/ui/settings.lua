@@ -2190,6 +2190,9 @@ function LuminaSettings:build()
 
     local first = self.page_starts[self.page]
     local last = (self.page_starts[self.page + 1] or (#items + 1)) - 1
+    local heights = { self.page, self.pages }      -- (where everything is: see activate)
+    for i = first, last do heights[#heights + 1] = itemHeight(items[i]) end
+    self.layout = table.concat(heights, " ")
 
     local list = VerticalGroup:new{ align = "left" }
     local hits = {}
@@ -2420,8 +2423,10 @@ function LuminaSettings:activate(item, zone, row)
         item.set(zone)
         if item.also or not row then return done() end
         if self.closed then return end
+        local before = self.layout
         self[1] = self:build()
-        UIManager:setDirty(self, "ui", row)      -- (nothing else on the page changed)
+        -- (nothing else on the page changed, unless the row got taller or shorter: a line under its name that comes or goes)
+        UIManager:setDirty(self, "ui", self.layout == before and row or self.dimen)
     elseif item.kind == "toggle" then
         if item.get and item.set then
             item.set(not item.get())

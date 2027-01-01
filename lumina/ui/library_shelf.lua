@@ -40,7 +40,6 @@ local VerticalGroup   = require("ui/widget/verticalgroup")
 local VerticalSpan    = require("ui/widget/verticalspan")
 local Widget          = require("ui/widget/widget")
 local ReadHistory     = require("readhistory")
-local TextBoxWidget   = require("ui/widget/textboxwidget")
 local UIManager       = require("ui/uimanager")
 local LuminaLibrary   = require("lumina.data.library")
 local Review          = require("lumina.data.review")
@@ -70,7 +69,6 @@ local PinMark         = require("lumina.ui.pin_mark")
 local GroupMenu       = require("lumina.ui.group_menu")
 local Queue           = require("lumina.data.queue")
 local RecentParts     = require("lumina.ui.recent_parts")
-local Rounded         = require("lumina.ui.rounded")
 local TabPill         = require("lumina.ui.tab_pill")
 local TabsCard        = require("lumina.ui.tabs_card")
 local Chips           = require("lumina.data.chips")
@@ -673,7 +671,7 @@ function LibraryShelf:computeFolder()
     table.sort(folders, function(a, b) return Alphabet.key(a.name) < Alphabet.key(b.name) end)
     folders = Pins.first(folders, "files", function(folder) return folder.path end)
     table.sort(books, function(a, b)
-        local fa, fb = Alphabet.key(baseName(a)), Alphabet.key(baseName(b))
+        local fa, fb = Alphabet.fileKey(a), Alphabet.fileKey(b)
         if fa ~= fb then return fa < fb end
         return a < b
     end)
@@ -2483,14 +2481,6 @@ function LibraryShelf:buildList(entries, avail, look, piece, fill)
         end
     end
 
-    local title_face = LuminaWidgets.titleFace(17)
-    local tline_h = math.floor((title_face.size or U(17)) * 1.3 + 0.5)
-    local function titleWidget(text, w)
-        return TextBoxWidget:new{
-            text = text, face = title_face, bold = true, width = w or text_w,
-            height = (compact and 1 or 2) * tline_h, height_adjust = true, height_overflow_show_ellipsis = true,
-        }
-    end
     -- `secondary`: the text is in the secondary font (authors, "N books").
     local function grey(text, size, w, secondary)
         local face = secondary and LuminaWidgets.secondaryFace(size) or LuminaWidgets.face(size)

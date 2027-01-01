@@ -4,6 +4,7 @@
 -- dashes at the start.
 --
 --   Alphabet.key(name)      what to compare when sorting
+--   Alphabet.fileKey(path)  the same for a file: by its name, and only then by its extension
 --   Alphabet.initial(name)  the letter it is filed under: "A".."Z", "#" for a number, or
 --                           the first character of a name in another alphabet
 
@@ -39,6 +40,13 @@ function Alphabet.key(name)
     if memo_n > 5000 then memo, memo_n = {}, 0 end
     memo[name], memo_n = key, memo_n + 1
     return key
+end
+
+-- (with the extension as one more part of the name, "Dune Messiah.epub" went before "Dune.epub": a space goes before a dot)
+function Alphabet.fileKey(path)
+    local name = tostring(path or ""):match("[^/]*$")
+    local base, ext = name:match("^(.+)%.([^%.]+)$")
+    return Alphabet.key(base or name) .. "\0" .. (ext or ""):lower()
 end
 
 function Alphabet.initial(name)

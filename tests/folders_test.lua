@@ -18,6 +18,14 @@ local folders, loose = Folders.split(R, files, volume)
 local function names(list) local t = {} for i, f in ipairs(list) do t[i] = (type(f) == "table" and f.name or f):match("[^/]+$") end return table.concat(t, " ") end
 
 assert(names(folders) == "A Asimov King Mixed", names(folders))
+-- A shorter name goes first: the extension is not a part of it.
+do
+    local Alphabet = require("lumina.data.alphabet")
+    local few = { R .. "/D/Dune Messiah.epub", R .. "/D/Dune.pdf", R .. "/D/Água.epub", R .. "/D/Dune.epub", R .. "/D/Zen" }
+    assert(names(Folders.split(R, few)[1].files) == "Água.epub Dune.epub Dune.pdf Dune Messiah.epub Zen")
+    assert(Alphabet.fileKey("/x/Dune.epub") < Alphabet.fileKey("/a/Dune Messiah.epub") and Alphabet.fileKey("/x/Dune.epub") < Alphabet.fileKey("/x/Dune.pdf"))
+    assert(Alphabet.fileKey("/x/.hidden") and Alphabet.fileKey(nil))
+end
 assert(names(loose) == "Dune.epub Emma.epub", "the loose ones, as they came: " .. names(loose))
 local by = {}
 for _i, f in ipairs(folders) do by[f.name] = f end

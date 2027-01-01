@@ -268,14 +268,14 @@ function Methods:listFolder(dir)
                 files[#files + 1] = by_file[path] or {
                     file = path, mtime = attr.modification or 0, size = attr.size,
                     title = name:gsub("%.[^%.]+$", ""), title_from_file = true,
-                    sort_key = Alphabet.key(name), author_list = {},
+                    sort_key = Alphabet.key((name:gsub("%.[^%.]+$", ""))), author_list = {},
                     ext = (name:match("%.([^%.]+)$") or ""):upper(),
                 }
             end
         end
     end
     table.sort(dirs, function(a, b) return Alphabet.key(a.name) < Alphabet.key(b.name) end)
-    table.sort(files, function(a, b) return Alphabet.key(a.file:match("[^/]+$")) < Alphabet.key(b.file:match("[^/]+$")) end)
+    table.sort(files, function(a, b) return Alphabet.fileKey(a.file) < Alphabet.fileKey(b.file) end)
     for _i, f in ipairs(files) do dirs[#dirs + 1] = f end
     return dirs
 end
