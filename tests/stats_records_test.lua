@@ -69,4 +69,26 @@ for _i, sql in ipairs(asked) do assert(not sql:find("DISTINCT id_book, page", 1,
 local totals = S.yearTotals(0)
 assert(totals.pages == 640 and totals.books == 9)
 for _i, sql in ipairs(asked) do assert(not sql:find("%H", 1, true), "the hours of the day are not read any more") end
+
+-- A month or a year that is not over is compared with the one before only up to the same day, and says which day that was
+-- (prev_last); one that is over is compared whole, and there is no such day
+local time, date, now = os.time, os.date, nil
+os.time = function(t) return t and time(t) or now end
+os.date = function(f, t) return date(f, t or now) end
+local function general(y, m, d, range, back)
+    now = time{ year = y, month = m, day = d, hour = 20 }
+    return S.general(range, true, back)
+end
+S = stats({ "2025-12-15", 100 }, { "2025-12-16", 9000 }, { "2026-11-15", 600 }, { "2026-11-16", 9000 }, { "2026-12-15", 1200 })
+local g = general(2026, 12, 15, "month", 0)
+assert(g.seconds == 1200 and g.prev_seconds == 600 and day(g.prev_last) == "2026-11-15", "up to the same day of the month before")
+g = general(2026, 12, 15, "month", 1)
+assert(g.seconds == 9600 and g.prev_last == nil, "a month that is over")
+g = general(2026, 12, 15, "year", 0)
+assert(g.prev_seconds == 100 and day(g.prev_last) == "2025-12-15", "up to the same day of the year before")
+assert(general(2026, 12, 15, "year", 1).prev_last == nil and general(2026, 12, 15, "week", 0).prev_last == nil)
+assert(day(general(2027, 3, 31, "month", 0).prev_last) == "2027-02-28", "a shorter month: its last day")
+assert(day(general(2027, 1, 1, "month", 0).prev_last) == "2026-12-01", "the month before is of another year")
+assert(day(general(2028, 2, 29, "year", 0).prev_last) == "2027-02-28", "a leap year")
+os.time, os.date = time, date
 print("ok")

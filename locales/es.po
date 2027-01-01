@@ -1955,6 +1955,12 @@ msgstr "respecto al año pasado"
 msgid "vs the previous month"
 msgstr "respecto al mes anterior"
 
+msgid "vs %s, up to day %d"
+msgstr "frente a %s, hasta el día %d"
+
+msgid "vs %s, up to %s"
+msgstr "frente a %s, hasta el %s"
+
 msgid "24-hour clock"
 msgstr "Reloj de 24 horas"
 
@@ -3827,8 +3833,8 @@ msgstr "Modo lista"
 msgid "Covers and groups"
 msgstr "Portadas y grupos"
 
-msgid "What the covers show, the name under them, how many per page"
-msgstr "Qué muestran las portadas, el nombre debajo, cuántas por página"
+msgid "The covers, the foot of the groups, how many per page"
+msgstr "Portadas, pie de los grupos y cuántas por página"
 
 msgid "The format of the rows and how they tell the progress"
 msgstr "El formato de las filas y cómo muestran el progreso"

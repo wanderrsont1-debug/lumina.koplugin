@@ -176,6 +176,7 @@ end
 
 -- o: caption, big, note, figures = { { value, label } x 4 }, prev and next (true: there is one, false: the arrow is grey, nil: no
 -- arrows), icon (at the right corner), side(size) -> a drawing for the left
+-- note: the words, or a list of ways to say them, the best one first: the first that fits is shown
 local function summary(screen, w, h, x, y, o)
     local b = block(screen, "summary", w, h, x, y)
     local left = b.l
@@ -210,14 +211,19 @@ local function summary(screen, w, h, x, y, o)
     local room = iw - big:getSize().w - U(18)
     if o.note then
         local dim = { secondary = true, color = QUIET }
-        local note = Kit.text(o.note, 11, dim)
-        if note:getSize().w > room then      -- (no room for the words: only the number)
-            note:free()
-            note = Kit.fit(o.note:match("^%S+%%") or o.note, { 14, 13, 12 }, max(U(60), room), dim)
-        else
-            note:free()
-            note = Kit.fit(o.note, { 14, 13, 12, 11 }, room, dim)
+        local note
+        local notes = type(o.note) == "table" and o.note or { o.note }
+        for _i, words in ipairs(notes) do
+            local t = Kit.text(words, 11, dim)
+            local fits = t:getSize().w <= room
+            t:free()
+            if fits then
+                note = Kit.fit(words, { 14, 13, 12, 11 }, room, dim)
+                break
+            end
         end
+        -- (no room for the words: only the number)
+        note = note or Kit.fit(notes[1]:match("^%S+%%") or notes[1], { 14, 13, 12 }, max(U(60), room), dim)
         b:right(note, b.r, by + big:getBaseline() - note:getBaseline())
     end
     -- the four numbers, always the same ones at the same places
@@ -243,14 +249,25 @@ local function summary(screen, w, h, x, y, o)
         b:put(labels[i], fx, fy + value_h - U(3))
         fx = fx + cols[i]
     end
-    b:zone("", 0, 0, w, h, o.caption, o.big, o.note, o.prev, o.next, unpack(key))
+    b:zone("", 0, 0, w, h, o.caption, o.big, type(o.note) == "table" and o.note[1] or o.note, o.prev, o.next, unpack(key))
     return b:done()
 end
 
+-- The note that compares (see `summary`): "+12% vs the previous month", or nil when one of the two has no reading: there is
+-- nothing to compare, as in the card of the month on Home. A month or a year that is not over is compared only up to the
+-- same day, and the words say which: "+12% vs November, up to day 15", "+12% vs 2025, up to December 15". Where that is too
+-- long, the short words are better than a number alone.
 local function compared(d, words)
-    if not d.prev_seconds or d.prev_seconds <= 0 then return nil end
+    if (d.seconds or 0) <= 0 or (d.prev_seconds or 0) <= 0 then return nil end
+    local day
+    if d.prev_last and d.month_ts then
+        day = string.format(_("vs %s, up to day %d"), LuminaDates.inline(LuminaDates.format("%B", d.prev_last)), tonumber(os.date("%d", d.prev_last)))
+    elseif d.prev_last then
+        day = string.format(_("vs %s, up to %s"), os.date("%Y", d.prev_last), require("lumina.ui.home_clock").dateText(_("%B %e"), d.prev_last))
+    end
     local pct = floor((d.seconds - d.prev_seconds) / d.prev_seconds * 100 + 0.5)
-    return (pct >= 0 and "+" or "−") .. math.abs(pct) .. "% " .. words
+    local change = (pct >= 0 and "+" or "−") .. math.abs(pct) .. "% "
+    return day and { change .. day, change .. words } or { change .. words }
 end
 
 -- ── The drawings ──

@@ -1945,14 +1945,11 @@ end
 -- height: of a shelf with no tabs over it (nil: with them). The covers are then as large as that height lets them be, and there
 -- are as many across as fit with that size, or almost: the same for every tab, but for the parts of Recent, which have their
 -- names over each row (`over`: how tall they are).
-local ALMOST = 0.88
 local function automaticGrid(width, gap, height, over)
     local rows = LuminaMetrics.isLandscape() and 1 or 2
     if not height then return math.max(3, math.floor((width + gap) / (U(108) + gap))), rows end
     local tall = math.max(U(56), (height / rows - (over or 0) - U(TOP_DP) - boardHeight()) / COVER_RATIO)
-    local cols = 3
-    while (width - cols * gap) / (cols + 1) >= ALMOST * tall do cols = cols + 1 end
-    return cols, rows
+    return LuminaMetrics.nearlyFit(width, gap, tall, 3), rows
 end
 
 -- How a page of covers of `grid` comes out on a shelf of that size (see ui/grid_picker.lua): the

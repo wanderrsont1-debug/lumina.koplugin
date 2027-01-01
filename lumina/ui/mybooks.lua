@@ -321,8 +321,6 @@ function LuminaMyBooks:layoutRows()
     -- ...and over it (taken from the room under it), for the sheets that peek out over the card of a folder. The first row is always
     -- right under the row of pills: what few rows leave, with the covers per page chosen in Settings, is under them.
     L.grid_top = Screen:scaleBySize(FolderCard.ABOVE_DP)
-    L.grid_text_gap = Screen:scaleBySize(6)
-    L.grid_status_h = TextWidget:new{ text = "Ag", face = LuminaWidgets.face(14) }:getSize().h
     L.grid_h      = L.list_h - L.grid_bottom_gap
     -- Names: rows as low as a finger can still hit, down to the same place.
     do
@@ -333,16 +331,15 @@ function LuminaMyBooks:layoutRows()
     end
     -- The grid is as wide as the list rows.
     L.grid_w      = L.list_w
-    -- Columns: as many covers as the width allows, but with the height of the
-    -- tallest cell (a book, and a line to spare) in
-    -- mind, so that at least two rows always fit. Portrait e-readers get 4, a
+    -- Columns: as many covers as the width allows, but with the height of a
+    -- cell in mind, so that at least two rows always fit. Portrait e-readers get 4, a
     -- big screen or landscape gets more. The same columns serve books and
     -- groups, so the grid does not jump when you change tab.
     -- (aiming for the width a cover has held upright, so landscape does not
     -- fit twice the columns with covers half the size)
     local group_gap_y = Screen:scaleBySize(10)
     L.grid_cols   = LuminaMetrics.gridCols(L.list_w, L.grid_gap_x, L.grid_h, group_gap_y,
-        L.grid_text_gap + 2 * L.grid_status_h, 0, nil,
+        L.grid_air_h, 0, nil,
         LuminaMetrics.portraitCoverW(L.W - L.content_w, L.grid_gap_x))
     -- Settings > Library > Covers per page: the columns and rows chosen there.
     -- (measuring: only asking how another choice would come out, see measureGrid)
@@ -447,6 +444,16 @@ function LuminaMyBooks:layoutRows()
         L.grid_cols   = cols
         L.grid_cell_w = math.floor((L.grid_w - (cols - 1) * base_gap_x) / cols)
         L.grid_books  = bookSet()
+    end
+    -- One more across when they are almost as large with it, as on Home: held sideways, the height leaves a wide gap between
+    -- them otherwise.
+    if not chosen_rows then
+        local cols = LuminaMetrics.nearlyFit(L.grid_w, base_gap_x, math.min(L.grid_cell_w, L.grid_books.cover_h / COVER_RATIO), L.grid_cols)
+        if cols > L.grid_cols then
+            L.grid_cols   = cols
+            L.grid_cell_w = math.floor((L.grid_w - (cols - 1) * base_gap_x) / cols)
+            L.grid_books  = bookSet()
+        end
     end
     -- What is left over goes between the covers (cells as wide as the covers
     -- are), so a row still spans the whole width, with the first cover at the

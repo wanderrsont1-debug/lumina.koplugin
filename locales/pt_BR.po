@@ -626,7 +626,7 @@ msgid "The book could not be renamed."
 msgstr "O livro não pôde ser renomeado."
 
 msgid "Reset"
-msgstr "Redefinir"
+msgstr "Restaurar"
 
 msgid "This book has no annotations to export."
 msgstr "Este livro não tem anotações para exportar."
@@ -1957,6 +1957,12 @@ msgstr "em relação ao ano passado"
 msgid "vs the previous month"
 msgstr "em relação ao mês anterior"
 
+msgid "vs %s, up to day %d"
+msgstr "comparado a %s, até dia %d"
+
+msgid "vs %s, up to %s"
+msgstr "comparado a %s, até %s"
+
 msgid "24-hour clock"
 msgstr "Relógio de 24 horas"
 
@@ -2975,7 +2981,7 @@ msgid "The menus of KOReader itself"
 msgstr "Os menus do próprio KOReader"
 
 msgid "Updates, restart, exit, reset and about"
-msgstr "Atualizar, reiniciar, sair, voltar ao padrão e sobre"
+msgstr "Atualizar, reiniciar, sair, restaurar padrões e sobre"
 
 msgid "Only the covers"
 msgstr "Só as capas"
@@ -3829,8 +3835,8 @@ msgstr "Modo lista"
 msgid "Covers and groups"
 msgstr "Capas e grupos"
 
-msgid "What the covers show, the name under them, how many per page"
-msgstr "O que as capas mostram, o nome e quantas por página"
+msgid "The covers, the foot of the groups, how many per page"
+msgstr "Capas, rodapé dos grupos e quantas por página"
 
 msgid "The format of the rows and how they tell the progress"
 msgstr "O formato das linhas e como elas mostram o progresso"

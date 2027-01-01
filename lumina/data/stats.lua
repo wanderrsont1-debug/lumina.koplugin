@@ -702,7 +702,8 @@ function LuminaStats.finishedIn(list, from, to)
 end
 
 -- One range of the general screen:
---   seconds, days (with reading), prev_seconds (the range before)
+--   seconds, days (with reading), prev_seconds (the range before; of a month or a year that is not over, only up to the
+--     same day), prev_last (that day, at noon; nil when the whole range before is counted)
 --   pages (distinct), books: these two come from a query of their own (the view, see above),
 --     so when `wait` is not true and it has not run yet they are nil and `pending` is true:
 --     the screen is drawn without them and asks again with `wait` true
@@ -859,19 +860,21 @@ function LuminaStats.general(range, wait, offset)
         prev_start = rangeFrom(r, 1)
     end
     local from_key, prev_key, to_key = dayKey(from), dayKey(prev_start), dayKey(to)
-    local prev_to_key = from_key
+    local prev_to_key, prev_last_ts = from_key, nil
     if r.kind == "cal_month" and is_current_month then
         local prev_last = os.date("*t", os.time{ year = now.year, month = now.month, day = 0 }).day
         prev_to_key = dayKey(os.time{
             year = now.year, month = now.month - 1, day = math.min(now.day, prev_last) + 1,
             hour = 0, min = 0, sec = 0,
         })
+        prev_last_ts = os.time{ year = now.year, month = now.month - 1, day = math.min(now.day, prev_last), hour = 12 }
     elseif r.kind == "cal_year" and is_current_year then
         local prev_m_last = os.date("*t", os.time{ year = target_year - 1, month = now.month + 1, day = 0 }).day
         prev_to_key = dayKey(os.time{
             year = target_year - 1, month = now.month, day = math.min(now.day, prev_m_last) + 1,
             hour = 0, min = 0, sec = 0,
         })
+        prev_last_ts = os.time{ year = target_year - 1, month = now.month, day = math.min(now.day, prev_m_last), hour = 12 }
     end
     local seconds, prev_seconds, ndays = 0, 0, 0
     local best_day_secs, best_day_ts, best_streak, cur_run, prev_day_n = 0, nil, 0, 0, nil
@@ -917,7 +920,7 @@ function LuminaStats.general(range, wait, offset)
     if r.kind == "cal_year" then finished_n, finished_list = LuminaStats.finishedIn(LuminaStats.finished(), from, to) end
     return {
         from = from, to = to,
-        seconds = seconds, prev_seconds = prev_seconds, days = ndays, buckets = buckets,
+        seconds = seconds, prev_seconds = prev_seconds, prev_last = prev_last_ts, days = ndays, buckets = buckets,
         books = books_val, pages = extra and extra.value.pages or nil,
         pending = pending or nil, first_wday = first_wday, month_ts = month_ts, elapsed_days = elapsed_days,
         month_ym = month_ym, min_month_ym = min_month_ym, month_year = target_m_year,

@@ -107,7 +107,15 @@ function LuminaMetrics.fitRow(content_w, base_gap, item_w, min_cols)
     return cols, gap
 end
 
--- The same with no wide gap between two covers, for the narrow page beside the index of folders. When the gap is still wide, one more comes
+-- How many covers go across when there is room for `cols` of `item_w`: one more, as long as they are almost as large with it.
+-- The automatic grid of Home and the one of the Library.
+local NEARLY = 0.88
+function LuminaMetrics.nearlyFit(content_w, base_gap, item_w, cols)
+    while (content_w - cols * base_gap) / (cols + 1) >= NEARLY * item_w do cols = cols + 1 end
+    return cols
+end
+
+-- The same as fitRow() with no wide gap between two covers, for the narrow page beside the index of folders. When the gap is still wide, one more comes
 -- in and they all get a little narrower. With only two across there is one gap for all that is left: they give more there.
 -- Returns cols, the width of a cover and the gap.
 local ALMOST, ALMOST_TWO = 0.78, 0.68

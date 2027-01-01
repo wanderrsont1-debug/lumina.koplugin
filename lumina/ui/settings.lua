@@ -724,7 +724,8 @@ local function topActionsRow(under)
     return {
         text = under and _("Which actions") or _("On the card at the top of Home"), icon = under and "list.svg" or "grid.svg",
         kind = "submenu", target = "actions_top", under = under,
-        value = string.format(_("%d of %d"), CustomActions.shownCount("top"), #CustomActions.list()),
+        -- (with no action made yet there is nothing to count: "0 of 0" says nothing)
+        value = #CustomActions.list() > 0 and string.format(_("%d of %d"), CustomActions.shownCount("top"), #CustomActions.list()) or nil,
         desc = not under and _("Which buttons the Actions card shows, and in what order.") or nil,
     }
 end
@@ -762,7 +763,7 @@ function LuminaSettings:getPageDefinition(page_id)
         return { title = _("Settings"), items = {
             place(_("Home"), "home.svg", "home", _("Its top, its tabs and the covers per page")),
             place(_("Library"), "my-books.svg", "library", _("Its tabs, the folders and the covers per page")),
-            place(_("Grid view"), "grid.svg", "grid", _("What the covers show, the name under them, how many per page")),
+            place(_("Grid view"), "grid.svg", "grid", _("The covers, the foot of the groups, how many per page")),
             place(_("List view"), "list.svg", "lists", _("The format of the rows and how they tell the progress")),
             place(_("Covers and groups"), "image.svg", "covers", _("Outline, corners, shadow, and the picture of series and folders")),
             place(_("Reading a book"), "book-open-text.svg", "reading", _("Stable pages, the end of the book, opening and closing")),
@@ -1852,9 +1853,9 @@ function LuminaSettings:getPageDefinition(page_id)
         end
         if current ~= "koreader" then
             items[#items + 1] = { section = _("What to show") }
-            items[#items + 1] = { text = _("Battery"), kind = "toggle", no_icon = true, setting = "sleep_battery", default = true }
-            items[#items + 1] = { text = _("Percentage read"), kind = "toggle", no_icon = true, setting = "sleep_percent", default = true }
-            items[#items + 1] = { text = _("How long is left"), kind = "toggle", no_icon = true, setting = "sleep_time_left", default = true }
+            items[#items + 1] = { text = _("Battery"), icon = "battery-medium.svg", kind = "toggle", setting = "sleep_battery", default = true }
+            items[#items + 1] = { text = _("Percentage read"), icon = "percent.svg", kind = "toggle", setting = "sleep_percent", default = true }
+            items[#items + 1] = { text = _("How long is left"), icon = "hourglass.svg", kind = "toggle", setting = "sleep_time_left", default = true }
         end
         return { title = _("Sleep screen"), items = items }
     elseif page_id == "battery" then

@@ -56,6 +56,7 @@ package.preload["lumina.data.prefs"] = function() return { get = function(k) ret
 package.preload["lumina.data.stats"] = function() return { streaks = function() return { current = 3, longest = 21 } end,
     heatmap = function() return { by_day = { ["2026-02-03"] = 1800, ["2026-02-04"] = 60, ["2026-02-05"] = 9000, ["2025-02-05"] = 9000 } } end } end
 package.preload["lumina.data.library"] = function() return { getDocInfoCached = function() return { percent = 0.4, authors = "Jane Austen\nAnother" } end } end
+package.preload["lumina.ui.home_clock"] = function() return { dateText = function(pattern, ts) return os.date(pattern, ts) end } end
 G_reader_settings = { readSetting = function() return "pt_BR" end }
 local Cards = require("lumina.ui.stats_cards")
 
@@ -216,6 +217,37 @@ assert(covers(2, 580, 642)[1].h < U(60) and covers(4, 860, 500)[1].h < U(60) and
 low = covers(1, 580, 642, "all")
 assert(#low == 1 and low[1].h > U(80) and #bars == 1 and said("Patrick Rothfuss"), "in Total the authors stay beside it")
 assert(#covers(0, 860, 500) == 0 and said("No reading in this period."))
+
+-- How it compares: with the whole range before, or up to a day of it, which is told; and nothing when one has no reading
+local function note(tab, o, w)
+    local s3, usual = screen(tab), nil
+    usual = s3.rangeData
+    function s3:rangeData(range)
+        local d = usual(self, range)
+        if range ~= "month" then d.month_ts = nil end
+        for k, v in pairs(o) do d[k] = v end
+        return d
+    end
+    build(s3, U(w or 860), U(720))
+    for _i, t in ipairs(texts) do if tostring(t):find("%% vs") then return t end end
+end
+local nov, last = noon(2026, 11, 15), noon(2025, 12, 15)
+assert(note("month", { seconds = 1500, prev_seconds = 1000, prev_last = nov }) == "+50% vs november, up to day 15")
+assert(note("month", { seconds = 1500, prev_seconds = 1000 }) == "+50% vs the previous month", "a month that is over")
+local seen = {}
+for w = 560, 150, -5 do
+    local ok, t = pcall(note, "month", { seconds = 1500, prev_seconds = 1000, prev_last = nov }, w)
+    t = ok and t or "none"
+    if t ~= seen[#seen] then seen[#seen + 1] = t end
+end
+assert(seen[1] == "+50% vs november, up to day 15" and seen[2] == "+50% vs the previous month", "no room for the day: the short words, not only the number")
+assert(note("year", { seconds = 500, prev_seconds = 1000, prev_last = last }) == "−50% vs 2025, up to " .. os.date("%B %e", last))
+assert(note("year", { seconds = 500, prev_seconds = 1000 }) == "−50% vs last year")
+assert(note("week", { seconds = 500, prev_seconds = 1000 }) == "−50% vs the previous 7 days")
+for _i, tab in ipairs({ "week", "month", "year" }) do
+    assert(note(tab, { seconds = 0, prev_seconds = 1000, prev_last = nov }) == nil, tab .. ": nothing read yet is not -100%")
+    assert(note(tab, { seconds = 1000, prev_seconds = 0, prev_last = nov }) == nil, tab .. ": nothing before")
+end
 
 -- When a part appears or goes away, all of it is drawn
 assert(Cards.changed(nil, {}) == nil and Cards.changed({}, nil) == nil)

@@ -262,6 +262,7 @@ que der.
   gravado. As setas pulam o que deixaria vão (`GridPicker.steps`), um aviso diz o mínimo, e duas opções com a mesma tela viram uma.
 - **Quantas capas por fileira, no automático e sem a linha das abas:** as que cabem com o maior tamanho que a altura deixa (`automaticGrid`): 3 em
   pé. Quem escolheu "Capas por página" fica com a sua escolha. Só ao lado do índice de pastas, onde a página é estreita, pode entrar mais uma no lugar de um vão largo (`LuminaMetrics.closeRow`).
+  Na Biblioteca deitada são 6 × 2: entra mais uma capa se todas ficam com quase o mesmo tamanho (`LuminaMetrics.nearlyFit`, a mesma conta do Início).
 - **Capas, prateleiras e barra de baixo (1.1.21):** de fábrica, a capa tem sombra e, dentro dela, o progresso ou uma marca redonda (lido, em
   pausa, próximo). A prateleira, só no Início, passa um pouco das capas dos dois lados. A barra de baixo mostra a tela aberta num botão
   preto com o nome. Os outros desenhos da barra continuam em Configurações. **Nenhum progresso fica fora da capa** (1.1.23, a pedido do dono): na capa, no selo
