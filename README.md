@@ -26,8 +26,8 @@ quando você pede.
   leitura, relógio, fim do livro, livros do ano, a série que você está lendo ou só o próximo volume dela, este mês, a
   sua sequência com os recordes e botões com as suas ações. Um por vez, de dois a quatro ao mesmo tempo, ou numa linha só.
 - **Quando você termina o livro:** a data prevista, calculada pelo seu ritmo.
-- **Abas para o que você usa:** recentes, biblioteca, séries, autores, coleções, favoritos, para ler, gêneros e
-  as suas ações. Você liga, desliga e muda a ordem.
+- **Abas para o que você usa:** recentes, biblioteca, séries, autores, coleções, favoritos, para ler e
+  gêneros. Você liga, desliga e muda a ordem.
 - **O que ler depois:** os próximos volumes das séries que está lendo, a sua fila de leitura ou um sorteio.
 
 ### Biblioteca

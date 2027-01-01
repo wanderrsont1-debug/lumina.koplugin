@@ -3949,8 +3949,8 @@ msgstr "A primeira capa, com duas folhas atrás"
 msgid "With nothing beside it"
 msgstr "Sem nada ao lado"
 
-msgid "How many books, on a white seal, and the name under it"
-msgstr "Quantos livros, num selo branco, e o nome embaixo dele"
+msgid "How many books, on a seal, and the name under it"
+msgstr "Quantos livros, num selo, e o nome embaixo dele"
 
 msgid "Among the other books, a series is one thing only, with the foot of the groups: tap it to open it. In grid view, on Home (not in Recent) and in the Library."
 msgstr "No meio dos outros livros, uma série aparece como uma coisa só, com o rodapé dos grupos: um toque a abre. Na visão em grade, no Início (menos em Recentes) e na Biblioteca."
@@ -3961,11 +3961,11 @@ msgstr "Rodapé dos grupos"
 msgid "In grid view, where the picture of a series, an author, a genre, a collection or a folder has its name and how many books it has."
 msgstr "No modo grade, onde a figura de uma série, um autor, um gênero, uma coleção ou uma pasta mostra o nome e quantos livros tem."
 
-msgid "Black foot"
-msgstr "Rodapé preto"
+msgid "Simple"
+msgstr "Simples"
 
-msgid "The name, how many books and the bar, on black"
-msgstr "O nome, quantos livros e a barra, sobre o preto"
+msgid "The name, how many books and the bar"
+msgstr "O nome, quantos livros e a barra"
 
 msgid "Bar on the edge"
 msgstr "Barra na divisa"
@@ -3988,17 +3988,38 @@ msgstr "Filete"
 msgid "In the middle, with a thin line around"
 msgstr "No meio, com uma linha fina em volta"
 
-msgid "Black frame"
-msgstr "Moldura preta"
+msgid "Frame"
+msgstr "Moldura"
 
-msgid "The covers set into a black card"
-msgstr "As capas encaixadas num cartão preto"
+msgid "The covers set into the card"
+msgstr "As capas encaixadas no cartão"
 
 msgid "Graphite"
 msgstr "Grafite"
 
-msgid "Dark grey in place of black, without the white line"
-msgstr "Cinza-escuro no lugar do preto, sem a linha branca"
+msgid "Always dark grey, and no line over it"
+msgstr "Sempre cinza-escuro, e sem a linha de cima"
+
+msgid "Background of the foot"
+msgstr "Fundo do rodapé"
+
+msgid "What is behind the name of a group, by day and in night mode."
+msgstr "O que fica atrás do nome de um grupo, de dia e no modo noturno."
+
+msgid "Black"
+msgstr "Preto"
+
+msgid "White"
+msgstr "Branco"
+
+msgid "With white letters"
+msgstr "Com letras brancas"
+
+msgid "With black letters"
+msgstr "Com letras pretas"
+
+msgid "Graphite has a grey of its own"
+msgstr "O Grafite tem o cinza dele"
 
 msgid "Show the + button"
 msgstr "Mostrar o botão +"

@@ -104,7 +104,7 @@ end
 -- The same for the covers of the shelves, their progress and the cards of the groups.
 saved(nil)
 assert(Prefs.choice("cover_look") == "same" and Prefs.progressLook() == "foot" and Prefs.choice("group_picture") == "mosaic"
-    and Prefs.choice("group_foot") == "black" and Prefs.choice("list_look") == "rows" and Prefs.get("group_show") == true,
+    and Prefs.choice("group_foot") == "black" and Prefs.choice("group_paper") == "black" and Prefs.choice("list_look") == "rows" and Prefs.get("group_show") == true,
     "the shelves, with nothing chosen")
 for _i, name in ipairs(Prefs.COVER_LABELS) do assert(Prefs.get(name) == true, name .. " starts on") end
 seen = { [Prefs.shelfSignature()] = true }
@@ -113,7 +113,7 @@ for _i, c in ipairs({
     { "progress_show", false }, { "cover_bar", false }, { "cover_percent", false }, { "cover_pages", false }, { "cover_volume", false },
     { "cover_favorite", false }, { "group_picture", "band" },
     { "group_picture", "sheets" }, { "group_picture", "four" }, { "group_picture", "plain" },
-    { "group_foot", "seam" }, { "group_foot", "seal" }, { "group_foot", "centered" }, { "group_foot", "lined" }, { "group_foot", "framed" }, { "group_foot", "graphite" },
+    { "group_foot", "seam" }, { "group_foot", "seal" }, { "group_foot", "centered" }, { "group_foot", "lined" }, { "group_foot", "framed" }, { "group_foot", "graphite" }, { "group_paper", "white" },
     { "list_look", "dense" }, { "list_look", "roomy" }, { "group_show", false }, { "series_case", true },
     { "home_folders", "volumes" }, { "home_folders", "picks" }, { "home_folders", "queue" }, { "state_look", "signs" }, { "state_look", "words" }, { "state_look", "on_cover" },
 }) do
@@ -182,8 +182,8 @@ assert(Prefs.progressLook() == "off", "not shown, wherever it was")
 -- (the shelf of spines was taken out: whoever had it chosen gets the covers)
 saved({ cover_look = "spines" })
 assert(Prefs.choice("cover_look") == "same", "no spines on the shelf any more")
-saved({ cover_look = "real", progress_look = "strip", group_picture = "pile", group_foot = "apart" })
-assert(Prefs.choice("cover_look") == "same" and Prefs.progressLook() == "foot" and Prefs.choice("group_picture") == "mosaic" and Prefs.choice("group_foot") == "black",
+saved({ cover_look = "real", progress_look = "strip", group_picture = "pile", group_foot = "apart", group_paper = "grey" })
+assert(Prefs.choice("cover_look") == "same" and Prefs.progressLook() == "foot" and Prefs.choice("group_picture") == "mosaic" and Prefs.choice("group_foot") == "black" and Prefs.choice("group_paper") == "black",
     "unknown words count as the default")
 
 -- The outline, the corners and the shadow; the two switches count first.
@@ -206,7 +206,8 @@ assert(Prefs.outlineLook() == "off" and Prefs.cornerLook() == "off", "off, whate
 local source = assert(io.open("lumina/ui/settings.lua")):read("*a")
 local drawings = assert(io.open("lumina/ui/home_thumb.lua")):read("*a")
 local thumbs = assert(io.open("lumina/ui/case_card.lua")):read("*a")
-local feet = assert(io.open("lumina/ui/group_foot.lua")):read("*a"):match("local FEET = (%b{})")
+local foot_source = assert(io.open("lumina/ui/group_foot.lua")):read("*a")
+local feet, grounds = foot_source:match("local FEET = (%b{})"), foot_source:match("local GROUNDS = (%b{})")
 for setting, block in source:match("local LOOKS = (%b{})"):gmatch("([%w_]+) = (%b{})") do
     local n = 0
     for id in block:gmatch('{ "([%w_]+)", _%(') do
@@ -220,12 +221,12 @@ for setting, block in source:match("local LOOKS = (%b{})"):gmatch("([%w_]+) = (%
         assert(Prefs.choice(setting) == id, setting .. ": " .. id .. " is not known")
         assert(drawings:find("\n    " .. id .. "%s+= {") or drawings:find('repeated("' .. id .. '"', 1, true)
             or drawings:find("DRAWINGS%." .. id .. "%s+= {") or drawings:find("[{ ]" .. id .. " = 0%.%d+")
-            or setting == "group_foot" and feet:find("\n    " .. id .. "%s+= {")
+            or setting == "group_foot" and feet:find("\n    " .. id .. "%s+= {") or setting == "group_paper" and grounds:find("\n    " .. id .. "%s+= {")
             or drawings:find('bar("' .. id .. '"', 1, true) or setting == "group_picture" and (thumbs:match("local PLACES = (%b{})"):find("[{%s]" .. id .. " = ") or thumbs:find('self.look == "' .. id .. '"', 1, true)),
             "no drawing for " .. id)
         ::continue::
     end
-    local count = { top_look = 2, clock_look = 2, clock_place = 2, bar_icons = 2, nav_look = 4, group_picture = 5, group_foot = 7, cover_look = 2, progress_look = 2,
+    local count = { top_look = 2, clock_look = 2, clock_place = 2, bar_icons = 2, nav_look = 4, group_picture = 5, group_foot = 7, group_paper = 2, cover_look = 2, progress_look = 2,
         home_folders = 4, library_folders = 2, outline_look = 2, home_top_layout = 6, state_look = 4 }
     assert(n == (count[setting] or 3), setting .. " has all its choices")
 end

@@ -55,13 +55,16 @@ Cada arquivo começa com um comentário que diz o que ele faz e como é usado. L
 
 | O quê | Arquivos em `lumina/ui/` | Dados em `lumina/data/` |
 |---|---|---|
-| Início e suas abas | `home`, `library_shelf` (a estante), `home_pages`, `home_books`, `home_folders`, `recent_parts` | `home`, `home_picks`, `queue`, `folders` |
+| Início e suas abas | `home`, `library_shelf` (a estante), `home_pages`, `home_books`, `home_folders`, `recent_parts` | `chips` (quais abas há, a ordem e as ligadas), `home`, `home_picks`, `queue`, `folders` |
 | Cartões do topo, estilo Novo | `home_fresh`, `home_finish`, `home_next`, `home_year`, `home_quote`, `home_series`, `home_month`, `home_streak`, `home_actions` (os botões das ações); onde cada um fica em cada Formato: `home_slots`; peças comuns em `home_card`, `home_kit`, `charts`, `smooth`, `canvas` | `current_book`, `book_end`, `reading_time`, `daily_highlight`, `home_picks` (a série em andamento), `month_run` (o mês, dia a dia), `custom_actions` |
 | Cartões do topo, estilo Clássico | `home_current`, `home_book`, `home_goal`, `home_week`, `home_calendar`, `home_clock`, `home_strip` | `stats`, `literary` |
 | Biblioteca | `mybooks`, `mybooks_collections`, `mybooks_files`, `folder_index`, `group_page`, `group_card` | `mybooks`, `library`, `library_views` (a visão de cada aba), `group_order` (a ordem e o filtro das pastas), `tabs`, `genres`, `genre_icons`, `alphabet` |
 | As abas, as mesmas no Início e na Biblioteca | `tab_pill` | |
 | Quantos filtros estão ligados: a bolinha sobre o ícone de ajustes e o botão preto | `filter_badge`, `library_shelf` e `mybooks` (`filterCount`) | |
 | As abas do Início no botão preto da barra de baixo | `tabs_card` (o cartão), `library_shelf` (`buildButton`, `openTabs`), `nav` (`button`) | `prefs` (`homeTabsAway`) |
+| A ordem dos livros, a mesma no Início e na Biblioteca | `view_sheet` (a folha), `library_shelf` (`viewFiles`, `byValue`) | `mybooks` (`arrange`), `booklen` (o tamanho de cada livro) |
+| Título, autor, série e capa que o KOReader já leu de cada livro | | `bookinfo` |
+| O que muda no que já está salvo, ao passar de uma versão a outra | | `migrate`, chamado por `main.lua` |
 | As linhas das listas, as mesmas no Início, na Biblioteca e na busca | `usual_row` (formato Normal), `book_row` (densa e espaçosa), `book_state` (como o progresso aparece numa lista), `volume_title` (o título cortado antes do número) | `reading_time` |
 | Buscar, criar uma coleção e pôr livros numa coleção ou pasta | `collection_editor` | `mybooks` |
 | O que a estante e a Biblioteca dizem quando não têm nada, e a página de quem ainda não tem livros | `empty_page` | `library` (`homeDir`, a pasta dos livros) |
@@ -270,10 +273,15 @@ que der.
   do grupo", que desligado tira as barras do rodapé.
 - **Rodapé dos grupos (1.1.28):** na grade, um grupo é um cartão do tamanho de uma capa: as capas em cima e, embaixo, um rodapé com o nome, a contagem e a
   barra, com um livro por parte. São sete estilos numa escolha só (`group_foot`), a mesma no Início e na Biblioteca, para todos os tipos e todos os desenhos:
-  Rodapé preto (de fábrica), Barra na divisa, Selo, Centralizado, Filete, Moldura preta e Grafite. O Selo não tem barra (1.1.29, a pedido do dono): só o selo e o nome. Todo
-  texto cabe em qualquer tamanho de cartão: num muito pequeno, o estilo passa ao arranjo do Rodapé preto (`fitting`), e o ícone do gênero sai também quando, por causa dele, uma
+  Simples (de fábrica), Barra na divisa, Selo, Centralizado, Filete, Moldura e Grafite. O Selo não tem barra (1.1.29, a pedido do dono): só o selo e o nome. Todo
+  texto cabe em qualquer tamanho de cartão: num muito pequeno, o estilo passa ao arranjo do Simples (`fitting`), e o ícone do gênero sai também quando, por causa dele, uma
   palavra seria partida em duas. As capas ali são cortadas só embaixo, para não partir o título. Não entra nas listas, nos cartões grandes do Início nem na
   Linha do tempo. **Não propor de novo:** etiqueta preta solta sobre a capa e "Duas peças" (recusadas pelo dono), nem aba de pasta de papelão, que é do Bookshelf.
+- **Altura e fundo do rodapé (1.1.31, aprovados pelo dono):** o rodapé tem só a altura do que diz, e o resto é das capas. A letra diminui para o nome ficar numa
+  linha; se nem assim cabe, só aquele cartão ganha a segunda linha, e o rodapé dele fica um pouco mais alto que o dos vizinhos. Numa capa muito pequena, sai a
+  contagem antes de o nome ser cortado. Não há opção de altura. "Fundo do rodapé" (`group_paper`) é preto, de fábrica, ou branco, e vale o que se vê: o preto é
+  preto de dia e à noite. O Grafite tem o cinza dele, também igual de dia e à noite, e com ele a opção fica cinza. As cores de `group_foot.lua` são as vistas na tela: à noite,
+  o rodapé inteiro é invertido antes.
 - **Cinta de papel:** num lugar baixo, como o de uma lista, saem primeiro a barra e depois o nome. Na grade, os livros de trás tomam no máximo um décimo da
   largura: o resto é do nome. Cada desenho custa até 4 ms no computador: um novo não pode custar muito mais, porque uma página pode ter vários.
 - **Capa na proporção original:** recusada duas vezes (24 e 29/12/2026). "Capas na grade" tem só "Todas iguais" e "Mesma altura": não propor de novo.

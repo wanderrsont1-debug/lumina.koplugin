@@ -218,13 +218,19 @@ local LOOKS = {
     group_foot = {
         title = _("Foot of the groups"), icon = "panel-bottom.svg", foot = true,
         desc = _("In grid view, where the picture of a series, an author, a genre, a collection or a folder has its name and how many books it has."),
-        { "black", _("Black foot"), _("The name, how many books and the bar, on black") },
+        { "black", _("Simple"), _("The name, how many books and the bar") },
         { "seam", _("Bar on the edge"), _("The progress is the line between the covers and the name") },
-        { "seal", _("Seal"), _("How many books, on a white seal, and the name under it") },
+        { "seal", _("Seal"), _("How many books, on a seal, and the name under it") },
         { "centered", _("Centered"), _("The name, how many books and the bar in the middle") },
         { "lined", _("Thin line"), _("In the middle, with a thin line around") },
-        { "framed", _("Black frame"), _("The covers set into a black card") },
-        { "graphite", _("Graphite"), _("Dark grey in place of black, without the white line") },
+        { "framed", _("Frame"), _("The covers set into the card") },
+        { "graphite", _("Graphite"), _("Always dark grey, and no line over it") },
+    },
+    group_paper = {
+        title = _("Background of the foot"), icon = "contrast.svg", ground = true,
+        desc = _("What is behind the name of a group, by day and in night mode."),
+        { "black", _("Black"), _("With white letters") },
+        { "white", _("White"), _("With black letters") },
     },
     list_look = {
         title = _("List format"), icon = "layout-list.svg", card = true,
@@ -576,6 +582,15 @@ local function lookRow(name, text)
     return { text = text or look.title, icon = look.icon, kind = "submenu", target = "look:" .. name, value = value, desc = look.desc }
 end
 
+-- Black or white, for the foot of the groups. Graphite has a grey of its own: there is nothing to choose.
+local function footGroundRow()
+    local row = lookRow("group_paper")
+    if LuminaPrefs.choice("group_foot") == "graphite" then
+        row.disabled, row.value, row.sub = true, nil, _("Graphite has a grey of its own")
+    end
+    return row
+end
+
 -- The switches of what the status bar has, and "4 of 5" for the row that opens them.
 local BAR_ROWS = {
     clock = { _("Time and date"), "clock.svg" }, brightness = { _("Brightness"), "brightness.svg" }, wifi = { _("Wi-Fi"), "wifi.svg" },
@@ -772,6 +787,7 @@ function LuminaSettings:getPageDefinition(page_id)
                 desc = _("Among the other books, a series is one thing only, with the foot of the groups: tap it to open it. In grid view, on Home (not in Recent) and in the Library."),
             },
             lookRow("group_foot"),
+            footGroundRow(),
             { section = _("Covers per page") },
             perPageRow("home_grid", _("Home")),
             perPageRow("library_grid", _("Library")),
@@ -1732,6 +1748,7 @@ function LuminaSettings:getPageDefinition(page_id)
                 text = o[2], sub = o[3], kind = "radio", stay = true, checked = id == lookNow(name),
                 thumb = look.case and function(w, h) return require("lumina.ui.case_card").thumb(id, w, h) end
                     or look.foot and function(w, h) return require("lumina.ui.group_foot").thumb(id, w, h) end
+                    or look.ground and function(w, h) return require("lumina.ui.group_foot").thumb(LuminaPrefs.choice("group_foot"), w, h, id) end
                     or function(w, h) return require("lumina.ui.home_thumb").of(id == "off" and "no_" .. name or id, w, h) end,
                 thumb_w = look.card and 72 or 48, thumb_h = look.card and 48 or 64,
                 on_pick = function()

@@ -1,9 +1,10 @@
 -- Run from the plugin folder: luajit tests/group_foot_test.lua
 -- The picture of a group with its name in a foot (ui/group_foot.lua), in each of its styles: whatever the size of the card, the name and the count
--- stay inside the foot and never one over the other; a name gets smaller before it is cut; nothing is drawn twice for the same foot.
+-- stay inside the foot and never one over the other; a name gets smaller before it goes on two lines; nothing is drawn twice for the same foot; its ground is
+-- black or white, and is seen the same at night.
 package.path = "./?.lua;" .. package.path
 local scale, corners, line_w, night = 2, true, 2, false
-local edges, sheets = {}, nil
+local edges, sheets, ground, inverted = {}, nil, "black", {}
 local texts, bars, icons, covers, drawn, kept, rects, frames, show = {}, {}, {}, {}, 0, {}, {}, 0, true
 local function class(base)
     function base:extend(o) o.__index = o return class(setmetatable(o, { __index = self })) end
@@ -14,7 +15,7 @@ local function wide(text, size) return math.ceil(#text * size * 0.56) end      -
 local function buffer(w, h) return { w = w, h = h,
     paintRect = function(_, x, y, rw, rh, color) assert(x >= 0 and y >= 0 and x + rw <= w and y + rh <= h, "a rectangle outside the foot") if color == 255 or y < 14 and x > 0 then rects[#rects + 1] = { x = x, y = y, w = rw, h = rh, color = color } end end,
     getWidth = function() return w end, getHeight = function() return h end,
-    invertRect = function() end, blitFrom = function() end,
+    invertRect = function(_, _x, _y, rw, rh) if rw == w and rh == h then inverted[#inverted + 1] = h end end, blitFrom = function() end,
     paintBorder = function(_, x, y, bw, bh) assert(x > 0 and y > 0 and x + bw < w and y + bh < h, "the thin line is inside") frames = frames + 1 end } end
 for name, value in pairs({
     ["ffi/blitbuffer"] = { Color8 = function(v) return v end, COLOR_BLACK = 0, COLOR_WHITE = 255 },
@@ -41,7 +42,7 @@ for name, value in pairs({
         getSize = function(self) return { w = self.width, h = self.n * self.lh + 9 } end, free = function() end,
         paintTo = function(self, _bb, x, y) texts[#texts + 1] = { name = true, text = self.text, x = x, y = y, w = self.width, h = self.n * self.lh, lines = self.n, size = self.face.size, cut = self.cut } end,
     }),
-    ["lumina.data.prefs"] = { get = function(k) assert(k == "group_show", k) return show end, choice = function(k) assert(k == "group_foot", k) return "black" end },
+    ["lumina.data.prefs"] = { get = function(k) assert(k == "group_show", k) return show end, choice = function(k) assert(k == "group_foot" or k == "group_paper", k) return k == "group_paper" and ground or "black" end },
     ["lumina.ui.group_progress"] = {
         words = function(p, total, short)
             if type(total) == "string" then return total end
@@ -49,7 +50,7 @@ for name, value in pairs({
             if total == 1 then return "1 book, being read" end
             return p.read .. " of " .. total .. (short and "" or " read")
         end,
-        bar = function(_p, w, h, dark) assert(dark, "the bar for a black place") return { paintTo = function(_, _bb, x, y) bars[#bars + 1] = { x = x, y = y, w = w, h = h } end } end,
+        bar = function(_p, w, h, dark) assert((dark and true or false) == (ground == "black"), "the bar for the grey it is on") return { paintTo = function(_, _bb, x, y) bars[#bars + 1] = { x = x, y = y, w = w, h = h } end } end,
     },
     ["lumina.ui.widgets"] = { titleFace = function(n) return { size = math.ceil(n * scale) } end, face = function(n) return { size = math.ceil(n * scale) } end,
         outlineWidth = function() return line_w end, outlineColor = function() return 0x22 end },
@@ -106,7 +107,8 @@ for _f, style in ipairs(FEET) do
                                 count = g.count, progress = g.progress, files = g.files, foot = style })
                             local inset = style == "framed" and math.ceil(5 * sc) or 0
                             assert(foot.x == 100 and foot.w == W and foot.y + foot.h == 200 + H, "at the foot of the card: " .. what)
-                            assert(foot.h <= H * (style == "lined" and 0.58 or 0.5) and foot.h <= math.ceil(94 * sc), "the covers have their part: " .. what)
+                            assert(foot.h <= H * (style == "lined" and 0.58 or 0.5) and foot.h <= math.ceil(80 * sc), "the covers have their part: " .. what)
+                            if wide(text, math.ceil(10 * sc)) <= name.w - math.ceil(2 * sc) then assert(name.lines == 1, "one line, when it fits: " .. what) end
                             if g.files then assert(#covers == 0 and icons[1].name == "folder", "no book: the icon of what it is")
                             else
                                 local c = covers[1]
@@ -185,8 +187,8 @@ assert(seam({ count = "Empty", files = {} }) == "255:0+254", "no book: only a li
 scale = 2.12
 local short = paint({ name = "Duna", w = 254, h = 382, count = 5, look = "mosaic" })
 local long, under = paint({ name = "A Crônica do Matador do Rei", w = 254, h = 382, count = 3, progress = groups[4].progress, look = "mosaic" })
-assert(short.lines == 1 and short.size == math.ceil(15 * scale), "large: " .. short.size)
-assert(long.lines == 2 and not long.cut and long.size < short.size and long.y == short.y, "smaller, whole and at the same height")
+assert(short.lines == 1 and short.size == math.ceil(14 * scale), "large: " .. short.size)
+assert(long.lines == 2 and not long.cut and long.size < short.size, "smaller, and whole")
 assert(under.text == "1 of 3" and #bars == 1, "in few words, to leave room for the bar: " .. under.text)
 local _name, wider = paint({ name = "Duna", w = 340, h = 510, count = 3, progress = groups[4].progress, look = "mosaic" })
 assert(wider.text == "1 of 3 read" and #bars == 1, "all the words where there is room: " .. wider.text)
@@ -204,7 +206,7 @@ kept, drawn = {}, 1
 again()
 drawn = 1
 assert(again({ name = "Dune" }) == 2 and again({ count = 4 }) == 3 and again({ mark = "wand" }) == 4 and again({ progress = groups[4].progress }) == 5
-    and again({ progress = { read = 1, parts = { 1, 0.9, 0 } } }) == 6 and again({ h = 450 }) == 7 and again() == 7, "and again when it says something else")
+    and again({ progress = { read = 1, parts = { 1, 0.9, 0 } } }) == 6 and again({ h = 450 }) == 6 and again({ ground = "white" }) == 7 and again() == 7, "and again when it says something else")
 local card = GroupFoot.build(o)
 card:free()
 covers = {}
@@ -240,5 +242,67 @@ do
     assert(#edges == 3, "and a wide one shows three: " .. #edges)
     local paper = card_of{ sheets = true }
     assert(sheets.x == 0 and sheets.y == 0 and sheets.w == 254 and paper.y == usual.y and paper.h == usual.h and paper.w == 254, "the sheets are out of it")
+end
+
+-- How tall it is: low, as tall for every name that fits on one line (with or without an icon, whatever the count says), and a little more only for the
+-- card of a name that does not.
+do
+    local function tall(more)
+        local c = { name = "Duna", w = 256, h = 384, count = 3, look = "mosaic", foot = "black" }
+        for k, v in pairs(more) do c[k] = v end
+        paint(c)
+        return foot.h / c.h
+    end
+    local usual = { black = 0.29, seam = 0.32, seal = 0.22, centered = 0.33, lined = 0.38, framed = 0.28, graphite = 0.28 }
+    for style, most in pairs(usual) do
+        local low = tall{ foot = style }
+        assert(low <= most, style .. " is low: " .. low)
+        for _i, g in ipairs(groups) do for _j, mark in ipairs({ false, "wand" }) do
+            assert(tall{ foot = style, count = g.count, progress = g.progress, files = g.files, mark = mark or nil } == low, style .. ": as tall as the others")
+        end end
+        assert(tall{ foot = style, name = "Frank Herbert" } == low, style .. ": a name that gets smaller")
+        local more = tall{ foot = style, name = "A Crônica do Matador do Rei" }
+        assert(more > low and more < low + 0.08, style .. ": a little more for two lines: " .. more)
+    end
+    assert(tall{ w = 400, h = 600 } < 0.2, "and a large card has no more than it needs")
+    -- (on a very small card, a name of two words is whole, and it is the count that goes)
+    local name, count = paint({ name = "Bram Stoker", w = 130, h = 195, count = 1, look = "plain", foot = "black" })
+    assert(name.lines == 2 and not name.cut and not count, "the name is whole")
+    name, count = paint({ name = "Duna", w = 130, h = 195, count = 1, look = "plain", foot = "black" })
+    assert(name.lines == 1 and count, "and a short one leaves room for the count")
+end
+
+-- Its ground: white has black letters, and a black one white letters, by day and at night (when the foot is inverted whole, as the screen will
+-- be). Graphite is always the same.
+do
+    local function colors(more)
+        local c = { name = "Duna", w = 254, h = 382, count = 5, look = "mosaic", foot = "black", progress = groups[4].progress }
+        for k, v in pairs(more) do c[k] = v end
+        inverted = {}
+        local _n, _c, card = paint(c)
+        return card.v.paper, card.v.ink, #inverted
+    end
+    for _i, style in ipairs(FEET) do
+        for _j, g in ipairs({ "black", "white" }) do
+            ground = style == "graphite" and "black" or g
+            local paper, ink, n = colors{ foot = style, ground = g }
+            local dark = g == "black" or style == "graphite"
+            assert(ink == (dark and 255 or 0) and paper == (style == "graphite" and 0x3C or dark and 0 or 255) and n == 0, style .. " on " .. g)
+            night = true
+            local paper_n, ink_n, n2 = colors{ foot = style, ground = g }
+            assert(paper_n == paper and ink_n == ink and n2 >= 1, style .. " on " .. g .. " is the same at night")
+            night = false
+        end
+    end
+    -- (without an outline, a foot of the grey of the page still says where the card ends)
+    line_w = 0
+    for _i, c in ipairs({ { "white", false, true }, { "black", false, false }, { "black", true, true }, { "white", true, false } }) do
+        ground, night = c[1], c[2]
+        local n = 0
+        GroupFoot.build({ name = "Duna", w = 254, h = 382, count = 5, files = { "a" }, look = "plain", foot = "black" })
+            :paintTo({ paintRect = function() end, blitFrom = function() end, paintBorder = function() n = n + 1 end }, 0, 0)
+        assert((n == 1) == c[3], c[1] .. (c[2] and " at night" or " by day"))
+    end
+    line_w, ground, night = 2, "black", false
 end
 print("ok")

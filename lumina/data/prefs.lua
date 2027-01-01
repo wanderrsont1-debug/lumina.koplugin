@@ -52,8 +52,10 @@ local DEFAULTS = {
                                          -- Its volumes held together by a "band", "sheets" of paper behind the first cover, a
                                          -- "mosaic", "four" covers (two by two) or only the first, "plain". It is only about the
                                          -- covers: in a grid, what goes with them is always the next one
-    group_foot         = "black",        -- in grid view, the foot of those covers, with the name of the group: "black", with the bar as
-                                         -- its "seam", the count on a "seal", "centered", "lined", the covers "framed", or "graphite"
+    group_foot         = "black",        -- in grid view, the foot of those covers, with the name of the group: "black" (the simple one), with
+                                         -- the bar as its "seam", the count on a "seal", "centered", "lined", the covers "framed", or
+                                         -- "graphite"
+    group_paper        = "black",        -- what is behind that name, by day and at night: "black" or "white". Not for "graphite"
     series_case        = false,          -- in grid view, the volumes of a series together among the books (see data/series_case.lua)
     progress_show      = true,           -- how far each book is, on the covers of the grids
     progress_look      = "foot",         -- where: at the "foot" of the cover or in a round "seal". Never outside it
@@ -137,6 +139,7 @@ local CHOICES = {
     progress_look   = { foot = true, seal = true },
     group_picture   = { band = true, sheets = true, mosaic = true, four = true, plain = true },
     group_foot      = { black = true, seam = true, seal = true, centered = true, lined = true, framed = true, graphite = true },
+    group_paper     = { black = true, white = true },
     list_look       = { rows = true, dense = true, roomy = true },
     state_look      = { tags = true, signs = true, words = true, on_cover = true },
     outline_look    = { thin = true, thick = true },
@@ -450,7 +453,7 @@ function LuminaPrefs.shelfSignature()
     table.sort(looks)
     return table.concat({
         LuminaPrefs.choice("cover_look"), LuminaPrefs.progressLook(), labelsSignature(), LuminaPrefs.choice("group_picture"),
-        LuminaPrefs.choice("group_foot"),
+        LuminaPrefs.choice("group_foot"), LuminaPrefs.choice("group_paper"),
         LuminaPrefs.choice("list_look"), LuminaPrefs.choice("state_look"), tostring(LuminaPrefs.get("group_show")),
         tostring(LuminaPrefs.get("series_case")), tostring(LuminaPrefs.timeline("folders")),
         LuminaPrefs.choice("home_folders"), tostring(LuminaPrefs.homeTabsAway()), table.concat(looks, ","),

@@ -1,7 +1,7 @@
 -- lumina/ui/action_icon.lua — Lumina
 -- The picture of a custom action (data/custom_actions.lua): an svg or png file,
--- or "lumina:<name>" for one of the plugin's own icons. Used by the tiles of
--- the Actions chip (library_shelf.lua) and by the icon picker (icon_picker.lua).
+-- or "lumina:<name>" for one of the plugin's own icons. Used by the card
+-- at the top of Home (home_actions.lua), the Action center (controls.lua) and the icon picker (icon_picker.lua).
 --
 --   ActionIcon.path(spec)               the file of an icon spec, or nil when it is
 --                                       not there (a file that was deleted)
