@@ -28,6 +28,7 @@ local LuminaWidgets   = require("lumina.ui.widgets")
 local Rounded         = require("lumina.ui.rounded")
 local Kit             = require("lumina.ui.home_kit")
 local Card            = require("lumina.ui.home_card")
+local Recent          = require("lumina.ui.home_recent")
 local Charts          = require("lumina.ui.charts")
 
 local U = Kit.U
@@ -473,6 +474,12 @@ local function stateAt(s, state, reading, size, x, y, w)
     return s:text(state, size * 0.6, x, y, { title = true, max_w = w, sizes = { size * 0.55, size * 0.5, size * 0.45 } })
 end
 
+-- The next volume, where the covers of other books leave it little width: two short lines, the last one on the line y.
+local function upNext(s, o, x, y, w)
+    s:text(_("Up next"), 12, x, y - s.n(17), { max_w = w })
+    s:text(o.next_title, 14, x, y, { bold = true, max_w = w, sizes = { 13, 12 } })
+end
+
 local function bookSmall(o, state, part, reading, right)
     local s = Card.sheet(o)
     local n, y = s.n, s.y
@@ -480,7 +487,18 @@ local function bookSmall(o, state, part, reading, right)
     s:cover(o.file, cw)
     local x = cw + n(13)
     local w = s.w - x - n(12)
+    local spots
+    if o.others then      -- (the two before it, at the right; the time left goes, there is no width for it)
+        local most = 2 * n(40) + n(8)
+        local taken
+        spots, taken = Recent.put(s, o.others, s.w - n(11) - most, 0, most, s.h, { gap = n(8), bar = n(4), under = n(5), reach = n(15), right = true })
+        w, right = w - taken - n(8), nil
+    end
     s:title(o.title or "", { 18, 17, 16, 15, 14 }, x, y(7), w, n(45))
+    if spots and o.next_title then
+        upNext(s, o, x, y(88), w)
+        return s:done(), cw, s.h, 0, spots
+    end
     local taken = stateAt(s, state, reading, 28, x, y(74), w)
     if o.next_title then
         s:text(string.format(_("Next: %s"), o.next_title), 13, x, y(91), { bold = true, max_w = w, sizes = { 12, 11 } })
@@ -488,7 +506,7 @@ local function bookSmall(o, state, part, reading, right)
     end
     if right then s:text(right, 12, x + w, y(74), { align = "right", max_w = w - taken - n(9), sizes = { 11, 10 }, whole = true }) end
     s:bar(x, y(83), w, part)
-    return s:done(), cw, s.h
+    return s:done(), cw, s.h, 0, spots
 end
 
 local function bookTall(o, state, part, reading, right)
@@ -500,16 +518,27 @@ local function bookTall(o, state, part, reading, right)
     local ch = floor(cw * 1.5)
     s:put(Rounded.cover(o.file, cw, ch, { fill = true }), x, x)
     local number = reading and state:match("^%d")
-    if number then s:figures(state, 27, x + cw + n(9), x + ch - n(1), s.w - x - cw - n(17)) end
+    local spots
+    if o.others then      -- (the two before it, where the big number was: it goes to the last line)
+        local from = x + cw + n(8)
+        spots = Recent.put(s, o.others, from, x, s.w - n(8) - from, ch, { gap = n(9), bar = n(4), under = n(4), down = true })
+    elseif number then
+        s:figures(state, 27, x + cw + n(9), x + ch - n(1), s.w - x - cw - n(17))
+    end
     s:title(o.title or "", { 16, 15, 14 }, x, x + ch + n(4), w, n(25))
     if o.next_title then
         s:text(state, 12, x, foot - n(17), { max_w = w })
         s:text(string.format(_("Next: %s"), o.next_title), 13, x, foot, { bold = true, max_w = w, sizes = { 12, 11 } })
     else
         s:bar(x, foot - n(20), w, part)
+        if spots then
+            local taken = s:text(state, 13, x, foot, { bold = true, max_w = w, sizes = { 12, 11 } })
+            if right then s:text(right, 12, x + w, foot, { align = "right", max_w = w - taken - n(6), sizes = { 11, 10 }, whole = true }) end
+            return s:done(), cw, ch, x, spots
+        end
         s:text(number and right or state, 12, x, foot, { bold = not number, max_w = w, sizes = { 11 } })
     end
-    return s:done(), cw, ch, x
+    return s:done(), cw, ch, x, spots
 end
 
 -- Beside another card: the cover fills the left of the block; how much was read, big.
@@ -522,6 +551,19 @@ local function bookHalf(o, part, reading, right)
     local x = cw + n(14)
     local w = s.w - x - n(12)
     local low = s.h - n(50)      -- where the big text stands
+    local hits = { cover = Geom:new{ x = o.x - s.edge.x, y = o.y - s.edge.y, w = cw, h = s.h }, whole = true }
+    if o.others then      -- the two before it, under the bar
+        s:title(o.title or "", { 19, 18, 17, 16, 15, 14 }, x, n(9), w - (o.pager_w and o.pager_w + n(6) or 0), n(46))
+        if o.next_title then      -- (finished, and the series goes on: a tap opens that one)
+            upNext(s, o, x, n(91), w)
+        else
+            stateAt(s, HomeCurrent.state(o, part), reading, 28, x, n(79), w)
+            s:bar(x, n(88), w, part)
+        end
+        local spots = Recent.put(s, o.others, x, n(104), w, s.h - n(104) - n(11), { gap = n(12), bar = n(4), under = n(5), left = true })
+        hits.others = Recent.hits(spots, o.x - s.edge.x, o.y - s.edge.y)
+        return s:done(), hits
+    end
 
     local authors = type(o.authors) == "table" and table.concat(o.authors, ", ") or ""
     local top, second = n(15), authors ~= "" and n(20) or 0
@@ -542,7 +584,7 @@ local function bookHalf(o, part, reading, right)
         s:bar(x, s.h - n(39), w, part)
         if right then s:text(right, 13, x, s.h - n(16), { max_w = w, sizes = { 12, 11 } }) end
     end
-    return s:done(), { cover = Geom:new{ x = o.x - s.edge.x, y = o.y - s.edge.y, w = cw, h = s.h }, whole = true }
+    return s:done(), hits
 end
 
 function Fresh.book(o)
@@ -552,11 +594,14 @@ function Fresh.book(o)
     local right = reading and o.seconds_left and string.format(_("%s left"), Kit.duration(o.seconds_left))
         or HomeCurrent.pageText(o, _("page %d of %d"))
     if o.size then
-        local card, cw, ch, at = (o.size == "small" and bookSmall or bookTall)(o, HomeCurrent.state(o, part), part, reading, right)
+        local card, cw, ch, at, spots = (o.size == "small" and bookSmall or bookTall)(o, HomeCurrent.state(o, part), part, reading, right)
         at = at or 0
-        return card, { cover = Geom:new{ x = o.x - o.edge.x + at, y = o.y - o.edge.y + at, w = cw, h = ch }, whole = true }
+        return card, {
+            cover = Geom:new{ x = o.x - o.edge.x + at, y = o.y - o.edge.y + at, w = cw, h = ch }, whole = true,
+            others = spots and Recent.hits(spots, o.x - o.edge.x, o.y - o.edge.y),
+        }
     end
-    if not Card.wide(o) then return bookHalf(o, part, reading, right) end
+    if o.others or not Card.wide(o) then return bookHalf(o, part, reading, right) end
     local label, value
     local minutes = reading and tonumber(o.minutes_left)
     if minutes then

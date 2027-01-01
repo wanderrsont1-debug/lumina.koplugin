@@ -75,14 +75,28 @@ for _i, c in ipairs({
     { "top_look", "classic" }, { "current_layout", "compact" }, { "current_layout", "showcase" }, { "current_buttons", "read" }, { "current_buttons", "none" },
     { "goal_look", "bar" }, { "goal_look", "number" }, { "week_look", "circles" }, { "week_look", "line" },
     { "calendar_look", "month" }, { "calendar_look", "weeks" },
-    { "quote_look", "beside" }, { "quote_look", "black" }, { "clock_look", "analog" }, { "series_card", "next" },
+    { "quote_look", "beside" }, { "quote_look", "black" }, { "clock_look", "analog" }, { "series_card", "next" }, { "current_recent", true }, { { current_recent = true, recent_look = "covers" } },
 }) do
     saved(nil)
-    Prefs.set(c[1], c[2])
+    if type(c[1]) == "table" then saved(c[1]) c[1] = "the covers of the last three" else Prefs.set(c[1], c[2]) end
     local sig = Prefs.homeTopSignature()
     assert(not seen[sig], c[1] .. " = " .. tostring(c[2]) .. " changes the signature")
     seen[sig] = true
 end
+
+-- The last three books on the card of the current book: off until it is chosen. Beside the text there is then width only for Read now.
+saved(nil)
+assert(Prefs.get("current_recent") == false and Prefs.currentButtons() == "all", "off, with the three buttons")
+assert(Prefs.recentLook() == nil, "and neither of the two ways")
+Prefs.set("current_recent", true)
+assert(Prefs.recentLook() == "swipe" and Prefs.currentButtons() == "all", "one at a time: the card has all its width")
+Prefs.set("recent_look", "pile") assert(Prefs.recentLook() == "swipe", "a word that is not known")
+Prefs.set("recent_look", "covers")
+assert(Prefs.recentLook() == "covers" and Prefs.currentButtons() == "read", "the covers in sight: one button")
+for _i, layout in ipairs({ "compact", "showcase" }) do Prefs.set("current_layout", layout) assert(Prefs.currentButtons() == "all", layout .. ": it has room") end
+Prefs.set("home_top_layout", "pair") assert(Prefs.currentButtons() == "read", "alone in a pair it is the cover beside the text")
+Prefs.set("current_buttons", "none") assert(Prefs.currentButtons() == "none", "who wants none has none")
+Prefs.set("current_buttons", "all") Prefs.set("current_recent", false) assert(Prefs.currentButtons() == "all", "and the choice is back with it off")
 
 -- The same for the status bar and the bottom bar.
 saved(nil)
@@ -226,7 +240,7 @@ for setting, block in source:match("local LOOKS = (%b{})"):gmatch("([%w_]+) = (%
             "no drawing for " .. id)
         ::continue::
     end
-    local count = { top_look = 2, clock_look = 2, clock_place = 2, bar_icons = 2, nav_look = 4, group_picture = 5, group_foot = 7, group_paper = 2, cover_look = 2, progress_look = 2,
+    local count = { top_look = 2, recent_look = 2, clock_look = 2, clock_place = 2, bar_icons = 2, nav_look = 4, group_picture = 5, group_foot = 7, group_paper = 2, cover_look = 2, progress_look = 2,
         home_folders = 4, library_folders = 2, outline_look = 2, home_top_layout = 6, state_look = 4 }
     assert(n == (count[setting] or 3), setting .. " has all its choices")
 end

@@ -56,7 +56,7 @@ Cada arquivo começa com um comentário que diz o que ele faz e como é usado. L
 | O quê | Arquivos em `lumina/ui/` | Dados em `lumina/data/` |
 |---|---|---|
 | Início e suas abas | `home`, `library_shelf` (a estante), `home_pages`, `home_books`, `home_folders`, `recent_parts` | `chips` (quais abas há, a ordem e as ligadas), `home`, `home_picks`, `queue`, `folders` |
-| Cartões do topo, estilo Novo | `home_fresh`, `home_finish`, `home_next`, `home_year`, `home_quote`, `home_series`, `home_month`, `home_streak`, `home_actions` (os botões das ações); onde cada um fica em cada Formato: `home_slots`; peças comuns em `home_card`, `home_kit`, `charts`, `smooth`, `canvas` | `current_book`, `book_end`, `reading_time`, `daily_highlight`, `home_picks` (a série em andamento), `month_run` (o mês, dia a dia), `custom_actions` |
+| Cartões do topo, estilo Novo | `home_fresh`, `home_finish`, `home_next`, `home_year`, `home_quote`, `home_series`, `home_month`, `home_streak`, `home_actions` (os botões das ações), `home_recent` (os dois livros anteriores, no cartão do Livro atual); onde cada um fica em cada Formato: `home_slots`; peças comuns em `home_card`, `home_kit`, `charts`, `smooth`, `canvas` | `current_book`, `home` (`others`, quais são esses dois), `book_end`, `reading_time`, `daily_highlight`, `home_picks` (a série em andamento), `month_run` (o mês, dia a dia), `custom_actions` |
 | Cartões do topo, estilo Clássico | `home_current`, `home_book`, `home_goal`, `home_week`, `home_calendar`, `home_clock`, `home_strip` | `stats`, `literary` |
 | Biblioteca | `mybooks`, `mybooks_collections`, `mybooks_files`, `folder_index`, `group_page`, `group_card` | `mybooks`, `library`, `library_views` (a visão de cada aba), `group_order` (a ordem e o filtro das pastas), `tabs`, `genres`, `genre_icons`, `alphabet` |
 | As abas, as mesmas no Início e na Biblioteca | `tab_pill` | |
@@ -194,6 +194,12 @@ que der.
   "Outros livros da série" mostra as capas, e cada uma abre o seu livro; "Próximo volume" mostra só o que vem depois do que está sendo
   lido, sem outras capas. No último volume não há próximo: ficam as capas. Sem série em andamento, o bloco sai do topo. Até a 1.1.15
   eram dois cartões, e o topo mostrava a fila "Para ler": não separar de novo. Quem os tinha é convertido por `Migrate.top`.
+- **Três últimos livros (1.1.33):** uma opção do Livro atual ("Mostrar os três últimos", desligada de fábrica), nunca um cartão à parte, que repetiria o
+  mesmo livro. "Como mostrar" tem duas formas, a pedido do dono: **Arrastar** (de fábrica), em que o gesto sobre o cartão troca de livro, depois do último
+  volta ao primeiro, e três marcas na capa dizem em qual está; e **Três à vista**, com os outros dois em capas pequenas com a barra, em que um toque abre e
+  segurar mostra o menu. Com Arrastar, o gesto sobre esse cartão não troca de cartão: isso fica nos pontos. Só a área do cartão é redesenhada (`turnBook`), e
+  o Início começa sempre no último livro aberto. Nas duas, os terminados ficam de fora, e também o próximo volume, que o cartão já oferece. Com Três à vista
+  e a capa ao lado do texto só cabe o botão Ler agora (`LuminaPrefs.currentButtons`). Em uma linha, nada muda. Sem outro livro, o cartão é o de sempre.
 - **Cartão das ações (1.1.26):** só inteiro, com até 10 botões, ou ao lado de um cartão, com até 6: nunca menor, a pedido do dono. Nos Formatos de três ou
   quatro cartões ele tem uma página só dele (`HomeSlots.pages`), e em uma linha não aparece. O "+" só ocupa um lugar que ficaria vazio. Um botão em preto
   é o que está ligado. Quais ações e a ordem são dele (`"top"`, em `custom_actions`), à parte da Central.

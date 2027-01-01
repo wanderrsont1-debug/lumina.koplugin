@@ -79,6 +79,20 @@ function LuminaHomeData.addNextInSeries(data)
     data.next_book = ok and book or nil
 end
 
+-- The two books opened before the last one, for the card of the current book: { { file, part (0 to 1), book }, ... }, or nil when
+-- there is none (book: the one of `reading`). Without the finished ones, and without the next volume, which that card already offers.
+function LuminaHomeData.others(reading)
+    local CurrentBook = require("lumina.data.current_book")
+    local out = {}
+    for i = 2, #(reading or {}) do
+        local b = reading[i]
+        local part, done = CurrentBook.state(b.file, b.percent)
+        if not done and not b.next then out[#out + 1] = { file = b.file, part = math.max(0, math.min(1, part or 0)), book = b } end
+        if #out == 2 then break end
+    end
+    return #out > 0 and out or nil
+end
+
 -- Everything the home screen needs in one call:
 --   reading  = { { file, percent }, ... }   (up to 12, newest first)
 --   next_book = the next volume when the first of `reading` is finished (it is in

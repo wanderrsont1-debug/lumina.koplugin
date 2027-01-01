@@ -106,12 +106,8 @@ local function covers(p, pick, x, y, w, h, gap, most, right)
     local spots = {}
     for i = first, first + shown - 1 do
         local b = pick.volumes[i]
-        local cx, done, bar = x + (i - first) * (cw + gap), part(b), U(BAR)
-        p:put(Rounded.cover(b.file, cw, ch, { fill = true }), cx, y)
-        p:picture(cx, y + ch + U(UNDER), cw, bar, function(ink)
-            ink:rect(0, 0, ink.w, bar, Card.SOFT, bar / 2)
-            if done > 0 then ink:rect(0, 0, max(bar, ink.w * done), bar, Card.BLACK, bar / 2) end
-        end)
+        local cx = x + (i - first) * (cw + gap)
+        Card.mini(p, b.file, part(b), cx, y, cw, ch, U(BAR), U(UNDER))
         spots[#spots + 1] = { file = b.file, x = cx - floor(gap / 2), y = y, w = cw + gap, h = ch + under }
     end
     return spots

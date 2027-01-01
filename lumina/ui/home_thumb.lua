@@ -37,6 +37,9 @@ local DRAWINGS = {
     all      = { { 4, 10, 92, 80, PANEL }, { 10, 19, 24, 62, MID }, { 41, 22, 48, 10, BLACK }, { 41, 42, 48, 5, MID }, { 41, 62, 24, 17, BLACK, true }, { 68, 62, 10, 17, MID, true }, { 80, 62, 10, 17, MID, true } },
     read     = { { 4, 10, 92, 80, PANEL }, { 10, 19, 24, 62, MID }, { 41, 22, 48, 10, BLACK }, { 41, 42, 48, 5, MID }, { 41, 62, 48, 17, BLACK, true } },
     none     = { { 4, 10, 92, 80, PANEL }, { 10, 19, 24, 62, MID }, { 41, 34, 48, 10, BLACK }, { 41, 57, 48, 5, MID } },
+    -- the last three books on that card: one at a time, with their marks, or the covers of the other two
+    swipe    = { { 4, 10, 92, 80, PANEL }, { 10, 19, 24, 62, MID }, { 13, 68, 18, 9, WHITE, true }, { 15, 70, 4, 5, BLACK, true }, { 20.5, 70.5, 3, 4, MID, true }, { 25.5, 70.5, 3, 4, MID, true }, { 41, 30, 48, 10, BLACK }, { 41, 53, 48, 5, MID } },
+    covers   = { { 4, 10, 92, 80, PANEL }, { 10, 19, 24, 62, MID }, { 40, 30, 17, 9, BLACK }, { 40, 52, 17, 5, MID }, { 62, 29, 13, 34, MID }, { 62, 68, 13, 4, BLACK }, { 79, 29, 13, 34, EDGE }, { 79, 68, 13, 4, BLACK } },
     ring     = { { 4, 10, 92, 80, PANEL }, { 12, 24, 35, 52, BLACK, true }, { 18, 33, 23, 34, PANEL, true }, { 55, 33, 32, 10, BLACK }, { 55, 55, 24, 5, MID } },
     bar      = { { 4, 10, 92, 80, PANEL }, { 12, 24, 36, 10, BLACK }, { 12, 46, 76, 14, PALE, true }, { 12, 46, 58, 14, BLACK, true }, { 12, 72, 24, 5, MID } },
     number   = { { 4, 10, 92, 80, PANEL }, { 62, 36, 26, 8, BLACK }, { 62, 55, 20, 5, MID }, text = "25" },

@@ -35,6 +35,8 @@ local DEFAULTS = {
     top_look           = "fresh",        -- how the cards of the views are drawn: "fresh", or the "classic" ones with the looks below
     current_layout     = "cover",        -- the Current book card: "cover" beside the text, "compact" or "showcase"
     current_buttons    = "all",          -- its buttons: "all" three, "read" (only Read now) or "none"
+    current_recent     = false,          -- and on it, too, the two books opened before (see ui/home_recent.lua)
+    recent_look        = "swipe",        -- how: a "swipe" over the card goes from one to another, or the "covers" of the other two are on it
     goal_look          = "ring",         -- the Daily goal card: a "ring", a "bar" or a big "number"
     week_look          = "bars",         -- the Your week card: "bars", "circles" or a "line"
     calendar_look      = "squares",      -- the Reading calendar card: "squares", this "month" or a bar for each of the "weeks"
@@ -126,6 +128,7 @@ local CHOICES = {
     top_look        = { fresh = true, classic = true },
     current_layout  = { cover = true, compact = true, showcase = true },
     current_buttons = { all = true, read = true, none = true },
+    recent_look     = { swipe = true, covers = true },
     goal_look       = { ring = true, bar = true, number = true },
     week_look       = { bars = true, circles = true, line = true },
     calendar_look   = { squares = true, month = true, weeks = true },
@@ -367,6 +370,17 @@ function LuminaPrefs.moveHomeTop(id, dir)
     return true
 end
 
+-- How the Current book card has the two books opened before it: "swipe", "covers" or nil (it has not).
+function LuminaPrefs.recentLook() return LuminaPrefs.get("current_recent") and LuminaPrefs.choice("recent_look") or nil end
+
+-- The buttons of the Current book card. With the covers of those two, the card with the cover beside the text has width only for
+-- Read now.
+function LuminaPrefs.currentButtons()
+    local buttons = LuminaPrefs.choice("current_buttons")
+    local beside = LuminaPrefs.topLayout() ~= "one" or LuminaPrefs.choice("current_layout") == "cover"
+    return buttons == "all" and beside and LuminaPrefs.recentLook() == "covers" and "read" or buttons
+end
+
 -- What the Series and next book card shows: "volumes" or "next", turned on or off. One of the two is always on, so turning one
 -- off turns the other on.
 function LuminaPrefs.setSeriesCard(what, on)
@@ -379,6 +393,7 @@ function LuminaPrefs.homeTopSignature()
         parts[#parts + 1] = e.id .. (e.enabled and "+" or "-")
     end
     parts[#parts + 1] = tostring(LuminaPrefs.get("home_top_show"))
+    parts[#parts + 1] = tostring(LuminaPrefs.recentLook())
     for _i, name in ipairs({
         "home_top_layout", "top_look", "current_layout", "current_buttons",
         "goal_look", "week_look", "calendar_look", "quote_look", "clock_look", "series_card",

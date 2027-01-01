@@ -136,6 +136,12 @@ local LOOKS = {
         { "read", _("Only Read now"), _("Hold the card for the annotations and to edit") },
         { "none", _("No buttons"), _("Tap the card to read; hold it for the rest") },
     },
+    recent_look = {
+        title = _("How to show them"), icon = "gallery-horizontal-end.svg", card = true,
+        desc = _("How the card of the current book shows the last three."),
+        { "swipe", _("Swipe"), _("One at a time: swipe the card to see the one before") },
+        { "covers", _("Three in sight"), _("The other two as small covers; tap one to open it") },
+    },
     goal_look = {
         title = _("Daily goal"), icon = "target.svg", card = true,
         desc = _("How its card shows what you read today."),
@@ -569,6 +575,7 @@ end
 local SWITCHES = { outline_look = "cover_outline", corner_look = "rounded_corners", progress_look = "progress_show", nav_look = "nav_show" }
 local function lookNow(name)
     if name == "home_top_layout" then return LuminaPrefs.topLayout() end
+    if name == "current_buttons" then return LuminaPrefs.currentButtons() end
     return SWITCHES[name] and LuminaPrefs.get(SWITCHES[name]) == false and "off" or LuminaPrefs.choice(name)
 end
 
@@ -1698,11 +1705,28 @@ function LuminaSettings:getPageDefinition(page_id)
                         end,
                     }
                 end
+            elseif entry.id == "current" and entry.enabled and layout ~= "strip" then
+                items[#items + 1] = {
+                    text = _("Show the last three"), icon = "history.svg", kind = "toggle", setting = "current_recent", default = false, under = true,
+                }
+                if LuminaPrefs.recentLook() then
+                    local row = lookRow("recent_look")
+                    row.under = true
+                    items[#items + 1] = row
+                end
             elseif entry.id == "actions" and entry.enabled then
                 items[#items + 1] = topActionsRow(true)
             end
         end
         -- (what needs saying about a view, only while it is on)
+        if on.current and layout ~= "strip" and LuminaPrefs.recentLook() then
+            items[#items + 1] = {
+                kind = "note", lines = 3,
+                text = LuminaPrefs.recentLook() == "swipe"
+                    and _("Swipe the card of the current book to see the two you opened before it; after the last one it starts again. To see another card, tap the marks of the cards. Finished books are left out.")
+                    or _("The card of the current book also has the covers of the two you opened before it: tap one to open it. Finished books are left out."),
+            }
+        end
         if on.actions then
             items[#items + 1] = {
                 kind = "note", lines = 3,
@@ -1741,6 +1765,9 @@ function LuminaSettings:getPageDefinition(page_id)
             local fits = { title = look.title }
             for _i, o in ipairs(look) do if LuminaPrefs.TOP_EACH[o[1]] <= 2 then fits[#fits + 1] = o end end
             look, note = fits, _("With three or four views at a time the cards need their new design: choose it in Card design.")
+        elseif name == "current_buttons" and lookNow(name) ~= LuminaPrefs.choice(name) then      -- (see LuminaPrefs.currentButtons)
+            look = { title = look.title, card = look.card, look[2], look[3] }
+            note = _("With the last three books in sight on the card there is no room for the three buttons.")
         end
         for _i, o in ipairs(look) do
             local id = o[1]

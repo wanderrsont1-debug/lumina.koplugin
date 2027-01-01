@@ -3625,6 +3625,36 @@ msgstr "Beta do Lumina: %s"
 msgid "Series and next book"
 msgstr "Série e próximo livro"
 
+msgid "Show the last three"
+msgstr "Mostrar os três últimos"
+
+msgid "How the card of the current book shows the last three."
+msgstr "Como o cartão do livro atual mostra os três últimos."
+
+msgid "How to show them"
+msgstr "Como mostrar"
+
+msgid "Swipe"
+msgstr "Arrastar"
+
+msgid "One at a time: swipe the card to see the one before"
+msgstr "Um de cada vez: arraste o cartão para ver o anterior"
+
+msgid "Three in sight"
+msgstr "Três à vista"
+
+msgid "The other two as small covers; tap one to open it"
+msgstr "Os outros dois em capas pequenas; toque numa para abrir"
+
+msgid "Swipe the card of the current book to see the two you opened before it; after the last one it starts again. To see another card, tap the marks of the cards. Finished books are left out."
+msgstr "Arraste o cartão do livro atual para ver os dois abertos antes dele; depois do último, volta ao primeiro. Para ver outro cartão, toque nas marcas dos cartões. Os livros terminados ficam de fora."
+
+msgid "The card of the current book also has the covers of the two you opened before it: tap one to open it. Finished books are left out."
+msgstr "O cartão do livro atual mostra também as capas dos dois abertos antes dele: toque numa para abrir o livro. Os terminados ficam de fora."
+
+msgid "With the last three books in sight on the card there is no room for the three buttons."
+msgstr "Com os três livros à vista no cartão, não há espaço para os três botões."
+
 msgid "Other books in the series"
 msgstr "Outros livros da série"
 

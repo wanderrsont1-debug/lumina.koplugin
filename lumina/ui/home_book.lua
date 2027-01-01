@@ -23,6 +23,9 @@
 --                       [==---]
 --
 -- (half: the classic one; the new one is in home_fresh.lua)
+-- With o.others (the two books opened before it, see home_recent.lua) the showcase has them in the place of the time left, and the
+-- half under its text. hits.others: where they are.
+--
 -- HomeBook.build(shape, o) returns the widget and the rects for home.lua's taps (screen coordinates); `o` is
 -- the one of HomeCurrent.build. hits.whole: a tap where there is no button opens the book too (else its
 -- details). When the book is finished and its series goes on (o.next_title), the button, or the card when it
@@ -38,8 +41,10 @@ local VerticalSpan    = require("ui/widget/verticalspan")
 local _               = require("lumina.i18n")
 local CoverColor      = require("lumina.data.cover_color")
 local HomeCurrent     = require("lumina.ui.home_current")
+local Card            = require("lumina.ui.home_card")
 local Kit             = require("lumina.ui.home_kit")
 local Fresh           = require("lumina.ui.home_fresh")
+local Recent          = require("lumina.ui.home_recent")
 local LuminaDates     = require("lumina.data.dates")
 local LuminaWidgets   = require("lumina.ui.widgets")
 local Rounded         = require("lumina.ui.rounded")
@@ -126,6 +131,15 @@ local function compact(o)
     }
 end
 
+-- The two books opened before this one, in a box of the card. Returns it and where a finger finds each.
+local function booksBefore(o, w, h, x, y, left)
+    local p = Card.page{ w = w, h = h }
+    local spots = Recent.put(p, o.others, 0, U(4), w, h - U(4), { gap = U(14), left = left })
+    local box = p:done()
+    box.overlap_offset = { x, y }
+    return box, Recent.hits(spots, o.x + x, o.y + y)
+end
+
 local function half(o)
     local W, clear = o.w, o.clear or 0
     local H = o.h - clear
@@ -134,7 +148,11 @@ local function half(o)
     local cover, cw, ch = coverOf(o, want, math.floor(want * 1.5))
     local gap = U(12)
     local w = W - cw - gap
-    local col = fitting(H, { { 21, 3 }, { 19, 3 }, { 17, 4 }, { 15, 5 } }, { { 16, 4 }, { 16, 3 }, { 15, 2 }, { 15, 1 } }, function(try)
+    -- (with the two books opened before it: under the text, which has less height and no author)
+    local low = o.others and math.floor(H * 0.44) or 0
+    local tries = o.others and { { 21, 1 }, { 19, 2 }, { 17, 2 }, { 15, 2 } } or { { 21, 3 }, { 19, 3 }, { 17, 4 }, { 15, 5 } }
+    local long = o.others and { { 15, 2 }, { 15, 1 } } or { { 16, 4 }, { 16, 3 }, { 15, 2 }, { 15, 1 } }
+    local col = fitting(H - low, tries, long, function(try)
         local title, cut = Kit.title(o.title or "", { try }, w)
         local state = Kit.text(HomeCurrent.state(o, frac), 14, { bold = true, max_width = w })
         local row = HorizontalGroup:new{ align = "center", state }
@@ -146,8 +164,8 @@ local function half(o)
             left:free()
         end
         local c = VerticalGroup:new{ align = "left", title, vspan(U(3)) }
-        c[#c + 1] = underTitle(o, 14, w)
-        c[#c + 1] = vspan(U(9))
+        if low == 0 or o.next_title then c[#c + 1] = underTitle(o, 14, w) end
+        c[#c + 1] = vspan(U(low > 0 and 4 or 9))
         c[#c + 1] = Kit.bar(w, U(7), frac)
         c[#c + 1] = vspan(U(4))
         c[#c + 1] = row
@@ -155,10 +173,13 @@ local function half(o)
     end)
     local top = clear + math.floor((H - ch) / 2)
     cover.overlap_offset = { 0, top }
-    col.overlap_offset = { cw + gap, clear + math.max(0, math.floor((H - col:getSize().h) / 2)) }
-    return OverlapGroup:new{ dimen = Geom:new{ w = W, h = o.h }, cover, col }, {
-        cover = Geom:new{ x = o.x, y = o.y + top, w = cw, h = ch }, whole = true,
-    }
+    col.overlap_offset = { cw + gap, clear + math.max(0, math.floor((H - low - col:getSize().h) / 2)) }
+    local hits = { cover = Geom:new{ x = o.x, y = o.y + top, w = cw, h = ch }, whole = true }
+    local card = OverlapGroup:new{ dimen = Geom:new{ w = W, h = o.h }, cover, col }
+    if o.others then
+        card[3], hits.others = booksBefore(o, w, low, cw + gap, clear + H - low, true)
+    end
+    return card, hits
 end
 
 -- One of the two figures beside the cover: big, with a few quiet words under it.
@@ -204,7 +225,11 @@ local function showcase(o)
         or HomeCurrent.pageText(o, _("page %d of %d")) or (frac == 0 and _("Unread")) or nil
     local left = figure(side, math.floor(frac * 100 + 0.5) .. "%", small)
     local time, right = timeLeft(o), nil
-    if time then
+    local hits = { cover = Geom:new{ x = o.x + x, y = o.y + y, w = cw, h = ch }, whole = buttons == "none" or nil }
+    if o.others then      -- (or the two books opened before it)
+        local most = math.min(side - U(4), 2 * U(74) + U(14))
+        card[#card + 1], hits.others = booksBefore(o, most, ch, W - x + math.floor((x + U(8) - most) / 2), y)
+    elseif time then
         right = figure(side, time, _("to finish"))
     elseif o.pages and o.pages > 0 then
         right = figure(side, tostring(o.pages), _("pages"))
@@ -217,7 +242,6 @@ local function showcase(o)
         card[#card + 1] = f
     end
 
-    local hits = { cover = Geom:new{ x = o.x + x, y = o.y + y, w = cw, h = ch }, whole = buttons == "none" or nil }
     if buttons ~= "none" then
         local rounds = buttons == "all" and 2 or 0
         local main = row_w - rounds * (button + gap)

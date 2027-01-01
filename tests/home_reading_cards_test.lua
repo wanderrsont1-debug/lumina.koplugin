@@ -59,6 +59,7 @@ package.preload["ui/widget/verticalgroup"] = function() return group(false) end
 package.preload["ui/widget/horizontalspan"] = function() return { new = function(_, o) return box(o.width, 0) end } end
 package.preload["ui/widget/verticalspan"] = function() return { new = function(_, o) return box(0, o.width) end } end
 package.preload["ui/widget/widget"] = function() return class end
+package.preload["ui/widget/overlapgroup"] = function() return { new = function(_, o) o.getSize = function() return o.dimen end return o end } end
 package.preload["device"] = function() return { screen = setmetatable({ scaleBySize = function(_, n) return U(n) end }, { __index = function(_, k) return k == "night_mode" and night or nil end }) } end
 package.preload["lumina.ui.widgets"] = function() local function face(n) return n end return { face = face, secondaryFace = face, titleFace = face, subtitleColor = function() return 0x44 end, coverBox = function(_, w, h) return w, h end,
     makeCover = function(file, w, h) assert(file and w > 0 and h > 0, "a cover with no room") return box(w, h, { cover = file }) end, outlineWidth = function() return 2 end } end
@@ -153,7 +154,7 @@ local function build(Card, size, pick)
         local str = p.item.text
         if str then
             said[#said + 1] = str
-            for _j, bad in ipairs(str == "%" and {} or { "nan", "inf", "nil", "%%", "%-%d", "  " }) do assert(not str:lower():find(bad) or str:find("infin") or bad == "  " and str:find("  ·  ", 1, true), size .. ": " .. str) end
+            for _j, bad in ipairs(str:find("^%d*%%$") and {} or { "nan", "inf", "nil", "%%", "%-%d", "  " }) do assert(not str:lower():find(bad) or str:find("infin") or bad == "  " and str:find("  ·  ", 1, true), size .. ": " .. str) end
             assert(not p.item.cut or pick and str:find(pick.name, 1, true) or size == "narrow", size .. ", " .. language .. ": cut: " .. str)
             -- (dark letters on the light grey of the card: at night the whole screen is turned round, and it is as much)
             assert((p.item.color or 0) <= 0x55, "letters too light: " .. str)
@@ -399,6 +400,90 @@ for _i, c in ipairs({ { "62%", { pct = 0.62, seconds_left = 18960 } }, { "62%", 
             local cover for _l, s in ipairs(seen) do if s.item.cover then cover = s end end
             local at = card.at.cover
             assert(card.at.whole and at.x == card.x + cover.x and at.y == card.y + cover.y and at.w == cover.w and at.h == cover.h, size .. ": the cover for the finger")
+        end
+    end
+end
+
+-- ── The two books opened before it, on the card of the current book ──
+local Recent = require("lumina.ui.home_recent")
+local EVERY = { "half", "small", "marks", "lying" } for _i, size in ipairs(LITTLE) do EVERY[#EVERY + 1] = size end
+local function withOthers(make, size, book, n)
+    local o = {}
+    for k, v in pairs(book) do o[k] = v end
+    o.others = { { file = "b1", part = 0.35 }, n == 2 and { file = "b2", part = 0 } or nil }
+    build({ build = function(c) c.x, c.y = c.edge.x, c.edge.y for k, v in pairs(o) do c[k] = v end local w, hits = make(c) c.at = hits return w end }, size, { name = LONG })
+    local drawn, at = {}, card.at
+    for _i, s in ipairs(seen) do if s.item.cover then drawn[s.item.cover] = s end end
+    local main = drawn.v1
+    assert(main and #at.others == n, size .. ": " .. n .. " books and the one that is being read")
+    local of_main = { x = card.x + main.x, y = card.y + main.y, w = main.w, h = main.h }
+    for i, other in ipairs(at.others) do
+        local c, r = drawn["b" .. i], other.rect
+        assert(other.file == "b" .. i and c.w < main.w, size .. ": in their order, and smaller than it")
+        assert(c.w >= U(20), size .. ": a cover that can be seen: " .. c.w)
+        assert(r.x <= card.x + c.x and r.y <= card.y + c.y and r.x + r.w >= card.x + c.x + c.w and r.y + r.h >= card.y + c.y + c.h, size .. ": the finger on its cover")
+        for _j, b in ipairs({ of_main, at.others[i - 1] and at.others[i - 1].rect }) do
+            assert(b.x + b.w <= r.x + 1 or b.y + b.h <= r.y + 1, size .. ": the finger finds only one of them")
+        end
+        -- (no text runs under a cover)
+        for _j, s in ipairs(seen) do
+            if s.item.getBaseline then
+                local base = s.y + s.item:getBaseline()
+                assert(s.x + s.w <= c.x or s.x >= c.x + c.w or base <= c.y or base - 1.4 * s.item.size >= c.y + c.h, size .. ": " .. s.item.text .. " over a cover")
+            end
+        end
+    end
+    return drawn
+end
+for _i, c in ipairs({ { "62%", { pct = 0.62, seconds_left = 18960 } }, { "Not read", { pct = 0 } }, { "Read", { pct = 1, done = true, next_title = LONG } } }) do
+    how = c[1]
+    for _j, title in ipairs({ "Dracula", LONG }) do
+        c[2].file, c[2].title = "v1", title
+        for _k, size in ipairs(EVERY) do
+            local one, two = withOthers(Fresh.book, size, c[2], 1), withOthers(Fresh.book, size, c[2], 2)
+            assert(one.b1.w == two.b1.w, size .. ": one alone is as large as with the other")
+            if c[2].next_title then assert(table.concat(said, "|"):find(size:find("^third") and "Next: " or "Up next|" .. LONG, 1, true), size .. ": it says what a tap opens") end
+        end
+    end
+end
+-- (the cover beside the text, and the compact one: the same card, narrower, with them at its right)
+for _i, size in ipairs({ "wide", "low", "narrow", "marks_wide" }) do
+    for n = 1, 2 do
+        local given
+        withOthers(function(o) return Recent.beside(o, function(m)
+            given = m
+            assert(m.others == nil and m.pager_w == nil, "the card inside knows nothing of them")
+            return box(m.w, m.h, { cover = "v1" }), { cover = { x = m.x, y = m.y, w = m.w, h = m.h } }
+        end) end, size, { file = "v1", title = "Dracula" }, n)
+        assert(given.w > SIZES[size].w * 0.5 and given.h == SIZES[size].h and given.title == "Dracula", size .. ": most of it is still of the book")
+    end
+end
+
+-- ── Or one at a time, with a swipe ──
+for n = 2, 3 do
+    for at = 1, n do
+        local on, back = Recent.turn(n, at, 1), Recent.turn(n, at, -1)
+        assert(on == (at == n and 1 or at + 1) and Recent.turn(n, on, -1) == at and Recent.turn(n, back, 1) == at, "after the last one, the first")
+        for _i, w in ipairs({ 110, 160, 240, 380 }) do      -- (the covers of the small cards and of the big ones)
+            local cover = { x = -28, y = 9, w = w, h = math.floor(w * 1.5) }
+            local given = box(500, 300)
+            local card = Recent.marked(given, n, at, cover)
+            local marks, black, x, y = card[2], 0, 1000, 1000
+            assert(card[1] == given and card:getSize().w == 500)
+            local off, s = marks.overlap_offset, marks:getSize()
+            assert(off[1] >= cover.x and off[1] + s.w <= cover.x + w and off[2] >= cover.y and off[2] + s.h <= cover.y + cover.h, "the marks are on the cover")
+            local dots = {}
+            marks:paintTo({ paintRoundedRect = function(_, px, py, pw, ph, color, r)
+                assert(px >= x and py >= y and px + pw <= x + s.w and py + ph <= y + s.h and 2 * r <= pw + 1, "a mark out of its seal")
+                if pw < s.w / 2 then dots[#dots + 1] = { x = px, w = pw, color = color } end
+            end }, x, y)
+            assert(#dots == n, "a mark for each book")
+            for i, d in ipairs(dots) do
+                black = black + (d.color == 0 and 1 or 0)
+                assert((d.color == 0) == (i == at), "the black one is the one that shows")
+                assert(i == 1 or dots[i - 1].x + dots[i - 1].w < d.x, "one over the other")
+            end
+            assert(black == 1)
         end
     end
 end

@@ -19,6 +19,7 @@
 --   Card.broad(o)                     and with a lot to say on both sides? (Not a pair of them on a screen lying down)
 --   Card.quiet(text, size, max_w), Card.strong(text, size, max_w), Card.serif(text, size, max_w)
 --   Card.title(text, sizes, w, h, air)    the title of a book in the first of `sizes` that fits; cut when none does
+--   Card.mini(p, file, part, x, y, w, h, bar, under)    a small cover on `p` (a page or a sheet), with how much was read under it
 --   Card.book(o)                      a card about a book: see there
 --
 -- A card beside another one is drawn on the whole of its grey block, up to the edges, each thing at its place:
@@ -238,6 +239,14 @@ function Sheet:figures(text, size, x, y, max_w)
         w = w + p.gap + p.widget:getSize().w
     end
     return w
+end
+
+function Card.mini(p, file, part, x, y, w, h, bar, under)
+    p:put(Rounded.cover(file, w, h, { fill = true }), x, y)
+    p:picture(x, y + h + under, w, bar, function(ink)
+        ink:rect(0, 0, ink.w, bar, Card.SOFT, bar / 2)
+        if part > 0 then ink:rect(0, 0, max(bar, ink.w * part), bar, Card.BLACK, bar / 2) end
+    end)
 end
 
 -- ── A book ──

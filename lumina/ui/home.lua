@@ -143,6 +143,14 @@ function LuminaHome:seriesBook(pos)
     return pick and pick.file or nil
 end
 
+-- The same for the card of the current book: one of the two opened before it, with its place, or the book itself.
+function LuminaHome:currentCardBook(pos)
+    for _i, spot in ipairs(self.card_hits and self.card_hits.others or {}) do
+        if pos and pos:intersectWith(spot.rect) then return spot.file, spot.rect end
+    end
+    return self.card_file
+end
+
 -- What the top of Home is: "none" (turned off), a Format with more than one view at a time ("pair", "lead", "trio", "quad",
 -- "strip": see home_slots.lua) or, with one, the shape of the Current book card: "cover", "compact" or "showcase". The others
 -- are then as tall as that one, so the shelves do not move from one view to the next.
@@ -168,7 +176,7 @@ function LuminaHome:setTopIndex(idx)
     if #pages <= 1 then return false end
     idx = math.max(1, math.min(#pages, idx))
     if idx == (self.top_index or 1) then return false end
-    self.top_index = idx
+    self.top_index, self.recent_file = idx, nil
     self:build()
     UIManager:setDirty(self, "ui")
     return true
@@ -493,6 +501,7 @@ function LuminaHome:build()
     self.queue_rev = Queue.revision()
     self.grid_sig = tostring(LuminaPrefs.homeGrid(LuminaMetrics.isLandscape()))
     self.card_hits, self.card_file, self.series_spots, self.action_spots = nil, nil, nil, nil
+    self.card_rect, self.card_again = nil, nil
     -- Whatever the clock card had (and its minute tick) goes: it is made again below if it is on.
     self:cancelClock()
     self.clock_holder, self.clock_args, self.clock_sig = nil, nil, nil
@@ -533,7 +542,6 @@ function LuminaHome:build()
             pager.overlap_offset = { w - pad - pager_w, pager_y }
             inside[2] = pager
         end
-        zones[#zones + 1] = { mode = mode, x = x, y = y, w = w, h = h }
         local panel = Panel:new{
             width = w, height = h, child = inside,
             dark = mode == "quote" and LuminaPrefs.choice("quote_look") == "black" and not Fresh.on(),
@@ -552,7 +560,13 @@ function LuminaHome:build()
         local shape = #modes > 1 and "half" or LuminaPrefs.TOP_EACH[G.shape] and "cover" or G.shape
         top_widget = OverlapGroup:new{ dimen = Geom:new{ w = content_w, h = read_h } }
         for i, slot in ipairs(HomeSlots.of(#modes, G.shape, content_w, read_h, Screen:scaleBySize(10))) do
-            top_widget[i] = block(modes[i], slot, shape, pager ~= nil and i == #modes)
+            local mode, x, y, w, h = modes[i], slot.x, slot.y, slot.w, slot.h
+            zones[i] = { mode = mode, x = x, y = y, w = w, h = h }
+            local function make() top_widget[i] = block(mode, slot, shape, pager ~= nil and i == #modes) end
+            make()
+            if mode == "current" then      -- (for a swipe over it, see turnBook)
+                self.card_rect, self.card_again = Geom:new{ x = margin + x, y = y_read + y, w = w, h = h }, make
+            end
         end
     end
 
@@ -619,11 +633,11 @@ function LuminaHome:build()
             if inPager(ges) then return end
             local mode, z = viewAt(ges)
             if mode == "actions" then return self:holdTopAction(ges.pos) end
-            local file = mode == "current" and self.card_file
-                or mode == "quote" and self.top_highlight and self.top_highlight.file
+            local file = mode == "quote" and self.top_highlight and self.top_highlight.file
                 or mode == "finish" and current and current.file
             local cover
             if mode == "series" then file, cover = self:seriesBook(ges.pos) end
+            if mode == "current" then file, cover = self:currentCardBook(ges.pos) end
             if not file then return end
             self:openBookMenu(file, cover or Geom:new{ x = margin + z.x, y = y_read + (z.y or 0), w = z.w, h = z.h or read_h }, ges.pos.x)
         end)
@@ -660,13 +674,22 @@ end
 -- The tab of Statistics that a card opens, when it is not the first one.
 local RANGES = { calendar = "year", month = "month", streak = "all" }
 
+local function spotAt(spots, pos)
+    for _i, spot in ipairs(spots or {}) do
+        if pos:intersectWith(spot.rect) then return spot end
+    end
+end
+
 -- A tap at `pos` on one of the views of the top of Home.
 function LuminaHome:topTapped(mode, pos)
     if mode == "current" then
         local h = self.card_hits
         if not (h and self.card_file) then return end
         local function on(rect) return rect ~= nil and pos:intersectWith(rect) end
-        if on(h.annot) then
+        local before = spotAt(h.others, pos)
+        if before then
+            LuminaReader.tapOpen(self, before.file)
+        elseif on(h.annot) then
             self:openCardDetails(self.card_file, "annotations")
         elseif on(h.edit) then
             self:openCardDetails(self.card_file, "edit")
@@ -705,12 +728,6 @@ end
 
 -- ── The card of the actions (home_actions.lua) ──
 local TOP_ACTIONS = "top"
-
-local function spotAt(spots, pos)
-    for _i, spot in ipairs(spots or {}) do
-        if pos:intersectWith(spot.rect) then return spot end
-    end
-end
 
 -- An action was made, changed or switched: the card is drawn again, and the whole of Home when a name or an icon changed (the
 -- status bar may have one of them).
@@ -818,7 +835,7 @@ function LuminaHome:currentBook(item)
     local next_book = done and self.data and self.data.next_book or nil
     self.card_file, self.card_next = item.file, next_book and next_book.file or nil
     return {
-        file = item.file, on_panel = true, buttons = LuminaPrefs.choice("current_buttons"),
+        file = item.file, on_panel = true, buttons = LuminaPrefs.currentButtons(),
         title = (not meta.pending and meta.title) or self:titleOf(item),
         authors = meta.authors, series = meta.series, series_index = meta.series_index,
         pct = pct, done = done, onhold = onhold,
@@ -827,17 +844,61 @@ function LuminaHome:currentBook(item)
     }
 end
 
+-- The books the card of the current book goes through with a swipe, the last opened first; only that one when it does not.
+function LuminaHome:cardBooks()
+    local reading = self.data and self.data.reading or {}
+    local list = { reading[1] }
+    if LuminaPrefs.recentLook() == "swipe" then
+        for _i, b in ipairs(LuminaHomeData.others(reading) or {}) do list[#list + 1] = b.book end
+    end
+    return list
+end
+
+-- Which of them it shows: the one it was left at, and the first one again once another book was opened.
+local function cardAt(self, list)
+    local first = list[1] and list[1].file
+    if self.recent_first ~= first then self.recent_first, self.recent_file = first, nil end
+    for i, b in ipairs(list) do
+        if b.file == self.recent_file then return i end
+    end
+    return 1
+end
+
+-- Another of those books on the card: only the card is drawn again. False when there is no other.
+function LuminaHome:turnBook(step)
+    local list = self:cardBooks()
+    if not self.card_again or #list < 2 then return false end
+    self.recent_file = list[require("lumina.ui.home_recent").turn(#list, cardAt(self, list), step)].file
+    self.card_again()
+    -- (with the shadow of a cover, which falls a little out of it)
+    local r, more = self.card_rect, Screen:scaleBySize(6)
+    UIManager:setDirty(self, "ui", Geom:new{ x = r.x, y = r.y, w = r.w, h = r.h + more })
+    return true
+end
+
 -- The current book card for `item`: home_current.lua, or home_book.lua for the shapes other than "cover".
 -- L.x, L.y, L.w and L.h say where it goes and how big it is.
 -- Remembers the rects of its cover and pills for the taps.
 function LuminaHome:buildCurrentCard(item, L, shape)
+    local list = self:cardBooks()
+    local at = cardAt(self, list)
+    if #list > 1 then item = list[at] end
     local o = self:currentBook(item)
     for k, v in pairs(L) do o[k] = v end
+    o.others = LuminaPrefs.recentLook() == "covers" and LuminaHomeData.others(self.data.reading) or nil
+    local function build(what)
+        if shape == "cover" then return require("lumina.ui.home_current").build(what) end
+        return require("lumina.ui.home_book").build(shape, what)
+    end
     local card
-    if shape == "cover" then
-        card, self.card_hits = require("lumina.ui.home_current").build(o)
+    if o.others and (shape == "cover" or shape == "compact") then
+        card, self.card_hits = require("lumina.ui.home_recent").beside(o, build)
     else
-        card, self.card_hits = require("lumina.ui.home_book").build(shape, o)
+        card, self.card_hits = build(o)
+    end
+    local cover = self.card_hits.cover
+    if #list > 1 and cover then
+        card = require("lumina.ui.home_recent").marked(card, #list, at, { x = cover.x - L.x, y = cover.y - L.y, w = cover.w, h = cover.h })
     end
     return card
 end
@@ -1023,6 +1084,8 @@ end
 
 function LuminaHome:onSwipeTop(_, ges)
     if self.top_rect and ges.pos:intersectWith(self.top_rect) then
+        local step = ges.direction == "west" and 1 or ges.direction == "east" and -1
+        if step and self.card_rect and ges.pos:intersectWith(self.card_rect) and self:turnBook(step) then return true end
         if ges.direction == "west" then
             self:setTopIndex((self.top_index or 1) + 1)
         elseif ges.direction == "east" then
