@@ -1116,7 +1116,7 @@ function LuminaSettings:getPageDefinition(page_id)
         for _i, id in ipairs(LuminaPrefs.homeTopEnabled()) do on = on or id == "actions" end
         local items = { {
             kind = "note", lines = 3,
-            text = on and _("The buttons of the Actions card, in this order: the first 10 when it is alone, the first 6 when it is beside another one.")
+            text = on and _("The buttons of the Actions card, in this order: the first 10 when it is alone, the first 6 in half of the top or in a narrow place, and the first 3 in a low one. In the small places they have only the icon.")
                 or _("The Actions card is off. Turn it on in Home > Top of Home to see these buttons."),
         } }
         if #entries == 0 then
@@ -1731,7 +1731,7 @@ function LuminaSettings:getPageDefinition(page_id)
             items[#items + 1] = {
                 kind = "note", lines = 3,
                 text = layout == "strip" and _("The Actions card does not show in one line: its buttons need the height of a card.")
-                    or _("The Actions card shows alone or beside one other card. With three or four cards at a time, it has a page of its own."),
+                    or _("The Actions card has up to 10 buttons when it is alone and 6 beside another card. With three or four cards at a time it has only icons: up to 6 in a narrow place and 3 in a low one."),
             }
         end
         if on.quote then

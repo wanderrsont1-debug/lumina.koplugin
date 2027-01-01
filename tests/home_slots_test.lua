@@ -23,7 +23,7 @@ assert(pages("quad", 7) == "current goal quote week | calendar clock finish")
 assert(pages("strip", 5) == "current goal", "one line has no second page")
 for _i, layout in ipairs({ "one", "pair", "lead", "trio", "quad", "strip" }) do assert(pages(layout, 1) == "current", layout) end
 
--- The card of the actions: alone or beside one other, and never one of three or four
+-- The card of the actions is one more of them: until 1.1.33 it had a page of its own with three or four at a time
 local function with(layout, text)
     local views, out = {}, {}
     for id in text:gmatch("%S+") do views[#views + 1] = id end
@@ -33,12 +33,12 @@ end
 assert(with("one", "current actions goal") == "current | actions | goal")
 assert(with("pair", "current actions goal") == "current actions | goal")
 for _i, layout in ipairs({ "lead", "trio" }) do
-    assert(with(layout, "current goal actions quote week") == "current goal quote | actions | week")
-    assert(with(layout, "actions current goal quote") == "actions | current goal quote")
+    assert(with(layout, "current goal actions quote week") == "current goal actions | quote week")
+    assert(with(layout, "actions current goal quote") == "actions current goal | quote")
     assert(with(layout, "current goal quote actions") == "current goal quote | actions")
     assert(with(layout, "actions") == "actions")
 end
-assert(with("quad", "current actions goal quote week clock") == "current goal quote week | actions | clock")
+assert(with("quad", "current actions goal quote week clock") == "current actions goal quote | week clock")
 
 -- The places, at any size of the top
 local GAP = 19

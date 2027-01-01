@@ -3943,8 +3943,8 @@ msgstr "No cartão do topo do Início"
 msgid "Which buttons the Actions card shows, and in what order."
 msgstr "Quais botões o cartão Ações mostra, e em que ordem."
 
-msgid "The buttons of the Actions card, in this order: the first 10 when it is alone, the first 6 when it is beside another one."
-msgstr "Os botões do cartão Ações, nesta ordem: os 10 primeiros quando ele está sozinho, os 6 primeiros quando está ao lado de outro."
+msgid "The buttons of the Actions card, in this order: the first 10 when it is alone, the first 6 in half of the top or in a narrow place, and the first 3 in a low one. In the small places they have only the icon."
+msgstr "Os botões do cartão Ações, nesta ordem: os 10 primeiros quando ele está sozinho, os 6 primeiros na metade do topo ou num lugar estreito, e os 3 primeiros num lugar baixo. Nos lugares pequenos, só o ícone aparece."
 
 msgid "The Actions card is off. Turn it on in Home > Top of Home to see these buttons."
 msgstr "O cartão Ações está desligado. Ligue-o em Início › Topo do Início para ver estes botões."
@@ -3952,8 +3952,8 @@ msgstr "O cartão Ações está desligado. Ligue-o em Início › Topo do Iníci
 msgid "The Actions card does not show in one line: its buttons need the height of a card."
 msgstr "O cartão Ações não aparece em uma linha: os botões precisam da altura de um cartão."
 
-msgid "The Actions card shows alone or beside one other card. With three or four cards at a time, it has a page of its own."
-msgstr "O cartão Ações aparece sozinho ou ao lado de um só cartão. Com três ou quatro cartões por vez, ele tem uma página só dele."
+msgid "The Actions card has up to 10 buttons when it is alone and 6 beside another card. With three or four cards at a time it has only icons: up to 6 in a narrow place and 3 in a low one."
+msgstr "O cartão Ações tem até 10 botões quando está sozinho e 6 ao lado de outro. Com três ou quatro cartões de cada vez, tem só ícones: até 6 num lugar estreito e 3 num lugar baixo."
 
 msgid "Books in the library"
 msgstr "Livros na biblioteca"

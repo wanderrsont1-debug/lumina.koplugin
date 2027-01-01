@@ -346,8 +346,8 @@ function LuminaPrefs.setHomeTopLayout(layout)
     LuminaPrefs.set("home_top_layout", layout)
     local on, count, added = {}, 0, {}
     for _i, id in ipairs(LuminaPrefs.homeTopEnabled()) do
-        -- (the actions are only beside one other view: see HomeSlots.pages)
-        on[id], count = true, count + ((id ~= "actions" or layout == "one" or layout == "pair") and 1 or 0)
+        -- (the actions are not in the one of one line)
+        on[id], count = true, count + ((id ~= "actions" or layout ~= "strip") and 1 or 0)
     end
     for _i, id in ipairs({ "goal", "current", "week", "calendar" }) do
         if count >= LuminaPrefs.TOP_EACH[LuminaPrefs.choice("home_top_layout")] then break end

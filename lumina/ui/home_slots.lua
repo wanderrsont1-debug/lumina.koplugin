@@ -9,8 +9,6 @@
 --
 -- The height is the same in all of them. A last page with fewer views than the others has the shape of that many: one alone has
 -- the whole width, two are a pair, and three where there would be four are a large one and two small ones.
--- The card of the actions is never in a small place: with three or four views at a time it has a page of its own, after the one
--- that was being filled when its turn came.
 --
 --   HomeSlots.pages(views, layout)          -> the views of each page
 --   HomeSlots.of(n, layout, w, h, gap)      -> where each of the `n` views of a page goes: { x, y, w, h, size }. size: "small" or
@@ -25,17 +23,6 @@ local HomeSlots = {}
 
 function HomeSlots.pages(views, layout)
     local each, pages = LuminaPrefs.TOP_EACH[layout], {}
-    if each > 2 then
-        local others, before = {}, nil
-        for _i, id in ipairs(views) do
-            if id == "actions" then before = math.ceil(#others / each) else others[#others + 1] = id end
-        end
-        if before then
-            pages = HomeSlots.pages(others, layout)
-            table.insert(pages, before + 1, { "actions" })
-            return pages
-        end
-    end
     for i = 1, #views, each do
         local page = {}
         for j = i, math.min(i + each - 1, #views) do page[#page + 1] = views[j] end

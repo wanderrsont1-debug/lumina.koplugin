@@ -200,9 +200,11 @@ que der.
   segurar mostra o menu. Com Arrastar, o gesto sobre esse cartão não troca de cartão: isso fica nos pontos. Só a área do cartão é redesenhada (`turnBook`), e
   o Início começa sempre no último livro aberto. Nas duas, os terminados ficam de fora, e também o próximo volume, que o cartão já oferece. Com Três à vista
   e a capa ao lado do texto só cabe o botão Ler agora (`LuminaPrefs.currentButtons`). Em uma linha, nada muda. Sem outro livro, o cartão é o de sempre.
-- **Cartão das ações (1.1.26):** só inteiro, com até 10 botões, ou ao lado de um cartão, com até 6: nunca menor, a pedido do dono. Nos Formatos de três ou
-  quatro cartões ele tem uma página só dele (`HomeSlots.pages`), e em uma linha não aparece. O "+" só ocupa um lugar que ficaria vazio. Um botão em preto
-  é o que está ligado. Quais ações e a ordem são dele (`"top"`, em `custom_actions`), à parte da Central.
+- **Cartão das ações (1.1.26 e 1.1.34):** inteiro, com até 10 botões, ou na metade do topo, com até 6, tem ícone e nome. Nos lugares pequenos dos Formatos de
+  três e quatro cartões, só o ícone, em placas: até 3 lado a lado no baixo, e até 6 no estreito, em duas colunas (até 3, um embaixo do outro), a pedido do
+  dono. Até a 1.1.33 ele tinha ali uma página só dele: não voltar com isso. Nenhum lugar fica vazio, e, sem o nome, o menu de segurar o diz no alto (`bare`).
+  Em uma linha, não aparece. O "+" só ocupa um lugar que ficaria vazio e, nos pequenos, só existe quando não há ação nenhuma. Um botão em preto é o que está
+  ligado. Quais ações e a ordem são dele (`"top"`, em `custom_actions`), à parte da Central. Botões redondos foram comparados na prévia e não escolhidos.
 - **Formatos do topo:** um por vez, dois lado a lado, um grande e dois pequenos, três em fila, quatro pequenos e em uma linha. Tirando a linha,
   todos têm a altura de sempre: mudar de formato não tira nenhuma fila da estante. O primeiro cartão da lista é o grande, e uma página
   que sobra com menos cartões se redivide (`HomeSlots.of`). Os três com mais de dois cartões são só do estilo Novo: no Clássico valem dois

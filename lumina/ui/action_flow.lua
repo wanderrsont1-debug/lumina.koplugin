@@ -11,7 +11,7 @@
 --   Flow.changeIcon(c, on_change)
 --   Flow.changeTarget(c, on_change)     what it runs
 --   Flow.confirmDelete(c, on_change)
---   Flow.menu{ screen, anchor, action = c, on_change, surface }
+--   Flow.menu{ screen, anchor, action = c, on_change, surface, named }      named: the name over it, for a button with only an icon
 --                                        the small menu of holding a button of a surface ("top":
 --                                        the card at the top of Home)
 --
@@ -730,7 +730,7 @@ function Flow.menu(o)
     items[#items + 1] = { text = _("Delete"), icon = "trash-2", danger = true,
         action = function() Flow.confirmDelete(c, on_change) end }
     require("lumina.ui.book_menu").show{
-        screen = o.screen, anchor = o.anchor, items = items,
+        screen = o.screen, anchor = o.anchor, items = items, header = o.named and { title = c.name } or nil,
     }
 end
 

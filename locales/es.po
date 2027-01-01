@@ -3941,8 +3941,8 @@ msgstr "En la tarjeta de arriba del Inicio"
 msgid "Which buttons the Actions card shows, and in what order."
 msgstr "Qué botones muestra la tarjeta Acciones, y en qué orden."
 
-msgid "The buttons of the Actions card, in this order: the first 10 when it is alone, the first 6 when it is beside another one."
-msgstr "Los botones de la tarjeta Acciones, en este orden: los 10 primeros cuando está sola, los 6 primeros cuando está al lado de otra."
+msgid "The buttons of the Actions card, in this order: the first 10 when it is alone, the first 6 in half of the top or in a narrow place, and the first 3 in a low one. In the small places they have only the icon."
+msgstr "Los botones de la tarjeta Acciones, en este orden: los 10 primeros si está sola, 6 en la mitad de arriba o en un lugar estrecho, y 3 en un lugar bajo. En los lugares pequeños, solo el icono."
 
 msgid "The Actions card is off. Turn it on in Home > Top of Home to see these buttons."
 msgstr "La tarjeta Acciones está apagada. Actívala en Inicio › Parte superior del Inicio para ver estos botones."
@@ -3950,8 +3950,8 @@ msgstr "La tarjeta Acciones está apagada. Actívala en Inicio › Parte superio
 msgid "The Actions card does not show in one line: its buttons need the height of a card."
 msgstr "La tarjeta Acciones no aparece en una línea: sus botones necesitan la altura de una tarjeta."
 
-msgid "The Actions card shows alone or beside one other card. With three or four cards at a time, it has a page of its own."
-msgstr "La tarjeta Acciones aparece sola o al lado de otra. Con tres o cuatro tarjetas a la vez, tiene una página propia."
+msgid "The Actions card has up to 10 buttons when it is alone and 6 beside another card. With three or four cards at a time it has only icons: up to 6 in a narrow place and 3 in a low one."
+msgstr "La tarjeta Acciones tiene hasta 10 botones cuando está sola y 6 al lado de otra. Con tres o cuatro tarjetas a la vez, solo tiene iconos: hasta 6 en un lugar estrecho y 3 en un lugar bajo."
 
 msgid "Books in the library"
 msgstr "Libros en la biblioteca"

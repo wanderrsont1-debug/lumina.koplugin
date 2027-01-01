@@ -769,7 +769,7 @@ function LuminaHome:holdTopAction(pos)
     local spot = spotAt(self.action_spots, pos)
     if not (spot and spot.action) then return end
     require("lumina.ui.action_flow").menu{
-        screen = self, anchor = spot.rect, action = spot.action, surface = TOP_ACTIONS,
+        screen = self, anchor = spot.rect, action = spot.action, surface = TOP_ACTIONS, named = spot.bare,
         on_change = function() self:topActionsChanged() end,
     }
 end
@@ -974,7 +974,7 @@ function LuminaHome:buildTopCard(mode, L)
     if ok and spots then      -- (where the covers of the series, or the buttons of the actions, are on the screen, for the taps)
         local list = {}
         for i, spot in ipairs(spots) do
-            list[i] = { file = spot.file, action = spot.action, on = spot.on, rect = Geom:new{ x = L.x + spot.x, y = L.y + spot.y, w = spot.w, h = spot.h } }
+            list[i] = { file = spot.file, action = spot.action, on = spot.on, bare = spot.bare, rect = Geom:new{ x = L.x + spot.x, y = L.y + spot.y, w = spot.w, h = spot.h } }
         end
         self[mode == "actions" and "action_spots" or "series_spots"] = list
     end

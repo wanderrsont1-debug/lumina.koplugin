@@ -7,13 +7,15 @@
 --   │ Night│ │ Sync │ │ Find │
 --   └──────┘ └──────┘ └──────┘
 --
--- It is alone on the whole width (up to 10 buttons) or beside one other card (up to 6), and never in a smaller place: with the
--- Formats of three or four cards it has a page of its own (see home_slots.lua), and it is not in the one of one line.
--- A place that would be left empty has a "+", which makes an action.
+-- It is alone on the whole width (up to 10 buttons) or in half of it (up to 6), where a place that would be left empty has a "+",
+-- which makes an action. In the small places of the Formats of three and four cards (home_slots.lua) the buttons have only their
+-- icon, and there is a "+" only when there is no action yet: up to 3 side by side in a low one, and up to 6 in a narrow one, in two
+-- columns (up to 3, one under the other). It is not in the Format of one line.
 --
---   HomeActions.build{ w, h, edge, clear }     -> the widget, nil, and where each button is: { action (nil: the "+"), on, x, y, w, h }
---   HomeActions.shown(broad)                   the actions of the card, the ones that are on
---   HomeActions.grid(n, broad)                 -> columns, rows for that many buttons
+--   HomeActions.build{ w, h, edge, clear, size }     -> the widget, nil, and where each button is:
+--                                              { action (nil: the "+"), on, bare (it does not say its name), x, y, w, h }
+--   HomeActions.shown(broad, size)             the actions of the card, the ones that are on
+--   HomeActions.grid(n, broad, size)           -> columns, rows for that many buttons. size: "small", "tall" or nil
 --   HomeActions.signature()
 
 local Blitbuffer    = require("ffi/blitbuffer")
@@ -31,18 +33,23 @@ local floor, max, min = math.floor, math.max, math.min
 
 local BLACK, WHITE = Blitbuffer.COLOR_BLACK, Blitbuffer.COLOR_WHITE
 
-local HomeActions = { MOST = 10, MOST_BESIDE = 6, SURFACE = "top" }
+local HomeActions = { MOST = 10, MOST_BESIDE = 6, MOST_IN = { small = 3, tall = 6 }, SURFACE = "top" }
 
-function HomeActions.shown(broad)
-    local out = {}
+function HomeActions.shown(broad, size)
+    local out, most = {}, HomeActions.MOST_IN[size] or broad and HomeActions.MOST or HomeActions.MOST_BESIDE
     for _i, e in ipairs(CustomActions.surfaceList(HomeActions.SURFACE)) do
-        if e.enabled and #out < (broad and HomeActions.MOST or HomeActions.MOST_BESIDE) then out[#out + 1] = e.action end
+        if e.enabled and #out < most then out[#out + 1] = e.action end
     end
     return out
 end
 
-function HomeActions.grid(n, broad)
+function HomeActions.grid(n, broad, size)
     if n == 0 then return 1, 1 end
+    if size == "small" then return n, 1 end
+    if size == "tall" then
+        if n <= 3 then return 1, n end
+        return 2, math.ceil(n / 2)
+    end
     if broad then
         if n <= 4 then return max(2, n), 1 end
         return math.ceil(n / 2), 2
@@ -104,20 +111,21 @@ local function written(name, size, lines, w, on)
 end
 
 function HomeActions.build(o)
-    local broad = Card.wide(o)
-    local actions, edge = HomeActions.shown(broad), o.edge or { x = 0, y = 0, w = o.w, h = o.h }
-    local cols, rows = HomeActions.grid(#actions, broad)
+    local broad, size_in = Card.wide(o), o.size
+    local actions, edge = HomeActions.shown(broad, size_in), o.edge or { x = 0, y = 0, w = o.w, h = o.h }
+    local cols, rows = HomeActions.grid(#actions, broad, size_in)
     local air, gap, pad = U(10), U(8), U(6)
     local down = (o.clear or 0) > 0 and edge.y + o.clear + U(2) or air
     -- (from one whole dot to another: a button as wide as the next one)
     local w, h = floor((edge.w - 2 * air - (cols - 1) * gap) / cols), floor((edge.h - down - air - (rows - 1) * gap) / rows)
-    local plus = #actions == 0 or not CustomActions.addTileHidden()
+    local icons_only = size_in ~= nil and #actions > 0
+    local plus = #actions == 0 or not icons_only and not CustomActions.addTileHidden()
     local count = min(cols * rows, #actions + (plus and 1 or 0))
     local names = {}
     for i = 1, count do names[i] = actions[i] and actions[i].name or _("New action") end
 
     -- The icon with the name under it; at its right in a button that is wide and low; by itself in one with no room for both.
-    local wide, named = w >= 2.4 * h, true
+    local wide, named = w >= 2.4 * h and not icons_only, not icons_only
     if not wide and h < U(56) then named = false end
     local icon_size = min(U(34), floor((wide and 0.5 or named and 0.4 or 0.6) * h), w - 2 * pad)
     local room = wide and w - icon_size - U(10) - 2 * U(14) or w - 2 * U(3)
@@ -138,7 +146,9 @@ function HomeActions.build(o)
         local on = action ~= nil and CustomActions.state(action) == true
         local x = floor(air - edge.x) + ((i - 1) % cols) * (w + gap)
         local y = floor(down - edge.y) + floor((i - 1) / cols) * (h + gap)
-        spots[i] = { action = action, on = on, x = x, y = y, w = w, h = h }
+        -- (the last one of an odd number, in two columns of icons, has both)
+        local w = icons_only and i == count and count % cols == 1 and edge.w - 2 * air or w
+        spots[i] = { action = action, on = on, bare = not named, x = x, y = y, w = w, h = h }
         page:box(x, y, w, h, on and 0x00 or action and 0xFF or 0xE6, U(12))
         local icon = action and ActionIcon.widget(action.icon, icon_size) or Kit.icon("plus", icon_size)
         if on then icon = LuminaWidgets.inverted(icon) end

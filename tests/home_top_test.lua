@@ -78,10 +78,11 @@ for _i, broken in ipairs({ { home_top_items = "broken" }, { home_top_items = {} 
 end
 data = {} Migrate.top() assert(data.lumina_settings == nil)
 
--- The card of the actions is not one of the three or four of a Format: the views it lacks are turned on all the same.
+-- The card of the actions is one of the views of a Format, and only the one of one line has no place for it.
 data = { lumina_settings = items("+actions", "+current") } Prefs.setHomeTopLayout("lead")
-assert(table.concat(Prefs.homeTopEnabled(), ",") == "actions,current,goal,week", table.concat(Prefs.homeTopEnabled(), ","))
+assert(table.concat(Prefs.homeTopEnabled(), ",") == "actions,current,goal", table.concat(Prefs.homeTopEnabled(), ","))
 data = { lumina_settings = items("+actions", "+current") } assert(Prefs.setHomeTopLayout("pair") == nil, "beside another it counts")
+data = { lumina_settings = items("+actions", "+current") } assert(table.concat(Prefs.setHomeTopLayout("strip"), ",") == "goal", "and in one line it does not")
 
 top(items("+current"))
 assert(Prefs.setHomeTopEnabled("current", false) == false, "the last one cannot be turned off")

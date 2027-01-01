@@ -36,10 +36,10 @@ for name, v in pairs(fakes) do package.preload[name] = function() return v end e
 local CustomActions = require("lumina.data.custom_actions")
 local HomeActions = require("lumina.ui.home_actions")
 
-local function build(w, h, clear)
+local function build(w, h, clear, size)
     drawn = {}
     local edge = { x = U(13), y = U(13), w = w, h = h }
-    local _page, pending, spots = HomeActions.build{ w = w - 2 * edge.x, h = h - 2 * edge.y, edge = edge, clear = clear or 0 }
+    local _page, pending, spots = HomeActions.build{ w = w - 2 * edge.x, h = h - 2 * edge.y, edge = edge, clear = clear or 0, size = size }
     assert(not pending and #spots == #drawn)
     for i, a in ipairs(spots) do
         assert(a.x + edge.x > 0 and a.y + edge.y > 0 and a.x + edge.x + a.w < w and a.y + edge.y + a.h < h, "out of the block")
@@ -68,6 +68,28 @@ for i = 1, 12 do
         build(size[1], size[2], U(16))
     end
 end
+-- In the small places: only the icons, no "+", nothing left empty, and wide enough for a finger. One in two columns has both when
+-- it is the last of an odd number.
+local all = CustomActions.surfaceList("top")
+for i = 0, 12 do
+    for k, e in ipairs(all) do CustomActions.setShown("top", e.action.id, k <= i) end
+    for _j, c in ipairs({ { 561, 225, "small", 3 }, { 270, 106, "small", 3 }, { 366, 460, "tall", 6 }, { 500, 440, "tall", 6 } }) do
+        spots = build(c[1], c[2], 0, c[3])
+        local n, plus = count(spots)
+        assert(n == math.min(i, c[4]) and plus == (i == 0 and 1 or 0), i .. " in the " .. c[3] .. " place")
+        local right, bottom, area = 0, 0, 0
+        for k, s in ipairs(spots) do
+            assert(i == 0 or s.bare and #drawn[k].texts == 0, "without its name")
+            assert(c[1] < 300 or s.w >= U(40) and s.h >= U(40), "a finger")
+            right, bottom, area = math.max(right, s.x + s.w), math.max(bottom, s.y + s.h), area + s.w * s.h
+        end
+        local cols, rows = HomeActions.grid(n, true, c[3])
+        assert(c[3] == "small" and rows == 1 or c[3] == "tall" and (n <= 3 and cols == 1 or n > 3 and cols == 2 and rows == math.ceil(n / 2)), "the columns")
+        assert(area >= (c[1] - 2 * U(10)) * (c[2] - 2 * U(10)) - U(8) * (cols * c[2] + rows * c[1]), "a place is left empty")
+    end
+end
+for _i, e in ipairs(all) do CustomActions.setShown("top", e.action.id, true) end
+assert(not build(566, 420)[1].bare, "and with their names in half of the top")
 -- A long name goes on in a second line, between two words
 build(566, 420)
 for _i, b in ipairs(drawn) do
