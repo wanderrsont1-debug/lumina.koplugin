@@ -308,6 +308,10 @@ que der.
 - **Capa na proporção original:** recusada duas vezes (24 e 29/12/2026). "Capas na grade" tem só "Todas iguais" e "Mesma altura": não propor de novo.
 - **Configurações por modo (1.1.26):** o que só vale nas capas fica em Modo grade, o que só vale nas listas em Modo lista, e o que vale nos dois em Capas e
   grupos. Uma opção nova entra numa dessas três, e nunca numa página que misture os modos. "Livros por página" das listas saiu, a pedido do dono: cabem as que cabem.
+- **Cada opção num lugar só:** o que cada tela escolhe para si fica na página dela (em Início e em Biblioteca: as abas, as Capas por página; no Início,
+  também as Prateleiras, uma página com um interruptor por aba ligada); o que vale nas duas, nas três páginas dos modos. Uma aba do Início só tem página
+  própria se houver o que escolher nela. `tests/home_look_test.lua` recusa uma página aberta de dois lugares. A tela principal vai das telas à aparência, e
+  dela ao uso, em 11 linhas: é o que cabe.
 - **Abas da Biblioteca, em grade, todas iguais (1.1.26):** os cartões grandes, de duas colunas, que apareciam com até oito grupos, saíram da Biblioteca: era por isso
   que Séries parecia outra tela. Continuam só no Início. Não voltar com eles.
 - **Zerar o progresso (1.1.26):** na situação do livro e em Editar › Mais opções. O livro volta a "Não lido" e sai de Recentes; as anotações e a nota ficam, a não ser

@@ -264,6 +264,35 @@ for name in source:gmatch('lookRow%("([%w_]+)"') do
     opened[name] = true
 end
 
+-- A page is opened from one row only: the covers per page were in the page of each screen and in Grid view too.
+local rows_to = {}
+for target in source:gmatch('target = "([%w_]+)"') do rows_to[#rows_to + 1] = target end
+for id in source:gmatch('perPageRow%("([%w_]+)"') do rows_to[#rows_to + 1] = id end
+local from = {}
+for _, target in ipairs(rows_to) do
+    assert(not from[target], target .. " is opened from two places")
+    from[target] = true
+end
+assert(from.home_grid and from.library_grid and from.shelf_boards, "the covers per page of each screen, and the shelf boards")
+
+-- The shelf boards are one page, with a switch for each tab of Home that is on, and the row says how many have them.
+do
+    local boards = { recents = true, series = false, authors = true, genres = true }
+    local Chips = {
+        list = function() return { { id = "recents", label = "Recent", enabled = true }, { id = "series", label = "Series", enabled = true },
+            { id = "authors", label = "Authors", enabled = true }, { id = "genres", label = "Genres", enabled = false } } end,
+        shelvesOn = function(id) return boards[id] end,
+        setShelves = function(id, on) boards[id] = on end,
+    }
+    local code = assert(source:match("\nlocal (function shelfBoards%(%).-\nend)\n"), "the page of the shelf boards")
+    local make = assert(loadstring("local LuminaChips, _ = ...\nlocal " .. code .. "\nreturn shelfBoards"))(Chips, function(t) return t end)
+    local items, value = make()
+    assert(#items == 4 and items[1].kind == "note" and value == "2 of 3", "a note and the three tabs that are on: " .. #items .. ", " .. value)
+    assert(items[3].text == "Series" and items[3].get() == false)
+    items[3].set(true)
+    assert(boards.series and boards.recents and select(2, make()) == "3 of 3", "each switch is the one of its tab")
+end
+
 -- The index of the Library turns the Files tab on, and going back turns it off only when that is how it came on.
 do
     package.loaded["lumina.i18n"] = package.loaded["lumina.i18n"] or function(t) return t end

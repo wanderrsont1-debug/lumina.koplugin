@@ -958,17 +958,14 @@ msgstr "Máximo de %d pestañas activas. Desactiva una primero."
 msgid "Shelf boards"
 msgstr "Tablas de los estantes"
 
-msgid "The boards the books stand on in Grid view. Off: the books show without them."
-msgstr "Las tablas sobre las que se apoyan los libros en la vista de cuadrícula. Desactivado: los libros se muestran sin ellas."
+msgid "The boards the covers stand on, in grid view. Only the tabs that are on."
+msgstr "La tabla debajo de las portadas, en modo cuadrícula. Solo las pestañas activadas."
 
 msgid "List the To be read collection here, on Home. Off: it is hidden from this Collections. The Library has its own switch in Library > Tabs > Collections."
 msgstr "Muestra la colección Por leer aquí, en el Inicio. Desactivado: queda oculta en estas Colecciones. La biblioteca tiene su propio interruptor en Biblioteca > Pestañas > Colecciones."
 
 msgid "List the Favorites collection here, on Home. Off: it is hidden from this Collections. The Library has its own switch in Library > Tabs > Collections."
 msgstr "Muestra la colección Favoritos aquí, en el Inicio. Desactivado: queda oculta en estas Colecciones. La biblioteca tiene su propio interruptor en Biblioteca > Pestañas > Colecciones."
-
-msgid "Chip"
-msgstr "Pestaña"
 
 msgid "Remove chip"
 msgstr "Quitar pestaña"
@@ -2102,8 +2099,8 @@ msgstr "Esta opción es para la pantalla en horizontal."
 msgid "Line from a book"
 msgstr "Frase de un libro"
 
-msgid "Beside the clock, a line from a book that mentions the time. The lines are only in English."
-msgstr "Junto al reloj, una frase de un libro que menciona la hora. Las frases están solo en inglés."
+msgid "One that mentions the time. Only in English"
+msgstr "Una que menciona la hora. Solo en inglés"
 
 msgid "%B %e"
 msgstr "%e de %B"
@@ -2960,11 +2957,11 @@ msgstr "Estadísticas y metas"
 msgid "What it shows"
 msgstr "Qué muestra"
 
-msgid "Its top, its tabs and the covers per page"
-msgstr "La parte superior, las pestañas y las portadas por página"
+msgid "Its top, its tabs, the shelf boards and the covers per page"
+msgstr "La parte de arriba, las pestañas, las tablas y las portadas por página"
 
-msgid "Stable pages, the end of the book, opening and closing"
-msgstr "Páginas estables, fin del libro, abrir y cerrar"
+msgid "Opening, end of the book, statistics and charts"
+msgstr "Abrir y cerrar, fin del libro, estadísticas y gráficos"
 
 msgid "Clock, battery, icons and letters"
 msgstr "Reloj, batería, iconos y letras"
@@ -2978,8 +2975,8 @@ msgstr "Tus atajos y el Centro de acciones"
 msgid "The menus of KOReader itself"
 msgstr "Los menús del propio KOReader"
 
-msgid "Updates, restart, exit, reset and about"
-msgstr "Actualizar, reiniciar, salir, restablecer y acerca de"
+msgid "Updates, missing covers, restart, exit and about"
+msgstr "Actualizar, portadas faltantes, reiniciar, salir y acerca de"
 
 msgid "Only the covers"
 msgstr "Solo las portadas"
@@ -3833,8 +3830,8 @@ msgstr "Modo lista"
 msgid "Covers and groups"
 msgstr "Portadas y grupos"
 
-msgid "The covers, the foot of the groups, how many per page"
-msgstr "Portadas, pie de los grupos y cuántas por página"
+msgid "What the covers show, and the foot of the groups"
+msgstr "Lo que muestran las portadas y el pie de los grupos"
 
 msgid "The format of the rows and how they tell the progress"
 msgstr "El formato de las filas y cómo muestran el progreso"
@@ -4117,3 +4114,30 @@ msgstr "Minutos de cada día"
 
 msgid "Days joined"
 msgstr "Días unidos"
+
+msgid "Among the other books, a series is one cover only"
+msgstr "Entre los libros, la serie es una sola portada"
+
+msgid "The time it took, the stars and the next volume"
+msgstr "El tiempo que llevó, las estrellas y el próximo volumen"
+
+msgid "A strip with the name of the book, at the foot of the screen"
+msgstr "Una franja con el nombre del libro, al pie de la pantalla"
+
+msgid "The book stays ready, and Home shows at once"
+msgstr "El libro queda listo, y el Inicio aparece al instante"
+
+msgid "Opens the screen where the goals are set"
+msgstr "Abre la pantalla donde se eligen las metas"
+
+msgid "Reads the cover of the books that have none"
+msgstr "Lee la portada de los libros que no la tienen"
+
+msgid "Icons of the bar"
+msgstr "Íconos de la barra"
+
+msgid "Battery drawing"
+msgstr "Dibujo de la batería"
+
+msgid "Format and place"
+msgstr "Formato y posición"

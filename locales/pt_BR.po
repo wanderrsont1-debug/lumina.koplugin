@@ -956,19 +956,16 @@ msgid "Maximum of %d chips on. Turn one off first."
 msgstr "Máximo de %d abas ativas. Desative uma primeiro."
 
 msgid "Shelf boards"
-msgstr "Prateleiras das estantes"
+msgstr "Prateleiras"
 
-msgid "The boards the books stand on in Grid view. Off: the books show without them."
-msgstr "As prateleiras nas quais os livros se apoiam na exibição em Grade. Desativado: os livros aparecem sem elas."
+msgid "The boards the covers stand on, in grid view. Only the tabs that are on."
+msgstr "A tábua embaixo das capas, no modo grade. Só as abas ligadas."
 
 msgid "List the To be read collection here, on Home. Off: it is hidden from this Collections. The Library has its own switch in Library > Tabs > Collections."
 msgstr "Lista a coleção Para ler aqui, no Início. Desativado: fica oculta destas Coleções. A Biblioteca tem seu próprio controle em Biblioteca > Abas > Coleções."
 
 msgid "List the Favorites collection here, on Home. Off: it is hidden from this Collections. The Library has its own switch in Library > Tabs > Collections."
 msgstr "Lista a coleção Favoritos aqui, no Início. Desativado: fica oculta destas Coleções. A Biblioteca tem seu próprio controle em Biblioteca > Abas > Coleções."
-
-msgid "Chip"
-msgstr "Aba"
 
 msgid "Remove chip"
 msgstr "Remover aba"
@@ -2104,8 +2101,8 @@ msgstr "Esta escolha vale para o aparelho deitado."
 msgid "Line from a book"
 msgstr "Frase de livro"
 
-msgid "Beside the clock, a line from a book that mentions the time. The lines are only in English."
-msgstr "Ao lado do relógio, uma frase de livro que cita a hora. As frases são só em inglês."
+msgid "One that mentions the time. Only in English"
+msgstr "Uma que cita a hora. Só em inglês"
 
 msgid "%B %e"
 msgstr "%e de %B"
@@ -2962,11 +2959,11 @@ msgstr "Estatísticas e metas"
 msgid "What it shows"
 msgstr "O que ela mostra"
 
-msgid "Its top, its tabs and the covers per page"
-msgstr "O topo, as abas e as capas por página"
+msgid "Its top, its tabs, the shelf boards and the covers per page"
+msgstr "O topo, as abas, as prateleiras e as capas por página"
 
-msgid "Stable pages, the end of the book, opening and closing"
-msgstr "Páginas estáveis, fim do livro, abrir e fechar"
+msgid "Opening, end of the book, statistics and charts"
+msgstr "Abrir e fechar, fim do livro, estatísticas e gráficos"
 
 msgid "Clock, battery, icons and letters"
 msgstr "Relógio, bateria, ícones e letras"
@@ -2980,8 +2977,8 @@ msgstr "Seus atalhos e a Central de ações"
 msgid "The menus of KOReader itself"
 msgstr "Os menus do próprio KOReader"
 
-msgid "Updates, restart, exit, reset and about"
-msgstr "Atualizar, reiniciar, sair, restaurar padrões e sobre"
+msgid "Updates, missing covers, restart, exit and about"
+msgstr "Atualizar, capas ausentes, reiniciar, sair e sobre"
 
 msgid "Only the covers"
 msgstr "Só as capas"
@@ -3835,8 +3832,8 @@ msgstr "Modo lista"
 msgid "Covers and groups"
 msgstr "Capas e grupos"
 
-msgid "The covers, the foot of the groups, how many per page"
-msgstr "Capas, rodapé dos grupos e quantas por página"
+msgid "What the covers show, and the foot of the groups"
+msgstr "O que as capas mostram e o rodapé dos grupos"
 
 msgid "The format of the rows and how they tell the progress"
 msgstr "O formato das linhas e como elas mostram o progresso"
@@ -4119,3 +4116,30 @@ msgstr "Minutos de cada dia"
 
 msgid "Days joined"
 msgstr "Dias unidos"
+
+msgid "Among the other books, a series is one cover only"
+msgstr "No meio dos livros, a série vira uma capa só"
+
+msgid "The time it took, the stars and the next volume"
+msgstr "O tempo que levou, as estrelas e o próximo volume"
+
+msgid "A strip with the name of the book, at the foot of the screen"
+msgstr "Uma faixa com o nome do livro, embaixo da tela"
+
+msgid "The book stays ready, and Home shows at once"
+msgstr "O livro fica pronto, e o Início aparece na hora"
+
+msgid "Opens the screen where the goals are set"
+msgstr "Abre a tela em que se escolhem as metas"
+
+msgid "Reads the cover of the books that have none"
+msgstr "Lê a capa dos livros que estão sem ela"
+
+msgid "Icons of the bar"
+msgstr "Ícones da barra"
+
+msgid "Battery drawing"
+msgstr "Desenho da bateria"
+
+msgid "Format and place"
+msgstr "Formato e posição"

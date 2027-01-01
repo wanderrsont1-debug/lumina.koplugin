@@ -33,19 +33,21 @@
 --     --          stay = true                    ...unless `stay`: it stays on the page (KOReader's menus)
 --   }
 -- Pages: "root" (the main screen) has one row for each place, and each place is one page:
---   "home"      its top ("home_top"), what its tab shows, its tabs ("shelves"), covers per page ("home_grid")
+--   "home"      its top ("home_top"), its tabs ("shelves"), what its tab shows, the boards under the covers of each tab
+--               ("shelf_boards"), covers per page ("home_grid")
 --   "library"   its tabs ("library_tabs", "library_tab:collections"), its folders, covers per page ("library_grid")
---   "grid"      what is only for the grids of covers, on Home and in the Library
+--   "grid"      what is only for the grids of covers, the same on Home and in the Library
 --   "lists"     what is only for the lists
 --   "covers"    what both have: how every cover looks, and what stands for a group of books
 --   "reading"   from opening a book to its end ("stable_pages")
 --   "bars"      the fonts ("fonts", "font_primary", "font_secondary"), the bottom bar and the status bar
---               ("bar_show" and "bar_action", "clock_layout", "clock_hour", "clock_date", "clock_pattern", "battery")
+--               ("bar_show" and "bar_action", "clock_layout" and in it "look:clock_place", "clock_hour", "clock_date" and "clock_pattern", "battery")
 --   "sleep_screen"
 --   "actions"   your own actions ("actions_list", "action:<id>", and which ones, in what order, the card at the top of
 --               Home shows, "actions_top") and the Action center, off by default ("center_items": what it shows
 --               and in what order; "center_action:<id>": shown on Home, shown in documents)
---   "koreader_menus", "system" ("update_channel")
+--   "koreader_menus"
+--   "system"    updates ("update_channel"), the covers that are missing, restart, exit, reset and about
 -- "cover_labels" (in Grid view) are the switches of what is drawn on the covers of the grids.
 -- "look:<setting>" is one choice of how the top of Home or one of the two bars looks (see LOOKS).
 -- "koreader_menus" lists the tabs of KOReader's menu and "kor:..." are their pages, drawn
@@ -670,7 +672,6 @@ function LuminaSettings:clockItems()
             value = LuminaClock.preview(),
             desc = _("What the status bar shows where the time is: the time alone, or with the weekday and the date, and how each one is written. Tap the clock in the status bar to see the full date."),
         },
-        lookRow("clock_place"),
     }
 end
 
@@ -706,19 +707,17 @@ local function coverLabels()
     return items, string.format(_("%d of %d"), on, total)
 end
 
--- The row that opens the covers per page of Home ("home_grid") or of the Library ("library_grid"): in their own page and in
--- the one of the grid view, where the name is the one of the screen.
-local function perPageRow(id, name)
+-- The row that opens the covers per page of Home ("home_grid") or of the Library ("library_grid"), each in the page of its screen.
+local function perPageRow(id)
     local home = id == "home_grid"
     return {
-        text = name or _("Covers per page"), icon = name and (home and "home.svg" or "my-books.svg") or "grid.svg", kind = "submenu", target = id,
+        text = _("Covers per page"), icon = "grid.svg", kind = "submenu", target = id,
         value = gridLabel(GRIDS[id], LuminaPrefs[home and "homeGrid" or "libraryGrid"](isLandscape())),
         desc = home and _("How many covers a page of Home's shelves holds in grid view, as columns × rows. Fewer covers are bigger.")
             or _("How many covers a page of the Library holds in grid view, as columns × rows. Fewer covers are bigger."),
     }
 end
 
--- Where the tabs of Home are (see LuminaPrefs.homeTabsAway): only the black button of the bottom bar can have them.
 -- The way to which buttons the Actions card has (under: right below the switch of the card).
 local function topActionsRow(under)
     return {
@@ -730,6 +729,27 @@ local function topActionsRow(under)
     }
 end
 
+-- The switches of the shelf boards, one for each tab of Home that is on, and "5 of 6" for the row that opens them.
+local function shelfBoards()
+    local on, items = 0, { { kind = "note", text = _("The boards the covers stand on, in grid view. Only the tabs that are on.") } }
+    for _i, c in ipairs(LuminaChips.list()) do
+        if c.enabled then
+            if LuminaChips.shelvesOn(c.id) then on = on + 1 end
+            items[#items + 1] = {
+                text = c.label, icon = "shelving-unit.svg", kind = "toggle",
+                get = function() return LuminaChips.shelvesOn(c.id) end,
+                set = function(yes) LuminaChips.setShelves(c.id, yes) end,
+            }
+        end
+    end
+    return items, string.format(_("%d of %d"), on, #items - 1)
+end
+
+local function shelfBoardsRow()
+    return { text = _("Shelf boards"), icon = "shelving-unit.svg", kind = "submenu", target = "shelf_boards", value = select(2, shelfBoards()) }
+end
+
+-- Where the tabs of Home are (see LuminaPrefs.homeTabsAway): only the black button of the bottom bar can have them.
 local function tabsRow()
     local works = LuminaPrefs.hasHomeButton()
     return {
@@ -761,17 +781,17 @@ function LuminaSettings:getPageDefinition(page_id)
         end
         local sleep = SLEEP_LABELS[LuminaPrefs.get("sleep_screen")]
         return { title = _("Settings"), items = {
-            place(_("Home"), "home.svg", "home", _("Its top, its tabs and the covers per page")),
+            place(_("Home"), "home.svg", "home", _("Its top, its tabs, the shelf boards and the covers per page")),
             place(_("Library"), "my-books.svg", "library", _("Its tabs, the folders and the covers per page")),
-            place(_("Grid view"), "grid.svg", "grid", _("The covers, the foot of the groups, how many per page")),
+            place(_("Grid view"), "grid.svg", "grid", _("What the covers show, and the foot of the groups")),
             place(_("List view"), "list.svg", "lists", _("The format of the rows and how they tell the progress")),
             place(_("Covers and groups"), "image.svg", "covers", _("Outline, corners, shadow, and the picture of series and folders")),
-            place(_("Reading a book"), "book-open-text.svg", "reading", _("Stable pages, the end of the book, opening and closing")),
             place(_("Bars and fonts"), "type.svg", "bars", _("Clock, battery, icons and letters")),
             place(_("Sleep screen"), "moon.svg", "sleep_screen", _("What shows while the device sleeps"), sleep),
+            place(_("Reading a book"), "book-open-text.svg", "reading", _("Opening, end of the book, statistics and charts")),
             place(_("Actions"), "zap.svg", "actions", _("Your shortcuts and the Action center")),
             place(_("KOReader Settings"), { "koreader.svg", "tool-case.svg" }, "koreader_menus", _("The menus of KOReader itself")),
-            place(_("System"), "settings.svg", "system", _("Updates, restart, exit, reset and about")),
+            place(_("System"), "settings.svg", "system", _("Updates, missing covers, restart, exit and about")),
         } }
     end
 
@@ -790,12 +810,13 @@ function LuminaSettings:getPageDefinition(page_id)
                 end)(),
                 desc = _("What Home shows above the shelves: turn on one or more views and put them in the order you like. The first one opens by default."),
             },
-            lookRow("home_folders", _("The Home tab shows")),
             {
                 text = _("Tabs"), icon = "panel-top.svg", kind = "submenu", target = "shelves",
                 desc = _("The chips along the top of Home: their order, which are on, and folder chips."),
             },
             tabsRow(),
+            lookRow("home_folders", _("The Home tab shows")),
+            shelfBoardsRow(),
             perPageRow("home_grid"),
         } }
     end
@@ -804,24 +825,25 @@ function LuminaSettings:getPageDefinition(page_id)
     if page_id == "grid" then
         return { title = _("Grid view"), items = {
             { kind = "note", text = _("Only where the books are shown as covers, on Home and in the Library.") },
+            { section = _("Covers") },
             lookRow("progress_look"),
             {
                 text = _("What the covers show"), icon = "tags.svg", kind = "submenu", target = "cover_labels", value = select(2, coverLabels()),
                 desc = _("The bar, the percentage, the pages, the volume and the ribbon of the favorites: each one with its switch."),
             },
             lookRow("cover_look"),
+            { section = _("Series, authors, genres, collections and folders") },
             {
-                text = _("Gather the volumes of a series"), icon = "gallery-horizontal-end.svg", kind = "toggle",
+                text = _("Gather the volumes of a series"), sub = _("Among the other books, a series is one cover only"), icon = "gallery-horizontal-end.svg", kind = "toggle",
                 setting = "series_case", default = false,
                 desc = _("Among the other books, a series is one thing only, with the foot of the groups: tap it to open it. In grid view, on Home (not in Recent) and in the Library."),
             },
             lookRow("group_foot"),
             footGroundRow(),
-            { section = _("Covers per page") },
-            perPageRow("home_grid", _("Home")),
-            perPageRow("library_grid", _("Library")),
         } }
     end
+
+    if page_id == "shelf_boards" then return { title = _("Shelf boards"), items = (shelfBoards()) } end
 
     if page_id == "cover_labels" then return { title = _("What the covers show"), items = (coverLabels()) } end
 
@@ -855,14 +877,6 @@ function LuminaSettings:getPageDefinition(page_id)
                 setting = "cover_shadow", default = true,
                 desc = _("A firm shadow at the right of every cover and a little under it, as if the book had thickness. In night mode it is a faint glow."),
             },
-            {
-                text = _("Load missing covers"), icon = "refresh-cw.svg", kind = "action",
-                value = _("Start"),
-                desc = _("Read the cover of every book that has none yet, in the background. Can take several minutes."),
-                callback = function()
-                    LuminaEditors.confirm(_("Load the missing covers for all books now?"), _("Start"), prepareCovers)
-                end,
-            },
             { section = _("Series, authors, genres, collections and folders") },
             lookRow("group_picture"),
             {
@@ -882,22 +896,22 @@ function LuminaSettings:getPageDefinition(page_id)
                 desc = _("Off: stable pages off in every book. KOReader numbering: every book shows stable pages, with KOReader's own count. Metadata page count: books with their pages written in Edit use that number, the others use KOReader's. With no choice made, Lumina follows KOReader's own setting. A book can have its own choice."),
             },
             {
-                text = _("End of book page"), icon = "book-check.svg", kind = "toggle",
+                text = _("End of book page"), sub = _("The time it took, the stars and the next volume"), icon = "book-check.svg", kind = "toggle",
                 setting = "end_of_book", default = true,
                 desc = _("When a book ends: how long it took, stars to rate it and the next volume of its series. Off: what KOReader does. Another action chosen in KOReader (End of document action) is respected."),
             },
             {
-                text = _("Opening and closing"), icon = "book-open.svg", kind = "toggle",
+                text = _("Opening and closing"), sub = _("A strip with the name of the book, at the foot of the screen"), icon = "book-open.svg", kind = "toggle",
                 setting = "transition", default = false,
                 desc = _("A strip along the foot of the screen, with \"Opening\" or \"Closing\" and the name of the book, instead of KOReader's messages. Off: the same as KOReader."),
             },
             {
-                text = _("Instant exit from books"), icon = "zap.svg", kind = "toggle",
+                text = _("Instant exit from books"), sub = _("The book stays ready, and Home shows at once"), icon = "zap.svg", kind = "toggle",
                 setting = "hot_park", default = true,
             },
             { section = _("Statistics") },
             {
-                text = _("Statistics and goals"), icon = "stats.svg", kind = "action", chevron = true,
+                text = _("Statistics and goals"), sub = _("Opens the screen where the goals are set"), icon = "stats.svg", kind = "action", chevron = true,
                 callback = function() require("lumina.ui.general_stats").show() end,
             },
             lookRow("stats_week"),
@@ -918,9 +932,9 @@ function LuminaSettings:getPageDefinition(page_id)
         } }
         for _i, item in ipairs(self:clockItems()) do page.items[#page.items + 1] = item end
         for _i, item in ipairs({
-            lookRow("bar_icons"),
+            lookRow("bar_icons", _("Icons of the bar")),
             {
-                text = _("Battery"), icon = "battery-medium.svg", kind = "submenu", target = "battery",
+                text = _("Battery drawing"), icon = "battery-medium.svg", kind = "submenu", target = "battery",
                 value = BATTERY_LABELS[LuminaPrefs.get("battery")] or BATTERY_LABELS.fill,
                 desc = _("Show the charge as a fill inside the icon, or as a number."),
             },
@@ -1319,6 +1333,15 @@ function LuminaSettings:getPageDefinition(page_id)
                     text = _("Update channel"), icon = "flask-conical.svg", kind = "submenu", target = "update_channel",
                     value = LuminaPrefs.choice("update_channel") == "beta" and _("Beta") or _("Stable"),
                 },
+                { section = _("Lumina") },
+                {
+                    text = _("Load missing covers"), sub = _("Reads the cover of the books that have none"), icon = "image.svg", kind = "action",
+                    value = _("Start"),
+                    desc = _("Read the cover of every book that has none yet, in the background. Can take several minutes."),
+                    callback = function()
+                        LuminaEditors.confirm(_("Load the missing covers for all books now?"), _("Start"), prepareCovers)
+                    end,
+                },
                 {
                     text = _("Restart Lumina"), icon = "refresh-cw.svg", kind = "action",
                     callback = function() self:restartLumina() end,
@@ -1359,9 +1382,11 @@ function LuminaSettings:getPageDefinition(page_id)
         local chips = LuminaChips.list()
         local items = {}
         for i, c in ipairs(chips) do
+            -- (only the tabs with something of their own to choose have a page)
             items[#items + 1] = {
                 kind = "chip", chip_id = c.id, text = c.label,
                 enabled = c.enabled, is_custom = (c.kind == "folder" or c.kind == "collection"),
+                has_page = c.kind == "folder" or c.kind == "collection" or c.id == "collections",
                 can_up = (i > 1), can_down = (i < #chips),
             }
         end
@@ -1387,40 +1412,32 @@ function LuminaSettings:getPageDefinition(page_id)
             if c.id == id then chip = c; break end
         end
         if not chip then return { title = _("Home tabs"), items = {} } end
-        local items = {
-            {
-                text = _("Shelf boards"), icon = "shelving-unit.svg", kind = "toggle",
-                get = function() return LuminaChips.shelvesOn(id) end,
-                set = function(on) LuminaChips.setShelves(id, on) end,
-                desc = _("The boards the books stand on in Grid view. Off: the books show without them."),
-            },
-        }
+        local items = {}
         -- The Collections chip: whether Favorites, To be read and "No collection
         -- yet" are listed in it.
         -- (They also have chips of their own, off by default.)
         if id == "collections" then
             items[#items + 1] = { section = _("Show in Collections") }
             items[#items + 1] = {
-                text = _("To be read"), kind = "toggle",
+                text = _("To be read"), icon = "book-plus.svg", kind = "toggle",
                 get = function() return LuminaChips.collectionShown("tbr") end,
                 set = function(on) LuminaChips.setCollectionShown("tbr", on) end,
                 desc = _("List the To be read collection here, on Home. Off: it is hidden from this Collections. The Library has its own switch in Library > Tabs > Collections."),
             }
             items[#items + 1] = {
-                text = _("Favorites"), kind = "toggle",
+                text = _("Favorites"), icon = "like.svg", kind = "toggle",
                 get = function() return LuminaChips.collectionShown("favorites") end,
                 set = function(on) LuminaChips.setCollectionShown("favorites", on) end,
                 desc = _("List the Favorites collection here, on Home. Off: it is hidden from this Collections. The Library has its own switch in Library > Tabs > Collections."),
             }
             items[#items + 1] = {
-                text = _("Uncollected"), kind = "toggle",
+                text = _("Uncollected"), icon = "inbox.svg", kind = "toggle",
                 get = function() return LuminaChips.collectionShown(LuminaChips.NO_COLLECTION) end,
                 set = function(on) LuminaChips.setCollectionShown(LuminaChips.NO_COLLECTION, on) end,
                 desc = _("A list in this Collections, on Home, with the books that are in no collection. A book leaves it when you add it to one. Off: the list is hidden here. The Library has its own switch in Library > Tabs > Collections."),
             }
         end
         if chip.kind == "folder" or chip.kind == "collection" then
-            items[#items + 1] = { section = _("Chip") }
             items[#items + 1] = {
                 text = _("Remove chip"), icon = "trash-2.svg", kind = "action",
                 desc = (chip.kind == "folder")
@@ -1562,8 +1579,7 @@ function LuminaSettings:getPageDefinition(page_id)
             -- Choosing the custom pattern opens its page, with the codes listed.
             if id == "custom" then UIManager:nextTick(function() self:pushView("clock_pattern") end) end
         end)
-        -- Below the layouts, each in its own section: only while they apply.
-        page.items[#page.items + 1] = { section = _("Format") }
+        page.items[#page.items + 1] = { section = _("Format and place") }
         if LuminaClock.hasTime() then
             page.items[#page.items + 1] = {
                 text = _("Time format"), icon = "clock.svg", kind = "submenu", target = "clock_hour", value = LuminaClock.timeText(),
@@ -1574,6 +1590,7 @@ function LuminaSettings:getPageDefinition(page_id)
                 text = _("Date format"), icon = "calendar.svg", kind = "submenu", target = "clock_date", value = LuminaClock.dateText(),
             }
         end
+        page.items[#page.items + 1] = lookRow("clock_place")
         if LuminaClock.layout() == "custom" then
             page.items[#page.items + 1] = { section = _("Pattern") }
             page.items[#page.items + 1] = {
@@ -1740,6 +1757,8 @@ function LuminaSettings:getPageDefinition(page_id)
                     row.under = true
                     items[#items + 1] = row
                 end
+            elseif entry.id == "clock" and entry.enabled then
+                items[#items + 1] = { text = _("Line from a book"), sub = _("One that mentions the time. Only in English"), icon = "book-open-text.svg", kind = "toggle", setting = "clock_quote", default = false, under = true }
             elseif entry.id == "actions" and entry.enabled then
                 items[#items + 1] = topActionsRow(true)
             end
@@ -1770,16 +1789,6 @@ function LuminaSettings:getPageDefinition(page_id)
             items[#items + 1] = {
                 kind = "note", lines = 3,
                 text = _("Series and next book shows while you are reading a series with more than one volume in your library. In the last volume there is no next one: it shows the covers of the series."),
-            }
-        end
-        if on.clock then
-            items[#items + 1] = { section = _("Clock") }
-            items[#items + 1] = {
-                text = _("Line from a book"), icon = "book-open-text.svg", kind = "toggle", setting = "clock_quote", default = false,
-            }
-            items[#items + 1] = {
-                kind = "note",
-                text = _("Beside the clock, a line from a book that mentions the time. The lines are only in English."),
             }
         end
         return { title = _("Top of Home"), items = items }
