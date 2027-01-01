@@ -26,8 +26,8 @@ quando você pede.
   leitura, relógio, fim do livro, livros do ano, a série que você está lendo ou só o próximo volume dela, este mês, a
   sua sequência com os recordes e botões com as suas ações. Um por vez, de dois a quatro ao mesmo tempo, ou numa linha só.
 - **Quando você termina o livro:** a data prevista, calculada pelo seu ritmo.
-- **Abas para o que você usa:** recentes, biblioteca, séries, autores, coleções, favoritos, para ler e
-  gêneros. Você liga, desliga e muda a ordem.
+- **Abas para o que você usa:** pastas, recentes, biblioteca, séries, autores, coleções, favoritos, para ler e
+  gêneros. Você liga, desliga e muda a ordem. Elas abrem no botão preto da barra de baixo ou, se preferir, ficam em linha acima dos livros.
 - **O que ler depois:** os próximos volumes das séries que está lendo, a sua fila de leitura ou um sorteio.
 
 ### Biblioteca
@@ -42,6 +42,7 @@ quando você pede.
 - **Na capa, o que você escolher:** o título, a porcentagem, as páginas, o volume e uma fita nos favoritos, cada um com o seu interruptor.
 - **Livro aberto sem querer?** Zere o progresso dele nos detalhes do livro, com ou sem as anotações.
 - **Segure um livro ou uma pasta** para abrir o menu: detalhes, anotações, coleções, ler o próximo, fixar no começo.
+- **Ordene e filtre** por data de leitura ou de chegada, título, autor, nota ou tamanho. As mesmas ordens valem no Início.
 - **Selecione vários livros** para mover, copiar, excluir ou pôr numa coleção.
 
 ### Estatísticas
@@ -51,6 +52,8 @@ quando você pede.
 | <img src="docs/telas/estatisticas-mes.png" width="240" alt="Calendário do mês, com os dias em que a meta foi cumprida"> | <img src="docs/telas/estatisticas-total.png" width="240" alt="Toda a leitura: recordes, livros e autores mais lidos"> | <img src="docs/telas/ano-de-leitura.png" width="240" alt="Resumo do ano: livros lidos, horas, melhor mês e as capas"> |
 
 - **Semana, mês, ano, total e metas,** sempre na mesma ordem: o resumo, o desenho e os livros.
+- **O gráfico que preferir:** a semana em barras ou em linha; o mês com os dias, os minutos ou círculos que crescem; o ano em barras, em
+  linha ou com todos os dias à vista.
 - **Metas** de minutos por dia e de livros por ano, com a sequência de dias seguidos lendo.
 - **Seus recordes:** o melhor dia, o melhor mês, a maior sequência e o mês com mais livros.
 - **Seu ano de leitura** numa página, que você salva como imagem.
@@ -74,8 +77,13 @@ também conta.
 
 ### E mais
 
-- **Central de ações:** brilho, luz quente, Wi-Fi, modo noturno e atalhos seus para qualquer ação do KOReader.
+| Central de ações | Quatro cartões no topo | Livros e capas |
+|:---:|:---:|:---:|
+| <img src="docs/telas/central.png" width="240" alt="Central de ações: Wi-Fi, modo noturno, luz e atalhos, em cartões com título"> | <img src="docs/telas/inicio-quatro.png" width="240" alt="Início com quatro cartões no topo e as séries em cartões grandes"> | <img src="docs/telas/configuracoes.png" width="240" alt="Configurações, Livros e capas: as escolhas são feitas na própria linha"> |
+
+- **Central de ações:** desce do alto da tela, com brilho, luz quente, Wi-Fi, modo noturno e atalhos seus para qualquer ação do KOReader.
 - **Aparência à escolha:** capas, cantos, sombras, progresso, fontes, barras, listas e o desenho das séries e dos autores, com sete estilos de rodapé.
+- **Configurações diretas:** cada opção fica num lugar só, e as escolhas curtas são feitas na própria linha.
 - **Feito para tinta eletrônica:** só a parte da tela que mudou é redesenhada.
 
 <sub>As telas são de uma biblioteca de exemplo, com leituras inventadas e capas desenhadas para o projeto.</sub>
