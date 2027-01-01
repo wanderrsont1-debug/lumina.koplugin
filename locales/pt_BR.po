@@ -3775,8 +3775,11 @@ msgstr "%d p."
 msgid "Show the tabs"
 msgstr "Mostrar as abas"
 
-msgid "They hide only with the black button in the bottom bar"
-msgstr "Só podem sumir com o botão preto na barra de baixo"
+msgid "Always in sight with this bottom bar"
+msgstr "Sempre à vista com esta barra de baixo"
+
+msgid "To hide the tabs, choose Black button in Bars and fonts > Bottom bar."
+msgstr "Para esconder as abas, escolha Botão preto em Barras e fontes > Barra de baixo."
 
 msgid "They are in the black button, and the covers are bigger"
 msgstr "Ficam no botão preto, e as capas são maiores"

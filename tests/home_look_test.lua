@@ -293,6 +293,21 @@ do
     assert(boards.series and boards.recents and select(2, make()) == "3 of 3", "each switch is the one of its tab")
 end
 
+-- "Show the tabs" says what the screen shows: with no black button the tabs are always in their row, so it is on, and it cannot be touched.
+do
+    local black, away = false, true
+    local Prefs_ = { hasHomeButton = function() return black end, homeTabsAway = function() return black and away end }
+    local code = assert(source:match("\nlocal (function tabsRow%(%).-\nend)\n"), "the row of the tabs")
+    local row = assert(loadstring("local LuminaPrefs, _ = ...\nlocal " .. code .. "\nreturn tabsRow"))(Prefs_, function(t) return t end)
+    assert(row().disabled and row().get() == true, "on, and grey")
+    black = true
+    assert(not row().disabled and row().get == nil and row().setting == "home_tabs_row", "with the black button it is the choice that was made")
+    local home = assert(source:match('if page_id == "home" then(.-)\n    end\n'), "the page of Home")
+    local rows = assert(home:match("items = {\n(.-)            tabsRow%(%),"), "the rows over the switch")
+    local _, over = ("\n" .. rows):gsub("\n            [%w{]", "")       -- (each row starts at that column)
+    assert(over == 2 and home:find("table.insert(page.items, " .. over + 2 .. ', { kind = "note"', 1, true), "where to change it, right under the switch")
+end
+
 -- The index of the Library turns the Files tab on, and going back turns it off only when that is how it came on.
 do
     package.loaded["lumina.i18n"] = package.loaded["lumina.i18n"] or function(t) return t end

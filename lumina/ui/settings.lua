@@ -749,12 +749,14 @@ local function shelfBoardsRow()
     return { text = _("Shelf boards"), icon = "shelving-unit.svg", kind = "submenu", target = "shelf_boards", value = select(2, shelfBoards()) }
 end
 
--- Where the tabs of Home are (see LuminaPrefs.homeTabsAway): only the black button of the bottom bar can have them.
+-- Where the tabs of Home are (see LuminaPrefs.homeTabsAway): only the black button of the bottom bar can have them. Without it they
+-- are always in their row: the switch is grey and on, whatever was chosen, as it says what the screen shows.
 local function tabsRow()
     local works = LuminaPrefs.hasHomeButton()
     return {
         text = _("Show the tabs"), icon = "eye.svg", kind = "toggle", setting = "home_tabs_row", default = false, disabled = not works,
-        sub = not works and _("They hide only with the black button in the bottom bar")
+        get = not works and function() return true end or nil,
+        sub = not works and _("Always in sight with this bottom bar")
             or LuminaPrefs.homeTabsAway() and _("They are in the black button, and the covers are bigger") or _("In a row over the covers"),
     }
 end
@@ -797,7 +799,7 @@ function LuminaSettings:getPageDefinition(page_id)
 
     -- Home: what is over its shelves, what they show and how.
     if page_id == "home" then
-        return { title = _("Home"), items = {
+        local page = { title = _("Home"), items = {
             {
                 text = _("Top of Home"), icon = "home.svg", kind = "submenu", target = "home_top",
                 value = (function()
@@ -819,6 +821,10 @@ function LuminaSettings:getPageDefinition(page_id)
             shelfBoardsRow(),
             perPageRow("home_grid"),
         } }
+        if not LuminaPrefs.hasHomeButton() then      -- (right under the switch, which is grey then)
+            table.insert(page.items, 4, { kind = "note", text = _("To hide the tabs, choose Black button in Bars and fonts > Bottom bar.") })
+        end
+        return page
     end
 
     -- What is only for the grids.
