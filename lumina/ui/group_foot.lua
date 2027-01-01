@@ -51,13 +51,12 @@ local floor, ceil, max, min = math.floor, math.ceil, math.max, math.min
 local function U(n) return Screen:scaleBySize(n) end
 local function grey(v) return Blitbuffer.Color8(v) end
 
--- half: the most it can be of the card, when it is not HALF.
 local FEET = {
     black    = {},
     seam     = { seam = true },                                  -- the progress is the line between covers and foot
     seal     = { seal = true },                                  -- how many books, on a seal over that line
     centered = { centered = true },                              -- all of it in the middle, the bar last
-    lined    = { centered = true, lined = true, half = 0.58 },   -- the same, in a thin line
+    lined    = { lined = true, plain = true },                   -- as "black", in a thin line, and no line over it
     framed   = { inset = 5 },                                    -- the covers set into the card
     graphite = { paper = 0x3C, track = 0x78, plain = true },     -- dark grey, whatever the ground is, and no line over it
 }
@@ -67,7 +66,7 @@ local GROUNDS = {
     black = { paper = 0x00, ink = 0xFF, soft = 0xCC, edge = 2, seam_track = 0x68, seam_reading = 0xB0, frame = 0xA0 },
     white = { paper = 0xFF, ink = 0x00, soft = 0x44, edge = 1, seam_track = 0xC4, seam_reading = 0x70, frame = 0x70, light = true },
 }
-local HALF = 0.5
+local HALF = 0.5                             -- the most a foot can be of its card
 local PAD, OVER, UNDER, BELOW = 9, 4, 5, 1   -- dp: the sides of the text, over the name, under all of it, from the name to the count
 local LARGEST, TWO_LINES, SMALLEST = 14, 11, 10    -- sizes of the name; TWO_LINES: the one there is room for when it has two
 local COUNT = 11                             -- size of how many books
@@ -76,7 +75,7 @@ local BAR, BAR_GAP, BAR_LEAST, BAR_GOOD = 5, 8, 24, 50      -- dp; under BAR_GOO
 local LOW_BAR, LOW_GAP = 4, 3                -- dp: a bar with a line of its own, and what is over it
 local SEAM, SEAM_LEAST, SEAM_LONG = 5, 6, 40 -- dp: how tall, the shortest piece, and from where a piece shows how far a book is
 local SEAL, SEAL_UP, SEAL_SIDE, RING = 18, 11, 7, 2      -- dp: how tall, how much of it is over the covers, its sides, round it
-local FRAME = 4                              -- dp: the thin line, from the borders
+local FRAME = 3                              -- dp: the thin line, from the borders
 local STYLED_LEAST = 60                      -- dp: on a narrower card the text is as in "black"
 local STEP, MOST_BEHIND, PILE = 4, 3, 0.1    -- dp from a book of the pile to the one behind it, how many are seen there, and the
                                              -- most they take of the width
@@ -188,7 +187,7 @@ local function room(v, w, h)
     local line = v.seam and U(SEAM) + (v.light and 2 or 1) * U(1) or (v.inset or v.plain) and 0 or U(v.edge)
     local top, bottom = line + U(v.inset and OVER - 1 or OVER), h - U(UNDER)
     if v.seal then top = floor(line / 2) - U(SEAL_UP) + U(SEAL) + U(RING) + U(3) end
-    if v.lined then top, bottom = top + U(3), bottom - U(5) end
+    if v.lined then top, bottom = top + U(3), bottom - U(3) end
     return min(U(v.lined and PAD + 1 or PAD), floor(w * 0.1)), top, bottom, line
 end
 
@@ -232,15 +231,15 @@ local function needed(v, w, lines, bare)
 end
 
 -- The foot for a card w x h: which one, how tall, and on how many lines its name is. The chosen one, if it fits with a name of one line (so
--- that all the cards of a page have the same); else without its thin line, and then as "black".
+-- that all the cards of a page have the same); else as "black".
 local function fitting(o, foot, ground, w, h)
     local tries = { foot }
-    if foot == "lined" then tries[2] = "centered" end
-    if foot == "seam" or foot == "seal" or foot == "centered" or foot == "lined" then tries[#tries + 1] = "black" end
+    if foot == "seam" or foot == "seal" or foot == "centered" or foot == "lined" then tries[2] = "black" end
     local v
     for i, try in ipairs(tries) do
         v = styled(try, ground)
-        local most = floor(h * (v.half or HALF))
+        v.plain = v.plain or foot == "lined"      -- (no line over it here either)
+        local most = floor(h * HALF)
         local usual = needed(v, w, 1)
         if i == #tries or w >= U(STYLED_LEAST) and usual <= most then
             usual = min(usual, most)

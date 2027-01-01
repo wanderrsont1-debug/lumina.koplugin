@@ -107,7 +107,7 @@ for _f, style in ipairs(FEET) do
                                 count = g.count, progress = g.progress, files = g.files, foot = style })
                             local inset = style == "framed" and math.ceil(5 * sc) or 0
                             assert(foot.x == 100 and foot.w == W and foot.y + foot.h == 200 + H, "at the foot of the card: " .. what)
-                            assert(foot.h <= H * (style == "lined" and 0.58 or 0.5) and foot.h <= math.ceil(80 * sc), "the covers have their part: " .. what)
+                            assert(foot.h <= H * 0.5 and foot.h <= math.ceil(80 * sc), "the covers have their part: " .. what)
                             if wide(text, math.ceil(10 * sc)) <= name.w - math.ceil(2 * sc) then assert(name.lines == 1, "one line, when it fits: " .. what) end
                             if g.files then assert(#covers == 0 and icons[1].name == "folder", "no book: the icon of what it is")
                             else
@@ -141,8 +141,11 @@ for _f, style in ipairs(FEET) do
                                 assert(H < 130 * sc, "a card with room for it tells how many: " .. what)
                             end
                             if style == "seal" and w >= 85 and ratio == 1.5 then assert(seal, "the seal is there: " .. what) end
-                            if (style == "centered" or style == "lined") and w >= 85 and ratio == 1.5 then
-                                assert(math.abs(count.x + count.w / 2 - W / 2) <= 1 and (style == "centered" or frames == 1), "in the middle: " .. what)
+                            if style == "lined" and w >= 85 and ratio == 1.5 then
+                                assert(count.x == name.x - (wand and math.ceil(14 * sc) + math.ceil(6 * sc) or 0) and frames == 1, "on the left, in its thin line: " .. what)
+                            end
+                            if style == "centered" and w >= 85 and ratio == 1.5 then
+                                assert(math.abs(count.x + count.w / 2 - W / 2) <= 1, "in the middle: " .. what)
                                 if not mark and g.count == 5 then assert(not (text == "Frank Herbert" and name.cut), "a name of two words is whole: " .. what) end
                             end
                             for _i, b in ipairs(bars) do
@@ -253,7 +256,7 @@ do
         paint(c)
         return foot.h / c.h
     end
-    local usual = { black = 0.29, seam = 0.32, seal = 0.22, centered = 0.33, lined = 0.38, framed = 0.28, graphite = 0.28 }
+    local usual = { black = 0.29, seam = 0.32, seal = 0.22, centered = 0.33, lined = 0.32, framed = 0.28, graphite = 0.28 }
     for style, most in pairs(usual) do
         local low = tall{ foot = style }
         assert(low <= most, style .. " is low: " .. low)
@@ -270,6 +273,13 @@ do
     assert(name.lines == 2 and not name.cut and not count, "the name is whole")
     name, count = paint({ name = "Duna", w = 130, h = 195, count = 1, look = "plain", foot = "black" })
     assert(name.lines == 1 and count, "and a short one leaves room for the count")
+    -- (the thin line is the only one of its foot: none between it and the covers, whatever the size of the card)
+    local function over(style, w)
+        paint({ name = "Duna", w = w, h = w * 1.5, count = 1, look = "plain", foot = style, ground = "black" })
+        for _i, r in ipairs(rects) do if r.y == 0 and r.w == w then return true end end
+        return false
+    end
+    for _i, w in ipairs({ 100, 130, 256 }) do assert(over("black", w) and not over("lined", w), "the line over it: " .. w) end
 end
 
 -- Its ground: white has black letters, and a black one white letters, by day and at night (when the foot is inverted whole, as the screen will

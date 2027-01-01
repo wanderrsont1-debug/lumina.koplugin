@@ -3985,8 +3985,8 @@ msgstr "O nome, quantos livros e a barra no meio"
 msgid "Thin line"
 msgstr "Filete"
 
-msgid "In the middle, with a thin line around"
-msgstr "No meio, com uma linha fina em volta"
+msgid "With a thin line around the text"
+msgstr "Com uma linha fina em volta do texto"
 
 msgid "Frame"
 msgstr "Moldura"

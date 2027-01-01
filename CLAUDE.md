@@ -282,6 +282,8 @@ que der.
   contagem antes de o nome ser cortado. Não há opção de altura. "Fundo do rodapé" (`group_paper`) é preto, de fábrica, ou branco, e vale o que se vê: o preto é
   preto de dia e à noite. O Grafite tem o cinza dele, também igual de dia e à noite, e com ele a opção fica cinza. As cores de `group_foot.lua` são as vistas na tela: à noite,
   o rodapé inteiro é invertido antes.
+- **Filete (1.1.32, a pedido do dono):** o nome, a contagem e a barra ficam à esquerda, como no Simples, e a única linha é a fina, em volta do texto: nenhuma entre
+  a capa e o rodapé, em nenhum tamanho. Só o Centralizado é centralizado.
 - **Cinta de papel:** num lugar baixo, como o de uma lista, saem primeiro a barra e depois o nome. Na grade, os livros de trás tomam no máximo um décimo da
   largura: o resto é do nome. Cada desenho custa até 4 ms no computador: um novo não pode custar muito mais, porque uma página pode ter vários.
 - **Capa na proporção original:** recusada duas vezes (24 e 29/12/2026). "Capas na grade" tem só "Todas iguais" e "Mesma altura": não propor de novo.

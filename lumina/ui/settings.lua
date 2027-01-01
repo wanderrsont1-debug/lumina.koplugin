@@ -222,7 +222,7 @@ local LOOKS = {
         { "seam", _("Bar on the edge"), _("The progress is the line between the covers and the name") },
         { "seal", _("Seal"), _("How many books, on a seal, and the name under it") },
         { "centered", _("Centered"), _("The name, how many books and the bar in the middle") },
-        { "lined", _("Thin line"), _("In the middle, with a thin line around") },
+        { "lined", _("Thin line"), _("With a thin line around the text") },
         { "framed", _("Frame"), _("The covers set into the card") },
         { "graphite", _("Graphite"), _("Always dark grey, and no line over it") },
     },
