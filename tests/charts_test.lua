@@ -5,6 +5,7 @@ package.path = "./?.lua;" .. package.path
 local function U(n) return math.floor(n * 2 + 0.5) end
 package.preload["ffi/blitbuffer"] = function() return { Color8 = function(n) return n end, COLOR_WHITE = 255, COLOR_BLACK = 0 } end
 package.preload["lumina.i18n"] = function() return function(s) return s end end
+package.preload["lumina.data.dates"] = function() return { weekColumn = function(wday) return wday end } end
 local BLACK, BAR, SOFT, TRACK, PANEL = 0x00, 0xA8, 0xBE, 0xC4, 0xEE
 local function text(str, size, o)
     local w, h = math.ceil(#str * size), math.ceil(size * 2.7)
@@ -85,10 +86,83 @@ assert(count(ink.discs, PANEL) == 2, "the day that was tapped has a ring off it"
 Charts.month(700, 400, { days = month(30, { [9] = 300 }), shift = 0, goal = 0 })
 assert(count(ink.discs, BLACK) == 0, "without a goal no day reaches it")
 for shift = 0, 6 do for days = 28, 31 do for _, h in ipairs({ 60, 200, 460 }) do Charts.month(760, h, { days = month(days, { 5, 50, 5, 50 }), shift = shift, goal = 1800, sel = 3 }) end end end
-Charts.month(760, 56, { days = { { seconds = 2940 }, { seconds = 0 }, { seconds = 600 }, { seconds = 0 }, { seconds = 0 }, { seconds = 0 }, { seconds = 60, today = true } }, shift = 0, goal = 1800, minutes = true })
-local said = {}
-for i = 2, #put do said[#said + 1] = put[i].text end
-assert(table.concat(said, "|") == "49||10||||1", "the minutes in place of the days")
+-- The minutes of each day beside its number, only where there is room for all of them
+local seven = { { seconds = 2940 }, { seconds = 0 }, { seconds = 600 }, { seconds = 0 }, { seconds = 0 }, { seconds = 0 }, { seconds = 60, today = true } }
+local function texts() local out = {} for i = 2, #put do out[#out + 1] = put[i].text end return table.concat(out, "|") end
+local _, off = Charts.month(1400, 90, { days = seven, shift = 0, goal = 1800, minutes = true })
+assert(texts() == "1|49|2|3|10|4|5|6|7|1" and off < 0, "the day and its minutes: " .. texts())
+for i = 2, #put do for j = i + 1, #put do
+    local a, b = put[i], put[j]
+    assert(a.x + a.w <= b.x + 1, "a number over another one")
+end end
+_, off = Charts.month(350, 90, { days = seven, shift = 0, goal = 1800, minutes = true })
+assert(texts() == "1|2|3|4|5|6|7" and off == 0, "no room for the minutes: as without them")
+
+-- ── The line ──
+local function over(a, x, y) return x > a.x and x < a.x + a.w and y > a.y and y < a.y + a.h end
+for _, size in ipairs({ { 1100, 330 }, { 520, 300 }, { 330, 150 }, { 240, 90 } }) do
+    for _, list in ipairs({ { 0, 11, 27, 69, 31, 38, 18 }, { 60, 1, 60, 1, 60, 1, 60 }, { 0, 0, 0, 0, 0, 0, 0 }, { 5, 5, 5, 5, 5, 5, 5 } }) do
+        local w, h = size[1], size[2]
+        local _, col, line = Charts.line(w, h, { items = week(unpack(list)), goal = 1800 })
+        assert(math.abs(col - w / 7) < 0.01 and (line == nil or line > 0 and line < h), "as the bars")
+        assert(#ink.lines == 6 and #ink.discs == 14 and count(ink.discs, BLACK) == 1, "a dot for each day, the last one in black")
+        for _, t in ipairs(put) do assert(t.x >= -U(8) and t.y >= -U(9) and t.y + t.h <= h + U(8), "a text out of the drawing") end
+        for i = 1, 7 do for _, t in ipairs(put) do
+            if t.text and t.text:match("^%d+$") then assert(not over({ x = t.x, w = t.w, y = t.y + t.h / 2 - U(6), h = U(12) }, ink.discs[2 * i].x, ink.discs[2 * i].y), "a number over a dot") end
+        end end
+    end
+end
+do      -- the months to come have their letter and no dot
+    local items = week(50, 60, 70, 0, 0, 0, 0)
+    for i = 4, 7 do items[i].future = true end
+    Charts.line(900, 300, { items = items, unit = 3600 })
+    assert(#ink.lines == 2 and #ink.discs == 6 and texts() == "1|1|1|S|S|S|S|S|S|S", texts())
+    items = week(50, 0, 0, 0, 0, 0, 0)
+    for i = 2, 7 do items[i].future = true end
+    Charts.line(900, 300, { items = items, unit = 3600 })
+    assert(#ink.lines == 0 and #ink.discs == 2, "one month: a dot")
+end
+
+-- ── The month in circles that grow ──
+Charts.growing(1400, 500, { days = month(31, { [5] = 3, [9] = 15, [10] = 30, [11] = 120 }, 25), shift = 2, goal = 1800 })
+assert(#ink.discs == 4 and count(ink.discs, BLACK) == 2 and ink.discs[1].r < ink.discs[2].r and ink.discs[2].r < ink.discs[3].r and ink.discs[3].r < ink.discs[4].r,
+    "the more was read, the bigger; black when the goal was reached")
+assert(math.abs((ink.discs[3].r / ink.discs[4].r) ^ 2 - 0.25) < 0.01, "what grows is the surface")
+white = {}
+for _, t in ipairs(put) do if t.color == 255 then white[#white + 1] = t.text end end
+assert(#put == 32 and table.concat(white, " ") == "10 11", "a number for each day, white only over black")
+for i = 1, 31 do      -- (a number beside a small circle is not over it)
+    local t = put[i + 1]
+    if i == 5 then assert(t.x >= ink.discs[1].x + ink.discs[1].r, "the number beside the small one") end
+end
+Charts.growing(700, 400, { days = month(30, { [9] = 300 }), shift = 0, goal = 0 })
+assert(count(ink.discs, BLACK) == 0, "without a goal no day reaches it")
+for shift = 0, 6 do for days = 28, 31 do for _, h in ipairs({ 60, 200, 460 }) do for sel = 1, 4 do
+    Charts.growing(760, h, { days = month(days, { 5, 50, 5, 500 }), shift = shift, goal = 1800, sel = sel })
+end end end end
+
+-- ── The year, day by day ──
+local twelve = {}
+for m = 1, 12 do twelve[m] = { name = "Jan", seconds = m * 3600, strong = m == 12 } end
+for _, size in ipairs({ { 1100, 330 }, { 1100, 160 }, { 560, 420 }, { 1700, 200 }, { 300, 200 } }) do
+    local _, place = Charts.year(size[1], size[2], { months = twelve, year = 2024, goal = 1800, today = "2024-12-29",
+        by_day = { ["2024-02-29"] = 1800, ["2024-03-01"] = 1000, ["2024-03-02"] = 60, ["2025-03-02"] = 9000 } })
+    assert(#ink.rects == 364 and #ink.discs == 2, "a square for each day, and dots for the two to come")
+    assert(count(ink.rects, BLACK) == 1 and count(ink.rects, 0x77) == 1 and count(ink.rects, 0xAA) == 1, "darker the more was read; only of that year")
+    for i = 2, #ink.rects do
+        local a, b = ink.rects[i - 1], ink.rects[i]
+        assert(a.y ~= b.y or a.x + a.w < b.x, "a square over the one beside it")
+    end
+    for m = 1, 12 do
+        local x, y, w, h = place(m)
+        assert(x >= -1 and y >= 0 and x + w <= size[1] + 1 and y + h <= size[2] + 1, "the place of a month is on the drawing")
+    end
+    local hours = 0
+    for _, t in ipairs(put) do if t.text and t.text:match(" h$") then hours = hours + 1 end end
+    assert(hours == 12 or hours == 0, "the hours of every month, or of none: " .. hours)
+end
+Charts.year(1100, 330, { months = twelve, year = 2024, goal = 0, by_day = { ["2024-02-29"] = 1800, ["2024-03-01"] = 600, ["2025-03-01"] = 99999 } })
+assert(count(ink.rects, BLACK) == 0 and count(ink.rects, 0x77) == 1 and count(ink.rects, 0xAA) == 1, "without a goal: more and less, and nothing in black")
 
 -- ── The month of Home: a circle for each day ──
 local HALF, LITTLE = 0x99, 0xCC

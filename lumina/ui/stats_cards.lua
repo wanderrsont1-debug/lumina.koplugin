@@ -115,7 +115,8 @@ function Block:head(left, right, key)
     local h = max(height(l), r and height(r) or 0)
     self:put(l, self.l, y + (h - height(l)) / 2)
     if r then self:right(r, self.r, y + (h - height(r)) / 2) end
-    self:zone(".head", self.l, y - U(2), self.r - self.l, h + U(4), left, type(right) == "string" and right or key)
+    -- (a "J" goes a little to the left of where it starts)
+    self:zone(".head", self.l - U(2), y - U(2), self.r - self.l + U(4), h + U(4), left, type(right) == "string" and right or key)
     return y + h
 end
 
@@ -254,7 +255,7 @@ end
 
 -- ── The drawings ──
 
--- Bars with a mark for each column, so a tap on one sends only two of them to the panel.
+-- Bars, or a line, with a mark for each column, so a tap on one sends only two of them to the panel.
 local function bars(b, items, top, bottom, o)
     local w = b.r - b.l
     local tag, tag_w = nil, 0
@@ -263,7 +264,7 @@ local function bars(b, items, top, bottom, o)
         tag = { a, v }
         tag_w = max(a:getSize().w, v:getSize().w) + U(10)
     end
-    local chart, col, line = Charts.bars(w - tag_w, bottom - top, { items = items, goal = o.goal, unit = o.unit })
+    local chart, col, line = Charts[o.look == "line" and "line" or "bars"](w - tag_w, bottom - top, { items = items, goal = o.goal, unit = o.unit })
     b:put(chart, b.l, top)
     if tag and line then
         local th = height(tag[1])
@@ -278,26 +279,45 @@ local function bars(b, items, top, bottom, o)
     end
 end
 
-local function calendar(b, d, sel, top, bottom)
+local function calendar(b, d, sel, top, bottom, look)
     local w = b.r - b.l
-    local col, letters = w / 7, Canvas.lineHeight(LuminaWidgets.secondaryFace(13))
-    for wday = 1, 7 do      -- (2026-12-06 was a Sunday)
-        local name = LuminaDates.format("%a", os.time{ year = 2026, month = 12, day = 5 + wday, hour = 12 })
-        local t = Card.quiet((name:match("^[%z\1-\127\194-\244][\128-\191]*") or ""):upper(), 13)
-        b:put(t, b.l + (LuminaDates.weekColumn(wday) - 0.5) * col - t:getSize().w / 2, top)
-    end
-    top = top + letters + U(3)
     local shift, today = (d.first_wday or 1) - 1, os.date("%Y-%m-%d")
     local days = {}
     for i, bk in ipairs(d.buckets) do days[i] = { seconds = bk.seconds or 0, future = bk.future, today = bk.key == today } end
+    local col, letters = w / 7, Canvas.lineHeight(LuminaWidgets.secondaryFace(13))
+    local chart, off = Charts[look == "growing" and "growing" or "month"](w, bottom - top - letters - U(3),
+        { days = days, shift = shift, goal = goalSeconds(), sel = sel, minutes = look == "minutes" })
+    for wday = 1, 7 do      -- (2026-12-06 was a Sunday)
+        local name = LuminaDates.format("%a", os.time{ year = 2026, month = 12, day = 5 + wday, hour = 12 })
+        local t = Card.quiet((name:match("^[%z\1-\127\194-\244][\128-\191]*") or ""):upper(), 13)
+        b:put(t, max(b.l, b.l + (LuminaDates.weekColumn(wday) - 0.5) * col + (off or 0) - t:getSize().w / 2), top)
+    end
+    top = top + letters + U(3)
     local rows = ceil((shift + #days) / 7)
-    b:put(Charts.month(w, bottom - top, { days = days, shift = shift, goal = goalSeconds(), sel = sel }), b.l, top)
+    b:put(chart, b.l, top)
     local rh = (bottom - top) / rows
     for i, bk in ipairs(d.buckets) do
         local n = shift + i - 1
         local cx, cy = b.l + (n % 7) * col, top + floor(n / 7) * rh
         if not bk.future then b.screen.marks[i] = b:area(cx, cy, col, rh) end
         b:zone(".day" .. i, cx, cy, col, rh, d.month_ym, days[i].seconds, sel == i)
+    end
+end
+
+-- The twelve months of a year, day by day.
+local function everyDay(b, d, by_day, sel, top, bottom)
+    local months = {}
+    for i, bk in ipairs(d.buckets) do
+        months[i] = { seconds = bk.seconds, strong = sel == i or not sel and bk.current,
+            name = capital((LuminaDates.format("%b", bk.ts):gsub("%.$", ""))) }
+    end
+    local chart, place = Charts.year(b.r - b.l, bottom - top,
+        { months = months, year = d.year, goal = goalSeconds(), by_day = by_day, today = os.date("%Y-%m-%d") })
+    b:put(chart, b.l, top)
+    for i, bk in ipairs(d.buckets) do
+        local x, y, w, h = place(i)
+        if not bk.future then b.screen.marks[i] = b:area(b.l + x, top + y, w, h) end
+        b:zone(".month" .. i, b.l + x, top + y, w, h, d.year, bk.seconds, months[i].strong)
     end
 end
 
@@ -560,7 +580,7 @@ function TABS.week(s)
             for i, bk in ipairs(d.buckets) do
                 items[i] = { seconds = bk.seconds, label = bk.label, strong = (sel == bk) or (not sel and bk.current) }
             end
-            bars(b, items, top, bottom, { goal = goalSeconds() })
+            bars(b, items, top, bottom, { goal = goalSeconds(), look = LuminaPrefs.choice("stats_week") })
             return b:done()
         end },
         { dp = LIST, side = true, draw = function(w, h, x, y)
@@ -589,7 +609,8 @@ function TABS.month(s)
         end },
         { dp = 200, grow = true, draw = function(w, h, x, y)
             local b = block(s, "chart", w, h, x, y)
-            local left, right = _("Reading days"), nil
+            local look = LuminaPrefs.choice("stats_month")
+            local left, right = look == "minutes" and _("Minutes of each day") or _("Reading days"), nil
             if sel then
                 left, right = longDay(sel.ts), duration(sel.seconds)
             elseif top_day then
@@ -598,11 +619,11 @@ function TABS.month(s)
             local top = b:head(left, right) + U(7)
             local bottom = b:foot({
                 { _("Goal reached"), met and Kit.days(met) or nil, dot = 0x00 },
-                { _("Read a little"), met and Kit.days(d.days - met) or nil, dot = Card.SOFT },
+                { _("Read a little"), met and Kit.days(d.days - met) or nil, dot = look == "growing" and Card.BAR or Card.SOFT },
                 { _("Longest streak"), Kit.days(d.best_streak or 0) },
                 { _("Pace"), speed and string.format(_("%d pages / h"), speed) or nil },
             }) - U(7)
-            calendar(b, d, s.sel, top, bottom)
+            calendar(b, d, s.sel, top, bottom, look)
             return b:done()
         end },
         { dp = LIST, side = true, draw = function(w, h, x, y)
@@ -649,19 +670,30 @@ function TABS.year(s)
             elseif top_month then
                 right = string.format(_("Best: %s, %s"), inline(LuminaDates.format("%B", top_month.ts)), duration(top_month.seconds))
             end
+            local look = LuminaPrefs.choice("stats_year")
+            local by_day, goal, met = look == "days" and (LuminaStats.heatmap(1) or {}).by_day or nil, goalSeconds(), nil
+            if by_day and goal > 0 then
+                met = 0
+                for day, seconds in pairs(by_day) do if seconds >= goal and day:sub(1, 4) == tostring(d.year) then met = met + 1 end end
+            end
             local top = b:head(left, right) + U(9)
             local bottom = b:foot({
+                { _("Goal reached"), met and Kit.days(met) or nil, dot = 0x00 },
                 { _("Longest streak"), Kit.days(d.best_streak or 0) },
                 { _("Best day"), d.best_day_ts and shortDay(d.best_day_ts) .. ", " .. duration(d.best_day_secs) or nil },
                 { _("Pace"), speed and string.format(_("%d pages / h"), speed) or nil },
             }) - U(8)
+            if by_day then
+                everyDay(b, d, by_day, s.sel, top, bottom)
+                return b:done()
+            end
             local items = {}
             for i, bk in ipairs(d.buckets) do
                 items[i] = { seconds = bk.seconds, future = bk.future,
                     label = (LuminaDates.format("%b", bk.ts):match("^[%z\1-\127\194-\244][\128-\191]*") or ""):upper(),
                     strong = (sel == bk) or (not sel and bk.current) }
             end
-            bars(b, items, top, bottom, { unit = 3600 })
+            bars(b, items, top, bottom, { unit = 3600, look = look })
             return b:done()
         end },
         { dp = LIST, side = true, draw = function(w, h, x, y)

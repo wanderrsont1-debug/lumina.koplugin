@@ -27,7 +27,7 @@ package.preload["lumina.ui.home_card"] = function() return { SOFT = 0xBE,
 package.preload["lumina.ui.widgets"] = function() local icon = function(size) return box(size, size) end
     return { chevronLeft = icon, chevronRight = icon, titleFace = function(n) return n end, faded = function(w) return w end, inverted = function(w) return w end, secondaryFace = function(n) return n end, face = function(n) return n end } end
 local texts
-local dials, bars, at = 0, {}, {}
+local dials, bars, at, drawn = 0, {}, {}, nil
 package.preload["lumina.ui.canvas"] = function() return { lineHeight = function(size) return math.ceil(size * 2.7) end, of = function(w, h)
     local c = box(w, h)
     function c:put(item, x, y)
@@ -43,10 +43,18 @@ package.preload["lumina.ui.volume_title"] = function() return { line = function(
 package.preload["lumina.ui.smooth"] = function() return { picture = function(w, h) return box(w, h) end } end
 package.preload["lumina.ui.charts"] = function() return {
     bars = function(w, h, o) return box(w, h), w / #o.items, o.goal and h / 2 or nil end,
-    month = function(w, h) return box(w, h) end, dial = function(size) dials = dials + 1 return box(size, size) end, bar = function(w, h, part) bars[#bars + 1] = { w = w, part = part } return box(w, h) end } end
-local prefs = { goal_daily_min = 30, goal_year_books = 12 }
-package.preload["lumina.data.prefs"] = function() return { get = function(k) return prefs[k] end } end
-package.preload["lumina.data.stats"] = function() return { streaks = function() return { current = 3, longest = 21 } end } end
+    line = function(w, h, o) drawn = "line" return box(w, h), w / #o.items, o.goal and h / 2 or nil end,
+    growing = function(w, h) drawn = "growing" return box(w, h) end,
+    year = function(w, h, o)
+        drawn = "year"
+        assert(#o.months == 12 and o.by_day and o.year == 2026)
+        return box(w, h), function(m) return (m - 1) % 6 * w / 6, math.floor((m - 1) / 6) * h / 2, w / 6, h / 2 end
+    end,
+    month = function(w, h, o) drawn = o.minutes and "minutes" or "month" return box(w, h), o.minutes and -U(10) or 0 end, dial = function(size) dials = dials + 1 return box(size, size) end, bar = function(w, h, part) bars[#bars + 1] = { w = w, part = part } return box(w, h) end } end
+local prefs = { goal_daily_min = 30, goal_year_books = 12, stats_week = "bars", stats_month = "month", stats_year = "bars" }
+package.preload["lumina.data.prefs"] = function() return { get = function(k) return prefs[k] end, choice = function(k) return assert(prefs[k], k) end } end
+package.preload["lumina.data.stats"] = function() return { streaks = function() return { current = 3, longest = 21 } end,
+    heatmap = function() return { by_day = { ["2026-02-03"] = 1800, ["2026-02-04"] = 60, ["2026-02-05"] = 9000, ["2025-02-05"] = 9000 } } end } end
 package.preload["lumina.data.library"] = function() return { getDocInfoCached = function() return { percent = 0.4, authors = "Jane Austen\nAnother" } end } end
 G_reader_settings = { readSetting = function() return "pt_BR" end }
 local Cards = require("lumina.ui.stats_cards")
@@ -95,6 +103,38 @@ for _i, size in ipairs({ { 330, 560 }, { 520, 620 }, { 580, 642 }, { 640, 720 },
     end
 end
 empty = false
+
+-- The other drawings (Settings > Reading a book): in every size, and a tap on them still changes only a little
+for _i, c in ipairs({ { "week", "line", "line" }, { "month", "minutes", "minutes" }, { "month", "growing", "growing" }, { "year", "line", "line" }, { "year", "days", "year" } }) do
+    local tab, usual = c[1], prefs["stats_" .. c[1]]
+    prefs["stats_" .. tab] = c[2]
+    for _j, size in ipairs({ { 330, 560 }, { 520, 620 }, { 580, 642 }, { 740, 440 }, { 860, 720 } }) do
+        for _k, none in ipairs({ false, true }) do
+            empty = none
+            local s, w, h = screen(tab), U(size[1]), U(size[2])
+            build(s, w, h)
+            assert(drawn == c[3], tab .. ": " .. tostring(drawn) .. " in place of " .. c[3])
+            assert(#s.marks == (tab == "week" and 7 or tab == "month" and 27 or 12), "what can be tapped")
+            for i, r in pairs(s.marks) do assert(r.x >= X - 1 and r.x + r.w <= X + w + U(10) and r.y + r.h <= Y + h + U(8), tab .. ": the mark " .. i .. " is out of the page") end
+        end
+    end
+    empty = false
+    local s = screen(tab)
+    build(s)
+    local before, area = s.zones, 0
+    s.sel = 5
+    build(s)
+    for _j, r in ipairs(assert(Cards.changed(before, s.zones))) do area = area + r.w * r.h end
+    assert(area / (W * H) < 0.35, tab .. " " .. c[2] .. ": a tap changes " .. area / (W * H))
+    prefs["stats_" .. tab] = usual
+end
+prefs.stats_year = "days"
+build(screen("year"))
+assert(said("Goal reached") and said("2 days"), "in how many days of that year the goal was reached")
+prefs.goal_daily_min = 0
+build(screen("year"))
+assert(not said("Goal reached"), "without a goal nothing is said about it")
+prefs.goal_daily_min, prefs.stats_year = 30, "bars"
 
 -- A tap: which parts are not the same any more, and how much of the page they are
 local function after(tab, change)

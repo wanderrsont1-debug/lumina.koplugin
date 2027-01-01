@@ -4059,3 +4059,57 @@ msgstr "Ele cria uma ação nova e só ocupa um lugar que ficaria vazio no cart�
 
 msgid "The Actions card has a button for this action. Off: it stays in your actions, without that button."
 msgstr "O cartão Ações tem um botão para esta ação. Desligado: ela continua nas suas ações, sem esse botão."
+
+msgid "Chart of the week"
+msgstr "Gráfico da semana"
+
+msgid "How Statistics shows the last seven days."
+msgstr "Como as Estatísticas mostram os últimos sete dias."
+
+msgid "To compare one day with another"
+msgstr "Para comparar um dia com outro"
+
+msgid "Chart of the month"
+msgstr "Gráfico do mês"
+
+msgid "How Statistics shows the days of a month."
+msgstr "Como as Estatísticas mostram os dias do mês."
+
+msgid "A band joins the days you read one after the other"
+msgstr "Uma faixa une os dias seguidos com leitura"
+
+msgid "With the minutes"
+msgstr "Com os minutos"
+
+msgid "The same, with what you read on each day beside it"
+msgstr "Igual, com o que você leu em cada dia ao lado dele"
+
+msgid "Circles that grow"
+msgstr "Círculos que crescem"
+
+msgid "The more you read, the bigger the circle"
+msgstr "Quanto mais você leu, maior o círculo"
+
+msgid "Chart of the year"
+msgstr "Gráfico do ano"
+
+msgid "How Statistics shows the twelve months."
+msgstr "Como as Estatísticas mostram os doze meses."
+
+msgid "The hours of each month"
+msgstr "As horas de cada mês"
+
+msgid "From month to month, to see the ups and downs"
+msgstr "De um mês ao outro, para ver as subidas e descidas"
+
+msgid "Every day"
+msgstr "Todos os dias"
+
+msgid "The whole year, with a square for each day"
+msgstr "O ano inteiro, com um quadrado por dia"
+
+msgid "Minutes of each day"
+msgstr "Minutos de cada dia"
+
+msgid "Days joined"
+msgstr "Dias unidos"

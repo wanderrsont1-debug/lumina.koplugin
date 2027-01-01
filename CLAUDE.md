@@ -79,7 +79,7 @@ Cada arquivo começa com um comentário que diz o que ele faz e como é usado. L
 | Escrever um campo ou a avaliação | `book_editor`, `editor_text` | |
 | Dados e capa da internet | `book_online`, `book_cover` | `online_meta`, `cover_online` |
 | Anotações do livro | `book_notes` | `annotations` |
-| Estatísticas | `general_stats` (a tela, as abas, os toques), `stats_cards` (o que cada aba mostra), `year_review`, `charts` | `stats`, `finished` |
+| Estatísticas | `general_stats` (a tela, as abas, os toques), `stats_cards` (o que cada aba mostra), `year_review`, `charts` | `stats`, `finished`, `prefs` (`stats_week`, `stats_month`, `stats_year`) |
 | Configurações | `settings`, `editors`, `grid_picker`, `home_thumb`, `koreader_pages`, `about` | `prefs` |
 | A barra de status: o que ela mostra, a hora e a data | `widgets` (`statusIcons`, `clockWidget`), `bar_items` (os que vêm desligados), `quick_popup` (o botão único), `clock_popup` | `clock` (os formatos), `device_info` (memória e espaço), `prefs` (`BAR_ITEMS`, `BAR_EXTRAS`, `barShows`) |
 | Barras, avisos e folhas | `widgets`, `nav`, `metrics`, `popup`, `toast`, `confirm_sheet`, `adjust_sheet`, `view_sheet`, `more_menu`, `refresh` | `fonts` |
@@ -212,6 +212,11 @@ que der.
   estreito (`o.size`, "small" ou "tall"), com menos coisas e não com letra menor. O calendário pequeno mostra só duas semanas.
 - **Estatísticas:** toda aba segue a mesma ordem (resumo, desenho, livros), com os mesmos quatro números no resumo e sem caixa
   dentro de caixa. Em Mais lidos, um livro sozinho aparece grande. O Total não tem gráfico de horas nem de dias da semana: tem os recordes.
+- **Gráficos das Estatísticas (1.1.35):** Semana, Mês e Ano têm cada um a sua escolha, em Configurações › Leitura. De fábrica, os de sempre: barras, dias
+  unidos e barras. Os outros, escolhidos pelo dono na prévia: Linha (semana e ano), Com os minutos e Círculos que crescem (mês), Todos os dias (ano). Só o
+  desenho muda: o resumo, os livros e o que um toque faz são os mesmos. Os desenhos ficam em `charts`, e cada dia ou mês tem a sua parte (`zone`). O que não
+  cabe sai inteiro: os minutos do mês e as horas do ano, de todos ou de nenhum. Recusados na mesma prévia: letra compacta ou grande e código já
+  preparado para abrir mais rápido, que ganhava só uns 5%.
 - **Pastas** (autor, série, coleção, gênero, pasta de arquivos): tocar abre, segurar mostra o menu, igual no Início e na
   Biblioteca. Cada aba da Biblioteca guarda a sua visão; mudar uma não muda as outras. O que se diz de uma pasta ("1 de 3
   lidos", "3 livros", "Vazia") sai só de `GroupProgress.words` e `things`, em `lumina/ui/group_progress.lua`: nunca escrito à parte.

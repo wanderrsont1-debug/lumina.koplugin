@@ -125,6 +125,23 @@ do
     repeated("squares", squares)
     repeated("month", month)
     repeated("weeks", weeks)
+    -- Statistics: a month with the minutes beside its days, or in circles that grow; and a year, day by day
+    local minutes, growing, days = {}, {}, {}
+    for i = 0, 11 do
+        local x, y = 10 + i % 4 * 20.5, 20 + math.floor(i / 4) * 21
+        local part = ({ 0.55, 1, 0.75, 0.4, 0.9, 0.6, 1, 0.45, 0.8 })[i % 9 + 1]
+        minutes[#minutes + 1] = { x, y, 9.5, 14, part > 0.7 and BLACK or MID, true }
+        minutes[#minutes + 1] = { x + 11.5, y + 5, 6, 4, part > 0.7 and BLACK or MID }
+        growing[#growing + 1] = { x + 8 - 6.5 * part, y + 7.5 - 9.75 * part, 13 * part, 19.5 * part, part > 0.7 and BLACK or MID, true }
+    end
+    for m = 0, 7 do
+        for i = 0, 19 do
+            days[#days + 1] = { 10 + m % 4 * 20.5 + i % 5 * 3.6, 19 + math.floor(m / 4) * 33 + math.floor(i / 5) * 6.5, 2.8, 5, shades[(i * 7 + m * 3) % #shades + 1] }
+        end
+    end
+    repeated("minutes", minutes)
+    repeated("growing", growing)
+    repeated("days", days)
     -- a page of a list: covers with the title and the author beside them
     local rows, dense, roomy = {}, {}, {}
     local function add(list, ...) for _i, b in ipairs({ ... }) do list[#list + 1] = b end end

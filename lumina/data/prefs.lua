@@ -42,6 +42,10 @@ local DEFAULTS = {
     calendar_look      = "squares",      -- the Reading calendar card: "squares", this "month" or a bar for each of the "weeks"
     quote_look         = "marks",        -- the Highlight card: with quotation "marks", the cover "beside" it, or "black"
     clock_look         = "digital",      -- the Clock card: "digital" or "analog"
+    -- The drawing of three tabs of Statistics (Settings > Reading a book):
+    stats_week         = "bars",         -- "bars" or a "line"
+    stats_month        = "month",        -- the "month" with its days joined, the same with the "minutes" of each, or circles that are "growing"
+    stats_year         = "bars",         -- "bars", a "line" or every one of its "days"
     series_card        = "volumes",      -- the Series and next book card: the "volumes" of the series, or only the "next" one
     -- The two bars (Settings > Bars and fonts):
     clock_place        = "left",         -- the clock of the status bar: at the "left" or in the "center"
@@ -134,6 +138,9 @@ local CHOICES = {
     calendar_look   = { squares = true, month = true, weeks = true },
     quote_look      = { marks = true, beside = true, black = true },
     clock_look      = { digital = true, analog = true },
+    stats_week      = { bars = true, line = true },
+    stats_month     = { month = true, minutes = true, growing = true },
+    stats_year      = { bars = true, line = true, days = true },
     series_card     = { volumes = true, next = true },
     clock_place     = { left = true, center = true },
     bar_icons       = { each = true, button = true },

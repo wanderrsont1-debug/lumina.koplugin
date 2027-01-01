@@ -176,6 +176,27 @@ local LOOKS = {
         { "digital", _("Digital"), _("The time in large numbers") },
         { "analog", _("Analog"), _("A dial with hands and numbers, and the day") },
     },
+    -- The drawing of three tabs of Statistics (Settings > Reading a book):
+    stats_week = {
+        title = _("Chart of the week"), icon = "chart-line.svg", card = true,
+        desc = _("How Statistics shows the last seven days."),
+        { "bars", _("Bars"), _("To compare one day with another") },
+        { "line", _("Line"), _("From day to day, to see the ups and downs") },
+    },
+    stats_month = {
+        title = _("Chart of the month"), icon = "calendar-days.svg", card = true,
+        desc = _("How Statistics shows the days of a month."),
+        { "month", _("Days joined"), _("A band joins the days you read one after the other") },
+        { "minutes", _("With the minutes"), _("The same, with what you read on each day beside it") },
+        { "growing", _("Circles that grow"), _("The more you read, the bigger the circle") },
+    },
+    stats_year = {
+        title = _("Chart of the year"), icon = "grid-3x3.svg", card = true,
+        desc = _("How Statistics shows the twelve months."),
+        { "bars", _("Bars"), _("The hours of each month") },
+        { "line", _("Line"), _("From month to month, to see the ups and downs") },
+        { "days", _("Every day"), _("The whole year, with a square for each day") },
+    },
     -- The status bar and the bottom bar (Settings > Bars and fonts):
     clock_place = {
         title = _("Clock position"), icon = "panel-top.svg", card = true,
@@ -873,10 +894,14 @@ function LuminaSettings:getPageDefinition(page_id)
                 text = _("Instant exit from books"), icon = "zap.svg", kind = "toggle",
                 setting = "hot_park", default = true,
             },
+            { section = _("Statistics") },
             {
                 text = _("Statistics and goals"), icon = "stats.svg", kind = "action", chevron = true,
                 callback = function() require("lumina.ui.general_stats").show() end,
             },
+            lookRow("stats_week"),
+            lookRow("stats_month"),
+            lookRow("stats_year"),
         } }
     end
 

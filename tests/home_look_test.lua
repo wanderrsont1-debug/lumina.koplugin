@@ -240,7 +240,7 @@ for setting, block in source:match("local LOOKS = (%b{})"):gmatch("([%w_]+) = (%
             "no drawing for " .. id)
         ::continue::
     end
-    local count = { top_look = 2, recent_look = 2, clock_look = 2, clock_place = 2, bar_icons = 2, nav_look = 4, group_picture = 5, group_foot = 7, group_paper = 2, cover_look = 2, progress_look = 2,
+    local count = { stats_week = 2, top_look = 2, recent_look = 2, clock_look = 2, clock_place = 2, bar_icons = 2, nav_look = 4, group_picture = 5, group_foot = 7, group_paper = 2, cover_look = 2, progress_look = 2,
         home_folders = 4, library_folders = 2, outline_look = 2, home_top_layout = 6, state_look = 4 }
     assert(n == (count[setting] or 3), setting .. " has all its choices")
 end
