@@ -1,5 +1,5 @@
 -- lumina/ui/marks.lua — Lumina
--- The small marks that tell how a book is (read, on hold, up next) and the circles of the round seal, drawn
+-- The small marks that tell how a book is (read, on hold, up next) and their circles, drawn
 -- with smooth edges. The greys are 0 (black) to 255. They are drawn over what is there already, on the screen
 -- or on a picture of its own (see pictures.lua), and never outside it.
 --

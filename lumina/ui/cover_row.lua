@@ -1,5 +1,5 @@
 -- lumina/ui/cover_row.lua — Lumina
--- The covers of a row when they are all as tall and each one keeps its own width (Settings > Grid view >
+-- The covers of a row when they are all as tall and each one keeps its own width (Settings > Books and covers >
 -- Covers > Same height): as many in a row as when they are all alike, and what the narrow ones leave goes between them.
 --
 --   CoverRow.width(file, h)                 how wide the cover of a book is when it is h tall

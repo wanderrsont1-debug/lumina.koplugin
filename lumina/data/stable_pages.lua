@@ -2,7 +2,7 @@
 -- Makes KOReader's stable page numbers follow the page count the user put in
 -- Edit ("Pages"), for a book that is open.
 --
--- There are three choices, the same for every book and for Settings > Reading a book > Stable pages:
+-- There are three choices, the same for every book and for Settings > Your reading > Stable pages:
 --   "off"       stable pages off
 --   "koreader"  stable pages on, with KOReader's own numbering (its count, or the publisher's)
 --   "metadata"  stable pages on, numbered from the Metadata page count (which also replaces the

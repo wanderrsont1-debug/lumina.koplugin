@@ -853,9 +853,6 @@ msgstr "No se pudo abrir el libro: "
 msgid "Name"
 msgstr "Nombre"
 
-msgid "Fill"
-msgstr "Relleno"
-
 msgid "Percentage"
 msgstr "Porcentaje"
 
@@ -871,9 +868,6 @@ msgstr "Preparando %d portadas en segundo plano."
 msgid "General"
 msgstr "General"
 
-msgid "The chips along the top of Home: their order, which are on, and folder chips."
-msgstr "Las pestañas de la parte superior del Inicio: su orden, cuáles están activas y las pestañas de carpetas."
-
 msgid "Restart Lumina"
 msgstr "Reiniciar Lumina"
 
@@ -883,35 +877,17 @@ msgstr "Salir de Lumina"
 msgid "Other"
 msgstr "Otros"
 
-msgid "Opening and closing"
-msgstr "Apertura y cierre"
-
-msgid "A strip along the foot of the screen, with \"Opening\" or \"Closing\" and the name of the book, instead of KOReader's messages. Off: the same as KOReader."
-msgstr "Una franja al pie de la pantalla, con «Abriendo» o «Cerrando» y el nombre del libro, en lugar de los mensajes de KOReader. Desactivado: igual que KOReader."
-
 msgid "Instant exit from books"
 msgstr "Salida instantánea de los libros"
 
-msgid "Rounded corners"
-msgstr "Esquinas redondeadas"
-
-msgid "Cover outline"
-msgstr "Contorno de las portadas"
-
 msgid "Status bar"
 msgstr "Barra de estado"
-
-msgid "Show the charge as a fill inside the icon, or as a number."
-msgstr "Muestra la carga como un relleno dentro del icono o como un número."
 
 msgid "Automatic"
 msgstr "Automático"
 
 msgid "Tabs"
 msgstr "Pestañas"
-
-msgid "The tabs along the top of the Library: Books, Authors, Series, Collections, Genres and Files. Put them in the order you like and turn off the ones you do not use."
-msgstr "Las pestañas de la parte superior de la biblioteca: Libros, Autores, Series, Colecciones, Géneros y Archivos. Ponlas en el orden que prefieras y desactiva las que no uses."
 
 msgid "Show in Collections"
 msgstr "Mostrar en Colecciones"
@@ -1423,9 +1399,6 @@ msgstr "Numeración de KOReader"
 msgid "Metadata page count (or KOReader's)"
 msgstr "Número de páginas de Metadatos (o el de KOReader)"
 
-msgid "Off: stable pages off in every book. KOReader numbering: every book shows stable pages, with KOReader's own count. Metadata page count: books with their pages written in Edit use that number, the others use KOReader's. With no choice made, Lumina follows KOReader's own setting. A book can have its own choice."
-msgstr "Desactivado: sin páginas estables en todos los libros. Numeración de KOReader: todos los libros muestran páginas estables, con el conteo propio de KOReader. Número de páginas de Metadatos: los libros con las páginas escritas en Editar usan ese número, los demás usan el de KOReader. Si no elegiste nada, Lumina sigue el ajuste propio de KOReader. Un libro puede tener su propia elección."
-
 msgid "Bold: in use now. Dot: your choice, for all books; tap it again to follow KOReader's setting."
 msgstr "Negrita: lo que se usa ahora. Punto: tu elección, para todos los libros; tócala de nuevo para seguir el ajuste de KOReader."
 
@@ -1450,23 +1423,8 @@ msgstr "Negrita"
 msgid "Italic"
 msgstr "Cursiva"
 
-msgid "Both fonts go back to KOReader's font."
-msgstr "Las dos fuentes vuelven a la fuente de KOReader."
-
 msgid "Pattern"
 msgstr "Patrón"
-
-msgid "A primary font for most of the text and a secondary one for the details. By default both are KOReader's font."
-msgstr "Una fuente principal para la mayoría de los textos y una secundaria para los detalles. Por defecto las dos son la fuente de KOReader."
-
-msgid "Primary: most of the text. Secondary: the details, like notes, values and section headings."
-msgstr "Principal: la mayoría de los textos. Secundaria: los detalles, como notas, valores y encabezados de sección."
-
-msgid "Most of the text: titles, rows, menus, buttons, tabs, chips, names and the status bar."
-msgstr "La mayoría de los textos: títulos, filas, menús, botones, pestañas, nombres y la barra de estado."
-
-msgid "The details: authors, book counts, section headings, notes, hints, values and counters."
-msgstr "Los detalles: autores, cantidad de libros, encabezados de sección, notas, pistas, valores y contadores."
 
 msgid "Uncollected"
 msgstr "No recopilado"
@@ -1482,9 +1440,6 @@ msgstr "Parte superior del Inicio"
 
 msgid "Current book"
 msgstr "Libro actual"
-
-msgid "What Home shows above the shelves: turn on one or more views and put them in the order you like. The first one opens by default."
-msgstr "Lo que muestra el Inicio sobre los estantes: activá una o más vistas y ponelas en el orden que quieras. La primera es la que se abre por defecto."
 
 msgid "page %d of %d"
 msgstr "página %d de %d"
@@ -2177,9 +2132,6 @@ msgstr "Tiempo que falta"
 msgid "End of book page"
 msgstr "Página de fin de libro"
 
-msgid "When a book ends: how long it took, stars to rate it and the next volume of its series. Off: what KOReader does. Another action chosen in KOReader (End of document action) is respected."
-msgstr "Cuando se acaba un libro: cuánto tardaste, estrellas para puntuarlo y el siguiente tomo de su serie. Desactivada: lo que hace KOReader. Se respeta otra acción elegida en KOReader (acción al final del documento)."
-
 msgid "day"
 msgstr "día"
 
@@ -2525,23 +2477,11 @@ msgstr "Analógico"
 msgid "A dial with hands and numbers, and the day"
 msgstr "Agujas, números y el día"
 
-msgid "Clock position"
-msgstr "Posición del reloj"
-
-msgid "Where the status bar shows the time."
-msgstr "Dónde muestra la hora la barra de estado."
-
 msgid "On the left"
 msgstr "A la izquierda"
 
-msgid "In the corner, lined up with the cards"
-msgstr "En la esquina, alineado con las tarjetas"
-
 msgid "In the middle"
 msgstr "En el centro"
-
-msgid "In the middle of the bar"
-msgstr "En medio de la barra"
 
 msgid "Icons"
 msgstr "Iconos"
@@ -2579,35 +2519,14 @@ msgstr "Píldora flotante"
 msgid "The buttons together in the middle, with the screen you are on in black"
 msgstr "Los botones juntos en el centro, con la pantalla actual en negro"
 
-msgid "Covers in grid view"
-msgstr "Portadas en la cuadrícula"
-
-msgid "Covers all alike, or each one as wide as it really is."
-msgstr "Portadas todas iguales, o cada una con su ancho."
-
 msgid "All alike"
 msgstr "Todas iguales"
-
-msgid "The covers in even columns"
-msgstr "Las portadas en columnas iguales"
 
 msgid "Same height"
 msgstr "Misma altura"
 
-msgid "Each cover as wide as it really is"
-msgstr "Cada portada con su ancho"
-
 msgid "On the cover"
 msgstr "En la portada"
-
-msgid "The bar, the percentage and the pages you choose"
-msgstr "La barra, el porcentaje y las páginas que elijas"
-
-msgid "Round seal"
-msgstr "Sello redondo"
-
-msgid "The percentage in the corner"
-msgstr "El porcentaje en la esquina"
 
 msgid "Card"
 msgstr "Tarjeta"
@@ -2639,23 +2558,11 @@ msgstr "Compacta"
 msgid "Roomy list"
 msgstr "Espaciosa"
 
-msgid "How much of each series, author, genre and collection you have read: the bar and \"1 of 3 read\". Off: only how many books it has."
-msgstr "Cuánto has leído de cada serie, autor, género y colección: la barra y \"1 de 3 leídos\". Desactivado: solo el número de libros."
-
 msgid "Picture of the group"
 msgstr "Imagen del grupo"
 
-msgid "List format"
-msgstr "Formato de la lista"
-
 msgid "Normal"
 msgstr "Normal"
-
-msgid "Twice as many on a page, without the time left"
-msgstr "El doble por página, sin el tiempo que falta"
-
-msgid "A big cover and the start of the synopsis, or the titles of the group"
-msgstr "Portada grande y el comienzo de la sinopsis, o los títulos del grupo"
 
 msgid "Use in all tabs"
 msgstr "Usar en todas las pestañas"
@@ -2672,17 +2579,8 @@ msgstr "Juntar los volúmenes de una serie"
 msgid "Folders in the Library"
 msgstr "Carpetas en la Biblioteca"
 
-msgid "How the folders look in the Library. With the index, the tab is called Folders and it is turned on."
-msgstr "Cómo aparecen las carpetas en la Biblioteca. Con el índice, la pestaña se llama Carpetas y se activa."
-
-msgid "One folder inside the other"
-msgstr "Una carpeta dentro de otra"
-
 msgid "Index beside the books"
 msgstr "Índice junto a los libros"
-
-msgid "The folders on the left, always in sight"
-msgstr "Las carpetas a la izquierda, siempre a la vista"
 
 msgid "Loose books"
 msgstr "Libros sueltos"
@@ -2693,65 +2591,17 @@ msgstr "1 carpeta"
 msgid "%d folders"
 msgstr "%d carpetas"
 
-msgid "How the lists of Home and of the Library tell what you read of each book."
-msgstr "Cómo las listas del Inicio y de la Biblioteca muestran cuánto leíste de cada libro."
-
-msgid "A bar with the percentage, or a tag"
-msgstr "Una barra con el porcentaje, o una etiqueta"
-
-msgid "A ring that closes as you read, a check, a pause"
-msgstr "Un anillo que se cierra a medida que lees, una marca, una pausa"
-
-msgid "Only text"
-msgstr "Solo texto"
-
-msgid "The percentage, or Read and On hold"
-msgstr "El porcentaje, o Leído y En pausa"
-
-msgid "How the outline of the covers looks, on Home and in the Library."
-msgstr "Cómo es el contorno de las portadas, en el Inicio y en la Biblioteca."
-
 msgid "Thin"
 msgstr "Fino"
-
-msgid "A fine line, almost black"
-msgstr "Una línea fina, casi negra"
-
-msgid "Thick and black"
-msgstr "Grueso y negro"
-
-msgid "In night mode it is grey, so that it does not weigh"
-msgstr "En el modo nocturno es gris, para que no pese"
-
-msgid "How round the corners of the covers are, with the pictures of the groups and the case of a series."
-msgstr "Cuánto se redondean las esquinas de las portadas, con las imágenes de los grupos y el estuche de las series."
 
 msgid "A little"
 msgstr "Poco"
 
-msgid "Almost straight, as a paper book"
-msgstr "Casi rectas, como un libro de papel"
-
-msgid "Soft corners"
-msgstr "Esquinas suaves"
-
 msgid "Very round"
 msgstr "Mucho"
 
-msgid "They can cut a bit of the cover"
-msgstr "Pueden cortar un trozo de la portada"
-
 msgid "Stripes in night mode"
 msgstr "Franjas en el modo nocturno"
-
-msgid "In night mode, the lists of the Library have every other row on grey, with no lines between them. By day they stay the same."
-msgstr "En el modo nocturno, las listas de la Biblioteca tienen una fila sí y otra no en gris, sin líneas entre ellas. De día siguen iguales."
-
-msgid "Shadow of the covers"
-msgstr "Sombra de las portadas"
-
-msgid "A firm shadow at the right of every cover and a little under it, as if the book had thickness. In night mode it is a faint glow."
-msgstr "Una sombra firme a la derecha de cada portada y un poco debajo de ella, como si el libro tuviera grosor. En el modo nocturno es un brillo tenue."
 
 msgid "Home tab"
 msgstr "Pestaña Inicio"
@@ -2945,29 +2795,11 @@ msgstr "Pestañas de la biblioteca"
 msgid "Bars and fonts"
 msgstr "Barras y fuentes"
 
-msgid "Reading a book"
-msgstr "Lectura"
-
 msgid "System"
 msgstr "Sistema"
 
-msgid "Statistics and goals"
-msgstr "Estadísticas y metas"
-
 msgid "What it shows"
 msgstr "Qué muestra"
-
-msgid "Its top, its tabs, the shelf boards and the covers per page"
-msgstr "La parte de arriba, las pestañas, las tablas y las portadas por página"
-
-msgid "Opening, end of the book, statistics and charts"
-msgstr "Abrir y cerrar, fin del libro, estadísticas y gráficos"
-
-msgid "Clock, battery, icons and letters"
-msgstr "Reloj, batería, iconos y letras"
-
-msgid "What shows while the device sleeps"
-msgstr "Lo que aparece con el dispositivo en reposo"
 
 msgid "Your shortcuts and the Action center"
 msgstr "Tus atajos y el Centro de acciones"
@@ -2975,23 +2807,8 @@ msgstr "Tus atajos y el Centro de acciones"
 msgid "The menus of KOReader itself"
 msgstr "Los menús del propio KOReader"
 
-msgid "Updates, missing covers, restart, exit and about"
-msgstr "Actualizar, portadas faltantes, reiniciar, salir y acerca de"
-
-msgid "Only the covers"
-msgstr "Solo las portadas"
-
-msgid "No outline"
-msgstr "Sin contorno"
-
-msgid "The covers with nothing around them"
-msgstr "Las portadas sin línea alrededor"
-
 msgid "Straight"
 msgstr "Rectas"
-
-msgid "The covers as they are"
-msgstr "Las portadas tal como son"
 
 msgid "Hidden"
 msgstr "Oculta"
@@ -3058,12 +2875,6 @@ msgstr "abierto el %s"
 
 msgid "The books of your library show here, a few at a time."
 msgstr "Los libros de tu biblioteca aparecen aquí, unos pocos cada vez."
-
-msgid "How books, authors, series, genres and collections look in list view, everywhere. The adjust button changes it for one tab of Home, or for the Library."
-msgstr "Cómo se ven libros, autores, series, géneros y colecciones en lista, en todas partes. El botón de ajustes lo cambia solo en una pestaña de Inicio, o solo en la Biblioteca."
-
-msgid "Cover, title, author, pages and progress"
-msgstr "Portada, título, autor, páginas y progreso"
 
 msgid "Today"
 msgstr "Hoy"
@@ -3563,15 +3374,6 @@ msgstr "Estable"
 msgid "Beta"
 msgstr "Beta"
 
-msgid "The published versions. The one for every day"
-msgstr "Las versiones publicadas. El canal del día a día"
-
-msgid "The next version, still being tried out"
-msgstr "La próxima versión, todavía en pruebas"
-
-msgid "You have version %s. Choosing a channel downloads nothing: that is done by Check for updates."
-msgstr "Tienes la versión %s. Elegir un canal no descarga nada: eso lo hace Buscar actualizaciones."
-
 msgid "Use the Beta channel?"
 msgstr "¿Usar el canal Beta?"
 
@@ -3731,62 +3533,11 @@ msgstr "En el explorador de archivos de KOReader, mantén pulsada la carpeta de 
 msgid "Turn on KOReader's Reading statistics to see this card."
 msgstr "Activa las estadísticas de lectura de KOReader para ver esta tarjeta."
 
-msgid "What the covers show"
-msgstr "Qué muestran las portadas"
-
-msgid "The bar, the percentage, the pages, the volume and the ribbon of the favorites: each one with its switch."
-msgstr "La barra, el porcentaje, las páginas, el volumen y la cinta de favorito: cada uno con su interruptor."
-
 msgid "Progress"
 msgstr "Progreso"
 
-msgid "Progress bar"
-msgstr "Barra de progreso"
-
-msgid "At the foot of the books you are reading"
-msgstr "Al pie de los libros que estás leyendo"
-
-msgid "In the top right corner, also in the ones on hold"
-msgstr "En la esquina de arriba, también en los que están en pausa"
-
-msgid "Number of pages"
-msgstr "Número de páginas"
-
-msgid "Beside the bar, where the cover has room for both"
-msgstr "Al lado de la barra, si la portada tiene lugar para los dos"
-
-msgid "In the books of a series, if it is not under the cover already"
-msgstr "En los libros de una serie, si no está ya debajo de la portada"
-
-msgid "Favorite ribbon"
-msgstr "Cinta de favorito"
-
-msgid "At the top of the books that are in Favorites"
-msgstr "En lo alto de los libros que están en Favoritos"
-
-msgid "Only with the progress on the cover"
-msgstr "Solo con el progreso en la portada"
-
 msgid "%d p."
 msgstr "%d p."
-
-msgid "Show the tabs"
-msgstr "Mostrar las pestañas"
-
-msgid "Always in sight with this bottom bar"
-msgstr "Siempre a la vista con esta barra inferior"
-
-msgid "To hide the tabs, choose Black button in Bars and fonts > Bottom bar."
-msgstr "Para ocultar las pestañas, elegí Botón negro en Barras y fuentes > Barra inferior."
-
-msgid "They are in the black button, and the covers are bigger"
-msgstr "Están en el botón negro, y las portadas son más grandes"
-
-msgid "In a row over the covers"
-msgstr "En una fila encima de las portadas"
-
-msgid "At the foot of the cover, or in a round seal in its corner."
-msgstr "Al pie de la portada o en un sello redondo en su esquina."
 
 msgid "What the bar shows"
 msgstr "Qué muestra la barra"
@@ -3803,62 +3554,11 @@ msgstr "Formato de hora"
 msgid "As in KOReader (%s)"
 msgstr "Como en KOReader (%s)"
 
-msgid "What the status bar shows where the time is: the time alone, or with the weekday and the date, and how each one is written. Tap the clock in the status bar to see the full date."
-msgstr "Qué muestra la barra de estado en el lugar de la hora: solo la hora, o con el día de la semana y la fecha, y cómo se escribe cada una. Toca el reloj de la barra para ver la fecha completa."
-
-msgid "Brightness, Wi-Fi and search in the status bar: each with its icon, or one button that lists them."
-msgstr "Brillo, Wi-Fi y búsqueda en la barra de estado: cada uno con su icono, o un botón que los muestra en una lista."
-
 msgid "Apart"
 msgstr "Separados"
 
-msgid "Each one with its own icon"
-msgstr "Cada uno con su icono"
-
-msgid "It opens a list with them; the battery stays beside it"
-msgstr "Abre una lista con ellos; la batería queda al lado"
-
 msgid "Paper band"
 msgstr "Faja de papel"
-
-msgid "Its tabs, the folders and the covers per page"
-msgstr "Sus pestañas, las carpetas y las portadas por página"
-
-msgid "Grid view"
-msgstr "Modo cuadrícula"
-
-msgid "List view"
-msgstr "Modo lista"
-
-msgid "Covers and groups"
-msgstr "Portadas y grupos"
-
-msgid "What the covers show, and the foot of the groups"
-msgstr "Lo que muestran las portadas y el pie de los grupos"
-
-msgid "The format of the rows and how they tell the progress"
-msgstr "El formato de las filas y cómo muestran el progreso"
-
-msgid "Outline, corners, shadow, and the picture of series and folders"
-msgstr "Contorno, esquinas, sombra y el dibujo de series y carpetas"
-
-msgid "Only where the books are shown as covers, on Home and in the Library."
-msgstr "Solo donde los libros se ven como portadas, en Inicio y en la Biblioteca."
-
-msgid "Only where the books are shown in rows, on Home and in the Library."
-msgstr "Solo donde los libros se ven en filas, en Inicio y en la Biblioteca."
-
-msgid "Both in grid view and in list view."
-msgstr "Vale en los dos modos: cuadrícula y lista."
-
-msgid "Progress in the lists"
-msgstr "Progreso en las listas"
-
-msgid "As in grid view, with the same choices. Not in the compact list, whose covers are too small"
-msgstr "Como en la cuadrícula, con las mismas opciones. No en la lista compacta, con portadas demasiado pequeñas"
-
-msgid "The progress on the covers is off, in Grid view: until it is on, the lists show the usual bar."
-msgstr "El progreso en las portadas está apagado, en Modo cuadrícula: hasta encenderlo, las listas muestran la barra de siempre."
 
 msgid "Reset the progress"
 msgstr "Reiniciar el progreso"
@@ -3947,8 +3647,8 @@ msgstr "En la tarjeta de arriba del Inicio"
 msgid "Which buttons the Actions card shows, and in what order."
 msgstr "Qué botones muestra la tarjeta Acciones, y en qué orden."
 
-msgid "The buttons of the Actions card, in this order: the first 10 when it is alone, the first 6 in half of the top or in a narrow place, and the first 3 in a low one. In the small places they have only the icon."
-msgstr "Los botones de la tarjeta Acciones, en este orden: los 10 primeros si está sola, 6 en la mitad de arriba o en un lugar estrecho, y 3 en un lugar bajo. En los lugares pequeños, solo el icono."
+msgid "The buttons of the Actions card, in this order: the first 10 when it is alone, the first 6 in half of the top or in a narrow place, and the first 4 in a low one. In the small places they have only the icon."
+msgstr "Los botones de la tarjeta Acciones, en este orden: los 10 primeros si está sola, 6 en la mitad de arriba o en un lugar estrecho, y 4 en un lugar bajo. En los lugares pequeños, solo el icono."
 
 msgid "The Actions card is off. Turn it on in Home > Top of Home to see these buttons."
 msgstr "La tarjeta Acciones está apagada. Actívala en Inicio › Parte superior del Inicio para ver estos botones."
@@ -3956,8 +3656,8 @@ msgstr "La tarjeta Acciones está apagada. Actívala en Inicio › Parte superio
 msgid "The Actions card does not show in one line: its buttons need the height of a card."
 msgstr "La tarjeta Acciones no aparece en una línea: sus botones necesitan la altura de una tarjeta."
 
-msgid "The Actions card has up to 10 buttons when it is alone and 6 beside another card. With three or four cards at a time it has only icons: up to 6 in a narrow place and 3 in a low one."
-msgstr "La tarjeta Acciones tiene hasta 10 botones cuando está sola y 6 al lado de otra. Con tres o cuatro tarjetas a la vez, solo tiene iconos: hasta 6 en un lugar estrecho y 3 en un lugar bajo."
+msgid "The Actions card has up to 10 buttons when it is alone and 6 beside another card. With three or four cards at a time it has only icons: up to 6 in a narrow place and 4 in a low one."
+msgstr "La tarjeta Acciones tiene hasta 10 botones cuando está sola y 6 al lado de otra. Con tres o cuatro tarjetas a la vez, solo tiene iconos: hasta 6 en un lugar estrecho y 4 en un lugar bajo."
 
 msgid "Books in the library"
 msgstr "Libros en la biblioteca"
@@ -3968,11 +3668,8 @@ msgstr "Solo la cantidad"
 msgid "If they do not all fit beside the clock, the storage leaves first, then the memory, the time read today and the number of books."
 msgstr "Si no cabe todo junto al reloj, sale primero el espacio libre, luego la memoria, el tiempo leído hoy y el número de libros."
 
-msgid "The time, the brightness, the Wi-Fi, the battery and the search, and also the time read today, how many books you have, the free memory or an action of yours: each one with its switch."
-msgstr "La hora, el brillo, el Wi-Fi, la batería y la búsqueda, y también el tiempo leído hoy, cuántos libros tienes, la memoria libre o una acción tuya: cada uno con su interruptor."
-
-msgid "The covers that stand for a series, an author, a genre, a collection or a folder. Where the name goes is in Grid view."
-msgstr "Las portadas que representan una serie, un autor, un género, una colección o una carpeta. El lugar del nombre se elige en Modo cuadrícula."
+msgid "The covers that stand for a series, an author, a genre, a collection or a folder. Where the name goes is in Foot."
+msgstr "Las portadas que representan una serie, un autor, un género, una colección o una carpeta. El lugar del nombre se elige en Pie."
 
 msgid "The books in a pile, held together"
 msgstr "Los libros en una pila, sujetos juntos"
@@ -3985,9 +3682,6 @@ msgstr "Sin nada al lado"
 
 msgid "How many books, on a seal, and the name under it"
 msgstr "Cuántos libros, en un sello, y el nombre debajo"
-
-msgid "Among the other books, a series is one thing only, with the foot of the groups: tap it to open it. In grid view, on Home (not in Recent) and in the Library."
-msgstr "Entre los demás libros, una serie aparece como una sola cosa, con el pie de los grupos: un toque la abre. En la vista de cuadrícula, en Inicio (menos en Recientes) y en la Biblioteca."
 
 msgid "Foot of the groups"
 msgstr "Pie de los grupos"
@@ -4034,26 +3728,11 @@ msgstr "Grafito"
 msgid "Always dark grey, and no line over it"
 msgstr "Siempre gris oscuro, y sin la línea de arriba"
 
-msgid "Background of the foot"
-msgstr "Fondo del pie"
-
-msgid "What is behind the name of a group, by day and in night mode."
-msgstr "Lo que hay detrás del nombre de un grupo, de día y en modo nocturno."
-
 msgid "Black"
 msgstr "Negro"
 
 msgid "White"
 msgstr "Blanco"
-
-msgid "With white letters"
-msgstr "Con letras blancas"
-
-msgid "With black letters"
-msgstr "Con letras negras"
-
-msgid "Graphite has a grey of its own"
-msgstr "El Grafito tiene su propio gris"
 
 msgid "Show the + button"
 msgstr "Mostrar el botón +"
@@ -4064,83 +3743,122 @@ msgstr "Crea una acción nueva y solo ocupa un lugar que quedaría vacío en la 
 msgid "The Actions card has a button for this action. Off: it stays in your actions, without that button."
 msgstr "La tarjeta Acciones tiene un botón para esta acción. Apagado: sigue en tus acciones, sin ese botón."
 
-msgid "Chart of the week"
-msgstr "Gráfico de la semana"
-
-msgid "How Statistics shows the last seven days."
-msgstr "Cómo muestran las Estadísticas los últimos siete días."
-
-msgid "To compare one day with another"
-msgstr "Para comparar un día con otro"
-
-msgid "Chart of the month"
-msgstr "Gráfico del mes"
-
-msgid "How Statistics shows the days of a month."
-msgstr "Cómo muestran las Estadísticas los días del mes."
-
-msgid "A band joins the days you read one after the other"
-msgstr "Una franja une los días seguidos con lectura"
-
-msgid "With the minutes"
-msgstr "Con los minutos"
-
-msgid "The same, with what you read on each day beside it"
-msgstr "Igual, con lo que leíste cada día a su lado"
-
-msgid "Circles that grow"
-msgstr "Círculos que crecen"
-
-msgid "The more you read, the bigger the circle"
-msgstr "Cuanto más leíste, mayor el círculo"
-
-msgid "Chart of the year"
-msgstr "Gráfico del año"
-
-msgid "How Statistics shows the twelve months."
-msgstr "Cómo muestran las Estadísticas los doce meses."
-
-msgid "The hours of each month"
-msgstr "Las horas de cada mes"
-
-msgid "From month to month, to see the ups and downs"
-msgstr "De un mes al otro, para ver las subidas y bajadas"
-
-msgid "Every day"
-msgstr "Todos los días"
-
-msgid "The whole year, with a square for each day"
-msgstr "El año entero, con un cuadrado por día"
-
 msgid "Minutes of each day"
 msgstr "Minutos de cada día"
-
-msgid "Days joined"
-msgstr "Días unidos"
-
-msgid "Among the other books, a series is one cover only"
-msgstr "Entre los libros, la serie es una sola portada"
-
-msgid "The time it took, the stars and the next volume"
-msgstr "El tiempo que llevó, las estrellas y el próximo volumen"
-
-msgid "A strip with the name of the book, at the foot of the screen"
-msgstr "Una franja con el nombre del libro, al pie de la pantalla"
-
-msgid "The book stays ready, and Home shows at once"
-msgstr "El libro queda listo, y el Inicio aparece al instante"
-
-msgid "Opens the screen where the goals are set"
-msgstr "Abre la pantalla donde se eligen las metas"
 
 msgid "Reads the cover of the books that have none"
 msgstr "Lee la portada de los libros que no la tienen"
 
-msgid "Icons of the bar"
-msgstr "Íconos de la barra"
-
-msgid "Battery drawing"
-msgstr "Dibujo de la batería"
-
 msgid "Format and place"
 msgstr "Formato y posición"
+
+msgid "%d on"
+msgstr "%d activas"
+
+msgid "Background"
+msgstr "Fondo"
+
+msgid "Books and covers"
+msgstr "Libros y portadas"
+
+msgid "Clock, battery and letters"
+msgstr "Reloj, batería y fuentes"
+
+msgid "Corners"
+msgstr "Esquinas"
+
+msgid "Days"
+msgstr "Días"
+
+msgid "Design"
+msgstr "Diseño"
+
+msgid "Favorite"
+msgstr "Favorito"
+
+msgid "Fine tuning"
+msgstr "Ajustes finos"
+
+msgid "Foot"
+msgstr "Pie"
+
+msgid "In Recent, Library, Books and other tabs with no groups"
+msgstr "Solo en las pestañas sin grupos, como Recientes y Libros"
+
+msgid "In a row"
+msgstr "En línea"
+
+msgid "Index beside"
+msgstr "Índice al lado"
+
+msgid "Its tabs and the folders"
+msgstr "Pestañas y carpetas"
+
+msgid "Its top, its tabs and the shelf boards"
+msgstr "Parte de arriba, pestañas y estantes"
+
+msgid "Lists"
+msgstr "Listas"
+
+msgid "Minutes"
+msgstr "Minutos"
+
+msgid "None"
+msgstr "Sin"
+
+msgid "Only with Black button, in Bars and fonts"
+msgstr "Solo con Botón negro, en Barras y fuentes"
+
+msgid "Outline"
+msgstr "Contorno"
+
+msgid "Picture"
+msgstr "Dibujo"
+
+msgid "Position"
+msgstr "Posición"
+
+msgid "Reading goals"
+msgstr "Metas de lectura"
+
+msgid "Roomy"
+msgstr "Amplia"
+
+msgid "Shadow"
+msgstr "Sombra"
+
+msgid "Show on the cover"
+msgstr "Mostrar en la portada"
+
+msgid "Sleep screen, end of the book and charts"
+msgstr "Pantalla de reposo, fin del libro y gráficos"
+
+msgid "Strip when opening and closing"
+msgstr "Franja al abrir y cerrar"
+
+msgid "Text"
+msgstr "Texto"
+
+msgid "The progress on the covers is off"
+msgstr "El progreso en las portadas está apagado"
+
+msgid "Thick"
+msgstr "Grueso"
+
+msgid "Titles on the covers"
+msgstr "Título de los libros"
+
+msgid "Titles, progress, series and lists"
+msgstr "Títulos, progreso, series y listas"
+
+msgid "Updates, restart, exit and about"
+msgstr "Actualizar, reiniciar y salir"
+
+msgid "Where the tabs are"
+msgstr "Dónde están las pestañas"
+
+msgid "Compact rows"
+msgstr "Compacta"
+
+msgid "Drawing"
+msgstr "Dibujo"

@@ -117,14 +117,14 @@ end
 
 -- The same for the covers of the shelves, their progress and the cards of the groups.
 saved(nil)
-assert(Prefs.choice("cover_look") == "same" and Prefs.progressLook() == "foot" and Prefs.choice("group_picture") == "mosaic"
+assert(Prefs.choice("cover_look") == "same" and Prefs.showsProgress() and Prefs.get("cover_title") == false and Prefs.choice("group_picture") == "mosaic"
     and Prefs.choice("group_foot") == "black" and Prefs.choice("group_paper") == "black" and Prefs.choice("list_look") == "rows" and Prefs.get("group_show") == true,
     "the shelves, with nothing chosen")
 for _i, name in ipairs(Prefs.COVER_LABELS) do assert(Prefs.get(name) == true, name .. " starts on") end
 seen = { [Prefs.shelfSignature()] = true }
 for _i, c in ipairs({
-    { "cover_look", "even" }, { "progress_look", "seal" }, { "home_tabs_row", true },
-    { "progress_show", false }, { "cover_bar", false }, { "cover_percent", false }, { "cover_pages", false }, { "cover_volume", false },
+    { "cover_look", "even" }, { "cover_title", true }, { "home_tabs_row", true },
+    { "progress_show", false }, { "cover_percent", false }, { "cover_pages", false }, { "cover_volume", false },
     { "cover_favorite", false }, { "group_picture", "band" },
     { "group_picture", "sheets" }, { "group_picture", "four" }, { "group_picture", "plain" },
     { "group_foot", "seam" }, { "group_foot", "seal" }, { "group_foot", "centered" }, { "group_foot", "lined" }, { "group_foot", "framed" }, { "group_foot", "graphite" }, { "group_paper", "white" },
@@ -147,9 +147,6 @@ for _i, c in ipairs({ { home_tabs_row = true }, { nav_look = "icons" }, { nav_lo
 end
 saved({ nav_look = "unknown" })
 assert(Prefs.homeTabsAway(), "a word that is not known is the look with the button")
--- The progress was once under the covers too: who has that saved sees it on them.
-saved({ progress_look = "under" })
-assert(Prefs.progressLook() == "foot", "never outside the cover")
 -- The format of each list: the one of Settings until one is chosen for it, and Settings again for all of them.
 saved(nil)
 Prefs.setListLooks({ home = "dense" })
@@ -191,13 +188,13 @@ for _i, look in ipairs({ "box", "frame", "spines" }) do
     saved({ cover_name_show = true, cover_name = "title", group_picture = look })
     assert(Prefs.choice("group_picture") == "mosaic" and Prefs.shelfSignature() == usual, look)
 end
-saved({ progress_show = false, progress_look = "seal" })
-assert(Prefs.progressLook() == "off", "not shown, wherever it was")
+saved({ progress_show = false })
+assert(not Prefs.showsProgress())
 -- (the shelf of spines was taken out: whoever had it chosen gets the covers)
 saved({ cover_look = "spines" })
 assert(Prefs.choice("cover_look") == "same", "no spines on the shelf any more")
-saved({ cover_look = "real", progress_look = "strip", group_picture = "pile", group_foot = "apart", group_paper = "grey" })
-assert(Prefs.choice("cover_look") == "same" and Prefs.progressLook() == "foot" and Prefs.choice("group_picture") == "mosaic" and Prefs.choice("group_foot") == "black" and Prefs.choice("group_paper") == "black",
+saved({ cover_look = "real", group_picture = "pile", group_foot = "apart", group_paper = "grey" })
+assert(Prefs.choice("cover_look") == "same" and Prefs.choice("group_picture") == "mosaic" and Prefs.choice("group_foot") == "black" and Prefs.choice("group_paper") == "black",
     "unknown words count as the default")
 
 -- The outline, the corners and the shadow; the two switches count first.
@@ -221,7 +218,7 @@ local source = assert(io.open("lumina/ui/settings.lua")):read("*a")
 local drawings = assert(io.open("lumina/ui/home_thumb.lua")):read("*a")
 local thumbs = assert(io.open("lumina/ui/case_card.lua")):read("*a")
 local foot_source = assert(io.open("lumina/ui/group_foot.lua")):read("*a")
-local feet, grounds = foot_source:match("local FEET = (%b{})"), foot_source:match("local GROUNDS = (%b{})")
+local feet = foot_source:match("local FEET = (%b{})")
 for setting, block in source:match("local LOOKS = (%b{})"):gmatch("([%w_]+) = (%b{})") do
     local n = 0
     for id in block:gmatch('{ "([%w_]+)", _%(') do
@@ -235,17 +232,41 @@ for setting, block in source:match("local LOOKS = (%b{})"):gmatch("([%w_]+) = (%
         assert(Prefs.choice(setting) == id, setting .. ": " .. id .. " is not known")
         assert(drawings:find("\n    " .. id .. "%s+= {") or drawings:find('repeated("' .. id .. '"', 1, true)
             or drawings:find("DRAWINGS%." .. id .. "%s+= {") or drawings:find("[{ ]" .. id .. " = 0%.%d+")
-            or setting == "group_foot" and feet:find("\n    " .. id .. "%s+= {") or setting == "group_paper" and grounds:find("\n    " .. id .. "%s+= {")
+            or setting == "group_foot" and feet:find("\n    " .. id .. "%s+= {")
             or drawings:find('bar("' .. id .. '"', 1, true) or setting == "group_picture" and (thumbs:match("local PLACES = (%b{})"):find("[{%s]" .. id .. " = ") or thumbs:find('self.look == "' .. id .. '"', 1, true)),
             "no drawing for " .. id)
         ::continue::
     end
-    local count = { stats_week = 2, top_look = 2, recent_look = 2, clock_look = 2, clock_place = 2, bar_icons = 2, nav_look = 4, group_picture = 5, group_foot = 7, group_paper = 2, cover_look = 2, progress_look = 2,
-        home_folders = 4, library_folders = 2, outline_look = 2, home_top_layout = 6, state_look = 4 }
+    local count = { top_look = 2, recent_look = 2, clock_look = 2, nav_look = 4, group_picture = 5, group_foot = 7, home_folders = 4, home_top_layout = 6 }
     assert(n == (count[setting] or 3), setting .. " has all its choices")
 end
 
--- Settings: the main screen fits on one page (11 rows), and every row opens a page that is there, once.
+-- The choices made in the row itself: all of them known, each setting in one row only and with no page of its own.
+do
+    local picks, n = source:match("local PICKS = (%b{})"), 0
+    for setting, block in picks:gmatch("\n    ([%w_]+) = (%b{})") do
+        n = n + 1
+        local options = 0
+        for id in block:gmatch('{ "([%w_]+)", _%(') do
+            options = options + 1
+            if id == "off" then
+                assert(source:match("local SWITCHES = (%b{})"):find(setting .. ' = "', 1, true), setting .. " can be turned off")
+            else
+                saved({ [setting] = id })
+                assert(Prefs.choice(setting) == id, setting .. ": " .. id .. " is not known")
+            end
+        end
+        assert(options >= 2 and options <= 4, setting .. ": a row has room for a few choices")
+        local _, rows = source:gsub('pickRow%("' .. setting .. '"', "")
+        assert(rows == 1 and not source:find('lookRow("' .. setting .. '"', 1, true), setting .. " is in one row")
+        assert(not source:match("local LOOKS = (%b{})"):find("\n    " .. setting .. " = {", 1, true), setting .. " has no page")
+    end
+    assert(n == 12, n .. " of them")
+    for name in source:gmatch('pickRow%("([%w_]+)"') do assert(picks:find("\n    " .. name .. " = {", 1, true), "no choices for " .. name) end
+    for _i, name in ipairs(Prefs.COVER_LABELS) do assert(source:match("local COVER_LABELS = (%b{})"):find(name .. " = {", 1, true), name) end
+end
+
+-- Settings: the main screen fits on one page (8 rows), and every row opens a page that is there, once.
 local root = assert(source:match('if page_id == "root" then(.-)\n    end\n'), "the main screen")
 local rows = 0
 for line in root:gmatch("\n            place(%b())") do
@@ -253,7 +274,7 @@ for line in root:gmatch("\n            place(%b())") do
     rows = rows + 1
     assert(source:find('page_id == "' .. tostring(target) .. '"', 1, true), "no page for " .. line)
 end
-assert(rows == 11, "11 rows, and not " .. rows)
+assert(rows == 8, "8 rows, and not " .. rows)
 for target in source:gmatch('target = "([%w_]+)"') do
     assert(source:find('page_id == "' .. target .. '"', 1, true) or source:find("\n    " .. target .. " = {", 1, true), "no page for " .. target)
 end
@@ -293,19 +314,36 @@ do
     assert(boards.series and boards.recents and select(2, make()) == "3 of 3", "each switch is the one of its tab")
 end
 
--- "Show the tabs" says what the screen shows: with no black button the tabs are always in their row, so it is on, and it cannot be touched.
+-- "Where the tabs are" says what the screen shows: with no black button the tabs are always in their row, and it cannot be touched.
 do
-    local black, away = false, true
-    local Prefs_ = { hasHomeButton = function() return black end, homeTabsAway = function() return black and away end }
+    local black, away, set = false, true, nil
+    local Prefs_ = { hasHomeButton = function() return black end, homeTabsAway = function() return black and away end, set = function(name, on) set = { name, on } end }
     local code = assert(source:match("\nlocal (function tabsRow%(%).-\nend)\n"), "the row of the tabs")
     local row = assert(loadstring("local LuminaPrefs, _ = ...\nlocal " .. code .. "\nreturn tabsRow"))(Prefs_, function(t) return t end)
-    assert(row().disabled and row().get() == true, "on, and grey")
+    assert(row().disabled and row().get() == "row" and row().why, "in their row, grey, and why")
     black = true
-    assert(not row().disabled and row().get == nil and row().setting == "home_tabs_row", "with the black button it is the choice that was made")
-    local home = assert(source:match('if page_id == "home" then(.-)\n    end\n'), "the page of Home")
-    local rows = assert(home:match("items = {\n(.-)            tabsRow%(%),"), "the rows over the switch")
-    local _, over = ("\n" .. rows):gsub("\n            [%w{]", "")       -- (each row starts at that column)
-    assert(over == 2 and home:find("table.insert(page.items, " .. over + 2 .. ', { kind = "note"', 1, true), "where to change it, right under the switch")
+    assert(not row().disabled and not row().why and row().get() == "button", "with the black button it is the choice that was made")
+    away = false
+    assert(row().get() == "row")
+    row().set("row") assert(set[1] == "home_tabs_row" and set[2] == true)
+    row().set("button") assert(set[2] == false)
+end
+
+-- The titles on the covers: only in the tabs that show the books one by one, and never inside a group.
+do
+    local shelf = assert(io.open("lumina/ui/library_shelf.lua")):read("*a")
+    local code = assert(shelf:match("\n(function LibraryShelf:showsTitles%(%).-\nend)\n"))
+    local LibraryShelf = {}
+    assert(loadstring("local LibraryShelf, LuminaPrefs = ...\n" .. code))(LibraryShelf, Prefs)
+    local function shows(tab, drill) return LibraryShelf.showsTitles({ tab = tab, drill = drill }) end
+    saved({})
+    assert(not shows("recents"), "off until it is turned on")
+    saved({ cover_title = true })
+    for _i, tab in ipairs({ "recents", "home", "favorites", "tbr", "collection:Summer" }) do
+        assert(shows(tab) == true, tab)
+        assert(not shows(tab, { name = "King" }), tab .. ", inside a group")
+    end
+    for _i, tab in ipairs({ "folders", "series", "authors", "collections", "genres" }) do assert(not shows(tab), tab) end
 end
 
 -- The index of the Library turns the Files tab on, and going back turns it off only when that is how it came on.

@@ -163,12 +163,12 @@ end
 
 -- "35%", unless the covers do not tell how far a book is.
 function Frame:percent(b)
-    if LuminaPrefs.progressLook() == "off" then return nil end
+    if not LuminaPrefs.showsProgress() then return nil end
     return CoverProgress.text({ pct = max(0, min(1, b.percent or 0)) })
 end
 
 function Frame:bar(x, y, w, b)
-    if LuminaPrefs.progressLook() ~= "off" then self.page:put(Kit.bar(floor(w), U(4), max(0, min(1, b.percent or 0))), x, y) end
+    if LuminaPrefs.showsProgress() then self.page:put(Kit.bar(floor(w), U(4), max(0, min(1, b.percent or 0))), x, y) end
 end
 
 local ICON = 15      -- dp

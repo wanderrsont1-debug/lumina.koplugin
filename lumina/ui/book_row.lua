@@ -1,6 +1,6 @@
 -- lumina/ui/book_row.lua — Lumina
 -- The rows of the lists, on Home and in the Library, when they are not the usual ones (the adjust button of each
--- screen, or Settings > List view > List format):
+-- screen, or Settings > Books and covers > Format):
 --
 --   dense   twice as many on a page: a small cover, the title and the author, and at the right how it is
 --   roomy   a few on a page: a big cover, the title, the author, the start of the synopsis and how it is

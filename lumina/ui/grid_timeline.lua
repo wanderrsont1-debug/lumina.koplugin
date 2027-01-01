@@ -104,7 +104,7 @@ local function words(t)
     local when, state = t.when, nil
     if t.group then
         state = GroupProgress.words(t.group.progress, t.group.count)
-    elseif LuminaPrefs.progressLook() ~= "off" then
+    elseif LuminaPrefs.showsProgress() then
         if t.done then
             state = _("Read")
         elseif t.onhold then
@@ -121,7 +121,7 @@ local function words(t)
 end
 
 local function isRead(t)
-    if not t.group then return t.done and LuminaPrefs.progressLook() ~= "off" end
+    if not t.group then return t.done and LuminaPrefs.showsProgress() end
     local p = t.group.progress
     return p ~= nil and p.read == p.total
 end

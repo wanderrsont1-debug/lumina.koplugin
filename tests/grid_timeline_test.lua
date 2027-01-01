@@ -5,7 +5,7 @@ package.path = "./?.lua;" .. package.path
 local scale = 1
 local function U(n) return math.ceil(n * scale) end
 local ceil, floor = math.ceil, math.floor
-local progress, put, texts = "foot", nil, nil
+local progress, put, texts = true, nil, nil
 local function note(kind, x, y, w, h, more) put[#put + 1] = { kind = kind, x = x, y = y, w = w, h = h, more = more } end
 local function widget(kind, w, h, more) return { kind = kind, more = more, getSize = function() return { w = w, h = h } end, free = function() end } end
 local class = {}
@@ -22,7 +22,7 @@ package.preload["ui/widget/textwidget"] = function() return { new = function(_, 
 end } end
 package.preload["lumina.i18n"] = function() return function(s) return s end end
 package.preload["lumina.data.dates"] = function() return { inline = string.lower, format = function(f, t) return os.date(f, t) .. "." end } end
-package.preload["lumina.data.prefs"] = function() return { progressLook = function() return progress end } end
+package.preload["lumina.data.prefs"] = function() return { showsProgress = function() return progress end } end
 package.preload["lumina.ui.group_card"] = function() return { build = function(name, _c, _f, w, h) return widget("cover", w, h, name) end } end
 package.preload["lumina.ui.group_progress"] = function() return { words = function(p, total)
     if type(total) == "string" then return total end
@@ -154,7 +154,7 @@ local tight = when(9, 18, 1) tight.from = "file"
 draw(222, 420, { { title = "Emma", onhold = true, when = tight } }) assert(written("file date"))
 for _i, p in ipairs(all("words")) do assert(p.w <= GridTimeline.measure(222, 420, {}).text) end
 -- progress is not shown: neither here, nor by the dot
-progress = "off" one{ title = "Emma", done = true, when = when(12, 8, 1) } assert(written("Opened, day 8") and not written("Read, day 8")) check(false, all("dot")[1].more.full) progress = "foot"
+progress = false one{ title = "Emma", done = true, when = when(12, 8, 1) } assert(written("Opened, day 8") and not written("Read, day 8")) check(false, all("dot")[1].more.full) progress = true
 
 -- ── The selection mode ──
 one{ file = "x", title = "Emma", when = when(12, 8, 1) } check("x", covers[1].file) check(0, #all("mark"))

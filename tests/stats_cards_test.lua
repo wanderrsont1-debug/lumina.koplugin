@@ -105,7 +105,7 @@ for _i, size in ipairs({ { 330, 560 }, { 520, 620 }, { 580, 642 }, { 640, 720 },
 end
 empty = false
 
--- The other drawings (Settings > Reading a book): in every size, and a tap on them still changes only a little
+-- The other drawings (Settings > Your reading): in every size, and a tap on them still changes only a little
 for _i, c in ipairs({ { "week", "line", "line" }, { "month", "minutes", "minutes" }, { "month", "growing", "growing" }, { "year", "line", "line" }, { "year", "days", "year" } }) do
     local tab, usual = c[1], prefs["stats_" .. c[1]]
     prefs["stats_" .. tab] = c[2]

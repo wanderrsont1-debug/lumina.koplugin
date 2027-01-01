@@ -9,7 +9,7 @@
 --
 -- It is alone on the whole width (up to 10 buttons) or in half of it (up to 6), where a place that would be left empty has a "+",
 -- which makes an action. In the small places of the Formats of three and four cards (home_slots.lua) the buttons have only their
--- icon, and there is a "+" only when there is no action yet: up to 3 side by side in a low one, and up to 6 in a narrow one, in two
+-- icon, and there is a "+" only when there is no action yet: up to 4 side by side in a low one, and up to 6 in a narrow one, in two
 -- columns (up to 3, one under the other). It is not in the Format of one line.
 --
 --   HomeActions.build{ w, h, edge, clear, size }     -> the widget, nil, and where each button is:
@@ -33,7 +33,7 @@ local floor, max, min = math.floor, math.max, math.min
 
 local BLACK, WHITE = Blitbuffer.COLOR_BLACK, Blitbuffer.COLOR_WHITE
 
-local HomeActions = { MOST = 10, MOST_BESIDE = 6, MOST_IN = { small = 3, tall = 6 }, SURFACE = "top" }
+local HomeActions = { MOST = 10, MOST_BESIDE = 6, MOST_IN = { small = 4, tall = 6 }, SURFACE = "top" }
 
 function HomeActions.shown(broad, size)
     local out, most = {}, HomeActions.MOST_IN[size] or broad and HomeActions.MOST or HomeActions.MOST_BESIDE

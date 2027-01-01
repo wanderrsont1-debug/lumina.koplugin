@@ -292,7 +292,7 @@ function LuminaHome:paintTo(bb, x, y)
     if self.bars_sig ~= nil and LuminaPrefs.barsSignature() ~= self.bars_sig then
         self:build()
     end
-    -- Settings > Grid view, List view, Covers and groups: the covers, their progress, the cards of the groups.
+    -- Settings > Books and covers: the covers, their progress, the cards of the groups.
     if self.shelf_sig ~= nil and LuminaPrefs.shelfSignature() ~= self.shelf_sig then
         self:build()
     end

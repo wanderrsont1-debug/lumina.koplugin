@@ -1,6 +1,6 @@
 -- lumina/ui/group_card.lua — Lumina
 -- The picture of a series, an author, a collection, a genre or a folder, on Home and in the Library: one for all of them, chosen
--- in Settings > Covers and groups > Picture of the group:
+-- in Settings > Books and covers > Picture:
 --
 --   band            its books in a pile, held together: the one the reader is at, and the edges of others (case_card.lua)
 --   sheets          the cover of the first book, with two sheets behind it (folder_card.lua)
@@ -8,7 +8,7 @@
 --   plain           the cover of its first book
 --
 -- With one book only, all but "sheets" are the cover of it. That choice is only about the covers. In a grid all of them have the
--- same foot, with the name and how much was read: the one of Settings > Grid view > Foot of the groups (group_foot.lua).
+-- same foot, with the name and how much was read: the one of Settings > Books and covers > Foot (group_foot.lua).
 -- Nothing is written under them.
 --
 --   GroupCard.build(name, count, files, w, h, opts)   a w x h widget. files: its books, in order. count: how many they are or,

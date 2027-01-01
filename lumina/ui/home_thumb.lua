@@ -1,9 +1,7 @@
 -- lumina/ui/home_thumb.lua — Lumina
--- The small drawings beside the choices of Settings > Home > Top of Home: a tiny Home with that top (Format,
--- Current book) or a tiny card (the buttons of the current book and the other views). And beside the ones of the
--- two bars (Settings > Bars and fonts): the top or the bottom of a tiny screen. And of the covers, their outline, their
--- corners and their progress, the pictures of the groups, the formats of the list, the state of a book in it and
--- the ways of showing the folders (Settings > Home, Library).
+-- The small drawings beside the choices of Settings that have a page (LOOKS, in settings.lua): a tiny Home with that top (Format, Current
+-- book), a tiny card (the buttons of the current book and the other views), the bottom of a tiny screen (Bottom bar), and what the
+-- Home tab shows. The pictures of the groups have their own (case_card.lua, group_foot.lua).
 --
 --   HomeThumb.of(id, w, h)   id: one of the words of CHOICES in data/prefs.lua
 
@@ -52,46 +50,20 @@ local DRAWINGS = {
     -- how the cards are drawn: what matters large, with a line over it and one under it; or as each of them was
     fresh    = { { 4, 10, 92, 80, PANEL }, { 11, 19, 26, 5, MID }, { 73, 19, 16, 5, BLACK }, { 11, 34, 56, 24, BLACK }, { 11, 76, 24, 5, MID }, { 67, 76, 22, 5, MID } },
     classic  = { { 4, 10, 92, 80, PANEL }, { 12, 32, 24, 36, BLACK, true }, { 16.5, 38.5, 15, 23, PANEL, true }, { 47, 28, 24, 5, MID }, { 47, 40, 34, 9, BLACK }, { 47, 56, 20, 5, MID }, { 47, 67, 28, 5, MID } },
-    -- covers on a board
-    same     = { { 4, 10, 92, 80, PANEL }, { 10, 20, 24, 56, MID }, { 38, 20, 24, 56, EDGE }, { 66, 20, 24, 56, MID }, { 8, 77, 84, 5, BLACK } },
-    even     = { { 4, 10, 92, 80, PANEL }, { 10, 20, 19, 56, MID }, { 33, 20, 32, 56, EDGE }, { 69, 20, 21, 56, MID }, { 8, 77, 84, 5, BLACK } },
-    foot     = { { 4, 10, 92, 80, PANEL }, { 36, 17, 28, 64, MID }, { 38, 70, 24, 7, WHITE, true }, { 38, 70, 15, 7, BLACK, true } },
-    seal     = { { 4, 10, 92, 80, PANEL }, { 36, 17, 28, 64, MID }, { 47, 53, 16, 24, BLACK, true }, { 49.5, 57, 11, 16, WHITE, true } },
 }
--- the outline and the corners: one cover
-do
-    local board = { 4, 10, 92, 80, PANEL }
-    DRAWINGS.thin  = { board, { 34, 15, 32, 70, BLACK }, { 35.2, 16.8, 29.6, 66.4, WHITE } }
-    DRAWINGS.thick = { board, { 34, 15, 32, 70, BLACK }, { 37.6, 20.4, 24.8, 59.2, WHITE } }
-    DRAWINGS.no_outline_look = { board, { 34, 15, 32, 70, WHITE } }
-    DRAWINGS.no_corner_look = { board, { 34, 15, 32, 70, MID, 0 } }
-    DRAWINGS.no_progress_look = { board, { 36, 17, 28, 64, MID } }
-    for id, r in pairs({ little = 0.015, middle = 0.05, much = 0.13 }) do DRAWINGS[id] = { board, { 34, 15, 32, 70, MID, r } } end
-end
--- The two bars: the edge of a screen, with the card that is under the status bar or the covers that are over the
--- bottom one, and what goes in the bar.
-local function bar(id, at_top, list)
+-- The bottom bar: the foot of a screen, with the covers that are over it, and what goes in the bar.
+local function bar(id, list)
     local d = { { 4, 10, 92, 80, EDGE }, { 5.5, 12.5, 89, 75, WHITE } }
-    if at_top then
-        d[3] = { 11, 46, 78, 41.5, PANEL }
-    else
-        for i = 0, 3 do d[#d + 1] = { 11 + i * 20.5, 12.5, 16.5, 36, i % 2 == 0 and MID or PALE } end
-    end
+    for i = 0, 3 do d[#d + 1] = { 11 + i * 20.5, 12.5, 16.5, 36, i % 2 == 0 and MID or PALE } end
     for _i, box in ipairs(list) do d[#d + 1] = box end
     DRAWINGS[id] = d
 end
 do
-    local function dots(from) return { from, 24, 6, 9, MID, true }, { from + 10, 24, 6, 9, MID, true }, { from + 20, 24, 6, 9, MID, true } end
-    bar("left", true, { { 11, 24, 22, 9, BLACK }, dots(63) })
-    bar("center", true, { { 34, 24, 22, 9, BLACK }, dots(63) })
-    bar("each", true, { { 11, 24, 18, 9, MID }, { 52, 22, 8, 12, BLACK, true }, { 65, 22, 8, 12, BLACK, true }, { 78, 22, 8, 12, BLACK, true } })
-    bar("button", true, { { 11, 24, 18, 9, MID }, { 63, 24, 10, 9, MID } })
-    DRAWINGS.button.path = { 79, 24, 83, 31, 87, 24 }
-    bar("named", false, { { 14, 58, 35, 21, BLACK, true }, { 20, 63.5, 7, 10, WHITE }, { 30, 66, 13, 5, WHITE }, { 65, 62, 9, 12, MID } })
-    bar("icons", false, { { 26, 60, 9, 12, BLACK }, { 25, 77, 11, 4, BLACK }, { 65, 60, 9, 12, MID } })
-    bar("names", false, { { 26, 57, 9, 12, BLACK }, { 20, 75, 21, 5, BLACK }, { 65, 57, 9, 12, MID }, { 59, 75, 21, 5, MID } })
-    bar("no_nav_look", false, {})
-    bar("pill", false, { { 21, 56, 58, 25, BLACK, true }, { 23, 59, 54, 19, WHITE, true }, { 25, 61.5, 22, 14, BLACK, true }, { 60, 63, 8, 11, MID } })
+    bar("named", { { 14, 58, 35, 21, BLACK, true }, { 20, 63.5, 7, 10, WHITE }, { 30, 66, 13, 5, WHITE }, { 65, 62, 9, 12, MID } })
+    bar("icons", { { 26, 60, 9, 12, BLACK }, { 25, 77, 11, 4, BLACK }, { 65, 60, 9, 12, MID } })
+    bar("names", { { 26, 57, 9, 12, BLACK }, { 20, 75, 21, 5, BLACK }, { 65, 57, 9, 12, MID }, { 59, 75, 21, 5, MID } })
+    bar("no_nav_look", {})
+    bar("pill", { { 21, 56, 58, 25, BLACK, true }, { 23, 59, 54, 19, WHITE, true }, { 25, 61.5, 22, 14, BLACK, true }, { 60, 63, 8, 11, MID } })
 end
 -- The ones with something for each day or week.
 local function repeated(id, list)
@@ -125,92 +97,30 @@ do
     repeated("squares", squares)
     repeated("month", month)
     repeated("weeks", weeks)
-    -- Statistics: a month with the minutes beside its days, or in circles that grow; and a year, day by day
-    local minutes, growing, days = {}, {}, {}
-    for i = 0, 11 do
-        local x, y = 10 + i % 4 * 20.5, 20 + math.floor(i / 4) * 21
-        local part = ({ 0.55, 1, 0.75, 0.4, 0.9, 0.6, 1, 0.45, 0.8 })[i % 9 + 1]
-        minutes[#minutes + 1] = { x, y, 9.5, 14, part > 0.7 and BLACK or MID, true }
-        minutes[#minutes + 1] = { x + 11.5, y + 5, 6, 4, part > 0.7 and BLACK or MID }
-        growing[#growing + 1] = { x + 8 - 6.5 * part, y + 7.5 - 9.75 * part, 13 * part, 19.5 * part, part > 0.7 and BLACK or MID, true }
-    end
-    for m = 0, 7 do
-        for i = 0, 19 do
-            days[#days + 1] = { 10 + m % 4 * 20.5 + i % 5 * 3.6, 19 + math.floor(m / 4) * 33 + math.floor(i / 5) * 6.5, 2.8, 5, shades[(i * 7 + m * 3) % #shades + 1] }
-        end
-    end
-    repeated("minutes", minutes)
-    repeated("growing", growing)
-    repeated("days", days)
-    -- a page of a list: covers with the title and the author beside them
-    local rows, dense, roomy = {}, {}, {}
     local function add(list, ...) for _i, b in ipairs({ ... }) do list[#list + 1] = b end end
-    for i = 0, 2 do
-        local y = 17 + i * 23.5
-        add(rows, { 10, y, 11, 20, MID }, { 26, y + 2, 40, 5, BLACK }, { 26, y + 12, 26, 4, MID })
-    end
-    for i = 0, 4 do
-        local y = 15 + i * 14.5
-        add(dense, { 10, y, 7, 12, MID }, { 21, y + 2, 38, 4, BLACK }, { 21, y + 8, 22, 3, EDGE }, { 76, y + 3, 13, 6, PALE, true })
-    end
-    for i = 0, 1 do
-        local y = 16 + i * 36
-        add(roomy, { 10, y, 18, 32, MID }, { 33, y + 2, 38, 5, BLACK }, { 33, y + 13, 55, 3, MID }, { 33, y + 20, 50, 3, MID }, { 33, y + 27, 36, 3, MID })
-    end
-    repeated("rows", rows)
-    repeated("dense", dense)
-    repeated("roomy", roomy)
-    -- how a book is, at the end of its row: a bar or a tag, a circle, a word; or on its cover
-    local tags, signs, words, on_cover = {}, {}, {}, {}
-    for i = 0, 2 do
-        local y = 17 + i * 23.5
-        for _i, list in ipairs({ tags, signs, words }) do
-            add(list, { 10, y, 11, 20, MID }, { 26, y + 2, 32, 5, EDGE }, { 26, y + 12, 20, 4, PALE })
-        end
-        if i == 1 then
-            add(tags, { 68, y + 7, 21, 6, PALE, true }, { 68, y + 7, 12, 6, BLACK, true })
-            add(signs, { 78, y + 2, 11, 16, BLACK, true }, { 80.5, y + 5.5, 6, 9, PANEL, true })
-        else
-            add(tags, { 71, y + 4, 18, 12, PALE, true }, { 75, y + 8, 10, 4, BLACK })
-            add(signs, { 78, y + 2, 11, 16, BLACK, true })
-        end
-        add(words, { i == 1 and 76 or 71, y + 7, i == 1 and 13 or 18, 5, BLACK })
-        add(on_cover, { 10, y, 13, 20, MID }, { 28, y + 2, 44, 5, EDGE }, { 28, y + 12, 28, 4, PALE })
-        if i == 1 then add(on_cover, { 11, y + 13, 11, 5, BLACK, true }, { 12, y + 14.5, 5, 2, WHITE })
-        else add(on_cover, { 16, y + 10, 6, 8, BLACK, true }) end
-    end
-    repeated("tags", tags)
-    repeated("signs", signs)
-    repeated("words", words)
-    repeated("on_cover", on_cover)
     -- the Home tab: cards with a cover and how far the book before it is; folders with their covers; covers alone; and the
     -- first of the queue, large, with the others beside it
-    local volumes, folders, picks, queue, index = {}, {}, {}, {}, {}
+    local volumes, folders, picks, queue = {}, {}, {}, {}
     for i = 0, 3 do
         local x, y = 10 + i % 2 * 41, 17 + math.floor(i / 2) * 34
         add(volumes, { x, y, 38, 31, WHITE }, { x + 3, y + 3, 11, 19, MID }, { x + 17, y + 4, 17, 4, BLACK }, { x + 17, y + 12, 11, 3, PALE },
             { x + 3, y + 25, 32, 3, PALE, true }, { x + 3, y + 25, 24 - i * 6, 3, BLACK, true })
-        add(index, { 12, 37 + i * 12, 18, 4, MID })
     end
     for i = 0, 5 do
         local x, y = 10 + i % 3 * 27.5, 17 + math.floor(i / 3) * 34
         add(folders, { x, y, 24.5, 31, WHITE }, { x + 11, y + 4, 9, 16, PALE }, { x + 7, y + 3.5, 9, 17, EDGE }, { x + 3, y + 3, 9.5, 18, MID },
             { x + 3, y + 24, 15, 4, BLACK })
         add(queue, { 41 + i % 3 * 17, y, 13, 26, i < 5 and MID or EDGE })
-        add(index, { 47 + i % 3 * 15, 18 + math.floor(i / 3) * 34, 12, 30, i % 2 == 0 and MID or EDGE })
     end
     for i = 0, 9 do
         local x, y = 10 + i % 5 * 16.6, 17 + math.floor(i / 5) * 34
         add(picks, { x, y, 13, 23, i % 3 == 0 and BLACK or i % 3 == 1 and MID or EDGE }, { x, y + 26, 9, 3, BLACK })
     end
     add(queue, { 10, 17, 27, 50, BLACK }, { 10, 71, 20, 4, BLACK }, { 10, 79, 12, 3, MID })
-    add(index, { 9, 18, 28, 13, BLACK, false }, { 12, 22.5, 16, 4, WHITE }, { 41, 17, 1, 66, EDGE })
     repeated("volumes", volumes)
     repeated("folders", folders)
     repeated("picks", picks)
     repeated("queue", queue)
-    repeated("index", index)
-    repeated("inside", { { 18, 18, 24, 12, MID }, { 18, 24, 64, 58, MID }, { 25, 36, 14, 34, WHITE }, { 43, 36, 14, 34, PALE }, { 61, 36, 14, 34, WHITE } })
 end
 
 local HomeThumb = Widget:extend{ width = 0, height = 0, id = nil }

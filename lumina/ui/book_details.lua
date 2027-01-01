@@ -278,7 +278,7 @@ function LuminaBookDetails:runOption(id)
     if id == "reset" then FileActions.resetDocument(self.file, done) else FileActions.refreshMetadata(self.file, done) end
 end
 
--- The stable pages of this book (lumina/data/stable_pages.lua), the same three choices as Settings > Reading a book > Stable
+-- The stable pages of this book (lumina/data/stable_pages.lua), the same three choices as Settings > Your reading > Stable
 -- pages: none, KOReader's own numbers, or the pages written in the data of the book. The one that is black is the one the
 -- book follows, from Settings or chosen for it alone; a tap on that last one takes the choice away.
 -- What was picked is kept for the book, and applied now if the book is open.

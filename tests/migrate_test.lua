@@ -98,17 +98,35 @@ end
 -- stays, and the old one can be chosen again.
 do
     local Prefs = require("lumina.data.prefs")
-    G_reader_settings = store{ lumina_settings = { nav_look = "icons", progress_look = "under", cover_shadow = false, cover_rows = 3 } }
+    G_reader_settings = store{ lumina_settings = { nav_look = "icons", cover_shadow = false, cover_rows = 3 } }
     Migrate.look()
-    assert(Prefs.choice("nav_look") == "named" and Prefs.progressLook() == "foot" and Prefs.get("cover_shadow") == true and Prefs.get("cover_rows") == 3)
-    Prefs.set("nav_look", "icons") Prefs.set("progress_look", "seal") Prefs.set("cover_shadow", false)
+    assert(Prefs.choice("nav_look") == "named" and Prefs.get("cover_shadow") == true and Prefs.get("cover_rows") == 3)
+    Prefs.set("nav_look", "icons") Prefs.set("cover_shadow", false)
     Migrate.look()
-    assert(Prefs.choice("nav_look") == "icons" and Prefs.progressLook() == "seal" and Prefs.get("cover_shadow") == false, "what is chosen later stays")
-    G_reader_settings = store{ lumina_settings = { nav_look = "pill", progress_look = "seal", progress_show = false } }
+    assert(Prefs.choice("nav_look") == "icons" and Prefs.get("cover_shadow") == false, "what is chosen later stays")
+    G_reader_settings = store{ lumina_settings = { nav_look = "pill", progress_show = false } }
     Migrate.look()
-    assert(Prefs.choice("nav_look") == "pill" and Prefs.choice("progress_look") == "seal" and Prefs.progressLook() == "off", "another choice stays")
+    assert(Prefs.choice("nav_look") == "pill" and not Prefs.showsProgress(), "another choice stays")
     G_reader_settings = store{}
     Migrate.look()
+    assert(G_reader_settings.data.lumina_settings == nil)
+end
+
+-- 1.1.39 has no bar on the covers and no round seal: who had the seal sees the percentage, and nothing is left of the two.
+do
+    local Prefs = require("lumina.data.prefs")
+    for _i, c in ipairs({ { "seal", true }, { "foot", false }, { "under", false }, { nil, false } }) do
+        G_reader_settings = store{ lumina_settings = { progress_look = c[1], cover_bar = false, cover_percent = false, cover_pages = false, cover_rows = 3 } }
+        Migrate.covers()
+        local kept = G_reader_settings.data.lumina_settings
+        assert(Prefs.get("cover_percent") == c[2] and kept.progress_look == nil and kept.cover_bar == nil, tostring(c[1]))
+        assert(kept.cover_pages == false and kept.cover_rows == 3 and Prefs.showsProgress(), "the others stay")
+        Prefs.set("cover_percent", false)
+        Migrate.covers()
+        assert(Prefs.get("cover_percent") == false, "what is chosen later stays")
+    end
+    G_reader_settings = store{}
+    Migrate.covers()
     assert(G_reader_settings.data.lumina_settings == nil)
 end
 

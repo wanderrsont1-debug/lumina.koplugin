@@ -72,7 +72,7 @@ Cada arquivo começa com um comentário que diz o que ele faz e como é usado. L
 | Cartões de escolher uma letra (o ABC da Biblioteca) ou um número (as metas) | `letter_card`, `number_card`; a base dos dois: `small_card` | `alphabet` |
 | A Linha do tempo, o modo que só as pastas têm | `grid_timeline` | `timeline` (a data de cada livro e a ordem), `prefs` (`TIMELINE_IN`: em que abas ela existe), `library_views` |
 | O que o menu de uma pasta tem, no Início e na Biblioteca | `group_menu`, `pin_mark` | `pins` (as fixadas), `genre_icons` |
-| Capas, selos e progresso | `rounded`, `cover_labels` (os selos dentro da capa), `cover_badge`, `cover_progress`, `drawn_cover`, `group_card` (o desenho de um grupo de livros, um só para tudo), `group_foot` (o cartão da grade com o nome num rodapé, e os sete estilos dele), `case_card` e `case_art` (a Cinta de papel), `folder_card` (o Cartão), `mosaic_cover` | `covers`, `cover_disk`, `cover_color`, `series_case` |
+| Capas, selos e progresso | `rounded`, `cover_labels` (os selos dentro da capa), `cover_title` (a faixa do título), `cover_badge`, `cover_progress`, `drawn_cover`, `group_card` (o desenho de um grupo de livros, um só para tudo), `group_foot` (o cartão da grade com o nome num rodapé, e os sete estilos dele), `case_card` e `case_art` (a Cinta de papel), `folder_card` (o Cartão), `mosaic_cover` | `covers`, `cover_disk`, `cover_color`, `series_case` |
 | Janela do livro: abrir, fechar, toques, o que redesenha | `book_details`; peças comuns em `book_kit` | `book_facts` (tudo o que se sabe do livro) |
 | Detalhes, sinopse inteira | `book_page` | `review`, `stats` |
 | Editar, Mais opções, zerar o progresso | `book_edit`, `book_fields` (os dados e como se gravam), `file_actions` | `book_tools`, `metadata`, `epub_writer`, `stable_pages`, `file_dialog_buttons` |
@@ -80,7 +80,7 @@ Cada arquivo começa com um comentário que diz o que ele faz e como é usado. L
 | Dados e capa da internet | `book_online`, `book_cover` | `online_meta`, `cover_online` |
 | Anotações do livro | `book_notes` | `annotations` |
 | Estatísticas | `general_stats` (a tela, as abas, os toques), `stats_cards` (o que cada aba mostra), `year_review`, `charts` | `stats`, `finished`, `prefs` (`stats_week`, `stats_month`, `stats_year`) |
-| Configurações | `settings`, `editors`, `grid_picker`, `home_thumb`, `koreader_pages`, `about` | `prefs` |
+| Configurações | `settings`, `pick_row` (as escolhas feitas na própria linha), `editors`, `grid_picker`, `home_thumb`, `koreader_pages`, `about` | `prefs` |
 | A barra de status: o que ela mostra, a hora e a data | `widgets` (`statusIcons`, `clockWidget`), `bar_items` (os que vêm desligados), `quick_popup` (o botão único), `clock_popup` | `clock` (os formatos), `device_info` (memória e espaço), `prefs` (`BAR_ITEMS`, `BAR_EXTRAS`, `barShows`) |
 | Barras, avisos e folhas | `widgets`, `nav`, `metrics`, `popup`, `toast`, `confirm_sheet`, `adjust_sheet`, `view_sheet`, `more_menu`, `refresh` | `fonts` |
 | Central de ações (o painel que desce do alto) | `menu_tab` (a aba e os toques), `controls` (o que liga, a luz e em que cartão cada coisa fica), `center_page` (o desenho), `actions`, `action_flow` | `center_items`, `custom_actions`, `koreader_menu`, `plugins` |
@@ -91,7 +91,7 @@ Cada arquivo começa com um comentário que diz o que ele faz e como é usado. L
 | O teclado e os acentos ao segurar uma letra | `keyboard`, `key_accents` | |
 | Abrir e fechar livros | `reader`, `park`, `session`, `transition`, `end_of_book` | `stable_pages`, `memory` |
 | Tela de descanso | `sleep_screen`, `koreader_hooks` | |
-| Atualização pelo GitHub e o canal (Estável ou Beta) | `update`, `settings` (a página `update_channel`) | `updater`, `prefs` (`update_channel`) |
+| Atualização pelo GitHub e o canal (Estável ou Beta) | `update`, `settings` (a página `system`) | `updater`, `prefs` (`update_channel`) |
 
 Os dois maiores arquivos (`library_shelf` e `mybooks`) têm 3 mil
 linhas: procure neles pela função, sem ler de ponta a ponta.
@@ -201,7 +201,7 @@ que der.
   o Início começa sempre no último livro aberto. Nas duas, os terminados ficam de fora, e também o próximo volume, que o cartão já oferece. Com Três à vista
   e a capa ao lado do texto só cabe o botão Ler agora (`LuminaPrefs.currentButtons`). Em uma linha, nada muda. Sem outro livro, o cartão é o de sempre.
 - **Cartão das ações (1.1.26 e 1.1.34):** inteiro, com até 10 botões, ou na metade do topo, com até 6, tem ícone e nome. Nos lugares pequenos dos Formatos de
-  três e quatro cartões, só o ícone, em placas: até 3 lado a lado no baixo, e até 6 no estreito, em duas colunas (até 3, um embaixo do outro), a pedido do
+  três e quatro cartões, só o ícone, em placas: até 4 lado a lado no baixo (1.1.39; eram 3), e até 6 no estreito, em duas colunas (até 3, um embaixo do outro), a pedido do
   dono. Até a 1.1.33 ele tinha ali uma página só dele: não voltar com isso. Nenhum lugar fica vazio, e, sem o nome, o menu de segurar o diz no alto (`bare`).
   Em uma linha, não aparece. O "+" só ocupa um lugar que ficaria vazio e, nos pequenos, só existe quando não há ação nenhuma. Um botão em preto é o que está
   ligado. Quais ações e a ordem são dele (`"top"`, em `custom_actions`), à parte da Central. Botões redondos foram comparados na prévia e não escolhidos.
@@ -217,7 +217,7 @@ que der.
   estreito (`o.size`, "small" ou "tall"), com menos coisas e não com letra menor. O calendário pequeno mostra só duas semanas.
 - **Estatísticas:** toda aba segue a mesma ordem (resumo, desenho, livros), com os mesmos quatro números no resumo e sem caixa
   dentro de caixa. Em Mais lidos, um livro sozinho aparece grande. O Total não tem gráfico de horas nem de dias da semana: tem os recordes.
-- **Gráficos das Estatísticas (1.1.35):** Semana, Mês e Ano têm cada um a sua escolha, em Configurações › Leitura. De fábrica, os de sempre: barras, dias
+- **Gráficos das Estatísticas (1.1.35):** Semana, Mês e Ano têm cada um a sua escolha, em Configurações › Sua leitura. De fábrica, os de sempre: barras, dias
   unidos e barras. Os outros, escolhidos pelo dono na prévia: Linha (semana e ano), Com os minutos e Círculos que crescem (mês), Todos os dias (ano). Só o
   desenho muda: o resumo, os livros e o que um toque faz são os mesmos. Os desenhos ficam em `charts`, e cada dia ou mês tem a sua parte (`zone`). O que não
   cabe sai inteiro: os minutos do mês e as horas do ano, de todos ou de nenhum. Recusados na mesma prévia: letra compacta ou grande e código já
@@ -243,9 +243,9 @@ que der.
   `GroupOrder.arrange`. A situação é a da pasta (por ler, em andamento, tudo lido); a dos livros só aparece dentro de uma, e cada
   uma fica guardada à parte. As fixadas vêm sempre primeiro, e "Autor desconhecido" e "Sem coleção", por último.
 - **Abas:** um desenho só, `TabPill`, no Início e na Biblioteca. A aberta é uma pílula preta, sem aros e com a letra do tamanho das outras (até a 1.1.21 tinha dois aros e letra maior); as outras, cinza-escuro, sem traço
-  embaixo. No Início, só aparecem em linha com "Mostrar as abas" ligado: veja o próximo item. A letra diminui antes de as abas se dividirem em páginas, e trocar de aba não muda o tamanho das outras.
+  embaixo. No Início, só aparecem em linha com "Onde ficam as abas" em "Em linha": veja o próximo item. A letra diminui antes de as abas se dividirem em páginas, e trocar de aba não muda o tamanho das outras.
 - **Abas do Início no botão preto (1.1.23):** de fábrica não há linha de abas acima dos livros: o botão preto diz a aba aberta e, tocado, abre um
-  cartão com todas, mais "Ordenar e filtrar" e "Mais opções". Quem quer a linha liga "Mostrar as abas", em Configurações › Início, e a tela
+  cartão com todas, mais "Ordenar e filtrar" e "Mais opções". Quem quer a linha escolhe "Em linha" em "Onde ficam as abas", em Configurações › Início, e a tela
   fica como a da 1.1.22, só com a sombra nova. Sem o botão preto (outro desenho da barra, ou sem barra), a linha fica. A Biblioteca tem sempre a linha.
   Dentro de uma pasta, coleção ou série, o botão diz o nome dela, e um botão redondo ao lado volta; ao selecionar, ele é o X. A altura que sobrou foi para as capas, nunca para os cartões do topo.
 - **Sem aba Ações no Início (1.1.30):** saiu, a pedido do dono: as ações ficam no cartão do topo e na Central. Não propor de novo. O "+" do cartão se
@@ -265,31 +265,36 @@ que der.
   Na Biblioteca deitada são 6 × 2: entra mais uma capa se todas ficam com quase o mesmo tamanho (`LuminaMetrics.nearlyFit`, a mesma conta do Início).
 - **Capas, prateleiras e barra de baixo (1.1.21):** de fábrica, a capa tem sombra e, dentro dela, o progresso ou uma marca redonda (lido, em
   pausa, próximo). A prateleira, só no Início, passa um pouco das capas dos dois lados. A barra de baixo mostra a tela aberta num botão
-  preto com o nome. Os outros desenhos da barra continuam em Configurações. **Nenhum progresso fica fora da capa** (1.1.23, a pedido do dono): na capa, no selo
-  redondo ou desligado. As fileiras são contadas com um pouco mais de altura do que ocupam (`SPARE_DP`), e ela vai para as capas. Quem tinha gravado o que
+  preto com o nome. Os outros desenhos da barra continuam em Configurações. **Nenhum progresso fica fora da capa** (1.1.23, a pedido do dono): na capa
+  ou desligado. As fileiras são contadas com um pouco mais de altura do que ocupam (`SPARE_DP`), e ela vai para as capas. Quem tinha gravado o que
   vinha de fábrica passa para o novo uma vez só (`Migrate.look`). A última linha de uma lista do Início não tem traço quando a barra de baixo tem o seu.
 - **Sombra das capas (1.1.23):** dois cinzas lisos, com bordas nítidas e nada borrado: uma faixa escura junto da capa e uma clara por fora, em
   `Rounded.shade`, a mesma em todas as telas. Embaixo ela é mais curta do que à direita (`DROP`), para não encher a prateleira até a frente
   escura: `tests/cover_shade_test.lua` mede isso. O contorno fino é quase preto de dia, para separar a capa da sombra, e
   cinza à noite. Ideia vista no Bookshelf, de outro autor (AGPL-3.0): desenho e código são próprios, e nada de lá foi copiado.
-- **O que as capas mostram (1.1.22):** cinco interruptores em Configurações › Modo grade, ligados de fábrica, os mesmos no Início e na Biblioteca
-  (`LuminaPrefs.COVER_LABELS`): barra, porcentagem (canto de cima, à direita), páginas (na cápsula da barra), volume (canto de cima, à esquerda) e
-  fita de favorito (ao lado do volume). Na grade e, com "Na capa" em Configurações › Modo lista, também nas listas, sem o volume, que a linha já diz. Páginas, só do que está sendo lido: as de um
-  livro nunca aberto são uma estimativa que demora. Em pausa, a porcentagem e a marca, sem barra. Com o progresso no selo
-  redondo ou desligado, só o volume e a fita funcionam, e os outros três ficam cinza.
-  Onde não cabe tudo, "Vol. 2" vira "2", e as páginas são as primeiras a sair. Numa capa sem contorno, o selo do volume tem o seu, ou pareceria um
-  buraco na capa.
+- **O que as capas mostram (1.1.22 e 1.1.39):** quatro selos em "Mostrar na capa", em Configurações › Livros e capas, ligados de fábrica, os mesmos no Início e
+  na Biblioteca (`LuminaPrefs.COVER_LABELS`): porcentagem (canto de cima, à direita), páginas (canto de baixo, à esquerda, com o mesmo desenho), volume (canto
+  de cima, à esquerda) e fita de favorito (ao lado do volume). Na grade e, com "Na capa" em Listas, também nas listas, sem o volume, que a linha já diz. Páginas,
+  só do que está sendo lido: as de um livro nunca aberto são uma estimativa que demora. Em pausa, a porcentagem e a marca. Com o progresso desligado, só o
+  volume e a fita funcionam, e os outros dois ficam cinza. Onde não cabe tudo, "Vol. 2" vira "2", e as páginas são as primeiras a sair. Numa capa sem contorno,
+  o selo do volume tem o seu, ou pareceria um buraco na capa. **Não propor de novo:** barra de progresso na capa de um livro e selo redondo com a porcentagem
+  (saíram na 1.1.39, a pedido do dono; `Migrate.covers` converte quem os tinha). As marcas redondas de lido, em pausa e próximo ficam.
+- **Título na capa (1.1.39):** uma faixa no pé da capa, desligada de fábrica, só onde os livros aparecem um por um: Recentes, Biblioteca, Favoritos, Para ler e uma
+  coleção, no Início, e Livros, na Biblioteca. Nunca nas abas de grupos nem dentro de um grupo, nem numa capa desenhada, que já é o título. Fica **dentro** da
+  capa: nenhuma capa encolhe e nenhum vão muda. Sempre fundo preto e letras brancas, de dia e à noite, a pedido do dono, e sem seguir o rodapé dos grupos
+  (estilo, fundo): são escolhas separadas. Numa página, todas as faixas têm a mesma altura. A letra diminui antes de o título ser cortado, e o corte não
+  parte palavra, não deixa um "de" solto antes das reticências e guarda o número do volume.
 - **Nada embaixo das capas (1.1.29):** a opção "Nome embaixo das capas" saiu, a pedido do dono, com o rodapé dos grupos no lugar dela. Um livro é só a
   capa; sem capa, a desenhada, com o título. Não propor de novo.
 - **Desenho do grupo (1.1.29):** uma escolha só (`group_picture`) para séries, autores, gêneros, coleções e pastas, no Início, na Biblioteca e nas
   listas: Cinta de papel, Cartão, Mosaico (de fábrica), Quatro capas e Só a primeira capa. Não separar de novo por tela nem por tipo. Um grupo com um
   livro só mostra a capa dele. Quem tinha as escolhas antigas é convertido uma vez, por `Migrate.groups`. **Não propor de novo:** Caixa, Moldura e
   Lombadas (saíram a pedido do dono; quem as tinha vê o Mosaico), nem pilha, leque e automático.
-- **Desenho e rodapé não se misturam (1.1.29, a pedido do dono):** o desenho, em Capas e grupos, diz só que capas aparecem e o que fica atrás delas (as
-  folhas do Cartão, as bordas dos outros livros na Cinta). O nome, a contagem e a barra na grade são sempre os do rodapé escolhido em Modo grade, também
+- **Desenho e rodapé não se misturam (1.1.29, a pedido do dono):** o desenho diz só que capas aparecem e o que fica atrás delas (as
+  folhas do Cartão, as bordas dos outros livros na Cinta). O nome, a contagem e a barra na grade são sempre os do rodapé escolhido, também
   numa série no meio dos livros (`GroupCard.series`): nenhum desenho traz um rodapé seu. `tests/group_card_test.lua` confere. A faixa de papel com o nome só
-  existe na Cinta dos cartões grandes do Início e, sem o nome, das listas. De Capas e grupos, valem na grade só o que é dos dois modos: contorno, cantos, sombra e "Progresso
-  do grupo", que desligado tira as barras do rodapé.
+  existe na Cinta dos cartões grandes do Início e, sem o nome, das listas. "Progresso
+  do grupo", em Ajustes finos, desligado, tira as barras do rodapé.
 - **Rodapé dos grupos (1.1.28):** na grade, um grupo é um cartão do tamanho de uma capa: as capas em cima e, embaixo, um rodapé com o nome, a contagem e a
   barra, com um livro por parte. São sete estilos numa escolha só (`group_foot`), a mesma no Início e na Biblioteca, para todos os tipos e todos os desenhos:
   Simples (de fábrica), Barra na divisa, Selo, Centralizado, Filete, Moldura e Grafite. O Selo não tem barra (1.1.29, a pedido do dono): só o selo e o nome. Todo
@@ -298,7 +303,7 @@ que der.
   Linha do tempo. **Não propor de novo:** etiqueta preta solta sobre a capa e "Duas peças" (recusadas pelo dono), nem aba de pasta de papelão, que é do Bookshelf.
 - **Altura e fundo do rodapé (1.1.31, aprovados pelo dono):** o rodapé tem só a altura do que diz, e o resto é das capas. A letra diminui para o nome ficar numa
   linha; se nem assim cabe, só aquele cartão ganha a segunda linha, e o rodapé dele fica um pouco mais alto que o dos vizinhos. Numa capa muito pequena, sai a
-  contagem antes de o nome ser cortado. Não há opção de altura. "Fundo do rodapé" (`group_paper`) é preto, de fábrica, ou branco, e vale o que se vê: o preto é
+  contagem antes de o nome ser cortado. Não há opção de altura. "Fundo do rodapé" (`group_paper`, na página do Rodapé) é preto, de fábrica, ou branco, e vale o que se vê: o preto é
   preto de dia e à noite. O Grafite tem o cinza dele, também igual de dia e à noite, e com ele a opção fica cinza. As cores de `group_foot.lua` são as vistas na tela: à noite,
   o rodapé inteiro é invertido antes.
 - **Filete (1.1.32, a pedido do dono):** o nome, a contagem e a barra ficam à esquerda, como no Simples, e a única linha é a fina, em volta do texto: nenhuma entre
@@ -306,12 +311,15 @@ que der.
 - **Cinta de papel:** num lugar baixo, como o de uma lista, saem primeiro a barra e depois o nome. Na grade, os livros de trás tomam no máximo um décimo da
   largura: o resto é do nome. Cada desenho custa até 4 ms no computador: um novo não pode custar muito mais, porque uma página pode ter vários.
 - **Capa na proporção original:** recusada duas vezes (24 e 29/12/2026). "Capas na grade" tem só "Todas iguais" e "Mesma altura": não propor de novo.
-- **Configurações por modo (1.1.26):** o que só vale nas capas fica em Modo grade, o que só vale nas listas em Modo lista, e o que vale nos dois em Capas e
-  grupos. Uma opção nova entra numa dessas três, e nunca numa página que misture os modos. "Livros por página" das listas saiu, a pedido do dono: cabem as que cabem.
+- **Configurações, a linha é a escolha (1.1.39):** uma escolha de poucas palavras se faz na própria linha (`PICKS`, em `settings`, desenhada por `pick_row`), sem
+  abrir página, e só a linha tocada é redesenhada (`also` diz quando muda mais). Página própria só para o que precisa de desenho para se entender (`LOOKS`). Livros e
+  capas tem três partes, Capas, grupos e Listas; o que se mexe uma vez só fica em Ajustes finos. Uma opção que não pode ser usada diz por quê na linha (`why`). Uma
+  opção nova entra numa dessas partes. As páginas Modo grade, Modo lista e Capas e grupos saíram: não voltar com elas. "Livros por página" das listas saiu antes,
+  a pedido do dono: cabem as que cabem.
 - **Cada opção num lugar só:** o que cada tela escolhe para si fica na página dela (em Início e em Biblioteca: as abas, as Capas por página; no Início,
-  também as Prateleiras, uma página com um interruptor por aba ligada); o que vale nas duas, nas três páginas dos modos. Uma aba do Início só tem página
-  própria se houver o que escolher nela. `tests/home_look_test.lua` recusa uma página aberta de dois lugares. A tela principal vai das telas à aparência, e
-  dela ao uso, em 11 linhas: é o que cabe.
+  também as Prateleiras, uma página com um interruptor por aba ligada); o que vale nas duas, em Livros e capas. Uma aba do Início só tem página
+  própria se houver o que escolher nela. `tests/home_look_test.lua` recusa uma página aberta de dois lugares. A tela principal tem
+  8 linhas, cada uma com o que há dentro dela, e cabe em uma página.
 - **Abas da Biblioteca, em grade, todas iguais (1.1.26):** os cartões grandes, de duas colunas, que apareciam com até oito grupos, saíram da Biblioteca: era por isso
   que Séries parecia outra tela. Continuam só no Início. Não voltar com eles.
 - **Zerar o progresso (1.1.26):** na situação do livro e em Editar › Mais opções. O livro volta a "Não lido" e sai de Recentes; as anotações e a nota ficam, a não ser

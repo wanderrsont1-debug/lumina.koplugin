@@ -73,7 +73,7 @@ end
 local all = CustomActions.surfaceList("top")
 for i = 0, 12 do
     for k, e in ipairs(all) do CustomActions.setShown("top", e.action.id, k <= i) end
-    for _j, c in ipairs({ { 561, 225, "small", 3 }, { 270, 106, "small", 3 }, { 366, 460, "tall", 6 }, { 500, 440, "tall", 6 } }) do
+    for _j, c in ipairs({ { 561, 225, "small", 4 }, { 270, 106, "small", 4 }, { 366, 460, "tall", 6 }, { 500, 440, "tall", 6 } }) do
         spots = build(c[1], c[2], 0, c[3])
         local n, plus = count(spots)
         assert(n == math.min(i, c[4]) and plus == (i == 0 and 1 or 0), i .. " in the " .. c[3] .. " place")

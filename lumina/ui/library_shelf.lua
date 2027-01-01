@@ -2131,7 +2131,7 @@ function LibraryShelf:buildTimeline(entries, avail)
     self.total_pages = math.max(1, math.ceil(#entries / m.n))
     self.page = math.max(1, math.min(self.page, self.total_pages))
     self.page_items, self.page_kinds = {}, {}
-    local progress, selecting, things = LuminaPrefs.progressLook(), self:selecting(), {}
+    local progress, selecting, things = LuminaPrefs.showsProgress(), self:selecting(), {}
     for i = 1, m.n do
         local e = entries[(self.page - 1) * m.n + i]
         if not e then break end
@@ -2145,7 +2145,7 @@ function LibraryShelf:buildTimeline(entries, avail)
             } }
         else
             local meta, pct, done, onhold = readMeta(e.data), nil, nil, nil
-            if progress ~= "off" then pct, done, onhold = entryState(e) end
+            if progress then pct, done, onhold = entryState(e) end
             things[i] = {
                 file = e.data, title = meta.title, pct = pct, done = done, onhold = onhold,
                 next = self:isNext(e.data), mark = selecting and self:selectIcon(Clipboard.isSelected(e.data)) or nil,
@@ -2159,11 +2159,20 @@ function LibraryShelf:buildTimeline(entries, avail)
     return VerticalGroup:new{ align = "left", VerticalSpan:new{ width = top }, page }
 end
 
+-- Whether its books have their title on the cover: only in the tabs that show them one by one, and not in the ones of groups (series,
+-- authors, genres, collections, folders) nor inside one of those.
+function LibraryShelf:showsTitles()
+    local tab = self.tab
+    return LuminaPrefs.get("cover_title") == true and not self.drill
+        and (tab == "recents" or tab == "home" or tab == "favorites" or tab == "tbr" or tostring(tab):sub(1, 11) == "collection:")
+end
+
 -- What the labels of its cover may tell (see cover_labels.lua). isFavorite: Review.favorites(), the same for a whole page.
 function LibraryShelf:coverBook(file, isFavorite)
     local ok, info = pcall(LuminaLibrary.getDocInfoCached, file)
     info = (ok and type(info) == "table") and info or {}
     return {
+        title = self:showsTitles() and readMeta(file).title or nil,
         volume = readMeta(file).series_index,
         favorite = isFavorite(file),
         pages = info.status ~= "abandoned" and info.pages or nil,      -- (only of what is being read)
@@ -2279,7 +2288,7 @@ function LibraryShelf:buildShelves(entries, avail)
         per = math.min(math.floor(math.max(0, avail - used) / #page_rows), U(10) + U(SPARE_DP))
     end
 
-    local progress, isFavorite = LuminaPrefs.progressLook(), Review.favorites()
+    local progress, isFavorite = LuminaPrefs.showsProgress(), Review.favorites()
     self.page_items, self.page_kinds, self.item_rects = {}, {}, {}
     local slot, y = 0, 0
     local rows_out = {}
@@ -2318,9 +2327,9 @@ function LibraryShelf:buildShelves(entries, avail)
                 local sw, sh = w, m.book.h      -- all the covers are as tall
                 local pct, done, onhold = entryState(e)
                 local is_next = self:isNext(e.data)
-                local state = progress ~= "off" and CoverProgress.state(pct, done, onhold, is_next) or nil
+                local state = progress and CoverProgress.state(pct, done, onhold, is_next) or nil
                 -- (in selection mode the corner of the cover is for the square)
-                local cover, seal = CoverProgress.cover(e.data, w, sh, not selecting and state or nil, self:coverBook(e.data, isFavorite))
+                local cover, mark, strip = CoverProgress.cover(e.data, w, sh, not selecting and state or nil, self:coverBook(e.data, isFavorite))
                 slot = slot + 1
                 self.page_items[slot], self.page_kinds[slot] = e.data, "books"
                 self.item_rects[slot] = { x = x, y = y + top_gap + (r.cell_h - sh), w = sw, h = sh }
@@ -2333,13 +2342,13 @@ function LibraryShelf:buildShelves(entries, avail)
                     },
                     CoverBadge.Overlay:new{
                         w = w, h = r.cell_h,
-                        rect = { x = 0, y = r.cell_h - sh, w = sw, h = sh },
+                        rect = { x = 0, y = r.cell_h - sh, w = sw, h = sh - strip },      -- (over the title)
                         -- selection mode: a square in the corner (ticked when
                         -- the book is selected). Home's covers have no "..."
                         -- button: holding the book opens its menu. Else, the
-                        -- round seal of how far it is, when that is chosen.
-                        more = selecting and self:selectIcon(Clipboard.isSelected(e.data)) or seal,
-                        more_size = selecting and U(24) or CoverProgress.sealSize(),
+                        -- round mark of how it is.
+                        more = selecting and self:selectIcon(Clipboard.isSelected(e.data)) or mark,
+                        more_size = selecting and U(24) or CoverProgress.markSize(),
                     },
                 }
             else

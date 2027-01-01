@@ -10,7 +10,7 @@
 --   │ 1 of 3 ▬▬│   how many books, or how many were read with their bar (group_progress.lua)
 --   └──────────┘
 --
--- That is the foot "black". The others (see FEET; Settings > Grid view > Foot of the groups, group_foot in data/prefs.lua) have
+-- That is the foot "black". The others (see FEET; Settings > Books and covers > Foot, group_foot in data/prefs.lua) have
 -- the same things in other places. Where one of them does not fit, on a very small card, its text is as in "black".
 --
 --   GroupFoot.build(o)   a widget of o.w x o.h. o.name; o.count and o.progress (see GroupProgress.words); o.files, the books in
@@ -19,7 +19,7 @@
 --                        chosen one); o.ground, "black" or "white" (the same); o.sheets, with two sheets of paper that peek out
 --                        over it (folder_card.lua); o.behind, the books whose edges are seen behind it, up and to the right.
 --                        Its `pin_inset` is for the pin (pin_mark.lua)
---   GroupFoot.thumb(foot, w, h, ground)   an example of that foot, for the pages of Settings
+--   GroupFoot.thumb(foot, w, h)   an example of that foot, for the pages of Settings
 --   GroupFoot.empty(bb, icon, x, y, w, h, r)   what is in the place of the covers of a group with no books
 --
 -- The foot is as tall as what it says. The name gets smaller to stay on one line; when it does not fit even so, that card has a
@@ -443,17 +443,17 @@ end
 
 -- ── The drawings of Settings ──
 local TIMES = 3        -- (drawn that much larger, as it is in a grid, and then made small)
-local Thumb = Widget:extend{ w = 0, h = 0, foot = nil, ground = nil }
+local Thumb = Widget:extend{ w = 0, h = 0, foot = nil }
 
 function Thumb:getSize() return Geom:new{ w = self.w, h = self.h } end
 
 function Thumb:paintTo(bb, x, y)
     local w = min(self.w, floor(self.h / 1.5))
-    local pic = Pictures.get("foot thumb|" .. self.foot .. "|" .. (self.ground or LuminaPrefs.choice("group_paper")) .. "|" .. w .. "x" .. self.h, nil, function()
+    local pic = Pictures.get("foot thumb|" .. self.foot .. "|" .. LuminaPrefs.choice("group_paper") .. "|" .. w .. "x" .. self.h, nil, function()
         local shade = U(6)
         local large = Pictures.canvas(w * TIMES, self.h * TIMES)
         local card = GroupFoot.build{ name = "Lumina", count = 3, progress = { read = 1, total = 3, parts = { 1, 0.5, 0 } }, files = {},
-            w = w * TIMES - shade, h = self.h * TIMES - shade, foot = self.foot, ground = self.ground }
+            w = w * TIMES - shade, h = self.h * TIMES - shade, foot = self.foot }
         function card:paintCovers(to, cx, cy, cw, ch)
             to:blitFrom(require("lumina.ui.case_card").example("mosaic", cw, ch), cx, cy, 0, 0, cw, ch)
         end
@@ -463,6 +463,6 @@ function Thumb:paintTo(bb, x, y)
     if pic then bb:blitFrom(pic, x + floor((self.w - w) / 2), y, 0, 0, w, self.h) end
 end
 
-function GroupFoot.thumb(foot, w, h, ground) return Thumb:new{ foot = foot, ground = ground, w = w, h = h } end
+function GroupFoot.thumb(foot, w, h) return Thumb:new{ foot = foot, w = w, h = h } end
 
 return GroupFoot

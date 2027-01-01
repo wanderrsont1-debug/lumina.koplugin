@@ -14,9 +14,12 @@ package.preload["ui/widget/widget"] = function() return Class end
 package.preload["ui/widget/overlapgroup"] = function() return Class:extend{} end
 package.preload["ui/widget/textwidget"] = function() return Class:extend{} end
 package.preload["lumina.i18n"] = function() return function(s) return s end end
-local progress = "foot"
-package.preload["lumina.data.prefs"] = function() return { choice = function(name) assert(name == "state_look") return look end, progressLook = function() return progress end } end
+local progress = true
+package.preload["lumina.data.prefs"] = function() return { choice = function(name) assert(name == "state_look") return look end, showsProgress = function() return progress end } end
 package.preload["lumina.ui.widgets"] = function() return { secondaryFace = function(n) return n end, subtitleColor = function() return "grey" end } end
+package.preload["lumina.data.covers"] = function() return {} end
+package.preload["lumina.ui.cover_labels"] = function() return {} end
+package.preload["lumina.ui.cover_title"] = function() return {} end
 package.preload["lumina.ui.marks"] = function() return {} end
 package.preload["lumina.ui.pictures"] = function() return {} end
 package.preload["lumina.ui.rounded"] = function() return { cover = function(file, w, h, o) assert(o.fill) return { file = file, w = w, h = h } end } end
@@ -46,14 +49,14 @@ look = "on_cover"
 assert(BookState.look("rows") == "on_cover" and BookState.look("roomy") == "on_cover" and not BookState.usual("rows"))
 assert(BookState.look("dense") == "tags" and BookState.usual("dense"), "a cover of the dense list is too small")
 local CoverProgress, asked = require("lumina.ui.cover_progress"), nil
-CoverProgress.cover = function(file, w, h, state, o) asked = { state = state, o = o } return { file = file }, state and state.done and { seal = true } or nil end
-CoverProgress.sealSize = function() return 20 end
+CoverProgress.cover = function(file, w, h, state, o) asked = { state = state, o = o } return { file = file }, state and state.done and { mark = true } or nil end
+CoverProgress.markSize = function() return 20 end
 local half = BookState.cover("a", 60, 90, "rows", { state = State(0.5), pages = 300, favorite = true })
-assert(half.file == "a" and asked.state.pct == 0.5 and asked.o.pages == 300 and asked.o.favorite and asked.o.volume == nil, "the row tells the volume already")
+assert(half.file == "a" and asked.o.title == nil and asked.state.pct == 0.5 and asked.o.pages == 300 and asked.o.favorite and asked.o.volume == nil, "the row tells the volume already")
 local done = BookState.cover("a", 60, 90, "roomy", { state = State(1, true) })
-assert(done[1].file == "a" and done[2].more.seal and done[2].more_size == 20 and done.dimen.w == 60 and done.dimen.h == 90, "with its mark in the corner")
+assert(done[1].file == "a" and done[2].more.mark and done[2].more_size == 20 and done.dimen.w == 60 and done.dimen.h == 90, "with its mark in the corner")
 asked = nil
 assert(BookState.cover("a", 30, 44, "dense", { state = State(0.5) }).file == "a" and asked == nil)
-progress = "off"
+progress = false
 assert(BookState.look("rows") == "tags" and BookState.cover("a", 60, 90, "rows", { state = State(0.5) }).w == 60 and asked == nil, "nothing on the covers: the usual bar")
 print("ok")

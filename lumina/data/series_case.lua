@@ -1,5 +1,5 @@
 -- lumina/data/series_case.lua — Lumina
--- The volumes of a series kept together (Settings > Grid view > Gather the volumes of a series): in a list of books shown
+-- The volumes of a series kept together (Settings > Books and covers > Gather the volumes of a series): in a list of books shown
 -- as a grid, on Home and in the Library, one picture stands where the first of them would: the one of every group of books, see
 -- GroupCard.series.
 --

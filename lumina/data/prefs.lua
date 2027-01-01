@@ -42,7 +42,7 @@ local DEFAULTS = {
     calendar_look      = "squares",      -- the Reading calendar card: "squares", this "month" or a bar for each of the "weeks"
     quote_look         = "marks",        -- the Highlight card: with quotation "marks", the cover "beside" it, or "black"
     clock_look         = "digital",      -- the Clock card: "digital" or "analog"
-    -- The drawing of three tabs of Statistics (Settings > Reading a book):
+    -- The drawing of three tabs of Statistics (Settings > Your reading):
     stats_week         = "bars",         -- "bars" or a "line"
     stats_month        = "month",        -- the "month" with its days joined, the same with the "minutes" of each, or circles that are "growing"
     stats_year         = "bars",         -- "bars", a "line" or every one of its "days"
@@ -52,7 +52,7 @@ local DEFAULTS = {
     bar_icons          = "each",         -- brightness, Wi-Fi and search: "each" with its icon, or one "button" for the three
     nav_show           = true,           -- the bottom bar; off: its two tabs go to the status bar
     nav_look           = "named",        -- the bottom bar: a black button with the name of the screen ("named"), only "icons", with their "names", or a "pill"
-    -- The books and the groups on Home and in the Library (Settings > List view, Covers and groups):
+    -- The books and the groups on Home and in the Library (Settings > Books and covers):
     cover_look         = "same",         -- covers in grid view: all the "same" size, or "even" (one height, each its own width)
     group_picture      = "mosaic",       -- the picture of every group of books: a series, an author, a genre, a collection, a folder.
                                          -- Its volumes held together by a "band", "sheets" of paper behind the first cover, a
@@ -64,10 +64,10 @@ local DEFAULTS = {
     group_paper        = "black",        -- what is behind that name, by day and at night: "black" or "white". Not for "graphite"
     series_case        = false,          -- in grid view, the volumes of a series together among the books (see data/series_case.lua)
     progress_show      = true,           -- how far each book is, on the covers of the grids
-    progress_look      = "foot",         -- where: at the "foot" of the cover or in a round "seal". Never outside it
-    -- What else is drawn on the covers of the grids, each with its switch (see ui/cover_labels.lua). The first three go with
-    -- the look "foot":
-    cover_bar          = true,           -- the bar of how far a book is
+    cover_title        = false,          -- the title of each book on a strip at the foot of its cover, in the grids whose books are not
+                                         -- in groups (see ui/cover_title.lua)
+    -- What else is drawn on the covers of the grids, each with its switch (see ui/cover_labels.lua). The first two go with
+    -- the progress:
     cover_percent      = true,           -- "62%"
     cover_pages        = true,           -- how many pages it has, while it is being read
     cover_volume       = true,           -- "Vol. 2", in the books of a series
@@ -78,7 +78,7 @@ local DEFAULTS = {
     state_look         = "tags",         -- in those lists, how a book is: the usual "tags" and bar, "signs" (only icons), "words", or
                                          -- told on its cover as in the grids ("on_cover")
     night_stripes      = false,          -- the lists of the Library in night mode: every other row on grey, with no lines
-    -- The covers everywhere (Settings > Grid view, Covers and groups). (Without a default here: "cover_outline" and
+    -- The covers everywhere (Settings > Books and covers). (Without a default here: "cover_outline" and
     -- "rounded_corners", both on unless they are false.)
     outline_look       = "thin",         -- the outline: "thin" and grey, or "thick"
     cover_shadow       = true,           -- a light shadow at the right of a cover and under it
@@ -146,7 +146,6 @@ local CHOICES = {
     bar_icons       = { each = true, button = true },
     nav_look        = { named = true, icons = true, names = true, pill = true },
     cover_look      = { same = true, even = true },
-    progress_look   = { foot = true, seal = true },
     group_picture   = { band = true, sheets = true, mosaic = true, four = true, plain = true },
     group_foot      = { black = true, seam = true, seal = true, centered = true, lined = true, framed = true, graphite = true },
     group_paper     = { black = true, white = true },
@@ -438,13 +437,11 @@ function LuminaPrefs.hasHomeButton()
     return LuminaPrefs.get("nav_show") ~= false and LuminaPrefs.choice("nav_look") == "named"
 end
 
--- Where the covers tell how far each book is: "foot", "seal", or "off".
-function LuminaPrefs.progressLook()
-    return LuminaPrefs.get("progress_show") == false and "off" or LuminaPrefs.choice("progress_look")
-end
+-- Whether the covers tell how far each book is.
+function LuminaPrefs.showsProgress() return LuminaPrefs.get("progress_show") ~= false end
 
 -- The switches of what is drawn on the covers, in the order of their page in Settings.
-LuminaPrefs.COVER_LABELS = { "cover_bar", "cover_percent", "cover_pages", "cover_volume", "cover_favorite" }
+LuminaPrefs.COVER_LABELS = { "cover_percent", "cover_pages", "cover_volume", "cover_favorite" }
 
 local function labelsSignature()
     local on = {}
@@ -474,7 +471,7 @@ function LuminaPrefs.shelfSignature()
     for where, look in pairs(ownLooks()) do looks[#looks + 1] = tostring(where) .. "=" .. tostring(look) end
     table.sort(looks)
     return table.concat({
-        LuminaPrefs.choice("cover_look"), LuminaPrefs.progressLook(), labelsSignature(), LuminaPrefs.choice("group_picture"),
+        LuminaPrefs.choice("cover_look"), tostring(LuminaPrefs.showsProgress()), labelsSignature(), tostring(LuminaPrefs.get("cover_title") == true), LuminaPrefs.choice("group_picture"),
         LuminaPrefs.choice("group_foot"), LuminaPrefs.choice("group_paper"),
         LuminaPrefs.choice("list_look"), LuminaPrefs.choice("state_look"), tostring(LuminaPrefs.get("group_show")),
         tostring(LuminaPrefs.get("series_case")), tostring(LuminaPrefs.timeline("folders")),

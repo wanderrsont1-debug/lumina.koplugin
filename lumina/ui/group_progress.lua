@@ -7,7 +7,7 @@
 -- The words for a group are written only here, so that it says the same on every screen.
 --
 --   GroupProgress.of(books, in_order)  books: files, or entries with a `file`. nil when nothing of it
---                                      was read, or when it is not to be shown (Settings > Covers and groups >
+--                                      was read, or when it is not to be shown (Settings > Books and covers >
 --                                      Progress of the groups). in_order: the pieces keep the order of the books (a
 --                                      series, where it tells which volume is missing); else what was
 --                                      read goes first.

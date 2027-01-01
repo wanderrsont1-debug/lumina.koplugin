@@ -1,5 +1,5 @@
 -- Run from the plugin folder: luajit tests/series_case_test.lua
--- The volumes of a series together among the books (Settings > Grid view > Gather the volumes of a series).
+-- The volumes of a series together among the books (Settings > Books and covers > Gather the volumes of a series).
 package.path = "./?.lua;" .. package.path
 package.preload["lumina.data.prefs"] = function() return { get = function() return true end } end
 local SeriesCase = require("lumina.data.series_case")

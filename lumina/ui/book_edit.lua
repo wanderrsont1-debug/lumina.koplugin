@@ -214,7 +214,7 @@ end
 
 -- ── More options ──
 
--- (the names they have in Settings > Reading a book > Stable pages)
+-- (the names they have in Settings > Your reading > Stable pages)
 local MODES = {
     { id = "off", text = _("Off") }, { id = "koreader", text = _("KOReader") }, { id = "metadata", text = _("Metadata") },
 }

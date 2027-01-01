@@ -64,7 +64,7 @@ end
 look = "sheets"
 check("sheets", GroupCard.build("Name", 9, books(9), 200, 380, { compact = true }).kind)
 
--- In a grid the picture only says which covers there are and what is behind them: all of them have the foot of Settings > Grid view, also a
+-- In a grid the picture only says which covers there are and what is behind them: all of them have the foot of Settings > Books and covers, also a
 -- series among the books, one book alone and a group with none.
 for _i, l in ipairs({ "band", "sheets", "mosaic", "four", "plain" }) do
     look = l

@@ -6,7 +6,7 @@
 -- the same with a foot under the cover, see group_foot.lua.
 --
 -- It has an outline all round, always (whatever the cover outline setting says), or a light cover would melt into the sheets. Its
--- corners, and those of the sheets, follow Settings > Covers and groups > Rounded corners.
+-- corners, and those of the sheets, follow Settings > Books and covers > Fine tuning > Corners.
 --
 -- Only ONE cover is used (a folder can hold many books, and decoding a lot of them for one page would make the Library slow). The
 -- bitmap is made when painting and released right after, as mosaic_cover.lua does, so rows thrown away by quick tab changes leave

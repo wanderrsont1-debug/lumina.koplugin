@@ -16,6 +16,8 @@
 --                        What was on the bar stays there
 --   Migrate.groups()     up to 1.1.24 the case of a series (case_look) and the picture of every other group (group_look, which had been
 --                        mosaic_look and card_look) were two choices: now there is one for all of them (group_picture); once
+--   Migrate.covers()     up to 1.1.38 the covers could have a bar of how far a book is, or that in a round seal instead of the labels.
+--                        Who had the seal gets the percentage in its corner, also when it had been turned off: it was not used then
 --   Migrate.book(ds)     the settings kept with one book (its sidecar); once per book
 --   Migrate.read(ds, key)   one of those, without writing anything to the book
 
@@ -184,6 +186,15 @@ function Migrate.groups()
         saved.group_picture = saved.mosaic_look ~= "mosaic" and PICTURES[saved.mosaic_look] or PICTURES[saved.card_look]
     end
     saved.case_look, saved.group_look, saved.mosaic_look, saved.card_look = nil, nil, nil, nil
+    settings:saveSetting("lumina_settings", saved)
+end
+
+function Migrate.covers()
+    local settings = G_reader_settings
+    local saved = settings and settings:readSetting("lumina_settings")
+    if type(saved) ~= "table" or saved.progress_look == nil and saved.cover_bar == nil then return end
+    if saved.progress_look == "seal" then saved.cover_percent = nil end
+    saved.progress_look, saved.cover_bar = nil, nil
     settings:saveSetting("lumina_settings", saved)
 end
 

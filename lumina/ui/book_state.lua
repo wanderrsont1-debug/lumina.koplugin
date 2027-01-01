@@ -1,5 +1,5 @@
 -- lumina/ui/book_state.lua — Lumina
--- How a book is (read, on hold, up next, how far it is) in the lists of Home and of the Library (Settings > List view > Progress
+-- How a book is (read, on hold, up next, how far it is) in the lists of Home and of the Library (Settings > Books and covers > Progress
 -- in the lists):
 --
 --   tags      the usual tag or bar, which each list draws by itself
@@ -42,7 +42,7 @@ local BookState = { ICONS = ICONS }
 
 function BookState.look(format)
     local look = LuminaPrefs.choice("state_look")
-    if look == "on_cover" and (format == "dense" or LuminaPrefs.progressLook() == "off") then return "tags" end
+    if look == "on_cover" and (format == "dense" or not LuminaPrefs.showsProgress()) then return "tags" end
     return look
 end
 
@@ -51,11 +51,11 @@ function BookState.usual(format) return BookState.look(format) == "tags" end
 function BookState.cover(file, w, h, format, o)
     if BookState.look(format) ~= "on_cover" then return Rounded.cover(file, w, h, { fill = true }) end
     -- (the volume is in the text beside it)
-    local cover, seal = CoverProgress.cover(file, w, h, o.state, { pages = o.pages, favorite = o.favorite })
-    if not seal then return cover end
+    local cover, mark = CoverProgress.cover(file, w, h, o.state, { pages = o.pages, favorite = o.favorite })
+    if not mark then return cover end
     return OverlapGroup:new{
         dimen = Geom:new{ w = w, h = h }, cover,
-        CoverBadge.Overlay:new{ w = w, h = h, rect = { x = 0, y = 0, w = w, h = h }, more = seal, more_size = CoverProgress.sealSize() },
+        CoverBadge.Overlay:new{ w = w, h = h, rect = { x = 0, y = 0, w = w, h = h }, more = mark, more_size = CoverProgress.markSize() },
     }
 end
 

@@ -1,5 +1,5 @@
 -- lumina/ui/case_art.lua — Lumina
--- The drawing "Paper band" of a group of books (Settings > Covers and groups > Picture of the group): the volumes in a pile, held
+-- The drawing "Paper band" of a group of books (Settings > Books and covers > Picture): the volumes in a pile, held
 -- together by a paper band. The widget is in case_card.lua.
 --
 -- The cover is the one of the book the reader is at. Where there is room, as in the large cards of Home, the band has the name of
@@ -220,7 +220,7 @@ local function bar(bb, o, x, y, w, h, dark, places)
     end
 end
 
--- Whether there is room for the name, and for the bar (which can be turned off in Settings > Covers and groups).
+-- Whether there is room for the name, and for the bar (which can be turned off in Settings > Books and covers).
 local function room(h) return h >= U(NAMED), h >= U(WITH_BAR) and LuminaPrefs.get("group_show") ~= false end
 
 local tones = {}       -- [file] = { version, tone }

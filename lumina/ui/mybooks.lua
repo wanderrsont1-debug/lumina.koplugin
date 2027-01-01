@@ -1952,7 +1952,7 @@ function LuminaMyBooks:emptyText()
     return _("No collections yet.")
 end
 
--- In night mode, when it was chosen (Settings > List view), every other row of the list is on grey and there are no
+-- In night mode, when it was chosen (Settings > Books and covers), every other row of the list is on grey and there are no
 -- lines between them. The row is built and painted with that grey as its page (see Pictures.on).
 local STRIPE = 0xD4
 
@@ -2088,7 +2088,7 @@ function LuminaMyBooks:coverRect(x, y, w)
 end
 
 -- Where each cell of a row of the grid starts and how wide it is ({ x, w } for each column). They are columns, all
--- alike, unless the covers keep their own width (Settings > Grid view > Covers in grid view > Same height).
+-- alike, unless the covers keep their own width (Settings > Books and covers > Fine tuning > Covers in grid view).
 function LuminaMyBooks:gridPlaces(r)
     local L = self.L
     local places, widths = {}, {}
@@ -2142,7 +2142,9 @@ function LuminaMyBooks:buildGrid()
     if timeline then return self:buildTimeline(timeline) end
     local grid = VerticalGroup:new{ align = "left", VerticalSpan:new{ width = L.grid_top } }
     local used = L.grid_top
-    local progress, isFavorite = LuminaPrefs.progressLook(), Review.favorites()
+    local progress, isFavorite = LuminaPrefs.showsProgress(), Review.favorites()
+    -- (the titles only among all the books, one by one: not in a group of them)
+    local titles = LuminaPrefs.get("cover_title") == true and self.tab == "books" and not self.group and not self.case
     self.grid_places = {}      -- by row, for the taps (see gridCellAt)
     for r = 1, L.grid_rows do
         local row = HorizontalGroup:new{ align = "top" }
@@ -2156,7 +2158,7 @@ function LuminaMyBooks:buildGrid()
             if item then
                 any = true
                 local file = item.file
-                local cover, seal
+                local cover, mark, strip
                 local pinned = self:isPinned(item)
                 local function marked(card) return pinned and PinMark.over(card, card.pic_w or card:getSize().w) or card end
                 if item.is_dir or item.books then
@@ -2164,10 +2166,10 @@ function LuminaMyBooks:buildGrid()
                 else
                     -- (in selection mode the corner of the cover is for the square)
                     local begun = item.status == "reading" or item.status == "onhold"
-                    local state = progress ~= "off" and not self:selecting() and CoverProgress.state(
+                    local state = progress and not self:selecting() and CoverProgress.state(
                         begun and item.percent or nil, item.read, item.status == "onhold") or nil
-                    cover, seal = CoverProgress.cover(file, cell_w, L.grid_cover_h, state,
-                        { volume = item.series_index, favorite = isFavorite(file), pages = item.pages })
+                    cover, mark, strip = CoverProgress.cover(file, cell_w, L.grid_cover_h, state,
+                        { title = titles and item.title or nil, volume = item.series_index, favorite = isFavorite(file), pages = item.pages })
                     cover = LuminaWidgets.fixed(cell_w, L.grid_cover_h, cover)
                 end
                 if item.is_dir then
@@ -2178,6 +2180,7 @@ function LuminaMyBooks:buildGrid()
                     row[#row + 1] = marked(self:buildGroupTile(item))
                 else
                     local rect = self:coverRect(0, 0, cell_w)
+                    rect.h = rect.h - strip      -- (over the title)
                     row[#row + 1] = OverlapGroup:new{
                         dimen = Geom:new{ w = cell_w, h = L.grid_cell_h },
                         cover,
@@ -2185,9 +2188,9 @@ function LuminaMyBooks:buildGrid()
                             w = cell_w, h = L.grid_cover_h,
                             rect = rect,
                             -- selection mode: a square (ticked when selected); else the
-                            -- round seal of how far it is, when that is chosen
-                            more = self:selecting() and self:selectIcon(Clipboard.isSelected(file)) or seal,
-                            more_size = self:selecting() and selectSize() or CoverProgress.sealSize(),
+                            -- round mark of how it is
+                            more = self:selecting() and self:selectIcon(Clipboard.isSelected(file)) or mark,
+                            more_size = self:selecting() and selectSize() or CoverProgress.markSize(),
                         },
                     }
                 end

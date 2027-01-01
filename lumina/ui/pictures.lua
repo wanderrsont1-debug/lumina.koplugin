@@ -1,5 +1,5 @@
 -- lumina/ui/pictures.lua — Lumina
--- Pictures that take a while to draw (the case of a group of books, the labels of a cover, the round seal of the progress),
+-- Pictures that take a while to draw (the case of a group of books, the labels of a cover, the round marks of the progress),
 -- kept in memory: Home is painted whole at every tap, and drawing them each time would make a tap slow.
 --
 --   Pictures.get(key, files, draw)   the picture of that key, made by draw() (a Blitbuffer) when it is not there.
