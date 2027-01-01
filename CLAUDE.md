@@ -83,7 +83,7 @@ Cada arquivo começa com um comentário que diz o que ele faz e como é usado. L
 | Configurações | `settings`, `editors`, `grid_picker`, `home_thumb`, `koreader_pages`, `about` | `prefs` |
 | A barra de status: o que ela mostra, a hora e a data | `widgets` (`statusIcons`, `clockWidget`), `bar_items` (os que vêm desligados), `quick_popup` (o botão único), `clock_popup` | `clock` (os formatos), `device_info` (memória e espaço), `prefs` (`BAR_ITEMS`, `BAR_EXTRAS`, `barShows`) |
 | Barras, avisos e folhas | `widgets`, `nav`, `metrics`, `popup`, `toast`, `confirm_sheet`, `adjust_sheet`, `view_sheet`, `more_menu`, `refresh` | `fonts` |
-| Central de ações | `menu_tab`, `controls`, `actions`, `action_flow` | `center_items`, `custom_actions`, `koreader_menu`, `plugins` |
+| Central de ações (o painel que desce do alto) | `menu_tab` (a aba e os toques), `controls` (o que liga, a luz e em que cartão cada coisa fica), `center_page` (o desenho), `actions`, `action_flow` | `center_items`, `custom_actions`, `koreader_menu`, `plugins` |
 | Desenhar um ícone (`OptionSheet.iconWidget`) | `option_sheet` | |
 | Escolher um ícone | `icon_picker`, `action_icon` | `icon_themes` (os ícones por assunto), `icon_words` (as palavras da busca) |
 | Escolher numa lista (coleção, pasta, ação, imagem) | `list_picker` | |
@@ -205,6 +205,11 @@ que der.
   dono. Até a 1.1.33 ele tinha ali uma página só dele: não voltar com isso. Nenhum lugar fica vazio, e, sem o nome, o menu de segurar o diz no alto (`bare`).
   Em uma linha, não aparece. O "+" só ocupa um lugar que ficaria vazio e, nos pequenos, só existe quando não há ação nenhuma. Um botão em preto é o que está
   ligado. Quais ações e a ordem são dele (`"top"`, em `custom_actions`), à parte da Central. Botões redondos foram comparados na prévia e não escolhidos.
+- **Central de ações (1.1.36):** um cartão só de contorno para cada assunto, com título, sempre nesta ordem: Ligar e desligar, Luz, Ações, Aparelho. O dono
+  escolheu "Blocos com títulos" entre sete desenhos. Tudo tem nome: nenhum botão só com ícone, e nenhum que ligue algo igual a um que só executa. Uma
+  ação trazida para o alto (`CenterItems.isTile`) vira um interruptor, se liga e desliga algo, ou fica antes das outras ações. Com mais de três interruptores, ou
+  sem um dos dois primeiros cartões, cada um deles ocupa a linha inteira. As ações que não cabem na altura da tela vão para outras páginas. A hora e a bateria
+  ficam no alto, sem o rodapé do KOReader, e com o menu oculto a barra das abas não é desenhada. Mexer na luz redesenha só a barra dela.
 - **Formatos do topo:** um por vez, dois lado a lado, um grande e dois pequenos, três em fila, quatro pequenos e em uma linha. Tirando a linha,
   todos têm a altura de sempre: mudar de formato não tira nenhuma fila da estante. O primeiro cartão da lista é o grande, e uma página
   que sobra com menos cartões se redivide (`HomeSlots.of`). Os três com mais de dois cartões são só do estilo Novo: no Clássico valem dois

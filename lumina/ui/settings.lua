@@ -1022,7 +1022,7 @@ function LuminaSettings:getPageDefinition(page_id)
                     disabled = LuminaPrefs.get("action_center") ~= true,
                     get = function() return LuminaPrefs.get("action_center_hide_menu") == true end,
                     set = function(on) LuminaPrefs.set("action_center_hide_menu", on and true or false) end,
-                    desc = _("The other tabs of KOReader's menu go and only the Action center stays, as with the Hide button."),
+                    desc = _("The other tabs of KOReader's menu go and only the Action center stays, as with its Hide menu button."),
                 },
             },
         }
@@ -1193,7 +1193,7 @@ function LuminaSettings:getPageDefinition(page_id)
         addGroup(_("Buttons"), "tiles")
         items[#items + 1] = {
             text = _("Add a button"), icon = "plus.svg", kind = "action",
-            desc = _("A button like Wi-Fi or Night mode that runs what you choose: a KOReader action, one of its menus or a plugin."),
+            desc = _("Runs what you choose: a KOReader action, one of its menus or a plugin. It goes with Wi-Fi and Night mode if it turns something on and off, or first among the actions."),
             callback = function()
                 require("lumina.ui.action_flow").add(function(id)
                     if id then self:setTile(id, true) end
@@ -1203,7 +1203,7 @@ function LuminaSettings:getPageDefinition(page_id)
             end,
         }
         addGroup(_("Light"), "light")
-        items[#items + 1] = { section = _("Round buttons") }
+        items[#items + 1] = { section = _("Actions") }
         local entries = {}
         for _i, e in ipairs(CustomActions.surfaceList("center")) do
             if not CenterItems.isTile(e.action.id) then entries[#entries + 1] = e end
@@ -1217,8 +1217,8 @@ function LuminaSettings:getPageDefinition(page_id)
             }
         end
         items[#items + 1] = {
-            text = _("Add a round button"), icon = "plus.svg", kind = "action",
-            desc = _("A round button that runs a KOReader action or a plugin. You give it a name and an icon."),
+            text = _("Add an action"), icon = "plus.svg", kind = "action",
+            desc = _("Runs a KOReader action or a plugin. You give it a name and an icon."),
             callback = function()
                 require("lumina.ui.action_flow").add(function() LuminaPrefs.touch(); self:refresh() end)
             end,
@@ -1248,10 +1248,10 @@ function LuminaSettings:getPageDefinition(page_id)
                     desc = _("The Action center shows this action when it opens inside a book."),
                 },
                 {
-                    text = _("Large button"), icon = "maximize.svg", kind = "toggle",
+                    text = _("Bring to the top"), icon = "maximize.svg", kind = "toggle",
                     get = function() return CenterItems.isTile(c.id) end,
                     set = function(on) self:setTile(c.id, on) end,
-                    desc = _("On: at the top, with its name, next to Wi-Fi and Night mode. Off: a round button, only the icon."),
+                    desc = _("On: with Wi-Fi and Night mode if it turns something on and off, or before the other actions. Off: among the other actions."),
                 },
                 {
                     text = _("Edit or delete"), icon = "pencil.svg", kind = "submenu", target = "action:" .. c.id,
@@ -2487,7 +2487,7 @@ function LuminaSettings:noRoomForTile()
     Toast.error(string.format(_("Maximum of %d buttons on. Turn one off first."), CenterItems.MAX_TILES))
 end
 
--- An action as a button at the top of the Action center (on) or as a round one.
+-- An action at the top of the Action center (on) or among the others.
 function LuminaSettings:setTile(id, on)
     if not on then
         CenterItems.removeTile(id)
@@ -2597,7 +2597,7 @@ function LuminaSettings:moveChip(item, dir)
         return LuminaPrefs.moveHomeTop(item.chip_id, dir)
     elseif item.source == "actions" then
         local moved = CustomActions.moveIn(item.surface, item.chip_id, dir,
-            -- the actions that are large buttons are not among the round ones
+            -- the actions brought to the top are not among the others
             item.surface == "center" and function(id) return not CenterItems.isTile(id) end or nil)
         LuminaPrefs.touch()
         return moved

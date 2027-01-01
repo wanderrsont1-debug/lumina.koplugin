@@ -1684,9 +1684,6 @@ msgstr "Central de ações"
 msgid "On"
 msgstr "Ligado"
 
-msgid "Hide"
-msgstr "Ocultar"
-
 msgid "Show in documents"
 msgstr "Mostrar em documentos"
 
@@ -1981,8 +1978,8 @@ msgstr "Visualizações"
 msgid "Turn on the views you want and put them in order. The first one is shown when Home opens; swipe it or tap its arrows to switch."
 msgstr "Ative as visualizações que quiser e coloque-as em ordem. A primeira abre com o Início; para trocar, deslize ou toque nas setas."
 
-msgid "The other tabs of KOReader's menu go and only the Action center stays, as with the Hide button."
-msgstr "As outras abas do menu do KOReader somem e só a Central de ações fica, como com o botão Ocultar."
+msgid "The other tabs of KOReader's menu go and only the Action center stays, as with its Hide menu button."
+msgstr "As outras abas do menu do KOReader somem e fica só a Central de ações, como no botão Ocultar menu dela."
 
 msgid "The books you open show here."
 msgstr "Os livros que você abrir aparecem aqui."
@@ -2014,14 +2011,20 @@ msgstr "Temperatura da luz"
 msgid "Library (inside a book)"
 msgstr "Biblioteca (dentro de um livro)"
 
+msgid "Turn on and off"
+msgstr "Ligar e desligar"
+
+msgid "Hide menu"
+msgstr "Ocultar menu"
+
+msgid "Show menu"
+msgstr "Mostrar menu"
+
 msgid "Hide KOReader menu button"
 msgstr "Botão Ocultar menu do KOReader"
 
-msgid "A round button that runs a KOReader action or a plugin. You give it a name and an icon."
-msgstr "Um botão redondo que executa uma ação do KOReader ou um plugin. Você escolhe o nome e o ícone."
-
-msgid "Nothing to show here. Choose what goes here in Settings > Actions > What it shows."
-msgstr "Nada para mostrar aqui. Escolha o que aparece em Configurações > Ações > O que ela mostra."
+msgid "Runs a KOReader action or a plugin. You give it a name and an icon."
+msgstr "Executa uma ação do KOReader ou um plugin. Você escolhe o nome e o ícone."
 
 msgid "Sleep"
 msgstr "Suspender"
@@ -2035,20 +2038,17 @@ msgstr "Reiniciar o KOReader"
 msgid "Add a button"
 msgstr "Adicionar botão"
 
-msgid "A button like Wi-Fi or Night mode that runs what you choose: a KOReader action, one of its menus or a plugin."
-msgstr "Um botão como Wi-Fi ou Modo noturno que executa o que você escolher: uma ação do KOReader, um dos menus dele ou um plugin."
+msgid "Runs what you choose: a KOReader action, one of its menus or a plugin. It goes with Wi-Fi and Night mode if it turns something on and off, or first among the actions."
+msgstr "Executa o que você escolher: uma ação do KOReader, um menu dele ou um plugin. Fica junto de Wi-Fi e Modo noturno, se liga e desliga algo, ou antes das outras ações."
 
-msgid "Round buttons"
-msgstr "Botões redondos"
+msgid "Add an action"
+msgstr "Adicionar ação"
 
-msgid "Add a round button"
-msgstr "Adicionar botão redondo"
+msgid "Bring to the top"
+msgstr "Trazer para o alto"
 
-msgid "Large button"
-msgstr "Botão grande"
-
-msgid "On: at the top, with its name, next to Wi-Fi and Night mode. Off: a round button, only the icon."
-msgstr "Ligado: no alto, com o nome, junto de Wi-Fi e Modo noturno. Desligado: um botão redondo, só com o ícone."
+msgid "On: with Wi-Fi and Night mode if it turns something on and off, or before the other actions. Off: among the other actions."
+msgstr "Ligado: junto de Wi-Fi e Modo noturno, se liga e desliga algo, ou antes das outras ações. Desligado: no meio das outras ações."
 
 msgid "Edit or delete"
 msgstr "Editar ou apagar"

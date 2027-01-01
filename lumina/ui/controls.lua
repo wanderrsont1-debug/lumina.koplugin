@@ -1,66 +1,53 @@
 -- lumina/ui/controls.lua — Lumina
--- What the Action center (menu_tab.lua) shows: the quick settings, in the
--- spirit of Apple's Control Center and the Kindle's quick settings. Quiet, simple, no
--- borders: rounded tiles that are black when what they switch is on and grey when it
--- is off (the same rule as the round buttons of the actions).
+-- What the Action center (menu_tab.lua) has in it: the quick settings, in the spirit of Apple's Control Center and the
+-- Kindle's. This file reads what each thing switches and sorts them by subject; center_page.lua draws them, one card for
+-- each subject:
 --
---   [Library] [Wi-Fi] [Night mode] [Settings] [Sleep] [Restart]   the tiles (Library only inside a
---                                                              book), in two rows when they do not fit in one
---   (sun) - [██████████░░░░░░░░░] +  60%                       brightness (tap the sun: light on / off; the
---                                                              sun is a black round switch when the light is
---                                                              on and a grey one when it is off; - and + move
---                                                              the level one step, with no pill)
---   (flame) - [█████░░░░░░░░░░░░░] +  25%                      warmth (only when the screen has it)
---   ( ) ( ) ( ) ( ) >                       Hide (sliders)     the custom actions (menu_tab.lua's
---                                                              Strip) and, at the right end, Hide / Show
---                                                              KOReader menu
+--   Turn on and off   Wi-Fi, night mode, and the reader's actions that were brought here and turn something on and off
+--   Light             brightness and warmth (only when the screen has it): - [pill with the icon and the level] +. A tap
+--                     on the sun turns the light off and on again; - and + move one step
+--   Actions           the reader's own (data/custom_actions.lua), each with its name
+--   Device            Library (inside a book only, goes back to Home), Settings, Sleep, Restart, Hide / Show menu
 --
--- Each of these can be turned off and moved in Settings > Actions > What it shows
--- (data/center_items.lua).
+-- Each of these can be turned off and moved in Settings > Actions > What it shows (data/center_items.lua).
 --
--- This file builds the page and reads what it switches; menu_tab.lua puts it in the
--- menu, routes the taps and the drag of the sliders to it, and draws it again when
--- something changes. Library, Settings, Sleep, Restart and Hide are not switches: they only say what was
--- tapped, and menu_tab.lua does the rest.
+-- menu_tab.lua puts the page in the menu, routes the taps and the drag of the sliders to it, and draws it again when
+-- something changes. Library, Settings, Sleep, Restart and Hide are not switches: they only say what was tapped, and
+-- menu_tab.lua does the rest.
 --
---   Controls.stateSig(ui)        a string that changes when the state of a tile changes
---   Controls.build(touch_menu, ui, inner, opts)
---                                the page: returns the widget and its refs (rects of the parts)
---                                opts = { make_strip = function(width) -> Strip or nil,
---                                         hide_text = "Hide" (nil: no such button) }
+--   Controls.stateSig(ui)        a string that changes when the state of a switch changes
+--   Controls.build(ui, inner, opts)   the page: returns the widget and its refs
+--                                opts = { actions = { { c = action, on }, ... }, page = the page of them,
+--                                         hide_text = "Hide menu" (nil: no such button), max_h, top }
 --   Controls.available(id)       whether this device has an item of data/center_items.lua
 --   Controls.hit(refs, pos)      what is under a point: { kind = "tile", tile } (a switch),
 --                                { kind = "library" }, { kind = "settings" }, { kind = "run", tile }
 --                                (Sleep, Restart: tile.run is a KOReader action), { kind = "custom",
 --                                tile } (an action of the reader: tile.c), { kind = "slider",
 --                                slider }, { kind = "light", slider }, { kind = "step", slider,
---                                dir = -1 | 1 } (the - and +), { kind = "hide" } or nil
+--                                dir = -1 | 1 } (the - and +), { kind = "hide" }, { kind = "close" } or nil.
+--                                The ones in the card of the actions are in refs.strip (center_page.lua)
 --   Controls.sliderAt(refs, pos) the slider whose track is under a point, or nil
---   Controls.tap(touch_menu, refs, hit, pos)   runs what a tap on a switch or a slider does
+--   Controls.tap(refs, hit, pos) runs what a tap on a switch or a slider does
 
 local Blitbuffer     = require("ffi/blitbuffer")
 local Device         = require("device")
 local Event          = require("ui/event")
 local Geom           = require("ui/geometry")
-local TextBoxWidget  = require("ui/widget/textboxwidget")
 local TextWidget     = require("ui/widget/textwidget")
 local UIManager      = require("ui/uimanager")
-local VerticalGroup  = require("ui/widget/verticalgroup")
-local VerticalSpan   = require("ui/widget/verticalspan")
 local Widget         = require("ui/widget/widget")
-local FrameContainer = require("ui/widget/container/framecontainer")
-local HorizontalGroup = require("ui/widget/horizontalgroup")
-local HorizontalSpan = require("ui/widget/horizontalspan")
 local ActionIcon     = require("lumina.ui.action_icon")
 local CenterItems    = require("lumina.data.center_items")
+local CenterPage     = require("lumina.ui.center_page")
 local CustomActions  = require("lumina.data.custom_actions")
 local LuminaWidgets  = require("lumina.ui.widgets")
-local OptionSheet    = require("lumina.ui.option_sheet")
+local Smooth         = require("lumina.ui.smooth")
 local _              = require("lumina.i18n")
 
 local Screen = Device.screen
 local BLACK, WHITE = Blitbuffer.COLOR_BLACK, Blitbuffer.COLOR_WHITE
-local C_TAG = Blitbuffer.Color8(0xDD)   -- grey of a tile / a track that is off
+local TRACK = 0xE2   -- the grey of the part of a track that is not filled
 
 local function U(n) return Screen:scaleBySize(n) end
 
@@ -249,12 +236,12 @@ local function sliderSpecs()
     return specs
 end
 
--- One of the reader's own actions as a tile (nil for anything else): black while what it
--- switches is on, as its round button would be.
+-- One of the reader's own actions that was brought to the top (nil for anything else). `state`: nil when it does not
+-- turn anything on and off.
 local function actionTile(id)
     local c = CustomActions.get(id)
     return c and {
-        id = id, action = "custom", c = c, spec = c.icon,
+        id = id, action = "custom", c = c, spec = c.icon, state = CustomActions.state(c),
         label = function() return c.name end,
         on = function() return CustomActions.state(c) == true end,
     } or nil
@@ -277,7 +264,7 @@ local function tileDefs(ui)
         all.wifi = {
             id = "wifi",
             icon = function() return wifiOn() and "wifi" or "wifi-off" end,
-            label = function() return wifiName() or _("Wi-Fi") end,
+            label = function() return _("Wi-Fi") end, say = wifiName,
             on = wifiOn,
             toggle = function() wifiToggle() end,
         }
@@ -329,126 +316,23 @@ function Controls.stateSig(ui)
     return table.concat(parts, ",")
 end
 
--- ── The tiles ──────────────────────────────────────────────────────────────
-local TileRow = Widget:extend{ tiles = nil, width = 0 }
-
-function TileRow:init()
-    self.gap = U(10)
-    self.tile_h = U(70)
-    self.radius = U(16)
-    self.isz = U(26)
-    self.widgets = {}
-    local n = #self.tiles
-    self.tile_w = math.floor((self.width - (n - 1) * self.gap) / math.max(1, n))
-    self.cells = {}
-    for i, t in ipairs(self.tiles) do
-        local ok_on, on = pcall(t.on)
-        local icon = ActionIcon.widget(t.icon and "lumina:" .. t.icon() or t.spec, self.isz, "sparkles")
-        local label = TextWidget:new{
-            text = t.label(), face = LuminaWidgets.face(13),
-            max_width = self.tile_w - 2 * U(5), truncate_with_ellipsis = true,
-        }
-        self.widgets[#self.widgets + 1] = icon
-        self.widgets[#self.widgets + 1] = label
-        self.cells[i] = { tile = t, on = ok_on and on == true, icon = icon, label = label }
-    end
-    self.dimen = Geom:new{ x = 0, y = 0, w = self.width, h = self.tile_h }
-end
-
-function TileRow:getSize() return self.dimen end
-
-function TileRow:paintTo(bb, x, y)
-    self.dimen.x, self.dimen.y = x, y
-    for i, cell in ipairs(self.cells) do
-        local left = x + (i - 1) * (self.tile_w + self.gap)
-        bb:paintRoundedRect(left, y, self.tile_w, self.tile_h, cell.on and BLACK or C_TAG, self.radius)
-        local isz = cell.icon:getSize()
-        local lsz = cell.label:getSize()
-        local content_h = isz.h + U(6) + lsz.h
-        local top = y + math.floor((self.tile_h - content_h) / 2)
-        local ix = left + math.floor((self.tile_w - isz.w) / 2)
-        local lx = left + math.floor((self.tile_w - lsz.w) / 2)
-        local ly = top + isz.h + U(6)
-        if cell.on then
-            -- white on black: drawn black on white, then inverted
-            bb:paintRect(ix, top, isz.w, isz.h, WHITE)
-            cell.icon:paintTo(bb, ix, top)
-            bb:invertRect(ix, top, isz.w, isz.h)
-            bb:paintRect(lx, ly, lsz.w, lsz.h, WHITE)
-            cell.label:paintTo(bb, lx, ly)
-            bb:invertRect(lx, ly, lsz.w, lsz.h)
-        else
-            cell.icon:paintTo(bb, ix, top)
-            cell.label:paintTo(bb, lx, ly)
-        end
-    end
-end
-
-function TileRow:hit(pos)
-    local x, y = self.dimen.x, self.dimen.y
-    if pos.y < y or pos.y >= y + self.tile_h or pos.x < x or pos.x >= x + self.width then return nil end
-    local step = self.tile_w + self.gap
-    local i = math.floor((pos.x - x) / step) + 1
-    local cell = self.cells[i]
-    if cell and pos.x < x + (i - 1) * step + self.tile_w + math.floor(self.gap / 2) then return cell.tile end
-end
-
-function TileRow:free()
-    for _i, w in ipairs(self.widgets or {}) do
-        if w.free then pcall(function() w:free() end) end
-    end
-    self.widgets = {}
-end
-
--- The tiles in rows, as many in each as let every name fit (3 to 6). The rows are filled evenly,
--- the longer ones first.
-local function splitTiles(tiles, width)
-    local n = #tiles
-    local widest = 0
-    for _i, t in ipairs(tiles) do
-        -- the name of a network can be long and comes and goes: it is cut instead
-        local label = TextWidget:new{ text = t.id == "wifi" and _("Wi-Fi") or t.label(), face = LuminaWidgets.face(13) }
-        widest = math.max(widest, label:getSize().w)
-        label:free()
-    end
-    local cols = math.min(n, 6)
-    while cols > 3 and math.floor((width - (cols - 1) * U(10)) / cols) - 2 * U(5) < widest do cols = cols - 1 end
-    local rows, count = {}, math.ceil(n / cols)
-    local next_i = 1
-    for r = 1, count do
-        rows[r] = {}
-        for _i = 1, math.ceil((n - next_i + 1) / (count - r + 1)) do
-            rows[r][#rows[r] + 1] = tiles[next_i]
-            next_i = next_i + 1
-        end
-    end
-    return rows
-end
-
 -- ── A slider ───────────────────────────────────────────────────────────────
--- [switch or icon] [-] [pill: black up to the value, grey after] [+] [60%]. No knob: the fill
--- reaches the finger. Tap the track to jump, drag it (or swipe on it) to move; - and + (just
--- icons, no pill) move it one step. The brightness has a round switch at the left: black with
--- a white sun when the light is on, grey with a black one when it is off (tap it to switch);
--- the warmth has its icon alone in the same place, so the tracks line up.
+-- - [pill: black up to the value, grey after] +. The icon and the level are inside the pill. No knob: the fill reaches the
+-- finger. Tap the track to jump, drag it (or swipe on it) to move; - and + move it one step. A tap on the sun turns the
+-- light off, and on again at the level it had.
 local Slider = Widget:extend{ spec = nil, width = 0 }
 
 function Slider:init()
     self.h = U(40)
-    self.track_h = U(26)
-    self.gap = U(10)
-    self.slot = U(36)     -- the round switch (or the room of the icon)
-    self.isz = U(20)      -- the icon in it
-    self.step_sz = U(20)  -- the - and +
-    self.icon = ActionIcon.widget("lumina:" .. self.spec.icon, self.isz, self.spec.fallback)
-    self.minus_icon = ActionIcon.widget("lumina:minus", self.step_sz, "square-minus")
-    self.plus_icon = ActionIcon.widget("lumina:plus", self.step_sz, "square-plus")
-    local probe = TextWidget:new{ text = "100%", face = LuminaWidgets.face(14) }
-    self.pct_w = probe:getSize().w
-    probe:free()
+    self.track_h = U(34)
+    self.step_w = U(26)   -- the room of the - and of the +
+    self.gap = U(8)
+    self.icon = ActionIcon.widget("lumina:" .. self.spec.icon, U(20), self.spec.fallback)
+    self.minus_icon = ActionIcon.widget("lumina:minus", U(18), "square-minus")
+    self.plus_icon = ActionIcon.widget("lumina:plus", U(18), "square-plus")
     self.dimen = Geom:new{ x = 0, y = 0, w = self.width, h = self.h }
     self.track = { x = 0, y = 0, w = 1, h = self.h }
-    self.icon_rect = { x = 0, y = 0, w = 1, h = self.h }
+    self.icon_rect = { x = 0, y = 0, w = 0, h = self.h }
     self.minus_rect = { x = 0, y = 0, w = 1, h = self.h }
     self.plus_rect = { x = 0, y = 0, w = 1, h = self.h }
     self:readValue()
@@ -456,63 +340,54 @@ end
 
 function Slider:getSize() return self.dimen end
 
--- The fraction (0..1) the hardware has now, whether the light is on (the brightness) and the
--- text beside the track.
+-- The fraction (0..1) the hardware has now, and the drawing of it.
 function Slider:readValue()
     local s = self.spec
     local base = s.base or s.min
     local ok, v = pcall(s.get)
     v = ok and tonumber(v) or base
     self.frac = math.max(0, math.min(1, (v - base) / math.max(s.max - base, 1)))
-    if s.has_switch then self.on = frontlightIsOn() end
-    if self.label and self.label.free then self.label:free() end
+    self:freeDrawing()
+    local w, h = self.width - 2 * (self.step_w + self.gap), self.track_h
+    self.fill = self.frac > 0 and math.max(h, math.floor(self.frac * w + 0.5)) or 0
+    self.picture = Smooth.picture(w, h, function(ink)
+        ink:rect(0, 0, w, h, TRACK, h / 2)
+        if self.fill > 0 then ink:rect(0, 0, self.fill, h, 0x00, h / 2) end
+    end, 0xFF)
+    -- the level is at the right end; when the fill gets there, it goes with the end of the fill, in white
     self.label = TextWidget:new{
-        text = math.floor(self.frac * 100 + 0.5) .. "%",
-        face = LuminaWidgets.face(14), fgcolor = LuminaWidgets.subtitleColor(),
+        text = math.floor(self.frac * 100 + 0.5) .. "%", face = LuminaWidgets.face(15), bold = true,
     }
+    local lw = self.label:getSize().w
+    local covered = w - self.fill < lw + U(20)
+    self.label.fgcolor = covered and WHITE or BLACK
+    self.label_x = (covered and self.fill or w) - U(14) - lw
+end
+
+function Slider:freeDrawing()
+    if self.picture then self.picture:free() end
+    if self.label then self.label:free() end
+    self.picture, self.label = nil, nil
 end
 
 function Slider:paintTo(bb, x, y)
     self.dimen.x, self.dimen.y = x, y
-    -- the switch (or the icon alone) at the left
-    local sy = y + math.floor((self.h - self.slot) / 2)
-    local isz = self.icon:getSize()
-    local ix = x + math.floor((self.slot - isz.w) / 2)
-    local iy = y + math.floor((self.h - isz.h) / 2)
-    if self.spec.has_switch then
-        bb:paintRoundedRect(x, sy, self.slot, self.slot, self.on and BLACK or C_TAG, math.floor(self.slot / 2))
-        if self.on then
-            -- white on black: drawn black on white, then inverted
-            bb:paintRect(ix, iy, isz.w, isz.h, WHITE)
-            self.icon:paintTo(bb, ix, iy)
-            bb:invertRect(ix, iy, isz.w, isz.h)
-        else
-            self.icon:paintTo(bb, ix, iy)
-        end
-    else
-        self.icon:paintTo(bb, ix, iy)
+    local function middle(widget, left, w)
+        local size = widget:getSize()
+        widget:paintTo(bb, left + math.floor((w - size.w) / 2), y + math.floor((self.h - size.h) / 2))
     end
-    self.icon_rect = { x = x - U(6), y = y, w = self.slot + U(6), h = self.h }
-    -- - [track] + and the percentage
-    local msz = self.minus_icon:getSize()
-    local mx = x + self.slot + self.gap
-    local tx = mx + self.step_sz + self.gap
-    local tw = self.width - self.slot - self.gap - 2 * (self.step_sz + self.gap) - self.gap - self.pct_w
-    local px = tx + tw + self.gap
-    self.minus_icon:paintTo(bb, mx + math.floor((self.step_sz - msz.w) / 2), y + math.floor((self.h - msz.h) / 2))
-    local psz = self.plus_icon:getSize()
-    self.plus_icon:paintTo(bb, px + math.floor((self.step_sz - psz.w) / 2), y + math.floor((self.h - psz.h) / 2))
-    self.minus_rect = { x = mx - self.gap, y = y, w = self.step_sz + 2 * self.gap, h = self.h }
-    self.plus_rect = { x = px - self.gap, y = y, w = self.step_sz + 2 * self.gap, h = self.h }
-    local ty = y + math.floor((self.h - self.track_h) / 2)
-    local r = math.floor(self.track_h / 2)
+    local tx, tw = x + self.step_w + self.gap, self.picture:getSize().w
     self.track = { x = tx, y = y, w = tw, h = self.h }
-    bb:paintRoundedRect(tx, ty, tw, self.track_h, C_TAG, r)
-    if self.frac > 0 then
-        bb:paintRoundedRect(tx, ty, math.max(self.track_h, math.floor(self.frac * tw + 0.5)), self.track_h, BLACK, r)
-    end
-    local lsz = self.label:getSize()
-    self.label:paintTo(bb, x + self.width - lsz.w, y + math.floor((self.h - lsz.h) / 2))
+    middle(self.minus_icon, x, self.step_w)
+    middle(self.plus_icon, x + self.width - self.step_w, self.step_w)
+    self.minus_rect = { x = x - U(10), y = y, w = self.step_w + U(10) + math.floor(self.gap / 2), h = self.h }
+    self.plus_rect = { x = tx + tw + math.ceil(self.gap / 2), y = y, w = self.step_w + U(10) + self.gap, h = self.h }
+    self.picture:paintTo(bb, tx, y + math.floor((self.h - self.track_h) / 2))
+    -- the icon in the round end of the track: white on the fill, black when the light is off
+    local icon = self.fill > 0 and LuminaWidgets.inverted(self.icon) or self.icon
+    middle(icon, tx, self.track_h)
+    self.icon_rect = { x = tx, y = y, w = self.spec.has_switch and self.track_h or 0, h = self.h }
+    self.label:paintTo(bb, tx + self.label_x, y + math.floor((self.h - self.label:getSize().h) / 2))
 end
 
 -- Whether a point is on the track (a little wider than it is drawn, so its ends can be grabbed; the
@@ -583,90 +458,51 @@ function Slider:commit()
 end
 
 function Slider:free()
-    for _i, w in ipairs({ self.icon, self.minus_icon, self.plus_icon, self.label }) do
-        if w and w.free then pcall(function() w:free() end) end
+    self:freeDrawing()
+    for _i, w in ipairs({ self.icon, self.minus_icon, self.plus_icon }) do
+        if w.free then pcall(function() w:free() end) end
     end
-    self.icon, self.minus_icon, self.plus_icon, self.label = nil, nil, nil, nil
 end
 
 -- ── The page ───────────────────────────────────────────────────────────────
--- The Hide / Show button: a text in italics with an icon after it and no pill (the same look
--- as the one on the book card).
-local function hideButton(text)
-    local ok, italic = pcall(function() return require("ui/font"):getFace("NotoSans-Italic.ttf", 15) end)
-    local label = TextWidget:new{ text = text, face = (ok and italic) or LuminaWidgets.face(14), fgcolor = BLACK }
-    return FrameContainer:new{
-        bordersize = 0, padding = 0, margin = 0,
-        HorizontalGroup:new{
-            align = "center",
-            label,
-            HorizontalSpan:new{ width = U(8) },
-            OptionSheet.iconWidget("adjust", U(18), BLACK),
-        },
-    }
+-- Each thing goes to the card of its subject, in the order the reader gave them: what turns something on and off, what
+-- runs something of the reader (before the other actions), and what is about the device.
+function Controls.sort(tiles, actions)
+    local switches, runs, device = {}, {}, {}
+    for _i, t in ipairs(tiles) do
+        local icon = t.icon and "lumina:" .. t.icon() or t.spec
+        if t.toggle or t.state ~= nil then
+            local ok, on = pcall(t.on)
+            on = ok and on == true
+            switches[#switches + 1] = {
+                icon = icon, name = t.label(), say = on and t.say and t.say() or nil, on = on,
+                hit = { kind = t.action or "tile", tile = t },
+            }
+        elseif t.c then
+            runs[#runs + 1] = { c = t.c }
+        else
+            device[#device + 1] = { icon = icon, name = t.label(), hit = { kind = t.action, tile = t } }
+        end
+    end
+    for _i, e in ipairs(actions) do runs[#runs + 1] = e end
+    return switches, runs, device
 end
 
--- opts.make_strip(width): the row of the custom actions (menu_tab.lua's Strip) as wide as it is
---   told, or nil when there are none
--- opts.hide_text: "Hide" or "Show", or nil for no such button
-function Controls.build(touch_menu, ui, inner, opts)
-    opts = opts or {}
-    local refs = { sliders = {}, ui = ui }
-    local group = VerticalGroup:new{ align = "left" }
-    group[#group + 1] = VerticalSpan:new{ width = U(2) }
-
-    local tiles = tileDefs(ui)
-    refs.tile_rows = {}
-    if #tiles > 0 then
-        for i, row_tiles in ipairs(splitTiles(tiles, inner)) do
-            if i > 1 then group[#group + 1] = VerticalSpan:new{ width = U(10) } end
-            local row = TileRow:new{ tiles = row_tiles, width = inner }
-            refs.tile_rows[i] = row
-            group[#group + 1] = row
-        end
-        group[#group + 1] = VerticalSpan:new{ width = U(12) }
-    end
-
-    for _i, spec in ipairs(sliderSpecs()) do
-        local slider = Slider:new{ spec = spec, width = inner }
-        refs.sliders[#refs.sliders + 1] = slider
-        group[#group + 1] = slider
-        group[#group + 1] = VerticalSpan:new{ width = U(4) }
-    end
-    if #refs.sliders > 0 then group[#group + 1] = VerticalSpan:new{ width = U(8) } end
-
-    -- The last row: the custom actions and, flush with the right edge, Hide / Show. The actions
-    -- give up the room it takes (they scroll when they do not fit).
-    local hide_w, gap = 0, 0
+function Controls.build(ui, inner, opts)
+    local switches, actions, device = Controls.sort(tileDefs(ui), opts.actions or {})
     if opts.hide_text then
-        refs.hide = hideButton(opts.hide_text)
-        hide_w, gap = refs.hide:getSize().w, U(14)
+        device[#device + 1] = { icon = "lumina:menu", name = opts.hide_text, hit = { kind = "hide" } }
     end
-    refs.strip = opts.make_strip and opts.make_strip(math.max(U(60), inner - hide_w - gap)) or nil
-    if refs.strip or refs.hide then
-        local row = HorizontalGroup:new{ align = "center" }
-        if refs.strip then row[#row + 1] = refs.strip end
-        if refs.hide then
-            local strip_w = refs.strip and refs.strip:getSize().w or 0
-            row[#row + 1] = HorizontalSpan:new{ width = math.max(0, inner - strip_w - hide_w) }
-            row[#row + 1] = refs.hide
-        end
-        group[#group + 1] = row
-        group[#group + 1] = VerticalSpan:new{ width = U(6) }
-    elseif #tiles == 0 and #refs.sliders == 0 then
-        group[#group + 1] = TextBoxWidget:new{
-            text = _("Nothing to show here. Choose what goes here in Settings > Actions > What it shows."),
-            face = LuminaWidgets.secondaryFace(14), width = inner, fgcolor = LuminaWidgets.subtitleColor(),
-        }
-        group[#group + 1] = VerticalSpan:new{ width = U(6) }
+    local sliders = {}
+    for i, spec in ipairs(sliderSpecs()) do
+        sliders[i] = function(width) return Slider:new{ spec = spec, width = width } end
     end
-    return group, refs
-end
-
-local function inside(rect, pos, pad)
-    pad = pad or 0
-    return rect and pos.x >= rect.x - pad and pos.x < rect.x + rect.w + pad
-        and pos.y >= rect.y - pad and pos.y < rect.y + rect.h + pad
+    local widget, refs = CenterPage.build{
+        width = inner, max_h = opts.max_h, top = opts.top, page = opts.page,
+        switches = switches, sliders = sliders, actions = actions, device = device,
+    }
+    refs.ui = ui
+    return widget, refs
 end
 
 function Controls.sliderAt(refs, pos)
@@ -677,22 +513,18 @@ end
 
 function Controls.hit(refs, pos)
     if not refs then return nil end
-    for _i, row in ipairs(refs.tile_rows or {}) do
-        local tile = row:hit(pos)
-        if tile then return { kind = tile.action or "tile", tile = tile } end
-    end
     for _i, s in ipairs(refs.sliders or {}) do
         if s:hitMinus(pos) then return { kind = "step", slider = s, dir = -1 } end
         if s:hitPlus(pos) then return { kind = "step", slider = s, dir = 1 } end
+        if s:hitIcon(pos) then return { kind = "light", slider = s } end
         if s:hit(pos) then return { kind = "slider", slider = s } end
-        if s.spec.has_switch and s:hitIcon(pos) then return { kind = "light", slider = s } end
     end
-    if refs.hide and inside(refs.hide.dimen, pos, U(10)) then return { kind = "hide" } end
+    return refs.hit(pos)
 end
 
 -- Runs the tap on a switch, the sun of the brightness or a slider's track. Library, Settings and
 -- Hide belong to the menu (menu_tab.lua).
-function Controls.tap(touch_menu, refs, hit, pos)
+function Controls.tap(refs, hit, pos)
     if hit.kind == "tile" then
         pcall(hit.tile.toggle, refs.ui)
         return true

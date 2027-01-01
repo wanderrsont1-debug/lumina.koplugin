@@ -3,19 +3,15 @@
 -- from the top edge, on Home and inside a book). The other tabs of the menu
 -- stay next to it, so everything else in KOReader is one tap away.
 --
--- It is one page (lumina/ui/controls.lua): tiles (Library, inside a book only, which goes back to
--- Home; Wi-Fi; night mode; Settings, which opens the plugin's Settings; Sleep; Restart, which
--- restarts KOReader), brightness and warmth
--- sliders, and a last row with the custom actions as round buttons (icons only; they scroll when
--- they do not fit) and, at the right end, Hide / Show KOReader menu.
+-- It is one page (lumina/ui/controls.lua, drawn by lumina/ui/center_page.lua): the time and the battery, and a card for
+-- each subject: what turns on and off, the light, the reader's actions and the device.
 --
 -- What it shows and in what order is chosen in Settings > Actions > What it shows
--- (data/center_items.lua, and data/custom_actions.lua for the actions). A round button is black
--- with a white icon when what the action toggles is on (night mode, the frontlight, Wi-Fi, the
--- accelerometer), and grey otherwise, like the tiles of Home. A toggle changes and the menu stays
--- open, so the new state is seen; any other action closes the menu and runs. "Hide KOReader menu"
--- takes every other tab out of the menu (as Zenos' zen mode does) and the button becomes "Show
--- KOReader menu"; turning the Action center off brings them back.
+-- (data/center_items.lua, and data/custom_actions.lua for the actions). An action is black
+-- with a white icon when what it toggles is on (the frontlight, the accelerometer). A toggle changes and the menu stays
+-- open, so the new state is seen; any other action closes the menu and runs. "Hide menu"
+-- takes every other tab out of the menu (as Zenos' zen mode does), and the bar of the tabs with them; the button becomes
+-- "Show menu"; turning the Action center off brings them back.
 --
 -- It is off until it is turned on in Settings. KOReader's TouchMenu only knows
 -- lists of rows, so this patches it (once, install()) to draw a tab that holds a
@@ -34,16 +30,12 @@ local FrameContainer = require("ui/widget/container/framecontainer")
 local Geom           = require("ui/geometry")
 local GestureRange   = require("ui/gesturerange")
 local UIManager      = require("ui/uimanager")
-local VerticalGroup  = require("ui/widget/verticalgroup")
-local VerticalSpan   = require("ui/widget/verticalspan")
-local Widget         = require("ui/widget/widget")
 local CenterItems    = require("lumina.data.center_items")
 local CustomActions  = require("lumina.data.custom_actions")
 local LuminaPrefs    = require("lumina.data.prefs")
 
 local Screen = Device.screen
-local BLACK, WHITE = Blitbuffer.COLOR_BLACK, Blitbuffer.COLOR_WHITE
-local C_TAG       = Blitbuffer.Color8(0xDD)   -- the grey of an action with no on / off state
+local BLACK  = Blitbuffer.COLOR_BLACK
 
 local PREF = "action_center"   -- the setting that turns the tab on
 local HIDE_PREF = "action_center_hide_menu"   -- the other tabs of the menu are hidden
@@ -70,7 +62,7 @@ function MenuTab.hidden()
 end
 
 -- ── What the tab shows ─────────────────────────────────────────────────────
--- The actions to show as round buttons (not the ones that are tiles), each with its state: { { c = action, on = true | false | nil }, ... }
+-- The actions of the card of the actions (not the ones brought to the top), each with its state: { { c = action, on = true | false | nil }, ... }
 local function entries(ui)
     local out = {}
     for _i, e in ipairs(CustomActions.surfaceList(surfaceFor(ui))) do
@@ -81,138 +73,16 @@ local function entries(ui)
     return out
 end
 
--- A string that changes when the state of any button changes.
+-- A string that changes when the state of any of them changes.
 local function stateSig(ui)
     local parts = {}
     for _i, e in ipairs(entries(ui)) do
         parts[#parts + 1] = e.c.id .. ":" .. (e.on == nil and "-" or (e.on and "1" or "0"))
     end
-    -- and the tiles (Wi-Fi, night mode, ...)
+    -- and the switches (Wi-Fi, night mode, ...)
     local ok, tiles = pcall(function() return require("lumina.ui.controls").stateSig(ui) end)
     if ok and tiles then parts[#parts + 1] = "|" .. tiles end
     return table.concat(parts, ",")
-end
-
--- ── The row of round buttons ───────────────────────────────────────────────
--- Icons only, in one row (next to the Library button inside a book, at the start on
--- Home). When they do not all fit, a chevron says so and the row scrolls: tap the
--- chevron or swipe it, as the chips of Home do.
-local Strip = Widget:extend{ entries = nil, width = 0, page = 1 }
-
-function Strip:init()
-    local ActionIcon = require("lumina.ui.action_icon")
-    local OptionSheet = require("lumina.ui.option_sheet")
-    self.widgets = {}
-    self.d = U(38)      -- diameter of a round button (it sets the height of the row)
-    self.gap = U(10)
-    self.chev = U(26)   -- the room of a chevron
-    self.cells = {}
-    for i, e in ipairs(self.entries) do
-        local icon = ActionIcon.widget(e.c.icon, U(20))
-        self.widgets[#self.widgets + 1] = icon
-        self.cells[i] = { c = e.c, on = e.on, icon = icon }
-    end
-    self.chev_left = OptionSheet.iconWidget("chevron-left", U(18), BLACK)
-    self.chev_right = OptionSheet.iconWidget("chevron-right", U(18), BLACK)
-    self.widgets[#self.widgets + 1] = self.chev_left
-    self.widgets[#self.widgets + 1] = self.chev_right
-    self.dimen = Geom:new{ x = 0, y = 0, w = self.width, h = self.d }
-    self:layout()
-end
-
--- The pages, worked out once: where each starts and how many buttons it holds. The
--- first has no chevron on the left, the others do, so they hold a little less; going
--- back is therefore to the start of the page before, whatever it holds.
-function Strip:layout()
-    local n = #self.cells
-    local step = self.d + self.gap
-    local function fits(avail) return math.max(0, math.floor((avail + self.gap) / step)) end
-    if not self.pages then
-        local pages = {}
-        local first = 1
-        repeat
-            local left = (#pages > 0) and self.chev or 0
-            local rest = n - first + 1
-            local avail = self.width - left
-            local page
-            if fits(avail) >= rest then
-                page = { first = first, count = rest, more = false, left = left }
-            else
-                page = { first = first, count = math.max(1, fits(avail - self.chev)), more = true, left = left }
-            end
-            pages[#pages + 1] = page
-            first = first + page.count
-        until first > n
-        self.pages = pages
-    end
-    if self.page > #self.pages then self.page = #self.pages end
-    if self.page < 1 then self.page = 1 end
-    local cur = self.pages[self.page]
-    self.first, self.count, self.more, self.left_reserved = cur.first, cur.count, cur.more, cur.left
-end
-
-function Strip:paintTo(bb, x, y)
-    self.dimen.x, self.dimen.y = x, y
-    local r = math.floor(self.d / 2)
-    local step = self.d + self.gap
-    for i = 0, self.count - 1 do
-        local cell = self.cells[self.first + i]
-        if cell then
-            local left = x + self.left_reserved + i * step
-            -- on: black; off, and the actions that have no state: grey (as on Home)
-            bb:paintRoundedRect(left, y, self.d, self.d, cell.on == true and BLACK or C_TAG, r)
-            local isz = cell.icon:getSize()
-            local ix = left + math.floor((self.d - isz.w) / 2)
-            local iy = y + math.floor((self.d - isz.h) / 2)
-            if cell.on == true then
-                -- white icon on black: drawn black on white, then inverted
-                bb:paintRect(ix, iy, isz.w, isz.h, WHITE)
-                cell.icon:paintTo(bb, ix, iy)
-                bb:invertRect(ix, iy, isz.w, isz.h)
-            else
-                cell.icon:paintTo(bb, ix, iy)
-            end
-        end
-    end
-    local function chevron(widget, cx)
-        local sz = widget:getSize()
-        widget:paintTo(bb, cx - math.floor(sz.w / 2), y + math.floor((self.d - sz.h) / 2))
-    end
-    if self.first > 1 then chevron(self.chev_left, x + math.floor(self.chev / 2)) end
-    if self.more then chevron(self.chev_right, x + self.width - math.floor(self.chev / 2)) end
-end
-
--- What is under a point: "prev", "next", a button, or nil.
-function Strip:hit(pos)
-    local x, y = self.dimen.x, self.dimen.y
-    if pos.y < y or pos.y >= y + self.d or pos.x < x or pos.x >= x + self.width then return nil end
-    if self.first > 1 and pos.x < x + self.chev then return "prev" end
-    if self.more and pos.x >= x + self.width - self.chev then return "next" end
-    local step = self.d + self.gap
-    for i = 0, self.count - 1 do
-        local left = x + self.left_reserved + i * step
-        if pos.x >= left - math.floor(self.gap / 2) and pos.x < left + self.d + math.floor(self.gap / 2) then
-            return self.cells[self.first + i]
-        end
-    end
-end
-
--- Goes to the next page (dir 1) or the one before (dir -1) and draws the row again.
--- `remember(page)` keeps where it is, for when the panel is made again.
-function Strip:scroll(dir, remember)
-    local target = self.page + dir
-    if target < 1 or target > #self.pages then return end
-    self.page = target
-    self:layout()
-    if remember then remember(self.page) end
-    UIManager:setDirty("all", function() return "ui", self.dimen end)
-end
-
-function Strip:free()
-    for _i, w in ipairs(self.widgets or {}) do
-        if w.free then w:free() end
-    end
-    self.widgets = {}
 end
 
 -- ── The panel ──────────────────────────────────────────────────────────────
@@ -222,38 +92,30 @@ function MenuTab.buildPanel(touch_menu, ui)
     -- the panel that was here goes
     local old = touch_menu._lumina_refs
     if old then
-        if old.strip then old.strip:free() end
         if old.body and old.body.free then pcall(function() old.body:free() end) end
         touch_menu._lumina_refs = nil
     end
     local _ = require("lumina.i18n")
     local W = touch_menu.item_width or (Screen:getWidth() - 2 * U(16))
     local pad = U(18)
-    local list = entries(ui)
     -- The Hide button can be turned off, but never while the menu is hidden: Show is the way back.
     local hidden = MenuTab.hidden()
     local hide_text
     if hidden then
-        hide_text = _("Show")
+        hide_text = _("Show menu")
     elseif CenterItems.isEnabled("hide") then
-        hide_text = _("Hide")
+        hide_text = _("Hide menu")
     end
-    local body, controls = require("lumina.ui.controls").build(touch_menu, ui, W - 2 * pad, {
-        make_strip = function(width)
-            if #list == 0 then return nil end
-            return Strip:new{ entries = list, width = width, page = touch_menu._lumina_strip_page or 1 }
-        end,
-        hide_text = hide_text,
+    -- (the line under the bar of the tabs is drawn a little below it: the page starts after that)
+    local air = U(6)
+    local bar_h = hidden and 0 or touch_menu.bar and touch_menu.bar:getSize().h or 0
+    local body, controls = require("lumina.ui.controls").build(ui, W - 2 * pad, {
+        actions = entries(ui), page = touch_menu._lumina_strip_page, hide_text = hide_text,
+        top = U(6), max_h = Screen:getHeight() - bar_h - air,
     })
     touch_menu._lumina_refs = { ui = ui, body = body, controls = controls, strip = controls.strip }
     return FrameContainer:new{
-        bordersize = 0, padding = 0, padding_left = pad, padding_right = pad, width = W,
-        VerticalGroup:new{
-            align = "left",
-            VerticalSpan:new{ width = U(11) },
-            body,
-            VerticalSpan:new{ width = U(8) },
-        },
+        bordersize = 0, padding = 0, padding_left = pad, padding_right = pad, padding_top = air, width = W, body,
     }
 end
 
@@ -327,7 +189,7 @@ local function activate(touch_menu, refs, cell)
     end
 end
 
--- Which page of the row of round buttons is shown, kept for the next time the panel is made.
+-- Which page of the actions is shown, kept for the next time the panel is made.
 local function rememberPage(touch_menu)
     return function(page) touch_menu._lumina_strip_page = page end
 end
@@ -340,7 +202,9 @@ local function handleTap(touch_menu, ges)
     if refs.controls then
         local hit = require("lumina.ui.controls").hit(refs.controls, pos)
         if hit then
-            if hit.kind == "hide" then
+            if hit.kind == "close" then
+                touch_menu:closeMenu()
+            elseif hit.kind == "hide" then
                 toggleHide(touch_menu, refs)
             elseif hit.kind == "settings" then
                 openSettings(touch_menu)
@@ -354,10 +218,10 @@ local function handleTap(touch_menu, ges)
             elseif hit.kind == "tile" then
                 -- it switches something: the menu stays open and shows the new state
                 local before = stateSig(refs.ui)
-                require("lumina.ui.controls").tap(touch_menu, refs.controls, hit, pos)
+                require("lumina.ui.controls").tap(refs.controls, hit, pos)
                 followState(touch_menu, before, refs.ui)
             else
-                require("lumina.ui.controls").tap(touch_menu, refs.controls, hit, pos)
+                require("lumina.ui.controls").tap(refs.controls, hit, pos)
             end
             return true
         end
@@ -631,24 +495,11 @@ function MenuTab.patchTouchMenu()
             end
             return res
         end
-        -- The page buttons of the footer have nothing to do here (they are hidden, but still take taps).
-        for _i, btn in ipairs({ self.page_info_left_chev, self.page_info_right_chev, self.page_info_text }) do
-            if not btn._lumina_patched then
-                btn._lumina_patched = true
-                local orig_tap = btn.onTapSelectButton
-                btn.onTapSelectButton = function(b, ...)
-                    if inPanelMode(self) then return true end
-                    return orig_tap(b, ...)
-                end
-            end
-        end
         local old_dimen = self.dimen and self.dimen:copy()
         local real_table = self.item_table
         self.item_table = { { text = "" } }
         pcall(orig_updateItems, self, 1, nil)
         self.item_table = real_table
-        if type(self.updateTimeInfo) == "function" then pcall(self.updateTimeInfo, self) end
-        if type(self.updateFooter) == "function" then pcall(self.updateFooter, self) end
         for _i, w in ipairs(self.item_group) do
             if w ~= self.bar and w ~= self.footer_top_margin and w ~= self.footer and w.free then
                 pcall(function() w:free() end)
@@ -656,18 +507,11 @@ function MenuTab.patchTouchMenu()
         end
         self.item_group:clear()
         self.layout = {}
-        table.insert(self.item_group, self.bar)
+        -- No bar when this is the only tab, and never the footer: the page has the time, the battery and its own way to close.
+        if not MenuTab.hidden() then table.insert(self.item_group, self.bar) end
         table.insert(self.layout, self.bar.icon_widgets)
         table.insert(self.item_group, self.item_table.lumina_panel(self))
-        table.insert(self.item_group, self.footer_top_margin)
-        table.insert(self.item_group, self.footer)
         self.page, self.page_num = 1, 1
-        self.page_info_text:setText("")
-        self.page_info_left_chev:showHide(false)
-        self.page_info_right_chev:showHide(false)
-        if self.footer and self.footer.resetLayout then
-            self.footer:resetLayout()
-        end
         self.dimen.w = self.width
         self.dimen.h = self.item_group:getSize().h + self.bordersize * 2 + self.padding
         self:moveFocusTo(self.cur_tab, 1, FocusManager.NOT_FOCUS)
@@ -680,8 +524,8 @@ function MenuTab.patchTouchMenu()
         end)
     end
 
-    -- A swipe to the side: on a slider it moves it (to where the swipe ended); on the row of
-    -- round buttons it scrolls it; elsewhere it does nothing.
+    -- A swipe to the side: on a slider it moves it (to where the swipe ended); on the actions
+    -- it turns their page; elsewhere it does nothing.
     local orig_onSwipe = TouchMenu.onSwipe
     if orig_onSwipe then
         function TouchMenu:onSwipe(arg, ges_ev)

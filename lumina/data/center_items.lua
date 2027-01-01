@@ -11,14 +11,14 @@
 --                                        actions are not counted)
 --   CenterItems.addTile(id)              puts one of the reader's actions among the buttons at the
 --                                        top; false, "max" when there is no room
---   CenterItems.removeTile(id)           back to the round buttons
+--   CenterItems.removeTile(id)           back among the other actions
 --   CenterItems.isTile(id)
 --
 -- The groups: "tiles" (the buttons at the top), "light" (the sliders) and "menu" (the Hide /
 -- Show button). `available(id)` says whether this device has an item (Controls.available):
 -- the others are left out, but keep their place.
 --
--- The reader's own actions (data/custom_actions.lua) are round buttons, in the order of its
+-- The reader's own actions (data/custom_actions.lua) have a card of theirs, in the order of its
 -- "center" list. One that is made a tile is kept here too, only for its place among them:
 -- whether it is on, on Home and in books, is always read from and saved in that list.
 
