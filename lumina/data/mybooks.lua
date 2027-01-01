@@ -345,8 +345,9 @@ end
 -- New table with `books` ordered by the Sort & Filter sheet: `sort` is one of
 -- VIEW_SORTS (nil: newest added first) and `alpha` is "az" or "za" (nil: none).
 -- With a sort, the alphabetical order only breaks its ties; with no sort it
--- orders the list by title on its own.
-function LuminaMyBooksData.arrange(books, sort, alpha)
+-- orders the list by title on its own. room: seconds it may spend measuring books, for the orders by length (see
+-- booklen.lua); the ones it has no time for go last.
+function LuminaMyBooksData.arrange(books, sort, alpha, room)
     local out = {}
     for i, b in ipairs(books) do out[i] = b end
     local function tie(a, b)
@@ -375,10 +376,15 @@ function LuminaMyBooksData.arrange(books, sort, alpha)
         end
     elseif sort == "author" or sort == "rating" or sort == "shortest" or sort == "longest" then
         local value = {}   -- what each book is compared by; none: it goes last
-        if sort == "author" or sort == "rating" then
+        if sort == "author" then
+            -- (only the books the cover browser says too little of need their sidecar)
+            local poor = {}
+            for _i, b in ipairs(out) do if not b.authors or b.title_from_file then poor[#poor + 1] = b end end
+            LuminaMyBooksData.resolve(poor)
+        elseif sort == "rating" then
             LuminaMyBooksData.resolve(out)
         else
-            BookLen.fill(out)
+            BookLen.fill(out, room)
         end
         for _i, b in ipairs(out) do
             if sort == "author" then

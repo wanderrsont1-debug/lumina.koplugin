@@ -224,4 +224,11 @@ for _i, sc in ipairs({ 1, 1.33, 2.12 }) do
     end
 end
 assert(n > 10000, n)
+
+-- In the orders by rating and by length a list says the stars or the pages of a book, on Home and in the Library.
+local function note(sort, e) return { require("lumina.ui.usual_row").sortNote(sort, e) } end
+assert(note("rating", { rating = 4 })[1] == "4 \u{2605}" and note("rating", {})[1] == "Not rated")
+assert(note("longest", { length = 300 })[1] == "300 pages" and note("shortest", { length = 90, length_approx = true })[1] == "about 90 pages")
+assert(note("shortest", {})[1] == nil and note("shortest", {})[2] == true, "not known: nothing, and not the time left either")
+assert(note("author", { rating = 4 })[1] == nil and note(nil, { rating = 4 })[2] == false, "nothing in the other orders")
 print("ok")

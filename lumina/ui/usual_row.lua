@@ -83,6 +83,17 @@ function UsualRow.facts(e, begun)
     return out
 end
 
+-- What a book is in order of, by rating or by length: its stars or its pages (nil when they are not known). The second value is
+-- false in the other orders.
+function UsualRow.sortNote(sort, e)
+    if sort == "rating" then
+        return e.rating and (floor(e.rating) .. " \u{2605}") or _("Not rated"), true
+    elseif sort == "shortest" or sort == "longest" then
+        return e.length and string.format(e.length_approx and _("about %d pages") or _("%d pages"), e.length) or nil, true
+    end
+    return nil, false
+end
+
 -- ── The drawing ──
 local Bar = require("ui/widget/widget"):extend{ w = 0, h = 0, pct = 0 }
 function Bar:getSize() return { w = self.w, h = self.h } end

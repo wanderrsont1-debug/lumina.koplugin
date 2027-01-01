@@ -12,8 +12,8 @@
 --   Flow.changeTarget(c, on_change)     what it runs
 --   Flow.confirmDelete(c, on_change)
 --   Flow.menu{ screen, anchor, action = c, on_change, surface }
---                                        the small menu of holding a tile (on the
---                                        Actions chip of Home; surface = "top": on the card at its top)
+--                                        the small menu of holding a button of a surface ("top":
+--                                        the card at the top of Home)
 --
 -- `c` is an action as CustomActions.list() gives it.
 
@@ -698,12 +698,12 @@ function Flow.confirmDelete(c, on_change)
     }
 end
 
--- The small menu of holding a tile: Rename, Change icon, Change what it runs,
--- Move earlier / later (among the tiles Home shows), Hide from Home (the action
+-- The small menu of holding a button: Rename, Change icon, Change what it runs,
+-- Move earlier / later (among the ones it shows), Take off this card (the action
 -- stays in Settings > Actions) and Delete.
 function Flow.menu(o)
     local c, on_change = o.action, o.on_change
-    local surface = o.surface or "actions"
+    local surface = o.surface
     local idx, count = nil, 0
     for _i, e in ipairs(CustomActions.surfaceList(surface)) do
         if e.enabled then
@@ -725,7 +725,7 @@ function Flow.menu(o)
         items[#items + 1] = { text = _("Move later"), icon = "chevron-right",
             action = function() CustomActions.moveIn(surface, c.id, 1, true); call(on_change) end }
     end
-    items[#items + 1] = { text = surface == "top" and _("Take off this card") or _("Hide from Home"), icon = { "square-minus", "minus" },
+    items[#items + 1] = { text = _("Take off this card"), icon = { "square-minus", "minus" },
         action = function() CustomActions.setShown(surface, c.id, false); call(on_change) end }
     items[#items + 1] = { text = _("Delete"), icon = "trash-2", danger = true,
         action = function() Flow.confirmDelete(c, on_change) end }

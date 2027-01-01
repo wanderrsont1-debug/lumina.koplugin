@@ -14,9 +14,6 @@
 --   Authors      one card per author; tap to open it
 --   Collections  your KOReader collections, one card each
 --   Genres       one card per genre (a keyword of the books); off by default
---   Actions      the reader's own actions as tiles (icon and name), with a "+" tile to
---                add one; tap runs it, hold edits it (data/custom_actions.lua,
---                ui/action_flow.lua); off by default
 --
 -- Every chip has its own layout, Grid or List, picked from Sort & Filter: the adjust
 -- button on the right of the chips, or its row in that card. Folders, series, authors, collections and genres show as
@@ -80,8 +77,6 @@ local Chips           = require("lumina.data.chips")
 local Folders         = require("lumina.data.folders")
 local HomePages       = require("lumina.ui.home_pages")
 local Canvas          = require("lumina.ui.canvas")
-local CustomActions   = require("lumina.data.custom_actions")
-local ActionIcon      = require("lumina.ui.action_icon")
 local BookLang        = require("lumina.data.booklang")
 local BookType        = require("lumina.data.booktype")
 local Genres          = require("lumina.data.genres")
@@ -90,6 +85,7 @@ local Names           = require("lumina.data.names")
 local LuminaBookInfo  = require("lumina.data.bookinfo")
 local LuminaPerf      = require("lumina.data.perf")
 local MyBooksData     = require("lumina.data.mybooks")
+local BookLen         = require("lumina.data.booklen")
 local ViewSheet       = require("lumina.ui.view_sheet")
 local UsualRow        = require("lumina.ui.usual_row")
 local Clipboard       = require("lumina.data.clipboard")
@@ -117,7 +113,7 @@ end
 local DEFAULT_LAYOUT = {
     folders = "grid", recents = "grid", home = "grid", recent = "list", oldest = "list",
     series = "grid", authors = "grid", collections = "grid",
-    favorites = "grid", tbr = "grid", genres = "grid", actions = "grid",
+    favorites = "grid", tbr = "grid", genres = "grid",
 }
 local LAYOUT_KEY = "lumina_shelf_layouts"
 local TAB_KEY = "lumina_shelf_tab"         -- the chip that was open last
@@ -127,6 +123,7 @@ local TAB_KEY = "lumina_shelf_tab"         -- the chip that was open last
 -- which are not a filter: "Clear all" leaves them as they are (see recent_parts.lua).
 local FILTERS_KEY = "lumina_shelf_filters"
 local FILTER_FIELDS = { "views", "alphas", "langs", "statuses", "kinds", "shown", "group_orders", "group_states" }
+local BY_VALUE = { author = true, rating = true, shortest = true, longest = true }
 local GROUP_CHIPS = { authors = true, series = true, collections = true, genres = true }
 
 local function layoutFor(tab)
@@ -145,11 +142,11 @@ local function setLayout(tab, value)
     end)
 end
 
--- The chips of books and groups that are shown (Actions has tiles, with a view of its own).
+-- The chips that are shown.
 local function bookChips()
     local ids = {}
     for _i, c in ipairs(Chips.enabledList()) do
-        if c.id ~= "actions" then ids[#ids + 1] = c.id end
+        ids[#ids + 1] = c.id
     end
     return ids
 end
@@ -177,7 +174,6 @@ end
 -- Greys and metrics follow the reference Kindle-style UI: thin mid-grey
 -- outlines, black only for what is chosen, secondary text in dark grey.
 local BLACK, WHITE = Blitbuffer.COLOR_BLACK, Blitbuffer.COLOR_WHITE
-local C_OUTLINE   = Blitbuffer.Color8(0x99)
 local C_SECONDARY = Blitbuffer.Color8(0x55)
 local C_TRACK     = Blitbuffer.Color8(0xC4)
 local C_FILL      = Blitbuffer.COLOR_BLACK
@@ -350,45 +346,6 @@ function ProgressBar:paintTo(bb, x, y)
     end
 end
 
--- A small arrow pointing right (the "opens" mark on folder rows), drawn as two
--- strokes meeting at the right edge.
-
--- The tile of a custom action (Actions chip): a rounded grey square with the
--- action's icon in the middle, or, for the "+" that adds one, a white square
--- with a thin outline. `icon` is a ready widget. `on`: true when what the action
--- toggles (night mode, the frontlight, Wi-Fi...) is on: the tile is black with a
--- white icon; off, or an action with no such state (nil), it is grey.
-local ActionTile = Widget:extend{ size = 0, icon = nil, add = false, on = nil }
-
-function ActionTile:getSize() return Geom:new{ w = self.size, h = self.size } end
-
-function ActionTile:paintTo(bb, x, y)
-    self.dimen = Geom:new{ x = x, y = y, w = self.size, h = self.size }
-    local radius = math.floor(self.size * 0.22)
-    if self.add then
-        local line = math.max(1, U(1))
-        bb:paintRoundedRect(x, y, self.size, self.size, C_OUTLINE, radius)
-        bb:paintRoundedRect(x + line, y + line, self.size - 2 * line, self.size - 2 * line,
-            WHITE, math.max(1, radius - line))
-    else
-        bb:paintRoundedRect(x, y, self.size, self.size, (self.on == true) and BLACK or C_TAG, radius)
-    end
-    if self.icon then
-        local isz = self.icon:getSize()
-        local ix, iy = x + math.floor((self.size - isz.w) / 2), y + math.floor((self.size - isz.h) / 2)
-        if self.on == true and not self.add then
-            -- white icon on black: drawn black on white, then inverted
-            bb:paintRect(ix, iy, isz.w, isz.h, WHITE)
-            self.icon:paintTo(bb, ix, iy)
-            bb:invertRect(ix, iy, isz.w, isz.h)
-        else
-            self.icon:paintTo(bb, ix, iy)
-        end
-    end
-end
-
-function ActionTile:free() if self.icon and self.icon.free then self.icon:free() end end
-
 -- "Locked Tomb, The" reads as "The Locked Tomb" (calibre's naming). Display
 -- only: groups keep the raw name so they sort the way the library files them.
 local function flipArticle(name)
@@ -508,7 +465,9 @@ function LibraryShelf:init()
     -- A selection left over from Library's Files tab does not carry over to a
     -- fresh Home (a rebuild of the same shelf passes its state and keeps it).
     if not self.state and Clipboard.isSelecting() then Clipboard.exitSelect() end
+    self.opening = true
     self:rebuild()
+    self.opening = nil
 end
 
 function LibraryShelf:readFilters(st)
@@ -836,8 +795,8 @@ function LibraryShelf:kindsOfFiles()
     return BookType.available(self.files)
 end
 
--- The four views (Recent, Oldest, Newest added, Oldest added), applied to any
--- list of books: Library, a folder chip, a series, author or collection.
+-- The views (Recent, Oldest, Newest added, Oldest added, and by author, rating or
+-- length), applied to any list of books: Library, a folder chip, a series, author or collection.
 -- With no view picked, the list keeps its own order (Library and folder chips:
 -- newest file first). Recent only lists books that were opened.
 -- Modification time of every book, from the library scan (which already has
@@ -857,9 +816,37 @@ function LibraryShelf:fileStamps()
     return self.stamps
 end
 
+-- By author, rating or length, as the Library does it (see MyBooksData.arrange). The entries are kept: a list says the stars or
+-- the pages of each book in those orders. Turning a page does not put a large library in order again.
+function LibraryShelf:byValue(files)
+    local done = self.turning and self.in_order
+    if done and #done.list == #files then
+        self.entries = done.entries
+        return done.list
+    end
+    local known, entries = {}, {}
+    for _i, b in ipairs(MyBooksData.getBooks()) do known[b.file] = b end
+    for i, file in ipairs(files) do entries[i] = known[file] or MyBooksData.entryOf(file) end
+    -- The first time by length the books are measured: say so when there are many. Home never makes anybody wait for it when it
+    -- opens: the new ones it has no time for go last, until the next time.
+    local working
+    if self.view ~= "author" and self.view ~= "rating" and not self.opening and BookLen.unknown(entries) > 40 then
+        working = require("lumina.ui.toast").working(_("Working…"))
+    end
+    local out = {}
+    self.entries = {}
+    for i, b in ipairs(MyBooksData.arrange(entries, self.view, self.alpha, self.opening and 1 or nil)) do
+        out[i], self.entries[b.file] = b.file, b
+    end
+    if working then require("lumina.ui.toast").dismiss(working) end
+    self.in_order = { list = out, entries = self.entries }
+    return out
+end
+
 function LibraryShelf:viewFiles(files, keep_all)
     local view = self.view
     files = self:filtered(files)
+    if BY_VALUE[view] then return self:byValue(files) end
     local list = {}
     if view == "recent" or view == "oldest" then
         local when = lastOpened()
@@ -973,7 +960,7 @@ end
 -- (see data/series_case.lua) Not in the lists whose order or whose books are the point of them: Recent, a series, a
 -- collection that is open (its books are chosen and taken out there) and the folders of the Home chip.
 function LibraryShelf:hasCases()
-    if self.tab == "recents" or self.tab == "folders" or self.tab == "actions" or self.tab == "series" or self.tab == "collections" then
+    if self.tab == "recents" or self.tab == "folders" or self.tab == "series" or self.tab == "collections" then
         return false
     end
     if self.tab == "authors" or self.tab == "genres" then return self.drill ~= nil and not self.drill.case end
@@ -1012,6 +999,7 @@ function LibraryShelf:withCases(kind, items)
 end
 
 function LibraryShelf:computeItems()
+    self.entries = nil
     if self.drill and self.drill.case then
         local drill = self.drill
         self.drill = drill.parent
@@ -1019,9 +1007,6 @@ function LibraryShelf:computeItems()
         self.drill = drill
         drill.files = SeriesCase.members(files, drill.case, seriesOf)
         return "books", drill.files
-    end
-    if self.tab == "actions" then
-        return "actions", CustomActions.forChip("actions")
     end
     if self.tab == "folders" and not self.drill then
         local content = self:computeFolder()
@@ -1322,11 +1307,6 @@ function LibraryShelf:openLayoutMenu(_anchor)
         self.page = 1
         self:rebuild()
     end
-    if self.tab == "actions" then
-        -- Actions are not books: only Grid / List apply to them.
-        ViewSheet.show{ title = title, layout = { selected = layoutFor(key), on_pick = pickLayout } }
-        return
-    end
     -- (only the shelf changed: Home does not have to be built again for it)
     local function shelfOnly()
         self.page = 1
@@ -1394,7 +1374,7 @@ function LibraryShelf:openLayoutMenu(_anchor)
             selected = RecentParts.read(self.shown.recents) or {}, on_pick = function(id, on) self:setPart(id, on) end,
         } or nil,
         kind   = { list = self:kindsOfFiles(), selected = self.kind, on_pick = function(id) self:setKind(id) end },
-        sort   = groups and { selected = not by_name and order or nil, groups = true } or { selected = self.view },
+        sort   = groups and { selected = not by_name and order or nil, groups = true } or { selected = self.view, more = true },
         alpha  = groups and { selected = by_name and order or nil, always = true } or { selected = self.alpha },
         usual  = not groups and self:usualOrder() or nil,
         on_order = function(sort, alpha)
@@ -1407,25 +1387,17 @@ function LibraryShelf:openLayoutMenu(_anchor)
     }
 end
 
-function LibraryShelf:nextPage()
-    if self.page < self.total_pages then
-        self.page = self.page + 1
-        self:rebuild()
-    end
-end
+function LibraryShelf:nextPage() self:goToPage(self.page + 1) end
 
-function LibraryShelf:prevPage()
-    if self.page > 1 then
-        self.page = self.page - 1
-        self:rebuild()
-    end
-end
+function LibraryShelf:prevPage() self:goToPage(self.page - 1) end
 
 function LibraryShelf:goToPage(page)
     page = math.max(1, math.min(self.total_pages or 1, page))
     if page == self.page then return end
     self.page = page
+    self.turning = true      -- (the books are the same: see byValue)
     self:rebuild()
+    self.turning = nil
 end
 
 -- ── Pages ──────────────────────────────────────────────────────────────────
@@ -2035,12 +2007,6 @@ local function toEntries(kind, items)
         for _i, part in ipairs(items) do
             for _j, file in ipairs(part.files) do out[#out + 1] = { kind = "book", data = file, part = part } end
         end
-    elseif kind == "actions" then
-        -- the actions, then a "+" tile to add one
-        for _i, a in ipairs(items) do out[#out + 1] = { kind = "tile", data = a } end
-        if #items == 0 or not CustomActions.addTileHidden() then
-            out[#out + 1] = { kind = "tile", data = { add = true } }
-        end
     else
         for _i, b in ipairs(items) do
             if type(b) == "table" then       -- the case of a series
@@ -2075,7 +2041,7 @@ end
 -- Where each thing of a row starts and how wide it is ({ x, w } for each), from the width of each one (`w` of the
 -- entry).
 function LibraryShelf:placeRow(items, gap, cols)
-    if LuminaPrefs.choice("cover_look") == "even" and items[1].kind ~= "empty" and items[1].kind ~= "tile" then
+    if LuminaPrefs.choice("cover_look") == "even" and items[1].kind ~= "empty" then
         local widths = {}
         for i, e in ipairs(items) do widths[i] = e.w end
         return CoverRow.fit(widths, self.body_w, gap, #items >= cols)
@@ -2224,10 +2190,9 @@ function LibraryShelf:buildShelves(entries, avail)
     local names_h = entries[1] and entries[1].part and Canvas.headingHeight() or 0
     self.top_min = top_min + names_h
     self.board_h = boards and boardHeight() or U(NO_BOARD_DP)
-    -- The covers per page chosen in Settings, else worked out from the screen. (The
-    -- actions are not covers: their names need the room of the automatic size.)
-    local grid = self.tab ~= "actions" and LuminaPrefs.homeGrid(LuminaMetrics.isLandscape())
-    if self.tab ~= "actions" and not grid and self.tabs_away then
+    -- The covers per page chosen in Settings, else worked out from the screen.
+    local grid = LuminaPrefs.homeGrid(LuminaMetrics.isLandscape())
+    if not grid and self.tabs_away then
         local cols, n = automaticGrid(self.body_w, self.gap, self.height, names_h)
         grid = LuminaPrefs.gridId(cols, n, 100)
     end
@@ -2380,41 +2345,6 @@ function LibraryShelf:buildShelves(entries, avail)
                         more_size = selecting and U(24) or CoverProgress.sealSize(),
                     },
                 }
-            elseif e.kind == "tile" then
-                -- An action: the tile standing on the board, its name under it.
-                local item = e.data
-                local face = LuminaWidgets.face(14)
-                local line_h = math.floor((face.size or U(14)) * 1.3 + 0.5)
-                local label_h = 2 * line_h
-                local label_gap = U(6)
-                local content_h = w + label_gap + label_h
-                local icon_size = math.floor(w * 0.5)
-                local tile
-                if item.add then
-                    tile = ActionTile:new{ size = w, add = true, icon = iconWidget("plus", icon_size, C_SECONDARY) }
-                else
-                    tile = ActionTile:new{ size = w, icon = ActionIcon.widget(item.icon, icon_size), on = CustomActions.state(item) }
-                end
-                local label = TextBoxWidget:new{
-                    text = item.add and _("Add") or item.name, face = face, width = w,
-                    alignment = "center", height = label_h, height_adjust = true,
-                    height_overflow_show_ellipsis = true,
-                }
-                slot = slot + 1
-                self.page_items[slot], self.page_kinds[slot] = item, "actions"
-                self.item_rects[slot] = {
-                    x = x, y = y + top_gap + math.max(0, r.cell_h - content_h), w = w, h = content_h,
-                }
-                cells[#cells + 1] = OverlapGroup:new{
-                    dimen = Geom:new{ w = w, h = r.cell_h },
-                    VerticalGroup:new{
-                        align = "left",
-                        VerticalSpan:new{ width = math.max(0, r.cell_h - content_h) },
-                        tile,
-                        VerticalSpan:new{ width = label_gap },
-                        LuminaWidgets.fixed(w, label_h, label),
-                    },
-                }
             else
                 cells[#cells + 1] = emptySlot(w, r.cell_h)
             end
@@ -2460,14 +2390,14 @@ function LibraryShelf:buildList(entries, avail, look, piece, fill)
     local body_w = piece and piece.width or self.body_w
     local selecting = self:selecting()
     local line_h   = math.max(1, U(1))
-    -- Landscape: the books and the actions go in two columns (no divider between
+    -- Landscape: the books go in two columns (no divider between
     -- them), and the folders keep a whole row of their own, as in one column.
     -- A slot is one row of the page: one entry alone, or two of a kind side by side.
     local two_cols = not piece and Screen:getWidth() > Screen:getHeight()
     local slots = {}
     for _i, e in ipairs(entries) do
         local last = slots[#slots]
-        if two_cols and (e.kind == "book" or e.kind == "tile") and last and last.kind == e.kind and not last[2] then
+        if two_cols and e.kind == "book" and last and last.kind == e.kind and not last[2] then
             last[2] = e
         else
             slots[#slots + 1] = { kind = e.kind, e }
@@ -2500,12 +2430,12 @@ function LibraryShelf:buildList(entries, avail, look, piece, fill)
     local row_h    = thumb_h + 2 * margin
     local text_gap = math.floor(thumb_h * 0.15)
     local compact  = thumb_h < min_thumb   -- the title does not get a second line
-    local has_cards, has_tiles, has_books = false, false, false
+    local has_cards = false
     for _i, e in ipairs(entries) do
-        if e.kind == "card" then has_cards = true elseif e.kind == "tile" then has_tiles = true else has_books = true end
+        if e.kind == "card" then has_cards = true end
     end
-    if look == "rows" and not has_tiles then
-        -- (the covers are larger than the tiles of the actions, and start at the edge. Over a card there are its sheets)
+    if look == "rows" then
+        -- (the covers start at the edge. Over a card there are its sheets)
         margin   = math.max(U(2), math.floor(row_h * 0.026)) + (has_cards and U(4) or 0)
         thumb_h  = row_h - 2 * margin
         book_w   = math.floor(thumb_h / COVER_RATIO)
@@ -2587,7 +2517,7 @@ function LibraryShelf:buildList(entries, avail, look, piece, fill)
         local pl = placed[r]
         local e = pl.e
         -- the width this entry has: half the page for a book in two columns
-        local cw = (two_cols and (e.kind == "book" or e.kind == "tile")) and cell_w or body_w
+        local cw = (two_cols and e.kind == "book") and cell_w or body_w
         local text_w = cw - col_w - text_gap
         local pinned = e.kind == "card" and self:isPinned(e.data)
         local end_w = arrow_w + PinMark.room(pinned)
@@ -2610,29 +2540,6 @@ function LibraryShelf:buildList(entries, avail, look, piece, fill)
             end
             thumb_box = CenterContainer:new{ dimen = Geom:new{ w = col_w, h = thumb_h }, thumb }
             self.page_kinds[r] = "cards"
-        elseif e.kind == "tile" then
-            -- An action: its tile where the cover goes, the name and what it runs.
-            local item = e.data
-            local side = math.floor(thumb_h * 0.8)
-            local icon_size = math.floor(side * 0.5)
-            local tile
-            if item.add then
-                tile = ActionTile:new{ size = side, add = true, icon = iconWidget("plus", icon_size, C_SECONDARY) }
-            else
-                tile = ActionTile:new{ size = side, icon = ActionIcon.widget(item.icon, icon_size), on = CustomActions.state(item) }
-            end
-            texts = VerticalGroup:new{
-                align = "left",
-                titleWidget(item.add and _("Add an action") or item.name, card_text_w),
-                VerticalSpan:new{ width = gap },
-                grey(item.add and _("Choose what it runs, a name and an icon.")
-                    or CustomActions.describe(item), 14, card_text_w, true),
-            }
-            thumb_box = LeftContainer:new{
-                dimen = Geom:new{ w = col_w, h = thumb_h },
-                CenterContainer:new{ dimen = Geom:new{ w = col_w, h = thumb_h }, tile },
-            }
-            self.page_kinds[r] = "actions"
         else
             local file = e.data
             local m = readMeta(file)
@@ -2681,8 +2588,23 @@ function LibraryShelf:buildList(entries, avail, look, piece, fill)
             elseif self:isNext(file) then
                 status = tag(_("Up next"))
             end
+            -- In the order by rating or by length, the stars or the pages are in the place of the time left.
+            local sorted = self.entries and self.entries[file]
+            local note = sorted and look ~= "rows" and UsualRow.sortNote(self.view, sorted) or nil
             -- (a short row has no room for the time left: there the author shares this line)
-            if state_look == "on_cover" and look ~= "rows" and pct and not onhold and not done and seconds_left[file] then
+            if note then
+                if look ~= "dense" then
+                    local words = grey(note, 13, nil, true)
+                    local space = tw_text - (status and status:getSize().w or 0) - words:getSize().w
+                    if not status and state_look == "on_cover" then
+                        status = words
+                    elseif space >= U(12) then
+                        status = HorizontalGroup:new{ align = "center", status or HorizontalSpan:new{ width = 0 }, HorizontalSpan:new{ width = space }, words }
+                    else
+                        words:free()
+                    end
+                end
+            elseif state_look == "on_cover" and look ~= "rows" and pct and not onhold and not done and seconds_left[file] then
                 status = grey(string.format(_("%s left"), LuminaDates.duration(seconds_left[file])), 13, tw_text, true)
             elseif pct and status and not onhold and not done and seconds_left[file] and not compact then
                 local left = grey(string.format(_("%s left"), LuminaDates.duration(seconds_left[file])), 13, nil, true)
@@ -2701,10 +2623,12 @@ function LibraryShelf:buildList(entries, avail, look, piece, fill)
                     series_index = m.series_index, facts = b and UsualRow.facts(b, b.status ~= "unread"),
                     state = { pct = pct, done = done, onhold = onhold, next = not begun and self:isNext(file) },
                     left = seconds_left[file], time = b and b.status == "unread" and b.seconds or nil,
+                    note = b and self.view == "rating" and UsualRow.sortNote(self.view, b) or nil,
                 }
             else
                 texts = BookRow.text(look, {
                     w = tw_text, h = thumb_h, title = m.title, file = file, state = status,
+                    note = note and look == "dense" and grey(note, 12, nil, true) or nil,
                     author = function(w)
                         if not (author or m.series) then return nil end
                         return UsualRow.authorLine({ author = author, series = m.series and shownName(m.series, "series"),
@@ -2748,11 +2672,11 @@ function LibraryShelf:buildList(entries, avail, look, piece, fill)
                 line = HorizontalGroup:new{ align = "top", waiting, HorizontalSpan:new{ width = col_gap }, row }
                 waiting = nil
             end
-            -- A grey line under every row, but not between the tiles of the actions, nor under the last row of a piece: what
+            -- A grey line under every row, but not under the last row of a piece: what
             -- comes next there is a name. (The last row of a page makes room for its line, and so does every row of a piece,
             -- so their height stays the same.)
             local last = pl.slot_i == count_on_page
-            local lined = e.kind ~= "tile" and not (piece and last)
+            local lined = not (piece and last)
             local inside = lined and (piece or last)
             out[#out + 1] = VerticalSpan:new{ width = margin }
             out[#out + 1] = line
@@ -2826,8 +2750,7 @@ function LibraryShelf:rebuild()
     else
         local function draw(list, room)
             if layoutFor(self:layoutKey()) == "list" then
-                return self:buildList(list, room, kind ~= "actions" and BookRow.look(self:layoutKey()) or "rows", nil,
-                    kind == "mixed" and "all" or kind ~= "actions" and "grow" or nil)
+                return self:buildList(list, room, BookRow.look(self:layoutKey()), nil, kind == "mixed" and "all" or "grow")
             end
             return self:buildTimeline(list, room) or kind == "groups" and self:buildGroupPage(list, room) or kind == "books" and self:buildFewBooks(list, room)
                 or self:buildShelves(list, room)
@@ -2892,25 +2815,7 @@ function LibraryShelf:openMoreMenu(anchor)
         Clipboard.enterSelect()
         self:rebuild()
     end
-    if self.tab == "actions" then
-        -- Actions chip: hide (or show again) the "+" tile at the end; while it
-        -- is hidden an "Add an action" row stands in for it.
-        local hidden = CustomActions.addTileHidden()
-        items[#items + 1] = {
-            text = hidden and _("Show Add tile") or _("Hide Add tile"),
-            icon = hidden and "square-plus" or "square-minus",
-            action = function()
-                CustomActions.setAddTileHidden(not hidden)
-                self:actionsChanged()
-            end,
-        }
-        if hidden then
-            items[#items + 1] = {
-                text = _("Add an action"), icon = "plus",
-                action = function() self:tapAction({ add = true }) end,
-            }
-        end
-    elseif self:inCollection() then
+    if self:inCollection() then
         -- Inside a collection: Select, to take several books out at once, and
         -- Add to <collection> (the Library's plus).
         items[#items + 1] = { text = _("Select"), icon = "crop", action = enterSelect }
@@ -3131,36 +3036,6 @@ function LibraryShelf:holdBook(file, anchor, near)
     }
 end
 
--- ── Actions chip ───────────────────────────────────────────────────────────
--- Home may have made a new shelf while a screen of the flow was open: the
--- change is drawn on the one that is on Home now.
-function LibraryShelf:actionsChanged()
-    -- (the card at the top has the same actions: it is drawn again with them)
-    if self.home and self.home.action_spots then return self.home:topActionsChanged() end
-    local shelf = (self.home and self.home.library_shelf) or self
-    shelf:rebuild()
-    -- Home has now seen this change: it need not build itself again for it.
-    if self.home then self.home.actions_sig = CustomActions.signature() end
-end
-
--- A tile was tapped: the "+" starts a new action, any other runs its action.
-function LibraryShelf:tapAction(item)
-    if item.add then
-        require("lumina.ui.action_flow").add(function() self:actionsChanged() end)
-    else
-        CustomActions.tap(item, "actions", function() self:actionsChanged() end)
-    end
-end
-
--- A tile was held: the small menu (Rename, Change icon, ..., Delete).
-function LibraryShelf:holdAction(item, anchor)
-    if item.add then return end
-    require("lumina.ui.action_flow").menu{
-        screen = self.home, anchor = anchor,
-        action = item, on_change = function() self:actionsChanged() end,
-    }
-end
-
 -- A chip was held (any of them): the small menu with one row that opens the
 -- Shelves page of Settings, where the chips are ordered, turned on and added.
 function LibraryShelf:holdChip(anchor)
@@ -3284,17 +3159,6 @@ function LibraryShelf:registerTaps()
                     if not self:pagerTap(ges) then item(Geom:new{ x = x, y = y, w = w, h = h }) end
                 end)
                 parkHold(home, "shelf_grid_hold_" .. i)
-            elseif kind == "actions" then
-                LuminaTaps.add(home, "shelf_grid_" .. i, x, y, w, h, function(ges)
-                    if not self:pagerTap(ges) then self:tapAction(item) end
-                end)
-                if item.add then
-                    parkHold(home, "shelf_grid_hold_" .. i)
-                else
-                    LuminaTaps.hold(home, "shelf_grid_hold_" .. i, x, y, w, h, function()
-                        self:holdAction(item, Geom:new{ x = x, y = y, w = w, h = h })
-                    end)
-                end
             else
                 LuminaTaps.add(home, "shelf_grid_" .. i, x, y, w, h, function(ges)
                     if self:pagerTap(ges) then return end

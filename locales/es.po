@@ -1585,18 +1585,6 @@ msgstr "Mover después"
 msgid "Actions"
 msgstr "Acciones"
 
-msgid "Add an action"
-msgstr "Añadir una acción"
-
-msgid "Choose what it runs, a name and an icon."
-msgstr "Elegí qué ejecuta, un nombre y un ícono."
-
-msgid "Hide Add tile"
-msgstr "Ocultar el tile Añadir"
-
-msgid "Show Add tile"
-msgstr "Mostrar el tile Añadir"
-
 msgid "Disable collection"
 msgstr "Desactivar colección"
 
@@ -1666,20 +1654,14 @@ msgstr "Todavía no hay acciones. Tocá Nueva acción para crear una."
 msgid "New action"
 msgstr "Nueva acción"
 
-msgid "Pick what it runs (a KOReader action or a plugin), then give it a name and an icon. It shows on Home right away."
-msgstr "Elegí qué ejecuta (una acción de KOReader o un plugin), después dale un nombre y un ícono. Aparece en Inicio enseguida."
+msgid "Pick what it runs (a KOReader action or a plugin), then give it a name and an icon."
+msgstr "Elige qué ejecuta (una acción de KOReader o un plugin), después dale un nombre y un ícono."
 
 msgid "%d of %d"
 msgstr "%d de %d"
 
-msgid "Which actions the Actions chip of Home shows, and in what order."
-msgstr "Qué acciones muestra la pestaña Acciones de Inicio, y en qué orden."
-
 msgid "Show in Home"
 msgstr "Mostrar en Inicio"
-
-msgid "The Actions chip of Home shows this action. Off: it stays in your actions, Home does not show it."
-msgstr "La pestaña Acciones de Inicio muestra esta acción. Apagado: queda en tus acciones, pero Inicio no la muestra."
 
 msgid "Delete action"
 msgstr "Eliminar acción"
@@ -1690,17 +1672,8 @@ msgstr "La elimina para siempre, de todos los lugares donde se muestra."
 msgid "Action"
 msgstr "Acción"
 
-msgid "Choose which actions the Actions chip of Home shows, and in what order."
-msgstr "Elegí qué acciones muestra la pestaña Acciones de Inicio, y en qué orden."
-
-msgid "The Actions chip is off. Turn it on in Home > Tabs to see these actions on Home."
-msgstr "La pestaña Acciones está apagada. Enciéndela en Inicio > Pestañas para ver estas acciones en Inicio."
-
 msgid "No actions yet."
 msgstr "Todavía no hay acciones."
-
-msgid "Hide from Home"
-msgstr "Ocultar de Inicio"
 
 msgid "It is deleted for good. What it runs is not changed."
 msgstr "Se elimina para siempre. Lo que ejecuta no se modifica."
@@ -2978,9 +2951,6 @@ msgstr "Sistema"
 msgid "Statistics and goals"
 msgstr "Estadísticas y metas"
 
-msgid "In the Actions tab of Home"
-msgstr "En la pestaña Acciones del Inicio"
-
 msgid "What it shows"
 msgstr "Qué muestra"
 
@@ -4027,3 +3997,12 @@ msgstr "Grafito"
 
 msgid "Dark grey in place of black, without the white line"
 msgstr "Gris oscuro en lugar de negro, sin la línea blanca"
+
+msgid "Show the + button"
+msgstr "Mostrar el botón +"
+
+msgid "It makes a new action, and is only where the card would have an empty place."
+msgstr "Crea una acción nueva y solo ocupa un lugar que quedaría vacío en la tarjeta."
+
+msgid "The Actions card has a button for this action. Off: it stays in your actions, without that button."
+msgstr "La tarjeta Acciones tiene un botón para esta acción. Apagado: sigue en tus acciones, sin ese botón."

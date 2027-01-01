@@ -74,9 +74,9 @@ for _i, b in ipairs(drawn) do
     if #b.texts == 2 then assert(b.texts[1] == "A long" and b.texts[2] == "name of an action that has no end", table.concat(b.texts, "|")) spots = nil end
 end
 assert(not spots, "one of them has two lines") spots = {}
--- (in the order and with the ones of its own page, and not of the Actions tab)
+-- (in the order and with the ones of its own page, and not of the Action center)
 CustomActions.setShown("top", "act:1", false) CustomActions.moveIn("top", "act:3", -1)
-assert(HomeActions.shown(false)[1].id == "act:3" and CustomActions.isShown("actions", "act:1"))
+assert(HomeActions.shown(false)[1].id == "act:3" and CustomActions.isShown("center", "act:1"))
 local before = HomeActions.signature()
 CustomActions.setShown("top", "act:3", false) assert(HomeActions.signature() ~= before, "drawn again")
 for i = 4, 12 do CustomActions.setShown("top", "act:" .. i, false) end

@@ -193,7 +193,7 @@ que der.
   eram dois cartões, e o topo mostrava a fila "Para ler": não separar de novo. Quem os tinha é convertido por `Migrate.top`.
 - **Cartão das ações (1.1.26):** só inteiro, com até 10 botões, ou ao lado de um cartão, com até 6: nunca menor, a pedido do dono. Nos Formatos de três ou
   quatro cartões ele tem uma página só dele (`HomeSlots.pages`), e em uma linha não aparece. O "+" só ocupa um lugar que ficaria vazio. Um botão em preto
-  é o que está ligado. Quais ações e a ordem são dele (`"top"`, em `custom_actions`), à parte da aba Ações e da Central.
+  é o que está ligado. Quais ações e a ordem são dele (`"top"`, em `custom_actions`), à parte da Central.
 - **Formatos do topo:** um por vez, dois lado a lado, um grande e dois pequenos, três em fila, quatro pequenos e em uma linha. Tirando a linha,
   todos têm a altura de sempre: mudar de formato não tira nenhuma fila da estante. O primeiro cartão da lista é o grande, e uma página
   que sobra com menos cartões se redivide (`HomeSlots.of`). Os três com mais de dois cartões são só do estilo Novo: no Clássico valem dois
@@ -227,6 +227,11 @@ que der.
   cartão com todas, mais "Ordenar e filtrar" e "Mais opções". Quem quer a linha liga "Mostrar as abas", em Configurações › Início, e a tela
   fica como a da 1.1.22, só com a sombra nova. Sem o botão preto (outro desenho da barra, ou sem barra), a linha fica. A Biblioteca tem sempre a linha.
   Dentro de uma pasta, coleção ou série, o botão diz o nome dela, e um botão redondo ao lado volta; ao selecionar, ele é o X. A altura que sobrou foi para as capas, nunca para os cartões do topo.
+- **Sem aba Ações no Início (1.1.30):** saiu, a pedido do dono: as ações ficam no cartão do topo e na Central. Não propor de novo. O "+" do cartão se
+  desliga na página dos botões dele. Quem só tinha essa aba ligada fica com a primeira da lista (`Chips.list`).
+- **As ordens dos livros (1.1.30)** são as mesmas no Início e na Biblioteca. Autor, nota e tamanho saem de um lugar só, `LuminaMyBooksData.arrange`, e o que a
+  lista escreve nelas (as estrelas, as páginas), de `UsualRow.sortNote`. Virar a página não ordena de novo (`byValue`), e ao abrir o Início mede livros novos
+  por no máximo 1 segundo.
 - **Filtros ligados (1.1.25):** uma bolinha preta com o número deles, sobre o ícone de ajustes, no botão preto e em "Ordenar e filtrar": o que
   não se vê não pode valer. O nome do filtro não aparece mais na tela, nem um X para tirá-lo (a pedido do dono): isso é em ícone › Filtrar › Limpar.
 - **Onde a grade começa (1.1.25):** as capas ficam logo abaixo da linha do filtro ou das abas, também com "Capas por página" escolhido, e o

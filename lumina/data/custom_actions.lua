@@ -4,7 +4,7 @@
 -- plugin.
 --
 -- There is one library (list): every action exists once, here. The places
--- that show actions (a "surface": the Actions chip of Home, "actions"; the
+-- that show actions (a "surface": the
 -- Action center, "center"; the card at the top of Home, "top") keep no copies. Each only remembers an order of
 -- ids and which of them are off there. An action made later is on by default.
 --
@@ -30,15 +30,10 @@
 --                                 it swaps with the next one that is on (what a tile
 --                                 shows); without it, with the next one in the list. A
 --                                 function(id) in its place says which ones it can swap with.
---   CustomActions.forChip(chip)   the actions a chip shows: for the Actions chip the
---                                 ones that are on in "actions", in that order. An
---                                 action can also carry chips = { [chip_id] = true }
---                                 so other chips can list it (nothing sets that yet).
 --   CustomActions.addTileHidden() / setAddTileHidden(on)
---                                 whether the "+" tile at the end of the Actions chip
---                                 is hidden (the More menu of Home turns it on and off)
---   CustomActions.signature()     a string that changes when the actions, or what the
---                                 Actions chip shows of them, change
+--                                 whether the "+" of the card at the top of Home is
+--                                 hidden (a switch in the page of its actions turns it on and off)
+--   CustomActions.signature()     a string that changes when the actions change
 --
 -- An action is a table:
 --   { id = "act:3", name = "Night mode", icon = "/path/to/icon.svg" | "lumina:moon" | nil,
@@ -132,7 +127,7 @@ local function normalise(e)
     if type(e) ~= "table" then return nil end
     local id, name = text(e.id), text(e.name)
     if not (id and name) then return nil end
-    local c = { id = id, name = name, icon = text(e.icon), target = text(e.target), chips = e.chips }
+    local c = { id = id, name = name, icon = text(e.icon), target = text(e.target) }
     if e.kind == "multi" then
         local steps = {}
         for _i, st in ipairs(type(e.steps) == "table" and e.steps or {}) do
@@ -195,12 +190,10 @@ end
 
 -- ── Surfaces ───────────────────────────────────────────────────────────────
 -- Saved as saved.surfaces[surface] = { order = { id, ... }, off = { [id] = true } }.
--- Nothing saved yet means: library order, everything on (so the Actions chip
--- of Home looks as it always did).
+-- Nothing saved yet means: library order, everything on.
 -- The Action center is one surface with two faces: "center" (when it opens on Home)
 -- and "center_docs" (when it opens inside a book). They share the order; each has
 -- its own set of actions that are off (off, off_docs).
-local HOME = "actions"
 
 local function splitSurface(surface)
     local base = tostring(surface):match("^(.+)_docs$")
@@ -319,7 +312,7 @@ function CustomActions.save(c)
     local clean = normalise({
         id = c.id or "act:new", name = c.name, icon = c.icon, kind = c.kind,
         action = c.action, value = c.value, module = c.module, entry = c.entry, target = c.target,
-        steps = c.steps, mode = c.mode, chips = c.chips, path = c.path, row = c.row,
+        steps = c.steps, mode = c.mode, path = c.path, row = c.row,
     })
     if not clean then return nil end
     local list = CustomActions.list()
@@ -554,23 +547,6 @@ function CustomActions.describe(c)
     return kind
 end
 
--- The actions that chip `chip_id` lists.
-function CustomActions.forChip(chip_id)
-    if chip_id == HOME then
-        local shown = {}
-        for _i, e in ipairs(CustomActions.surfaceList(HOME)) do
-            if e.enabled then shown[#shown + 1] = e.action end
-        end
-        return shown
-    end
-    local all = CustomActions.list()
-    local out = {}
-    for _i, c in ipairs(all) do
-        if type(c.chips) == "table" and c.chips[chip_id] then out[#out + 1] = c end
-    end
-    return out
-end
-
 function CustomActions.addTileHidden()
     return readSaved().hide_add == true
 end
@@ -583,9 +559,8 @@ end
 
 function CustomActions.signature()
     local parts = {}
-    for _i, e in ipairs(CustomActions.surfaceList(HOME)) do
-        local c = e.action
-        parts[#parts + 1] = c.id .. (e.enabled and "+" or "-") .. ":" .. c.name .. ":" .. (c.icon or "")
+    for _i, c in ipairs(CustomActions.list()) do
+        parts[#parts + 1] = c.id .. ":" .. c.name .. ":" .. (c.icon or "")
     end
     return table.concat(parts, "|")
 end

@@ -42,8 +42,8 @@
 --   "bars"      the fonts ("fonts", "font_primary", "font_secondary"), the bottom bar and the status bar
 --               ("bar_show" and "bar_action", "clock_layout", "clock_hour", "clock_date", "clock_pattern", "battery")
 --   "sleep_screen"
---   "actions"   your own actions ("actions_list", "action:<id>", and which ones, in what order, the Actions chip of
---               Home shows, "actions_home", and the card at its top, "actions_top") and the Action center, off by default ("center_items": what it shows
+--   "actions"   your own actions ("actions_list", "action:<id>", and which ones, in what order, the card at the top of
+--               Home shows, "actions_top") and the Action center, off by default ("center_items": what it shows
 --               and in what order; "center_action:<id>": shown on Home, shown in documents)
 --   "koreader_menus", "system" ("update_channel")
 -- "cover_labels" (in Grid view) are the switches of what is drawn on the covers of the grids.
@@ -939,7 +939,7 @@ function LuminaSettings:getPageDefinition(page_id)
     end
 
     -- Actions Manager: the way in to your actions and to the places that show
-    -- them (Home today, the Action center).
+    -- them (the card at the top of Home, the Action center).
     if page_id == "actions" then
         local list = CustomActions.list()
         return {
@@ -949,11 +949,6 @@ function LuminaSettings:getPageDefinition(page_id)
                     text = _("Your Actions"), icon = "zap.svg", kind = "submenu", target = "actions_list",
                     value = tostring(#list),
                     desc = _("The actions you made: a name, an icon and what they run. Make new ones, change or delete them."),
-                },
-                {
-                    text = _("In the Actions tab of Home"), icon = "home.svg", kind = "submenu", target = "actions_home",
-                    value = string.format(_("%d of %d"), CustomActions.shownCount("actions"), #list),
-                    desc = _("Which actions the Actions chip of Home shows, and in what order."),
                 },
                 topActionsRow(),
                 { section = _("Action center") },
@@ -1003,13 +998,13 @@ function LuminaSettings:getPageDefinition(page_id)
         end
         items[#items + 1] = {
             text = _("New action"), icon = "plus.svg", kind = "action",
-            desc = _("Pick what it runs (a KOReader action or a plugin), then give it a name and an icon. It shows on Home right away."),
+            desc = _("Pick what it runs (a KOReader action or a plugin), then give it a name and an icon."),
             callback = function() Flow.add(changed) end,
         }
         return { title = _("Your Actions"), items = items }
     end
 
-    -- One action: show it on Home or not, rename it, change its icon or what it runs, delete it.
+    -- One action: on the card of Home or not, rename it, change its icon or what it runs, delete it.
     if page_id:sub(1, 7) == "action:" then
         local Flow = require("lumina.ui.action_flow")
         local c = CustomActions.get(page_id:sub(8))
@@ -1022,10 +1017,10 @@ function LuminaSettings:getPageDefinition(page_id)
             title_icon = actionRowIcon(c),
             items = {
                 {
-                    text = _("Show in Home"), icon = "home.svg", kind = "toggle",
-                    get = function() return CustomActions.isShown("actions", c.id) end,
-                    set = function(on) CustomActions.setShown("actions", c.id, on); LuminaPrefs.touch() end,
-                    desc = _("The Actions chip of Home shows this action. Off: it stays in your actions, Home does not show it."),
+                    text = _("On the card at the top of Home"), icon = "grid.svg", kind = "toggle",
+                    get = function() return CustomActions.isShown("top", c.id) end,
+                    set = function(on) CustomActions.setShown("top", c.id, on); LuminaPrefs.touch() end,
+                    desc = _("The Actions card has a button for this action. Off: it stays in your actions, without that button."),
                 },
                 {
                     text = _("Action center"), icon = "layout-dashboard.svg", kind = "submenu", target = "center_action:" .. c.id,
@@ -1091,25 +1086,15 @@ function LuminaSettings:getPageDefinition(page_id)
         end)
     end
 
-    -- Actions on Home, in its tab and in the card at its top: the same rows as the tabs of Home (a switch, the name, up and down).
-    if page_id == "actions_home" or page_id == "actions_top" then
-        local surface = page_id == "actions_top" and "top" or "actions"
-        local entries = CustomActions.surfaceList(surface)
+    -- The actions of the card at the top of Home: the same rows as the tabs of Home (a switch, the name, up and down).
+    if page_id == "actions_top" then
+        local entries = CustomActions.surfaceList("top")
         local on = false
-        if surface == "top" then
-            for _i, id in ipairs(LuminaPrefs.homeTopEnabled()) do on = on or id == "actions" end
-        else
-            for _i, ch in ipairs(LuminaChips.list()) do
-                if ch.id == "actions" then on = ch.enabled and true or false end
-            end
-        end
+        for _i, id in ipairs(LuminaPrefs.homeTopEnabled()) do on = on or id == "actions" end
         local items = { {
             kind = "note", lines = 3,
-            text = surface == "top" and (
-                    on and _("The buttons of the Actions card, in this order: the first 10 when it is alone, the first 6 when it is beside another one.")
-                    or _("The Actions card is off. Turn it on in Home > Top of Home to see these buttons."))
-                or on and _("Choose which actions the Actions chip of Home shows, and in what order.")
-                or _("The Actions chip is off. Turn it on in Home > Tabs to see these actions on Home."),
+            text = on and _("The buttons of the Actions card, in this order: the first 10 when it is alone, the first 6 when it is beside another one.")
+                or _("The Actions card is off. Turn it on in Home > Top of Home to see these buttons."),
         } }
         if #entries == 0 then
             items[#items + 1] = { text = _("No actions yet."), kind = "action", disabled = true }
@@ -1118,12 +1103,19 @@ function LuminaSettings:getPageDefinition(page_id)
         end
         for i, e in ipairs(entries) do
             items[#items + 1] = {
-                kind = "chip", source = "actions", surface = surface, chip_id = e.action.id, text = e.action.name,
+                kind = "chip", source = "actions", surface = "top", chip_id = e.action.id, text = e.action.name,
                 enabled = e.enabled, has_page = false,
                 can_up = (i > 1), can_down = (i < #entries),
             }
         end
-        return { title = surface == "top" and _("On the card at the top of Home") or _("In the Actions tab of Home"), items = items }
+        items[#items + 1] = { section = _("Add") }
+        items[#items + 1] = {
+            text = _("Show the + button"), icon = "square-plus.svg", kind = "toggle",
+            get = function() return not CustomActions.addTileHidden() end,
+            set = function(yes) CustomActions.setAddTileHidden(not yes); LuminaPrefs.touch() end,
+            desc = _("It makes a new action, and is only where the card would have an empty place."),
+        }
+        return { title = _("On the card at the top of Home"), items = items }
     end
 
     -- What the Action center shows and in what order, in the order it is drawn: the buttons, the
@@ -2457,9 +2449,9 @@ function LuminaSettings:activate(item, zone)
             self:pushView("center_action:" .. item.chip_id)
         end
     elseif item.kind == "chip" and item.source == "actions" then
-        -- Actions of a surface (Home's chip, the Action center): the switch changes
+        -- Actions of a surface (the card of Home, the Action center): the switch changes
         -- what it shows (the order is changed by dragging the row).
-        local surface = item.surface or "actions"
+        local surface = item.surface
         if zone == "toggle" then
             CustomActions.setShown(surface, item.chip_id, not item.enabled)
             -- the Action center has a second face, inside a book: the switch sets both
@@ -2535,7 +2527,7 @@ function LuminaSettings:moveChip(item, dir)
     if item.source == "home_top" then
         return LuminaPrefs.moveHomeTop(item.chip_id, dir)
     elseif item.source == "actions" then
-        local moved = CustomActions.moveIn(item.surface or "actions", item.chip_id, dir,
+        local moved = CustomActions.moveIn(item.surface, item.chip_id, dir,
             -- the actions that are large buttons are not among the round ones
             item.surface == "center" and function(id) return not CenterItems.isTile(id) end or nil)
         LuminaPrefs.touch()

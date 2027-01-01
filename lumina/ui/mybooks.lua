@@ -1738,14 +1738,7 @@ end
 
 -- What the books are in order of, by rating or by length: the stars or the pages. The second value is false in
 -- the other orders.
-function LuminaMyBooks:sortNote(item)
-    if self.sort == "rating" then
-        return item.rating and (math.floor(item.rating) .. " \u{2605}") or _("Not rated"), true
-    elseif self.sort == "shortest" or self.sort == "longest" then
-        return item.length and string.format(item.length_approx and _("about %d pages") or _("%d pages"), item.length) or nil, true
-    end
-    return nil, false
-end
+function LuminaMyBooks:sortNote(item) return UsualRow.sortNote(self.sort, item) end
 
 -- The last line of a row, w px wide: the reading state and, at the right end,
 -- the time left to finish the book. The time is left out when it is not known

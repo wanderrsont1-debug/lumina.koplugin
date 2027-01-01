@@ -40,7 +40,7 @@ local TabsCard = SmallCard:extend{ name = "lumina_tabs_card", tabs = nil, rows =
 
 -- ── Its pieces, also for the button ──
 
-local ICONS = { folders = "folder", recents = "history", home = "my-books", favorites = "like", tbr = "book-plus", actions = "zap" }
+local ICONS = { folders = "folder", recents = "history", home = "my-books", favorites = "like", tbr = "book-plus" }
 
 function TabsCard.icon(tab)
     if ICONS[tab] then return ICONS[tab] end

@@ -267,7 +267,7 @@ function LuminaHome:paintTo(bb, x, y)
     if self.chips_sig ~= nil and Chips.signature() ~= self.chips_sig then
         self:build()
     end
-    -- The actions were changed in Settings > Actions (or which ones Home shows).
+    -- The actions were changed in Settings > Actions (their names, their icons).
     if self.actions_sig ~= nil and CustomActions.signature() ~= self.actions_sig then
         self:build()
     end
@@ -712,9 +712,10 @@ local function spotAt(spots, pos)
     end
 end
 
--- An action was made, changed or switched: the card is drawn again, and the whole of Home when its Actions tab changes too.
+-- An action was made, changed or switched: the card is drawn again, and the whole of Home when a name or an icon changed (the
+-- status bar may have one of them).
 function LuminaHome:topActionsChanged()
-    local all = CustomActions.signature() ~= self.actions_sig or self.library_shelf and self.library_shelf.tab == "actions"
+    local all = CustomActions.signature() ~= self.actions_sig
     self:build()
     UIManager:setDirty(self, "ui", not all and self.top_rect or nil)
 end

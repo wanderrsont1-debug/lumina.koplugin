@@ -1,7 +1,6 @@
 -- lumina/data/chips.lua — Lumina
 -- The chips along the top of the Home shelf: their order, which are on, and
--- the folder and collection chips the reader added (and the built-in Actions chip,
--- off until it is turned on in Settings > Home > Tabs). Stored in G_reader_settings, so the
+-- the folder and collection chips the reader added. Stored in G_reader_settings, so the
 -- shelf (library_shelf.lua) and Settings > Home > Tabs read the same list.
 --
 --   Chips.list()            every chip, in order (on and off)
@@ -42,16 +41,13 @@ local BUILTIN = {
     folders = _("Home"), recents = _("Recent"), home = _("Library"), series = _("Series"),
     authors = _("Authors"), collections = _("Collections"),
     favorites = _("Favorites"), tbr = _("To be read"), genres = _("Genres"),
-    actions = _("Actions"),
 }
-local BUILTIN_ORDER = { "folders", "recents", "home", "series", "authors", "collections", "favorites", "tbr", "genres", "actions" }
+local BUILTIN_ORDER = { "folders", "recents", "home", "series", "authors", "collections", "favorites", "tbr", "genres" }
 
 -- Built-in chips that start off: Favorites and To be read show one KOReader
 -- collection each, which is also listed under Collections (see collectionShown
--- below); Genres groups the books by their keywords, as the Library's Genres tab;
--- Actions shows the reader's own custom actions as tiles (data/custom_actions.lua,
--- drawn by library_shelf.lua).
-local DEFAULT_OFF = { favorites = true, tbr = true, genres = true, actions = true }
+-- below); Genres groups the books by their keywords, as the Library's Genres tab.
+local DEFAULT_OFF = { favorites = true, tbr = true, genres = true }
 
 -- Whether Favorites / To be read are listed inside the Collections chip.
 local SHOWN_KEY = "lumina_shelf_collections_shown"
@@ -116,6 +112,10 @@ function M.list()
             table.insert(out, at, normalise({ id = id }))
         end
     end
+    -- (there is always one on: the only one may have been the Actions chip, which Home had up to 1.1.29)
+    local on = false
+    for _i, c in ipairs(out) do on = on or c.enabled end
+    if not on then out[1].enabled = true end
     return out
 end
 
